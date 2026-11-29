@@ -150,13 +150,15 @@ final class LandingDemo {
                 entry.workflow, sources: sources(for: entry.widget.manifest.id, t: t),
                 settings: .object(settings), widget: context, nowMs: nowMs
             )
-            return WidgetSnapshot(
-                widgetID: id, viewTree: output.viewTree, updatedAt: now,
+            var snapshot = WidgetSnapshot(
+                widgetID: id, updatedAt: now,
                 statusLabel: output.statusLabel, statusMetrics: output.statusMetrics,
                 statusTooltip: output.statusTooltip, statusPrefix: output.statusPrefix,
                 statusIcon: output.statusIcon, statusTint: output.statusTint,
                 statusPresentation: output.statusPresentation
             )
+            snapshot.setTree(output.viewTree)
+            return snapshot
         } catch {
             FileHandle.standardError.write(Data("landing-media: \(id) failed: \(error)\n".utf8))
             return WidgetSnapshot(widgetID: id, error: "\(error)")

@@ -757,7 +757,8 @@ package final class WidgetBuilderModel: ObservableObject {
             let output = try WorkflowEngine.evaluate(
                 workflow, sources: sources, settings: settings
             )
-            return .tree(output.viewTree)
+            // The page's tree, as the card on a shelf page draws it.
+            return .tree(output.viewTree.forMenuBarCard(false))
         } catch {
             return .failure((error as? LocalizedError)?.errorDescription ?? error.localizedDescription)
         }

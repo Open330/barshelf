@@ -56,21 +56,26 @@ extension UINode {
 extension UINode {
     /// The tree as drawn in the card a menu bar item opens (`true`) or
     /// everywhere else (`false`): nodes whose `menuBarCard` says `only` or
-    /// `hide` are dropped where they do not belong. Nil when the root itself
-    /// is dropped.
-    public func forMenuBarCard(_ inMenuBarCard: Bool) -> UINode? {
-        switch menuBarCard {
-        case "only" where !inMenuBarCard, "hide" where inMenuBarCard: return nil
-        default: break
-        }
+    /// `hide` are dropped where they do not belong. The root is always kept
+    /// (its own tag is ignored): a card with no tree at all would read as
+    /// never loaded and refresh forever.
+    public func forMenuBarCard(_ inMenuBarCard: Bool) -> UINode {
         guard usesMenuBarCardSplit else { return self }
         var node = self
-        node.children = children?.compactMap { $0.forMenuBarCard(inMenuBarCard) }
-        node.items = items?.compactMap { $0.forMenuBarCard(inMenuBarCard) }
+        node.children = children?.compactMap { $0.placed(inMenuBarCard) }
+        node.items = items?.compactMap { $0.placed(inMenuBarCard) }
         if let child {
-            node.child = child.node.forMenuBarCard(inMenuBarCard).map(UINodeBox.init)
+            node.child = child.node.placed(inMenuBarCard).map(UINodeBox.init)
         }
         return node
+    }
+
+    /// This node as drawn there, or nil when it belongs only elsewhere.
+    private func placed(_ inMenuBarCard: Bool) -> UINode? {
+        switch menuBarCard {
+        case "only" where !inMenuBarCard, "hide" where inMenuBarCard: return nil
+        default: return forMenuBarCard(inMenuBarCard)
+        }
     }
 
     /// Whether any node in the tree is placed with `menuBarCard`, so a tree

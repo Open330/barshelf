@@ -80,7 +80,8 @@ public struct WidgetSnapshot: Codable, Equatable, Sendable {
         self.isLoading = isLoading
     }
 
-    /// Stores a freshly rendered tree: `viewTree` gets what the page, search
+    /// Stores a freshly rendered tree (the root is never dropped, whatever
+    /// its own `menuBarCard` says): `viewTree` gets what the page, search
     /// and desktop widgets show, `menuBarCardTree` what the menu bar card
     /// shows when that is different.
     public mutating func setTree(_ tree: UINode?) {

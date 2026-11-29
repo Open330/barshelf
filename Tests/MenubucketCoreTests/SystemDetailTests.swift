@@ -124,6 +124,19 @@ final class SystemDetailTests: XCTestCase {
         XCTAssertNil(snapshot.menuBarCardTree, "a tree that is not split clears the old card tree")
     }
 
+    func testATaggedRootIsNeverDropped() {
+        for tag in ["only", "hide"] {
+            var root = UINode(type: "vstack", children: [UINode(type: "text", text: "reading")])
+            root.menuBarCard = tag
+            var snapshot = WidgetSnapshot(widgetID: "w")
+            snapshot.setTree(root)
+            XCTAssertNotNil(snapshot.viewTree, "\(tag): a root-only tag must not leave the page with no tree")
+            XCTAssertEqual(texts(snapshot.viewTree), ["reading"])
+            XCTAssertEqual(texts(snapshot.treeForMenuBarCard), ["reading"])
+            XCTAssertNil(snapshot.menuBarCardTree)
+        }
+    }
+
     // MARK: Seeding
 
     func testANewInstallsSystemStarterIsTheShortCard() {
