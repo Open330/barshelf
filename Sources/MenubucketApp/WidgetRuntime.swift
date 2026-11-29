@@ -434,6 +434,11 @@ final class WidgetRuntime: ObservableObject {
             if prefs.override(for: manifest.id)?.group == nil {
                 prefs.setOverride(group: Self.starterPage, order: Double(index), size: nil, for: manifest.id)
             }
+            let stored = prefs.settings(for: manifest.id)
+            for (key, value) in StarterWidgetSeeder.starterSettingOverrides(name: name, stored: stored)
+                .sorted(by: { $0.key < $1.key }) {
+                prefs.setSetting(widgetID: manifest.id, key: key, value: value)
+            }
             if let placement = Self.starterMenuBarPlacement(
                 name: name, manifest: manifest, stored: prefs.menuBarPlacements[manifest.id]
             ) {

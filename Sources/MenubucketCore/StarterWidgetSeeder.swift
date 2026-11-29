@@ -32,6 +32,22 @@ public enum StarterWidgetSeeder {
     /// this run seeded them; existing installs keep their menu bar.
     public static let menuBarStarterNames: Set<String> = ["system"]
 
+    /// Settings a just-seeded starter gets over its manifest defaults. The
+    /// defaults stay what people who installed earlier already see; only a
+    /// new person's System card is the short one, CPU and memory, with every
+    /// reading still in the card its menu bar item opens.
+    public static let starterSettings: [String: [String: JSONValue]] = [
+        "system": ["detail": .string("simple")],
+    ]
+
+    /// The starter settings to store for `name`, leaving out any key the
+    /// person (or an earlier run) already set.
+    public static func starterSettingOverrides(
+        name: String, stored: [String: JSONValue]
+    ) -> [String: JSONValue] {
+        (starterSettings[name] ?? [:]).filter { stored[$0.key] == nil }
+    }
+
     /// Written next to the user widget directory, e.g.
     /// `~/Library/Application Support/barshelf/.seeded-v1`.
     public static let markerFileName = ".seeded-v1"
