@@ -96,7 +96,28 @@ public enum MenuBarClusterPolicy {
             if entry.profiles, entry.profileReadings.count > 1 { return profileChips(entry, isSymbol: isSymbol) }
             return [widgetChip(entry, isSymbol: isSymbol)]
         }
-        return Array(all.prefix(maxChips))
+        return Array(uniqueIDs(all).prefix(maxChips))
+    }
+
+    /// Chip ids are what a chip is known by from one update to the next
+    /// (VoiceOver's element for it, its pulse, its card), so no two may
+    /// share one. Ids are made to be apart — a profile's carries `#metric:`
+    /// or `#metric[n]`, never a widget copy's `#2` — and any left alike
+    /// (two readings with the same id) are told apart by `~n`.
+    static func uniqueIDs(_ chips: [ClusterChip]) -> [ClusterChip] {
+        var seen = Set<String>()
+        return chips.map { chip in
+            var chip = chip
+            var candidate = chip.id
+            var n = 1
+            while seen.contains(candidate) {
+                n += 1
+                candidate = "\(chip.id)~\(n)"
+            }
+            seen.insert(candidate)
+            chip.id = candidate
+            return chip
+        }
     }
 
     /// One chip per metric of a widget whose metrics are profiles: named
@@ -111,7 +132,7 @@ public enum MenuBarClusterPolicy {
             single.metrics = [metric]
             single.label = nil
             return ClusterChip(
-                id: "\(entry.widgetID)#\(metric.id ?? String(index))",
+                id: metric.id.map { "\(entry.widgetID)#metric:\($0)" } ?? "\(entry.widgetID)#metric[\(index)]",
                 widgetID: entry.widgetID,
                 name: name,
                 symbol: metricSymbol(for: [metric.label, metric.id ?? ""]).flatMap { isSymbol($0) ? $0 : nil },

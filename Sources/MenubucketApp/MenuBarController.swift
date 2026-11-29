@@ -644,6 +644,7 @@ final class MenuBarController {
             clusterPill = pillTarget
             clusterLead = leadTarget
             drawCluster(chips, on: button)
+            onClusterSettled?()
             return
         }
         let began = Date()
@@ -666,9 +667,16 @@ final class MenuBarController {
                 self.drawCluster(chips, on: button)
                 return t >= 1
             }
-            if finished { timer.invalidate() }
+            if finished {
+                timer.invalidate()
+                MainActor.assumeIsolated { self?.onClusterSettled?() }
+            }
         }
     }
+
+    /// The chips have come to rest after folding or fanning out: where
+    /// each one is now is where `clusterChipRect` says.
+    var onClusterSettled: (() -> Void)?
 
     nonisolated static let focusDuration: TimeInterval = 0.16
     nonisolated static let foldDuration: TimeInterval = 0.26

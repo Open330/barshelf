@@ -593,6 +593,9 @@ final class StatusItemController: NSObject {
         menuBar.onChipsChanged = { [weak self] chips in self?.cluster.update(chips) }
         menuBar.mayPulse = { [weak self] in self?.cluster.isCardShown != true }
         cluster.onChipClick = { [weak self] id in self?.chipClicked(id) }
+        cluster.onWillOpenCard = { [weak self] in
+            if self?.popup.isShown == true { self?.popup.hide() }
+        }
         cluster.onChipContextMenu = { [weak self] id, event, view in
             self?.showWidgetMenu(for: id, with: event, in: view)
         }

@@ -21,10 +21,26 @@ enum WidgetSpeech {
         chip.spokenName
     }
 
-    /// A chip's value: its reading, then the critical tone its red dot
-    /// shows ("CPU 96%, Critical").
+    /// A chip's value: its reading, the critical tone its red dot shows,
+    /// and whether the reading is old, as its dimming shows
+    /// ("CPU 96%, Critical, Not updated recently").
     static func chipValue(_ chip: ClusterChip) -> String {
-        joined([chip.spokenReading, chip.alert ? StatusTone.critical.spokenName : ""])
+        joined([
+            chip.spokenReading,
+            chip.alert ? StatusTone.critical.spokenName : "",
+            chip.isStale ? String(localized: "Not updated recently") : "",
+        ])
+    }
+
+    /// The name of what a chip's click does when that is not opening its
+    /// card: VoiceOver offers it beside "Open widget card", by this name.
+    static func clickActionName(_ action: MenuBarClickAction) -> String? {
+        switch action {
+        case .card: return nil
+        case .refresh: return String(localized: "Refresh")
+        case .open: return String(localized: "Open")
+        case .hub: return String(localized: "Open BarShelf")
+        }
     }
 
     /// A card as one element: the widget's name, then the state that stands

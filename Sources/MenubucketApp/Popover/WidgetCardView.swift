@@ -369,17 +369,19 @@ struct WidgetCardView: View {
         actionContext.perform(action, nil)
     }
 
-    /// Whether a card on the popup can offer to put its widget in the
-    /// menu bar: not already there, and the menu bar has room.
+    /// Whether a card in the popup can offer to put its widget in the
+    /// menu bar: allowed to run (the bar leaves out a widget waiting for
+    /// permission), not already there, and the bar has room. Not in the
+    /// Dock or a menu bar item's own card.
     fileprivate var canShowInMenuBar: Bool {
-        placement != .menuBar
+        placement == .shelf
+            && runtime.permissionStatus(for: widget.manifest) == .approved
             && !runtime.prefs.menuBarPlacement(for: widget.manifest, widgetID: widget.id).enabled
             && runtime.menuBarWidgetIDs.count < MenuBarPolicy.maxEntries
     }
 
     fileprivate func showInMenuBar() {
-        runtime.updateMenuBarPlacement(for: widget.id) { $0.enabled = true }
-        AccessibilityAnnouncer.shared.announce(String(localized: "In the menu bar"))
+        AccessibilityAnnouncer.shared.announce(runtime.showInMenuBar(widget.id).announcement)
     }
 
     // MARK: - Actions
