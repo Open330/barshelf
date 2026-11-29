@@ -1,3 +1,4 @@
+import MenubucketCore
 import SwiftUI
 
 /// The popup's search field at rest: a capsule that names what it finds and

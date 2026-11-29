@@ -1,16 +1,19 @@
 {
   "schemaVersion": 1,
   "kind": "workflow",
-  "_comment": "Count of open (incomplete) reminders via osascript. Needs macOS Automation permission for Reminders — approve the one-time prompt. The source is optional and the command fails when osascript does, so a denial (-1743) or a timeout is its own state, never a count of 0. Brace-free command.",
+  "_comment": "Unfinished reminders via osascript (JavaScript for Automation): the count, and the title and due label of the next three by due date (undated last). Needs macOS Automation permission for Reminders: approve the one-time prompt. Titles are personal, so the exec output is sensitive: never logged, never cached to disk, no desktop widget; the menu bar shows only the count. The source is optional and the command fails when osascript does, so a denial (-1743) or a timeout is its own state, never a count of 0. The script passes the app language as its one argument for the date and time labels.",
   "sources": {
     "data": {
       "use": "exec",
       "optional": true,
       "with": {
         "command": [
-          "/bin/sh",
-          "-c",
-          "n=$(/usr/bin/osascript -e 'tell application \"Reminders\" to count (reminders whose completed is false)') || exit $?; [ -n \"$n\" ] || exit 1; echo '{\"count\":'\"$n\"'}'"
+          "/usr/bin/osascript",
+          "-l",
+          "JavaScript",
+          "-e",
+          "function run(argv){var lang=argv[0]||'en';var R=Application('Reminders');var q=R.reminders.whose({completed:false});var names=q.name();var dues=q.dueDate();var now=new Date();var start=new Date(now.getFullYear(),now.getMonth(),now.getDate());var items=[];for(var i=0;i<names.length;i++){items.push({title:String(names[i]||''),due:dues[i]||null});}items.sort(function(a,b){if(!a.due&&!b.due){return a.title.localeCompare(b.title);}if(!a.due){return 1;}if(!b.due){return -1;}return a.due-b.due;});var out=items.slice(0,3).map(function(it){var d=it.due;if(!d){return {title:it.title,kind:'none',date:'',time:''};}var day=new Date(d.getFullYear(),d.getMonth(),d.getDate());var diff=Math.round((day-start)/86400000);var timed=!(d.getHours()===0&&d.getMinutes()===0);var kind=(diff<0||(diff===0&&timed&&d<now))?'overdue':(diff===0?'today':(diff===1?'tomorrow':'date'));return {title:it.title,kind:kind,date:d.toLocaleDateString(lang,{month:'short',day:'numeric'}),time:timed?d.toLocaleTimeString(lang,{hour:'numeric',minute:'2-digit'}):''};});return JSON.stringify({count:names.length,items:out});}",
+          "${coalesce(widget.locale, 'en')}"
         ],
         "timeoutMs": 20000
       }
@@ -35,20 +38,96 @@
           "value": "com.apple.reminders"
         },
         "type": "vstack",
-        "spacing": 2,
+        "spacing": 6,
         "children": [
           {
-            "type": "text",
-            "text": "${string(sources.data.count)}",
-            "size": 40,
-            "role": "title",
-            "monospacedDigit": true
+            "type": "hstack",
+            "spacing": 6,
+            "children": [
+              {
+                "type": "text",
+                "text": "${string(sources.data.count)}",
+                "size": 40,
+                "role": "title",
+                "monospacedDigit": true
+              },
+              {
+                "type": "text",
+                "text": "open",
+                "role": "caption",
+                "foreground": "secondary"
+              }
+            ],
+            "alignment": "baseline"
           },
           {
-            "type": "text",
-            "text": "open",
-            "role": "caption",
-            "foreground": "secondary"
+            "switch": "${if(gt(number(sources.data.count), 0), 'items', 'empty')}",
+            "cases": {
+              "items": {
+                "type": "vstack",
+                "spacing": 4,
+                "children": {
+                  "forEach": "$.sources.data.items",
+                  "as": "r",
+                  "template": {
+                    "type": "hstack",
+                    "spacing": 6,
+                    "children": [
+                      {
+                        "type": "image",
+                        "source": {
+                          "kind": "sfSymbol",
+                          "name": "circle"
+                        },
+                        "size": 12,
+                        "tint": "secondary",
+                        "accessibilityLabel": ""
+                      },
+                      {
+                        "type": "text",
+                        "text": "${r.title}",
+                        "role": "body",
+                        "lineLimit": 1
+                      },
+                      {
+                        "type": "spacer"
+                      },
+                      {
+                        "type": "text",
+                        "text": "${if(eq(r.kind, 'none'), '', switch(r.kind, 'overdue', concat(if(transforms.ko, '지남 · ', 'Overdue · '), r.date), 'today', concat(if(transforms.ko, '오늘', 'Today'), if(eq(r.time, ''), '', concat(' ', r.time))), 'tomorrow', concat(if(transforms.ko, '내일', 'Tomorrow'), if(eq(r.time, ''), '', concat(' ', r.time))), r.date))}",
+                        "role": "caption",
+                        "lineLimit": 1,
+                        "foreground": "${if(eq(r.kind, 'overdue'), 'warning', 'secondary')}",
+                        "monospacedDigit": true
+                      }
+                    ]
+                  }
+                }
+              },
+              "empty": {
+                "type": "empty",
+                "icon": "checkmark.circle",
+                "title": "Nothing left to do",
+                "subtitle": "Reminders you add show up here, the soonest first."
+              }
+            }
+          },
+          {
+            "type": "hstack",
+            "children": [
+              {
+                "type": "spacer"
+              },
+              {
+                "type": "button",
+                "title": "Open Reminders",
+                "icon": "checklist",
+                "action": {
+                  "type": "openApp",
+                  "value": "com.apple.reminders"
+                }
+              }
+            ]
           }
         ]
       },

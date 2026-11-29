@@ -7,6 +7,9 @@ The current temperature and conditions for any place, from the free
 
 - The place name you set.
 - The temperature in °C or °F, rounded to a whole degree.
+- Today's high and low, and on a full-width card the next three days by
+  weekday, each with an icon and its high and low, from the same forecast
+  request.
 - A condition and matching icon from the WMO weather code: Clear, Partly
   cloudy, Cloudy, Fog, Rain, Snow, Showers, Snow showers or Thunderstorm, with
   night icons after dark.
@@ -20,7 +23,7 @@ The current temperature and conditions for any place, from the free
 | Place name | Seoul | The label on the card. |
 | Latitude | 37.57 | Where to read the weather (−90 to 90). |
 | Longitude | 126.98 | Where to read the weather (−180 to 180). |
-| Temperature unit | Celsius | °C or °F. |
+| Temperature unit | Automatic | °F in the regions that use Fahrenheit (US and a few others), °C elsewhere; or always °C / °F. |
 
 The place name is only a label; the latitude and longitude decide the forecast.
 The temperature and a condition icon can sit in the menu bar.

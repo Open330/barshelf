@@ -3,12 +3,12 @@
   "schemaVersion": 1,
   "id": "dev.barshelf.reminders",
   "name": "Reminders",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "icon": "checklist",
   "bucket": {
     "group": "Everyday",
     "order": 11,
-    "size": "S"
+    "size": "M"
   },
   "entry": {
     "kind": "workflow",
@@ -25,16 +25,19 @@
   "permissions": {
     "exec": [
       {
-        "command": "/bin/sh",
-        "purpose": "Count your unfinished reminders",
+        "command": "/usr/bin/osascript",
+        "purpose": "Read your unfinished reminders: how many, and the titles and due dates of the next three",
         "allowedArgs": [
           [
-            "-c",
-            "n=$(/usr/bin/osascript -e 'tell application \"Reminders\" to count (reminders whose completed is false)') || exit $?; [ -n \"$n\" ] || exit 1; echo '{\"count\":'\"$n\"'}'"
+            "-l",
+            "JavaScript",
+            "-e",
+            "function run(argv){var lang=argv[0]||'en';var R=Application('Reminders');var q=R.reminders.whose({completed:false});var names=q.name();var dues=q.dueDate();var now=new Date();var start=new Date(now.getFullYear(),now.getMonth(),now.getDate());var items=[];for(var i=0;i<names.length;i++){items.push({title:String(names[i]||''),due:dues[i]||null});}items.sort(function(a,b){if(!a.due&&!b.due){return a.title.localeCompare(b.title);}if(!a.due){return 1;}if(!b.due){return -1;}return a.due-b.due;});var out=items.slice(0,3).map(function(it){var d=it.due;if(!d){return {title:it.title,kind:'none',date:'',time:''};}var day=new Date(d.getFullYear(),d.getMonth(),d.getDate());var diff=Math.round((day-start)/86400000);var timed=!(d.getHours()===0&&d.getMinutes()===0);var kind=(diff<0||(diff===0&&timed&&d<now))?'overdue':(diff===0?'today':(diff===1?'tomorrow':'date'));return {title:it.title,kind:kind,date:d.toLocaleDateString(lang,{month:'short',day:'numeric'}),time:timed?d.toLocaleTimeString(lang,{hour:'numeric',minute:'2-digit'}):''};});return JSON.stringify({count:names.length,items:out});}",
+            "*"
           ]
         ],
-        "maxOutputBytes": 4096,
-        "sensitiveOutput": false
+        "maxOutputBytes": 16384,
+        "sensitiveOutput": true
       }
     ]
   },
@@ -43,7 +46,6 @@
   },
   "localizations": {
     "ko": {
-      "Count your unfinished reminders": "끝내지 않은 미리 알림 개수 세기",
       "Reminders": "미리 알림",
       "open": "남음",
       "Allow BarShelf to read Reminders": "BarShelf가 미리 알림을 읽도록 허용하세요",
@@ -52,7 +54,11 @@
       "Reminders didn’t answer in time": "미리 알림이 제때 응답하지 않았습니다",
       "Couldn’t read Reminders": "미리 알림을 읽지 못했습니다",
       "Open Reminders once, then try again.": "미리 알림 앱을 한 번 연 뒤 다시 시도하세요.",
-      "Try Again": "다시 시도"
+      "Try Again": "다시 시도",
+      "Read your unfinished reminders: how many, and the titles and due dates of the next three": "끝내지 않은 미리 알림 읽기: 개수와 다음 세 개의 제목과 마감일",
+      "Open Reminders": "미리 알림 열기",
+      "Nothing left to do": "남은 미리 알림이 없습니다",
+      "Reminders you add show up here, the soonest first.": "추가한 미리 알림이 마감이 가까운 순서로 여기에 나타납니다."
     }
   },
   "minHostVersion": "0.7.32",
