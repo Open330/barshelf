@@ -3,12 +3,13 @@
   "schemaVersion": 1,
   "id": "dev.barshelf.reminders",
   "name": "Reminders",
-  "version": "0.2.1",
+  "description": "Shows how many reminders are open and the next three with their due dates; since 0.3 that means reading their titles and due dates, not only the count, so it asks for permission again.",
+  "version": "0.3.0",
   "icon": "checklist",
   "bucket": {
     "group": "Everyday",
     "order": 11,
-    "size": "S"
+    "size": "M"
   },
   "entry": {
     "kind": "workflow",
@@ -25,16 +26,19 @@
   "permissions": {
     "exec": [
       {
-        "command": "/bin/sh",
-        "purpose": "Count your unfinished reminders",
+        "command": "/usr/bin/osascript",
+        "purpose": "Read your unfinished reminders: how many, and the titles and due dates of the next three",
         "allowedArgs": [
           [
-            "-c",
-            "n=$(/usr/bin/osascript -e 'tell application \"Reminders\" to count (reminders whose completed is false)') || exit $?; [ -n \"$n\" ] || exit 1; echo '{\"count\":'\"$n\"'}'"
+            "-l",
+            "JavaScript",
+            "-e",
+            "function run(argv){var lang=argv[0]||'en';var now=argv[1]?new Date(Number(argv[1])):new Date();var R=Application('Reminders');var q=R.reminders.whose({completed:false});var ids=q.id();var count=ids.length;function ord(d){return Math.round(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/86400000);}function clean(t){t=String(t==null?'':t).replace(/[\\r\\n\\t\\u2028\\u2029]+/g,' ').replace(/\\s+/g,' ').trim();return t.length>80?t.slice(0,79)+'\\u2026':t;}try{var dues=q.dueDate();var alls=q.alldayDueDate();if(dues.length!==count||alls.length!==count){return JSON.stringify({count:count,items:[]});}var cand=[];for(var i=0;i<count;i++){var a=alls[i]||null;var d=dues[i]||null;cand.push({id:ids[i],at:a?new Date(a.getFullYear(),a.getMonth(),a.getDate(),23,59).getTime():(d?d.getTime():Infinity)});}cand.sort(function(x,y){return x.at-y.at;});var today=ord(now);var out=[];for(var k=0;k<cand.length&&out.length<3;k++){var r=R.reminders.byId(cand[k].id);var title,due,all;try{if(r.completed()){continue;}title=clean(r.name());due=r.dueDate()||null;all=r.alldayDueDate()||null;}catch(e){continue;}var day=all||due;if(!day){out.push({title:title,kind:'none',date:'',time:''});continue;}var diff=ord(day)-today;var timed=!all&&!!due;var kind=(diff<0||(diff===0&&timed&&due<now))?'overdue':(diff===0?'today':(diff===1?'tomorrow':'date'));out.push({title:title,kind:kind,date:day.toLocaleDateString(lang,{month:'short',day:'numeric'}),time:timed?due.toLocaleTimeString(lang,{hour:'numeric',minute:'2-digit'}):''});}return JSON.stringify({count:count,items:out});}catch(e){return JSON.stringify({count:count,items:[]});}}",
+            "*"
           ]
         ],
         "maxOutputBytes": 4096,
-        "sensitiveOutput": false
+        "sensitiveOutput": true
       }
     ]
   },
@@ -43,7 +47,6 @@
   },
   "localizations": {
     "ko": {
-      "Count your unfinished reminders": "끝내지 않은 미리 알림 개수 세기",
       "Reminders": "미리 알림",
       "open": "남음",
       "Allow BarShelf to read Reminders": "BarShelf가 미리 알림을 읽도록 허용하세요",
@@ -52,7 +55,12 @@
       "Reminders didn’t answer in time": "미리 알림이 제때 응답하지 않았습니다",
       "Couldn’t read Reminders": "미리 알림을 읽지 못했습니다",
       "Open Reminders once, then try again.": "미리 알림 앱을 한 번 연 뒤 다시 시도하세요.",
-      "Try Again": "다시 시도"
+      "Try Again": "다시 시도",
+      "Read your unfinished reminders: how many, and the titles and due dates of the next three": "끝내지 않은 미리 알림 읽기: 개수와 다음 세 개의 제목과 마감일",
+      "Open Reminders": "미리 알림 열기",
+      "Nothing left to do": "남은 미리 알림이 없습니다",
+      "Reminders you add show up here, the soonest first.": "추가한 미리 알림이 마감이 가까운 순서로 여기에 나타납니다.",
+      "Shows how many reminders are open and the next three with their due dates; since 0.3 that means reading their titles and due dates, not only the count, so it asks for permission again.": "열린 미리 알림 개수와 마감이 가까운 세 개를 보여 줍니다. 0.3부터는 개수뿐 아니라 제목과 마감일도 읽으므로 권한을 다시 묻습니다."
     }
   },
   "minHostVersion": "0.7.32",

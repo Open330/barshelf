@@ -1912,6 +1912,9 @@ final class WidgetRuntime: ObservableObject {
         let requested = userRequestedRefreshIDs.remove(id) != nil
         let widgetContext: JSONValue = .object([
             "locale": .string(WidgetLocalization.appLanguage),
+            // The Mac's region ("US", "KR"; empty when unknown): what a
+            // workflow picks defaults by, such as °F or °C.
+            "region": .string(Locale.current.region?.identifier ?? ""),
             // `size` lets a workflow switch layout per bucket size; `visible`
             // lets it do less while nothing is on screen (the sensors widget
             // reads 46 SMC keys instead of 129 with its card closed).

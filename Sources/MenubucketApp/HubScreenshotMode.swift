@@ -554,6 +554,9 @@ enum HubScreenshotMode {
         }
         ok = render(RootView(runtime: runtime, pager: PagerState()),
                     size: NSSize(width: 360, height: 640), name: "popup", to: dir) && ok
+        if filter == "everyday" {
+            ok = renderEverydayFixtures(runtime: runtime, to: dir) && ok
+        }
         if filter == "card-text-size" {
             ok = renderPermissionTextSizeSamples(runtime: runtime, to: dir) && ok
             // The chrome's widest case: a long page name beside the header's
@@ -709,6 +712,75 @@ enum HubScreenshotMode {
             .environment(\.cardTextSize, textSize)
             let fitted = NSHostingView(rootView: sample.frame(width: width)).fittingSize
             ok = render(sample, size: NSSize(width: width, height: ceil(fitted.height)), name: name, to: dir) && ok
+        }
+        return ok
+    }
+
+    /// Reminders and Weather with fixture data, through the shipped
+    /// workflows and the real view-tree renderer: standard and Extra Large,
+    /// half and full card width (`--only everyday`).
+    @MainActor
+    private static func renderEverydayFixtures(runtime: WidgetRuntime, to dir: URL) -> Bool {
+        let language = WidgetLocalization.appLanguage
+        let reminders: [String: JSONValue] = ["data": .object([
+            "count": .number(7),
+            "items": .array([
+                ["title": language == "ko" ? "월세 내기" : "Pay rent", "kind": "overdue", "date": language == "ko" ? "11월 28일" : "Nov 28", "time": ""],
+                ["title": language == "ko" ? "엄마에게 전화" : "Call Mom", "kind": "today", "date": "", "time": language == "ko" ? "오후 6:00" : "6:00 PM"],
+                ["title": language == "ko" ? "치과 예약 확인하고 보험 서류 챙기기" : "Confirm the dentist and bring the insurance papers", "kind": "tomorrow", "date": "", "time": ""],
+            ].map { JSONValue.object($0.mapValues { .string($0) }) }),
+        ])]
+        let weather: [String: JSONValue] = ["data": .object([
+            "current": .object(["temperature_2m": .number(3.4), "weather_code": .number(3), "is_day": .number(1)]),
+            "daily": .object([
+                "time": .array(["2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03"].map { .string($0) }),
+                "temperature_2m_max": .array([6.6, 8.2, 4.0, 1.4].map { .number($0) }),
+                "temperature_2m_min": .array([-1.2, 2.0, -3.6, -5.0].map { .number($0) }),
+                "weather_code": .array([3, 61, 0, 71].map { .number($0) }),
+            ]),
+        ])]
+        var ok = true
+        for (name, sources) in [("reminders", reminders), ("weather", weather)] {
+            guard let directory = WidgetInstallFlow.bundledWidgetDirectory(named: name),
+                  let manifest = try? Manifest.decode(from: Data(contentsOf: directory.appendingPathComponent("widget.json"))),
+                  let workflow = try? WorkflowDefinition.decode(from: Data(contentsOf: directory.appendingPathComponent("workflow.json")))
+            else { print("everyday: could not load \(name)"); ok = false; continue }
+            let widget = LoadedWidget(manifest: manifest, directory: directory)
+            let definition = manifest.localization()?.workflow(workflow) ?? workflow
+            let settings = runtime.prefs.displaySettings(for: manifest, widgetID: manifest.id)
+            guard let output = try? WorkflowEngine.evaluate(
+                definition, sources: sources, settings: settings,
+                widget: .object(["locale": .string(language), "region": .string(Locale.current.region?.identifier ?? ""), "size": .string("M")]),
+                errors: [:]
+            ) else { print("everyday: \(name) did not evaluate"); ok = false; continue }
+            // A half-width card reads `widget.size` "S".
+            let halfOutput = (try? WorkflowEngine.evaluate(
+                definition, sources: sources, settings: settings,
+                widget: .object(["locale": .string(language), "region": .string(Locale.current.region?.identifier ?? ""), "size": .string("S")]),
+                errors: [:]
+            )) ?? output
+            let halfCard = (CGFloat(360) - 3 * RootView.cardGap) / 2
+            let fullCard = CGFloat(360) - 2 * RootView.cardGap
+            for size in [AppPreferences.CardTextSize.standard, .extraLarge] {
+                for (width, label) in [(halfCard, "half"), (fullCard, "full")] where !(size == .extraLarge && label == "half") {
+                    let card = VStack(alignment: .leading, spacing: Spacing.stack) {
+                        HStack(spacing: Spacing.xs) {
+                            WidgetMark(widget: widget, runtime: runtime)
+                            Text(widget.displayName).cardFont(.subheadline, weight: .semibold)
+                        }
+                        ViewTreeRenderer(node: label == "half" ? halfOutput.viewTree : output.viewTree)
+                    }
+                    .padding(Spacing.cardInset)
+                    .frame(width: width, alignment: .topLeading)
+                    .background(Fill.card, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+                    .environment(\.cardTextSize, size)
+                    .padding(RootView.cardGap)
+                    let height = NSHostingView(rootView: card).fittingSize.height
+                    ok = render(card, size: NSSize(width: width + 2 * RootView.cardGap, height: max(height, 120)),
+                                name: "everyday-\(name)-\(size.rawValue)-\(label)", to: dir) && ok
+                }
+            }
+            print("everyday: \(name) menu bar \"\(output.statusLabel ?? "")\"; tip \"\(output.statusTooltip ?? "")\"")
         }
         return ok
     }

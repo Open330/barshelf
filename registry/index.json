@@ -472,8 +472,8 @@
       "id": "dev.barshelf.weather",
       "accent": "blue",
       "name": "Weather",
-      "description": "Native weather widget over a free HTTPS API (open-meteo, no key) — a big temperature and a condition icon for the city you pick. Demonstrates the HTTP source.",
-      "version": "0.2.1",
+      "description": "Native weather widget over a free HTTPS API (open-meteo, no key) — a big temperature, today’s high and low and the next three days for the city you pick. Demonstrates the HTTP source.",
+      "version": "0.3.0",
       "author": "barshelf",
       "icon": "cloud.sun.fill",
       "kind": "workflow",
@@ -498,7 +498,7 @@
         ]
       },
       "homepage": "https://open-meteo.com/",
-      "minHostVersion": "0.7.32"
+      "minHostVersion": "0.7.46"
     },
     {
       "id": "dev.barshelf.calendar",
@@ -667,8 +667,8 @@
       "id": "dev.barshelf.reminders",
       "accent": "orange",
       "name": "Reminders",
-      "description": "How many open (incomplete) reminders you have. Requires macOS Automation permission for the Reminders app — approve the one-time prompt.",
-      "version": "0.2.1",
+      "description": "How many open (incomplete) reminders you have, and the next three with their due dates. Requires macOS Automation permission for the Reminders app — approve the one-time prompt.",
+      "version": "0.3.0",
       "author": "barshelf",
       "icon": "checklist",
       "kind": "workflow",
@@ -686,7 +686,7 @@
       },
       "permissions": {
         "exec": [
-          "/bin/sh"
+          "/usr/bin/osascript"
         ],
         "keychain": false,
         "notifications": false
