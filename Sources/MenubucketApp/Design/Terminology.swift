@@ -17,6 +17,16 @@ enum LayoutSizeName {
         }
     }
 
+    /// A glyph for the size, for places too small for its name.
+    static func symbol(_ code: String) -> String {
+        switch code.uppercased() {
+        case "XS": return "rectangle.compress.vertical"
+        case "S": return "rectangle.lefthalf.filled"
+        case "L": return "rectangle.expand.vertical"
+        default: return "rectangle"
+        }
+    }
+
     static func description(_ code: String) -> String {
         switch code.uppercased() {
         case "XS": return String(localized: "A single compact line.")

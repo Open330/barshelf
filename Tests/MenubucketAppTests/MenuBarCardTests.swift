@@ -50,6 +50,59 @@ final class MenuBarCardTests: XCTestCase {
         XCTAssertEqual(MenuBarCardHero.Content(widget: try widget(), snapshot: labelOnly, history: [])?.value, "1:42")
     }
 
+    private func tree(_ json: String) throws -> UINode {
+        try JSONDecoder().decode(UINode.self, from: Data(json.utf8))
+    }
+
+    func testHeroStepsAsideWhenTheWidgetShowsTheSameNumberBig() throws {
+        var snapshot = WidgetSnapshot(widgetID: "test.card")
+        snapshot.statusLabel = "3°"
+        snapshot.viewTree = try tree("""
+        {"type": "vstack", "children": [
+          {"type": "text", "text": "Seoul", "size": 13},
+          {"type": "text", "text": "3°", "size": 44}]}
+        """)
+        XCTAssertNil(MenuBarCardHero.Content(widget: try widget(), snapshot: snapshot, history: []),
+                     "the weather reads 3° big already; a second 3° above it is noise")
+        XCTAssertNotNil(MenuBarCardHero.Content(widget: try widget(), snapshot: snapshot, history: [1, 2, 3]),
+                        "with a trend the hero adds something, so it stays")
+
+        snapshot.viewTree = try tree(#"{"type": "text", "text": "3°", "size": 12}"#)
+        XCTAssertNotNil(MenuBarCardHero.Content(widget: try widget(), snapshot: snapshot, history: []),
+                        "the same number in small print is a detail, not a second hero")
+
+        snapshot.statusLabel = "₩1,335"
+        snapshot.viewTree = try tree(#"{"type": "text", "text": "₩1,335.52", "size": 28}"#)
+        XCTAssertNil(MenuBarCardHero.Content(widget: try widget(), snapshot: snapshot, history: []),
+                     "more decimals of the same number are still the same number")
+
+        snapshot.statusLabel = "12%"
+        snapshot.viewTree = try tree(#"{"type": "text", "text": "120 MB", "size": 28}"#)
+        XCTAssertNotNil(MenuBarCardHero.Content(widget: try widget(), snapshot: snapshot, history: []))
+
+        snapshot.viewTree = try tree(#"{"type": "text", "text": "12%", "size": 28, "hidden": true}"#)
+        XCTAssertNotNil(MenuBarCardHero.Content(widget: try widget(), snapshot: snapshot, history: []),
+                        "a hidden node shows nothing")
+    }
+
+    func testReadingDigitsKeepTheNumberAndItsSeparatorsOnly() {
+        XCTAssertEqual(UINode.readingDigits("₩1,335.52"), "1335.52")
+        XCTAssertEqual(UINode.readingDigits("21:46"), "21:46")
+        XCTAssertEqual(UINode.readingDigits("23 µg/m³"), "23")
+        XCTAssertEqual(UINode.readingDigits("84 %"), "84")
+        XCTAssertEqual(UINode.readingDigits("1,5 GB"), "1.5")
+        XCTAssertNil(UINode.readingDigits("Locked"))
+    }
+
+    func testNoDashWhenTheWidgetAlreadyShowsAView() throws {
+        var snapshot = WidgetSnapshot(widgetID: "test.card")
+        snapshot.isLoading = true
+        snapshot.viewTree = try tree(#"{"type": "empty", "title": "Choose a folder"}"#)
+        XCTAssertNil(MenuBarCardHero.Content.placeholder(
+            widget: try widget(statusItem: #"{"mode": "text", "label": "CPU"}"#), snapshot: snapshot
+        ), "an empty state already explains the card; a dash above it adds nothing")
+    }
+
     func testTheCardsHiddenActionGetsANamedButtonOnlyWhenItsNameIsClear() {
         XCTAssertNotNil(PrimaryActionTitle.title(for: NodeAction(type: "openURL", url: "https://example.com")))
         XCTAssertNotNil(PrimaryActionTitle.title(for: NodeAction(type: "revealFile", path: "/tmp")))
@@ -59,7 +112,11 @@ final class MenuBarCardTests: XCTestCase {
     }
 
     func testAPromotableWidgetKeepsAPlaceholderHeroUntilItHasAReading() throws {
-        let empty = WidgetSnapshot(widgetID: "test.card")
+        var empty = WidgetSnapshot(widgetID: "test.card")
+        XCTAssertNil(MenuBarCardHero.Content.placeholder(
+            widget: try widget(statusItem: #"{"mode": "text", "label": "CPU"}"#), snapshot: empty
+        ), "not loading: the card's empty state explains itself")
+        empty.isLoading = true
         XCTAssertNil(MenuBarCardHero.Content(widget: try widget(), snapshot: empty, history: []))
         let placeholder = try XCTUnwrap(MenuBarCardHero.Content.placeholder(
             widget: try widget(statusItem: #"{"mode": "text", "label": "CPU"}"#), snapshot: empty
@@ -71,6 +128,7 @@ final class MenuBarCardTests: XCTestCase {
 
         var refreshed = empty
         refreshed.updatedAt = Date()
+        refreshed.isLoading = false
         XCTAssertNil(MenuBarCardHero.Content.placeholder(widget: try widget(), snapshot: refreshed),
                      "refreshed and showing nothing: no placeholder")
         refreshed.isLoading = true

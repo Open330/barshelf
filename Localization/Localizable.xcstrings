@@ -666,6 +666,17 @@
         }
       }
     },
+    "%lld more widgets need attention": {
+      "comment": "Popup banner: count of other widgets with a problem",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "위젯 %lld개가 더 확인이 필요합니다"
+          }
+        }
+      }
+    },
     "%lld more…": {
       "localizations": {
         "ko": {
@@ -2466,6 +2477,7 @@
       }
     },
     "BarShelf lives in the menu bar. A few things to know:": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -2531,6 +2543,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "막대"
+          }
+        }
+      }
+    },
+    "Battery": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "배터리"
           }
         }
       }
@@ -3436,6 +3458,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "메뉴 막대에 표시할 항목과 모양을 선택합니다."
+          }
+        }
+      }
+    },
+    "Choose your widgets": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "사용할 위젯을 고르세요"
           }
         }
       }
@@ -4403,6 +4435,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ 생성됨"
+          }
+        }
+      }
+    },
+    "Critical": {
+      "comment": "VoiceOver: a status tone",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "심각"
           }
         }
       }
@@ -7010,6 +7053,7 @@
       }
     },
     "Information": {
+      "comment": "VoiceOver: a status tone",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -9648,6 +9692,7 @@
       }
     },
     "OK": {
+      "comment": "VoiceOver: a status tone",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -9712,7 +9757,18 @@
         }
       }
     },
+    "One icon for your whole menu bar — and for everything that never had one.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "메뉴바 전체를 아이콘 하나에. 메뉴바가 없던 도구까지."
+          }
+        }
+      }
+    },
     "One icon for your whole menu bar. Click it for the date, your files, the weather, your battery, and anything else you add.": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -16573,6 +16629,7 @@
       }
     },
     "Warning": {
+      "comment": "VoiceOver: a status tone",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -16651,6 +16708,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "팝업이 비어 있지 않도록 시작용 위젯 몇 개를 설치했습니다. 사용량 미터나 OTP 코드 같은 위젯은 갤러리에서 더 찾아볼 수 있고, 시작용 위젯은 언제든지 제거할 수 있습니다."
+          }
+        }
+      }
+    },
+    "Weather": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "날씨"
           }
         }
       }
@@ -17173,6 +17240,7 @@
       }
     },
     "You're set": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {

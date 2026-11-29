@@ -232,7 +232,7 @@ struct WidgetCardView: View {
             // While editing, a drag must never press one of the widget's buttons.
             .allowsHitTesting(!isEditing)
             if !showsHeader, placement != .menuBar, model.overlay == nil, let updatedAt = snapshot.updatedAt {
-                FreshnessText(updatedAt: updatedAt)
+                FreshnessText(updatedAt: updatedAt, staleAfter: staleAfter)
             }
         }
     }
@@ -488,6 +488,11 @@ struct WidgetCardView: View {
         }
     }
 
+    /// When this widget's reading counts as behind its cadence.
+    private var staleAfter: Double? {
+        MenuBarPolicy.stalenessThreshold(interval: runtime.effectiveReadingInterval(for: widget))
+    }
+
     /// The freshness caption at rest; the quick controls in the same place
     /// on hover. Both are laid out at once so the slot keeps its width and
     /// the title never shifts.
@@ -497,13 +502,13 @@ struct WidgetCardView: View {
         if usesHeaderControls {
             ZStack(alignment: .trailing) {
                 if let freshness {
-                    FreshnessText(updatedAt: freshness)
+                    FreshnessText(updatedAt: freshness, staleAfter: staleAfter)
                         .opacity(controlsVisible ? 0 : 1)
                 }
                 headerControls
             }
         } else if let freshness {
-            FreshnessText(updatedAt: freshness)
+            FreshnessText(updatedAt: freshness, staleAfter: staleAfter)
                 .layoutPriority(-1)
         }
     }

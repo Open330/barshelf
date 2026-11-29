@@ -91,7 +91,9 @@ private struct MenuBarCardFrame: View {
                     .lineLimit(1)
                     .accessibilityAddTraits(.isHeader)
                 if let updatedAt = snapshot.updatedAt, model.overlay == nil {
-                    FreshnessText(updatedAt: updatedAt)
+                    FreshnessText(updatedAt: updatedAt, staleAfter: MenuBarPolicy.stalenessThreshold(
+                        interval: runtime.effectiveReadingInterval(for: widget)
+                    ))
                 }
             }
             Spacer(minLength: Spacing.xxs)
@@ -248,6 +250,12 @@ struct MenuBarCardHero: View {
                 return nil
             }
             self.history = history
+            // Without a trend to add, a number the widget already shows big
+            // in its own view would only be said twice.
+            if history.count <= 2,
+               snapshot.viewTree?.showsReading(value, minimumSize: Double(Typography.heroThreshold)) == true {
+                return nil
+            }
         }
 
         private init(label: String, value: String) {
@@ -263,9 +271,10 @@ struct MenuBarCardHero: View {
         /// has none yet (loading, nothing yet): the card keeps its height
         /// instead of jumping when the number arrives.
         static func placeholder(widget: LoadedWidget, snapshot: WidgetSnapshot) -> Content? {
-            // Only before the first reading, or while one is on its way; a
-            // widget that has refreshed and shows nothing gets no hero.
-            guard snapshot.updatedAt == nil || snapshot.isLoading,
+            // Only while the first view is on its way, under the loading
+            // skeleton. Once the card shows anything (a view, an empty
+            // state, a hint to set the widget up) it says more than a dash.
+            guard snapshot.isLoading, snapshot.viewTree == nil,
                   let statusItem = widget.manifest.statusItem, statusItem.isPromotable,
                   statusItem.popoverHero != false else { return nil }
             let label = snapshot.statusPrefix
@@ -288,14 +297,38 @@ struct MenuBarCardHero: View {
         }
     }
 
+    /// Warning and critical readings say so with a shape as well as a
+    /// colour, for anyone who cannot tell orange from red, or any colour.
+    private var tone: StatusTone? {
+        guard !content.isPlaceholder else { return nil }
+        switch content.tint {
+        case "warning": return .warning
+        case "danger", "critical", "error": return .critical
+        default: return nil
+        }
+    }
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
         HStack(alignment: .bottom, spacing: Spacing.s) {
             VStack(alignment: .leading, spacing: Spacing.hair) {
-                Text(content.value)
-                    .font(Typography.metric(.regular))
-                    .foregroundStyle(color)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
+                HStack(alignment: .firstTextBaseline, spacing: Spacing.xxs) {
+                    if let tone {
+                        Image(systemName: tone.symbol)
+                            .font(.title3.weight(.semibold))
+                            .foregroundStyle(tone.color)
+                            .accessibilityHidden(true)
+                    }
+                    Text(content.value)
+                        .font(Typography.metric(.regular))
+                        .foregroundStyle(color)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                        // Digits roll to the new reading instead of jumping.
+                        .contentTransition(reduceMotion ? .identity : .numericText())
+                        .animation(Motion.respecting(reduceMotion, Motion.quick), value: content.value)
+                }
                 if !content.label.isEmpty {
                     Text(content.label)
                         .font(.caption)
@@ -316,6 +349,7 @@ struct MenuBarCardHero: View {
         .accessibilityElement(children: .combine)
         .accessibilityLabel(content.isPlaceholder
             ? Text("\(content.label) no reading yet", comment: "VoiceOver: a card's big reading before it has one")
-            : Text(verbatim: "\(content.label) \(content.value)"))
+            : Text(verbatim: [content.label, content.value, tone?.spokenName].compactMap { $0 }
+                .filter { !$0.isEmpty }.joined(separator: ", ")))
     }
 }
