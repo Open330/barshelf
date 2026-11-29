@@ -30,6 +30,9 @@ struct SearchOverlay: View {
     /// result count nor which row ↑/↓ selected.
     @State private var announcements: SearchAnnouncements
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The popup's text size: search is chrome, and grows with it.
+    @Environment(\.cardTextSize) private var textSize
+    private var scale: CGFloat { Typography.chromeScale(textSize) }
 
     init(
         runtime: WidgetRuntime,
@@ -59,8 +62,9 @@ struct SearchOverlay: View {
                             isComposing: $isComposing,
                             onSubmit: { execute(hits: hits) },
                             onCancel: { isPresented = false },
-                            onMoveSelection: { moveSelection($0, hits: hits) })
-                    .frame(height: 22)
+                            onMoveSelection: { moveSelection($0, hits: hits) },
+                            fontSize: SearchField.fontSize * scale)
+                    .frame(height: SearchField.height * scale)
                     .accessibilityLabel("Search widgets and items")
                 Button {
                     isPresented = false
@@ -76,7 +80,7 @@ struct SearchOverlay: View {
             }
             .padding(.leading, Spacing.s - Spacing.hair)
             .padding(.trailing, Spacing.stack)
-            .frame(height: ControlMetrics.height)
+            .frame(height: ControlMetrics.height * scale)
             .background(Capsule().fill(Fill.hover))
             .padding(Spacing.stack)
             if hits.isEmpty {
@@ -150,29 +154,29 @@ struct SearchOverlay: View {
         } label: {
             HStack(spacing: Spacing.xs) {
                 if let widget = runtime.widgets.first(where: { $0.id == hit.widgetID }) {
-                    WidgetMark(widget: widget, runtime: runtime, size: Self.tileSize)
+                    WidgetMark(widget: widget, runtime: runtime, size: Self.tileSize * scale)
                 } else {
-                    Color.clear.frame(width: Self.tileSize, height: Self.tileSize)
+                    Color.clear.frame(width: Self.tileSize * scale, height: Self.tileSize * scale)
                 }
                 Text(hit.text)
-                    .font(.callout)
+                    .chromeFont(.callout)
                     .lineLimit(1)
                     .truncationMode(.tail)
                 Spacer(minLength: Spacing.xs)
                 Text(hit.widgetName)
-                    .font(.caption)
+                    .chromeFont(.caption)
                     .foregroundStyle(selected ? AnyShapeStyle(.white.opacity(Fill.keyCapInButton)) : AnyShapeStyle(.secondary))
                     .lineLimit(1)
                 if selected {
                     Text(verbatim: "↵")
-                        .font(.caption.weight(.semibold))
+                        .chromeFont(.caption, weight: .semibold)
                         .opacity(Fill.keyCapInButton)
                         .accessibilityHidden(true)
                 }
             }
             .foregroundStyle(selected ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
             .padding(.horizontal, Spacing.xs)
-            .frame(height: Self.rowHeight)
+            .frame(height: Self.rowHeight * scale)
             .background(
                 RoundedRectangle(cornerRadius: Self.rowRadius, style: .continuous)
                     .fill(selected ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.clear))
@@ -377,6 +381,11 @@ struct SearchField: NSViewRepresentable {
     var onSubmit: () -> Void = {}
     var onCancel: () -> Void = {}
     var onMoveSelection: ((Int) -> Void)?
+    /// Points; the popup's search passes its chrome size.
+    var fontSize: CGFloat = SearchField.fontSize
+
+    static let fontSize: CGFloat = 13
+    static let height: CGFloat = 22
 
     func makeNSView(context: Context) -> NSSearchField {
         let field = KeyEquivSearchField()
@@ -390,7 +399,7 @@ struct SearchField: NSViewRepresentable {
         // popover chrome.
         field.focusRingType = .default
         field.sendsWholeSearchString = false
-        field.font = .systemFont(ofSize: 13)
+        field.font = .systemFont(ofSize: fontSize)
         field.isEnabled = context.environment.isEnabled
         return field
     }
@@ -401,6 +410,7 @@ struct SearchField: NSViewRepresentable {
         context.coordinator.parent = self
         if field.stringValue != text { field.stringValue = text }
         if field.placeholderString != placeholder { field.placeholderString = placeholder }
+        if field.font?.pointSize != fontSize { field.font = .systemFont(ofSize: fontSize) }
         // SwiftUI's disabled environment does not automatically disable an
         // AppKit-backed field. Mirror it so an offscreen/blocked widget search
         // cannot stay in the native keyboard focus chain.

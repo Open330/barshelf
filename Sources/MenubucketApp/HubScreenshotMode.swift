@@ -118,21 +118,63 @@ enum HubScreenshotMode {
                 GeocodedPlace(id: 1, name: "Portland", latitude: 45.52, longitude: -122.68, region: "Oregon", country: "United States"),
                 GeocodedPlace(id: 2, name: "Portland", latitude: 43.66, longitude: -70.26, region: "Maine", country: "United States"),
             ]
+            // The widths a card really has in the popup.
+            let halfCard = (CGFloat(360) - 3 * RootView.cardGap) / 2
+            let fullCard = CGFloat(360) - 2 * RootView.cardGap
+            let weather = runtime.widgets.first { $0.id == id }!
             for size in [AppPreferences.CardTextSize.large, .extraLarge] {
-                for (width, name) in [(CGFloat(166), "half"), (CGFloat(344), "full")] {
-                    let model = PlaceSearchModel()
-                    model.showForPreview(.results(samples))
-                    let prompt = CityPromptView(
-                        widgetName: "Weather", defaultPlace: runtime.defaultPlaceName(for: runtime.widgets.first { $0.id == id }!),
-                        searchModel: model, choose: { _ in }, keepDefault: {}, openSettings: {}
-                    )
-                    .environment(\.cardTextSize, size)
-                    .frame(width: width)
-                    .padding(Spacing.xs)
-                    let height = NSHostingView(rootView: prompt).fittingSize.height
-                    _ = render(prompt, size: NSSize(width: width + Spacing.xs * 2, height: max(height, 120)),
-                               name: "wx-narrow-\(size.rawValue)-\(name)", to: dir)
+                for (width, name) in [(halfCard, "half"), (fullCard, "full")] {
+                    // Both ways the default is offered: "Keep 서울" (a local
+                    // name) and "Keep Default" with the city on its own line.
+                    for isLocal in [true, false] {
+                        let model = PlaceSearchModel()
+                        model.showForPreview(.results(samples))
+                        let prompt = CityPromptView(
+                            widgetName: "Weather", defaultPlace: runtime.defaultPlaceName(for: weather),
+                            defaultIsLocal: isLocal,
+                            searchModel: model, choose: { _ in }, keepDefault: {}, openSettings: {}
+                        )
+                        .environment(\.cardTextSize, size)
+                        .frame(width: width)
+                        .padding(Spacing.xs)
+                        let height = NSHostingView(rootView: prompt).fittingSize.height
+                        _ = render(prompt, size: NSSize(width: width + Spacing.xs * 2, height: max(height, 120)),
+                                   name: "wx-narrow-\(size.rawValue)-\(name)-\(isLocal ? "local" : "default")", to: dir)
+                    }
                 }
+            }
+            // The card itself, as the popup draws it: Large, half width.
+            let liveCard = WidgetCardView(widget: weather, runtime: runtime)
+                .environment(\.cardTextSize, .large)
+                .frame(width: halfCard)
+                .padding(RootView.cardGap)
+            let liveHeight = NSHostingView(rootView: liveCard).fittingSize.height
+            _ = render(liveCard, size: NSSize(width: halfCard + 2 * RootView.cardGap, height: max(liveHeight, 160)),
+                       name: "wx-card-large-half", to: dir)
+            // A permission request with a long host and several asks, folded
+            // and stacked, at the card widths.
+            let manifest = Manifest(
+                schemaVersion: 1, id: "dev.test.long-permission", name: "Air Quality",
+                entry: .init(kind: "workflow"),
+                permissions: .init(
+                    network: ["air-quality-api.open-meteo.com", "very-long-regional-subdomain.weather-provider.example.com"],
+                    notifications: true
+                )
+            )
+            let longWidget = LoadedWidget(manifest: manifest, directory: weather.directory)
+            for (size, width, name) in [(AppPreferences.CardTextSize.standard, fullCard, "standard-full"),
+                                        (.standard, halfCard, "standard-half"), (.large, halfCard, "large-half")] {
+                let sample = PermissionApprovalView(
+                    widgetName: longWidget.displayName, summary: nil,
+                    requests: WidgetRuntime.permissionRequests(for: longWidget),
+                    startsCollapsed: true, onAllow: {}, onDeny: {}
+                )
+                .environment(\.cardTextSize, size)
+                .frame(width: width - 2 * Spacing.cardInset)
+                .padding(Spacing.cardInset)
+                let height = NSHostingView(rootView: sample).fittingSize.height
+                _ = render(sample, size: NSSize(width: width, height: max(height, 80)),
+                           name: "wx-permission-long-\(name)", to: dir)
             }
             return runtime.prefs.needsPlace(id)
         }
@@ -453,6 +495,22 @@ enum HubScreenshotMode {
                     size: NSSize(width: 360, height: 640), name: "popup", to: dir) && ok
         if filter == "card-text-size" {
             ok = renderPermissionTextSizeSamples(runtime: runtime, to: dir) && ok
+            // The chrome's widest case: a long page name beside the header's
+            // buttons, the permission banner, and search open over it.
+            if let first = runtime.pages.first(where: { !$0.widgets.isEmpty })?.widgets.first {
+                let longName = "Everyday at home and at the office"
+                let previous = runtime.effectiveGroup(for: first.id)
+                runtime.moveWidget(id: first.id, toGroup: longName)
+                let pager = PagerState()
+                if let index = runtime.pages.firstIndex(where: { $0.group == longName }) {
+                    pager.jump(to: index, pageCount: runtime.pages.count)
+                }
+                ok = render(RootView(runtime: runtime, pager: pager),
+                            size: NSSize(width: 360, height: 640), name: "popup-long-page", to: dir) && ok
+                ok = render(RootView(runtime: runtime, pager: pager, searchPresented: true),
+                            size: NSSize(width: 360, height: 640), name: "popup-search-open", to: dir) && ok
+                runtime.moveWidget(id: first.id, toGroup: previous)
+            }
         }
         if filter == "card-text-size",
            let pinned = runtime.enabledWidgetIDs.contains("dev.barshelf.clock")

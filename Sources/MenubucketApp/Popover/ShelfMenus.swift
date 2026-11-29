@@ -137,7 +137,11 @@ struct PageMenu: View {
         .menuStyle(.button)
         .buttonStyle(.plain)
         .menuIndicator(.hidden)
-        .fixedSize()
+        // As wide as its name, but never wider than the header leaves it:
+        // a long name (or larger text) truncates instead of pushing the
+        // buttons and the popup's edges out.
+        .fixedSize(horizontal: false, vertical: true)
+        .layoutPriority(-1)
         .help("Go to a page")
         .accessibilityLabel("Page: \(PageName.label(current.group))")
         .accessibilityHint("Choose a page to show")

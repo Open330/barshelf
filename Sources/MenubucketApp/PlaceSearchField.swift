@@ -144,7 +144,8 @@ struct PlaceSearchField: View {
                     nameField.frame(minWidth: Self.fieldMinimumWidth)
                     searchButton
                 }
-                VStack(alignment: .trailing, spacing: Spacing.xs) {
+                // Narrow: Search right under the field it searches.
+                VStack(alignment: .leading, spacing: Spacing.xs) {
                     nameField
                     searchButton
                 }
@@ -260,6 +261,8 @@ struct CityPromptView: View {
     var searchModel: PlaceSearchModel?
     let choose: (GeocodedPlace) -> Void
     let keepDefault: () -> Void
+    /// When there is no default to keep: go on with the location as stored.
+    var continueAnyway: (() -> Void)?
     let openSettings: () -> Void
 
     var body: some View {
@@ -268,12 +271,21 @@ struct CityPromptView: View {
                 .cardFont(.callout, weight: .medium)
                 .accessibilityAddTraits(.isHeader)
             PlaceSearchField(current: defaultPlace ?? "", showsCurrent: false, model: searchModel, choose: choose)
+            if let defaultPlace, !defaultPlace.isEmpty, !defaultIsLocal {
+                // Said on its own line, so the button stays short.
+                Text("Default: \(defaultPlace)")
+                    .cardFont(.caption)
+                    .cardSecondaryInk()
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: Spacing.xs) {
-                    otherChoices
+                    otherChoices(wraps: false)
                     Spacer(minLength: 0)
                 }
-                VStack(alignment: .leading, spacing: Spacing.xs) { otherChoices }
+                // Narrow: one under the other, each label free to wrap
+                // within the card instead of pushing past its edge.
+                VStack(alignment: .leading, spacing: Spacing.xs) { otherChoices(wraps: true) }
             }
             .controlSize(.small)
         }
@@ -285,21 +297,31 @@ struct CityPromptView: View {
     }
 
     @ViewBuilder
-    private var otherChoices: some View {
+    private func otherChoices(wraps: Bool) -> some View {
         if let defaultPlace, !defaultPlace.isEmpty {
-            Button(defaultIsLocal
-                   ? String(localized: "Keep \(defaultPlace)")
-                   : String(localized: "Keep the Default (\(defaultPlace))"), action: keepDefault)
-                .buttonStyle(.glass(.secondary))
-                .cardFont(.callout)
-                .fixedSize()
+            choice(defaultIsLocal ? String(localized: "Keep \(defaultPlace)") : String(localized: "Keep Default"),
+                   style: .secondary, wraps: wraps, action: keepDefault)
+        } else if let continueAnyway {
+            // No default to keep (the location was set elsewhere): a way on
+            // to the permission step without choosing a city here.
+            choice(String(localized: "Use Saved Location"), style: .secondary, wraps: wraps, action: continueAnyway)
         }
         // Settings has the same search first and the name and coordinates
         // to type in below it.
-        Button("Open Settings…", action: openSettings)
-            .buttonStyle(.glass(.plain))
-            .cardFont(.callout)
-            .fixedSize()
+        choice(String(localized: "Open Settings…"), style: .plain, wraps: wraps, action: openSettings)
+    }
+
+    private func choice(
+        _ title: String, style: GlassButtonStyle.Role, wraps: Bool, action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Text(title)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: wraps)
+        }
+        .buttonStyle(.glass(style))
+        .cardFont(.callout)
+        .fixedSize(horizontal: !wraps, vertical: false)
     }
 }
 

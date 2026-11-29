@@ -192,10 +192,22 @@ extension WidgetRuntime {
         return prefs.displaySettings(for: widget.manifest, widgetID: widget.id).objectValue?[key]?.stringValue
     }
 
-    /// Whether the default place has a name in the app's language (the
-    /// widget's table translates it), so keeping it is a local choice.
-    func defaultPlaceIsLocal(for widget: LoadedWidget) -> Bool {
-        !(widget.manifest.localization()?.placeDisplayDefaults(of: widget.manifest).isEmpty ?? true)
+    /// Whether the default place has a name of its own in the app's
+    /// language ("서울" for "Seoul"), so keeping it reads as a local choice.
+    func defaultPlaceHasLocalName(for widget: LoadedWidget) -> Bool {
+        Self.placeHasLocalName(widget.manifest, localization: widget.manifest.localization())
+    }
+
+    /// For the setting the place search fills: a translated default that is
+    /// non-empty and not the default itself.
+    static func placeHasLocalName(_ manifest: Manifest, localization: WidgetLocalization?) -> Bool {
+        let settings = manifest.settings ?? []
+        guard let entry = WidgetSettingsView.placeSearchEntry(settings), let key = entry.key,
+              case .string(let canonical)? = entry.defaultValue,
+              case .string(let local)? = localization?.placeDisplayDefaults(of: manifest)[key]
+        else { return false }
+        let name = local.trimmingCharacters(in: .whitespacesAndNewlines)
+        return !name.isEmpty && name != canonical
     }
 
     /// Writes a picked place, its name and coordinates, as one change, the

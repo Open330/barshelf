@@ -237,13 +237,14 @@ struct WidgetCardView: View {
                 CityPromptView(
                     widgetName: widget.displayName,
                     defaultPlace: runtime.defaultPlaceName(for: widget),
-                    defaultIsLocal: runtime.defaultPlaceIsLocal(for: widget),
+                    defaultIsLocal: runtime.defaultPlaceHasLocalName(for: widget),
                     choose: { place in
                         runtime.choosePlace(place, for: widget.id)
                         let detail = place.detail.isEmpty ? place.name : "\(place.name), \(place.detail)"
                         ToastCenter.shared.show(String(localized: "City set to \(detail)"), on: toastSurface)
                     },
                     keepDefault: { runtime.keepDefaultPlace(for: widget.id) },
+                    continueAnyway: { runtime.keepDefaultPlace(for: widget.id) },
                     openSettings: openSettings
                 )
                 }

@@ -6,12 +6,23 @@ private struct CardTextSizeKey: EnvironmentKey {
     static let defaultValue: AppPreferences.CardTextSize? = nil
 }
 
+private struct ChromeSizingKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
 extension EnvironmentValues {
     /// Set by the popup and menu bar cards. Shared views elsewhere retain
     /// their own typography and ink.
     var cardTextSize: AppPreferences.CardTextSize? {
         get { self[CardTextSizeKey.self] }
         set { self[CardTextSizeKey.self] = newValue }
+    }
+
+    /// Set on the popup's chrome (header, banners, page dots, search): text
+    /// and buttons there take `Typography.chromeScale`, not the cards'.
+    var chromeSizing: Bool {
+        get { self[ChromeSizingKey.self] }
+        set { self[ChromeSizingKey.self] = newValue }
     }
 }
 
@@ -48,9 +59,12 @@ private struct CardFont: ViewModifier {
     let weight: Font.Weight?
     let design: Font.Design
     @Environment(\.cardTextSize) private var size
+    @Environment(\.chromeSizing) private var chrome
 
     func body(content: Content) -> some View {
-        content.font(Typography.cardFont(style, size: size, weight: weight, design: design))
+        content.font(chrome
+            ? Typography.chromeFont(style, size: size, weight: weight)
+            : Typography.cardFont(style, size: size, weight: weight, design: design))
     }
 }
 
@@ -299,6 +313,11 @@ enum Typography {
         case .headline: return 13
         default: return 13
         }
+    }
+
+    /// The step that applies where `chrome` says: the chrome's, else the cards'.
+    static func scale(_ size: AppPreferences.CardTextSize?, chrome: Bool) -> CGFloat {
+        chrome ? chromeScale(size) : cardScale(size)
     }
 
     static func allowsHalfWidthCards(_ size: AppPreferences.CardTextSize) -> Bool {

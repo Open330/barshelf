@@ -265,7 +265,7 @@ struct OnboardingView: View {
             // The starters: none asks for anything.
             title(
                 "Choose your widgets",
-                "These widgets work right away, with nothing to allow. Turn off the ones you don't need."
+                "The starter widgets below work right away, with nothing to allow. Turn off the ones you don't need."
             )
         }
         VStack(spacing: 0) {
@@ -322,16 +322,27 @@ struct OnboardingView: View {
                     CityPromptView(
                         widgetName: weather.displayName,
                         defaultPlace: runtime.defaultPlaceName(for: weather),
-                        defaultIsLocal: runtime.defaultPlaceIsLocal(for: weather),
+                        defaultIsLocal: runtime.defaultPlaceHasLocalName(for: weather),
                         choose: { runtime.choosePlace($0, for: weather.id) },
                         keepDefault: { runtime.keepDefaultPlace(for: weather.id) },
+                        continueAnyway: { runtime.keepDefaultPlace(for: weather.id) },
                         openSettings: { HubWindowController.shared.showWidgetSettings(widgetID: weather.id) }
                     )
                     .padding(.bottom, Spacing.xs)
                 }
                 if PermissionStore.requiresApproval(for: weather.manifest) {
-                    permissionRow(for: weather, isOn: isOn)
+                    // As on its card: undecided, its Allow waits for the
+                    // city; a decision already made stays in view.
+                    let _ = approvals
+                    if runtime.permissionStore.status(for: weather.manifest) == .pending {
+                        PlaceFirstGate(prefs: runtime.prefs, widgetID: weather.id) {
+                            permissionRow(for: weather, isOn: isOn)
+                        }
                         .padding(.bottom, Spacing.xs)
+                    } else {
+                        permissionRow(for: weather, isOn: isOn)
+                            .padding(.bottom, Spacing.xs)
+                    }
                 }
             }
             .padding(.horizontal, Spacing.s)

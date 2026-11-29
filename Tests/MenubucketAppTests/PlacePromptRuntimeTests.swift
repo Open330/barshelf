@@ -24,6 +24,7 @@ final class PlacePromptRuntimeTests: XCTestCase {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try Data(#"""
         {"schemaVersion":1,"id":"\#(id)","name":"Place fixture","entry":{"kind":"workflow"},
+         "permissions":{"network":["api.open-meteo.com"]},
          "settings":[{"key":"place","type":"string","lookup":"place","default":"Seoul"},
                      {"key":"lat","type":"string","default":"37.57"},{"key":"lon","type":"string","default":"126.98"}]}
         """#.utf8).write(to: directory.appendingPathComponent("widget.json"))
@@ -75,5 +76,30 @@ final class PlacePromptRuntimeTests: XCTestCase {
         runtime.loadWidgets()
         XCTAssertFalse(runtime.prefs.needsPlace(id))
         XCTAssertNil(runtime.defaultPlaceName(for: try XCTUnwrap(runtime.widgets.first { $0.id == id })))
+    }
+
+    /// The city question holds back an undecided permission, never a
+    /// decision: answered (kept), the request is there to deny, and the
+    /// denial stands.
+    func testPendingThenSettledThenDenied() throws {
+        try disposableHome()
+        let id = "dev.test.place-deny-\(UUID().uuidString.prefix(8).lowercased())"
+        let runtime = makeRuntime("place-deny")
+        runtime.loadWidgets()
+        let directory = try install(id)
+        defer {
+            try? FileManager.default.removeItem(at: directory)
+            runtime.prefs.removeAllState(for: id)
+        }
+        runtime.loadWidgets()
+        let widget = try XCTUnwrap(runtime.widgets.first { $0.id == id })
+        XCTAssertTrue(runtime.prefs.needsPlace(id))
+        XCTAssertEqual(runtime.permissionStore.status(for: widget.manifest), .pending)
+
+        runtime.keepDefaultPlace(for: id)
+        XCTAssertFalse(runtime.prefs.needsPlace(id))
+        runtime.denyPermissions(widgetID: id)
+        XCTAssertEqual(runtime.permissionStore.status(for: widget.manifest), .denied)
+        XCTAssertTrue(runtime.prefs.settings(for: id).isEmpty, "keeping the default stores nothing")
     }
 }
