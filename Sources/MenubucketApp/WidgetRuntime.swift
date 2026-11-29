@@ -1362,21 +1362,6 @@ final class WidgetRuntime: ObservableObject {
             : menuBarStripOrder
     }
 
-    func canMoveInMenuBar(_ id: String, by offset: Int) -> Bool {
-        MenuBarPolicy.canMove(id, by: offset, within: menuBarMoveOrder)
-    }
-
-    /// Moves a widget within the shared strip, or among the chips.
-    ///
-    /// Every widget in the run gets a fresh key: the stored ones may be absent
-    /// or stale (nothing set them before this existed), so re-deriving the
-    /// whole order is what makes one move predictable.
-    func moveInMenuBar(_ id: String, by offset: Int) {
-        let ids = menuBarMoveOrder
-        guard MenuBarPolicy.canMove(id, by: offset, within: ids) else { return }
-        applyMenuBarOrder(MenuBarPolicy.reordered(ids, moving: id, by: offset))
-    }
-
     @discardableResult
     func moveVisibleMenuBarWidget(_ id: String, before target: String?, visibleIDs: [String]) -> Bool {
         guard let reordered = MenuBarPolicy.reorderedVisible(

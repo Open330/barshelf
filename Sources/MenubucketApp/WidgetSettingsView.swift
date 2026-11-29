@@ -618,16 +618,6 @@ struct WidgetSettingsView: View {
 
     // MARK: - Menu bar section
 
-    /// True when the widget can contribute text to the shared strip. An
-    /// icon-only widget needs its own status item, unless the user gave it
-    /// an emoji, which is text.
-    ///
-    /// Resolved through the same rule the renderer uses, so this pane cannot
-    /// promise a layout the menu bar will not produce.
-    private var canShareStrip: Bool { previewLayout.canShareStrip }
-
-    /// Where the draft puts the widget and how it is laid out, by the menu
-    /// bar's own rule.
     private var previewLayout: MenuBarEntryLayout {
         Self.menuBarPreviewLayout(widget: widget, draft: menuBarDraft)
     }
@@ -702,12 +692,6 @@ struct WidgetSettingsView: View {
 
     private var effectiveStyle: MenuBarStyle { previewLayout.style }
 
-    /// Two rows cannot be drawn into the shared strip, so choosing the stacked
-    /// layout takes the widget's own item whether or not the user picked that.
-    private var stackedForcesOwnItem: Bool {
-        (effectiveStyle == .stacked || effectiveStyle == .metrics) && canShareStrip
-    }
-
     private var usesOwnItem: Bool { previewLayout.separate }
 
     /// The menu bar shows widgets as chips: what an item shares, its text
@@ -752,7 +736,9 @@ struct WidgetSettingsView: View {
                             )
                         }
                     } else {
-                        settingsHint(String(localized: "Not shown: at most \(MenuBarPolicy.maxEntries) widgets fit. Turn another off to make room."))
+                        previewRow(alignment: .top) {
+                            settingsHint(String(localized: "Not shown: at most \(MenuBarPolicy.maxEntries) widgets fit. Turn another off to make room."))
+                        }
                     }
                 } else {
                     menuBarPreview
@@ -773,22 +759,14 @@ struct WidgetSettingsView: View {
     /// The width of the short text fields on the Menu Bar page.
     private static let fieldWidth: CGFloat = 150
 
-    /// The Look tab when the menu bar shows chips: the chip's icon, its
-    /// colour, its place among the chips, and a word on where the rest went.
+    /// Appearance for this widget. Arrangement lives on the Menu Bar page.
     @ViewBuilder
     private var clusterLookRows: some View {
         GridRow {
             settingsRowLabel("Icon")
-            VStack(alignment: .leading, spacing: Spacing.xxs) {
-                TextField(
-                    String(localized: "the reading's own", comment: "Placeholder: the chip shows the icon of what it measures"),
-                    text: Binding(
-                        get: { menuBarDraft.icon ?? "" },
-                        set: { menuBarDraft.icon = $0.isEmpty ? nil : $0 }
-                    )
-                )
-                .frame(width: Self.fieldWidth)
-                settingsHint(String(localized: "An emoji, or a symbol name from SF Symbols, such as star.fill. Leave it empty for the widget’s icon or for what it measures (CPU, memory, power, …)."))
+            VStack(alignment: .leading, spacing: Spacing.stack) {
+                MenuBarIconPicker(icon: $menuBarDraft.icon)
+                settingsHint(String(localized: "If the widget has several chips, only the first icon changes."))
             }
         }
         GridRow {
@@ -799,16 +777,6 @@ struct WidgetSettingsView: View {
                 settingsHint(String(localized: "The chip is drawn in the widget's accent colour, on the Look page."))
             }
         }
-        GridRow {
-            settingsRowLabel("Order")
-            HStack(spacing: Spacing.stack) {
-                Button("Move Left") { runtime.moveInMenuBar(widget.id, by: -1) }
-                    .disabled(!runtime.canMoveInMenuBar(widget.id, by: -1))
-                Button("Move Right") { runtime.moveInMenuBar(widget.id, by: 1) }
-                    .disabled(!runtime.canMoveInMenuBar(widget.id, by: 1))
-            }
-            .controlSize(.small)
-        }
     }
 
     /// The item as it will appear, drawn by the menu bar's own renderer.
@@ -818,12 +786,19 @@ struct WidgetSettingsView: View {
     ) -> some View {
         HStack(alignment: alignment, spacing: Spacing.xs) {
             settingsRowLabel("Preview")
-            content()
+            VStack(alignment: .leading, spacing: Spacing.stack) {
+                content()
+                Button("Arrange in Menu Bar…") {
+                    flush()
+                    HubWindowController.shared.show(runtime: runtime, tab: .menuBar)
+                }
+                .controlSize(.small)
+            }
         }
     }
 
     private var menuBarPreview: some View {
-        previewRow {
+        previewRow(alignment: .top) {
             let image = MenuBarController.previewImage(for: previewEntry)
             Image(nsImage: image)
                 .renderingMode(image.isTemplate ? .template : .original)
@@ -833,7 +808,6 @@ struct WidgetSettingsView: View {
                     RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
                         .fill(Fill.card)
                 )
-            Spacer(minLength: 0)
         }
     }
 
@@ -857,38 +831,6 @@ struct WidgetSettingsView: View {
                 case .look where isCluster:
                     clusterLookRows
                 case .look:
-                    GridRow {
-                        settingsRowLabel("Item")
-                        VStack(alignment: .leading, spacing: Spacing.xxs) {
-                            Picker("Menu bar item", selection: Binding(
-                                get: { usesOwnItem },
-                                set: { menuBarDraft.separate = $0 }
-                            )) {
-                                Text("Share the BarShelf icon").tag(false)
-                                Text("Its own menu bar item").tag(true)
-                            }
-                            .pickerStyle(.radioGroup)
-                            .labelsHidden()
-                            .disabled(!canShareStrip || stackedForcesOwnItem)
-
-                            if !canShareStrip {
-                                settingsHint(String(localized: "This widget shows no text, and an icon cannot join the shared strip."))
-                            } else if stackedForcesOwnItem {
-                                settingsHint(String(localized: "Two rows need their own item."))
-                            } else if !menuBarDraft.separate {
-                                HStack(spacing: Spacing.stack) {
-                                    Button("Move Left") { runtime.moveInMenuBar(widget.id, by: -1) }
-                                        .disabled(!runtime.canMoveInMenuBar(widget.id, by: -1))
-                                    Button("Move Right") { runtime.moveInMenuBar(widget.id, by: 1) }
-                                        .disabled(!runtime.canMoveInMenuBar(widget.id, by: 1))
-                                }
-                                .controlSize(.small)
-                            } else {
-                                settingsHint(String(localized: "Drag it in the menu bar with ⌘ to reorder."))
-                            }
-                        }
-                    }
-
                     GridRow {
                         settingsRowLabel("Layout")
                         Picker("Layout", selection: Binding(
@@ -941,16 +883,7 @@ struct WidgetSettingsView: View {
                                 set: { menuBarDraft.icon = $0 ? nil : "" }
                             ))
                             if menuBarDraft.icon != "" {
-                                TextField(
-                                    String(localized: "the widget's own", comment: "Placeholder: the widget's own icon is used"),
-                                    text: Binding(
-                                        get: { menuBarDraft.icon ?? "" },
-                                        set: { menuBarDraft.icon = $0.isEmpty ? nil : $0 }
-                                    )
-                                )
-                                .frame(width: Self.fieldWidth)
-                                .accessibilityLabel("Icon name")
-                                settingsHint(String(localized: "An emoji, or a symbol name from SF Symbols, such as star.fill. Leave it empty for the widget’s own icon."))
+                                MenuBarIconPicker(icon: $menuBarDraft.icon)
                             }
                         }
                     }
