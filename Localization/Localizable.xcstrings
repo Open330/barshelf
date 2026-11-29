@@ -1537,6 +1537,16 @@
         }
       }
     },
+    "Add Weather": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "날씨 추가"
+          }
+        }
+      }
+    },
     "Add Widget": {
       "localizations": {
         "ko": {
@@ -3592,12 +3602,32 @@
         }
       }
     },
+    "Choose the city for %@": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 위젯의 도시 선택"
+          }
+        }
+      }
+    },
     "Choose what shows in the menu bar and how it looks.": {
       "localizations": {
         "ko": {
           "stringUnit": {
             "state": "translated",
             "value": "메뉴 막대에 표시할 항목과 모양을 선택합니다."
+          }
+        }
+      }
+    },
+    "Choose your city": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "도시를 고르세요"
           }
         }
       }
@@ -6324,6 +6354,16 @@
         }
       }
     },
+    "For your city. It asks before it reaches the weather service.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "내 도시의 날씨입니다. 날씨 서비스에 연결하기 전에 먼저 묻습니다."
+          }
+        }
+      }
+    },
     "Forget": {
       "localizations": {
         "ko": {
@@ -7943,6 +7983,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Karabiner-Elements"
+          }
+        }
+      }
+    },
+    "Keep %@": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 유지"
           }
         }
       }
@@ -10281,6 +10331,16 @@
         }
       }
     },
+    "Open Settings…": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "설정 열기…"
+          }
+        }
+      }
+    },
     "Open Shortcuts": {
       "localizations": {
         "ko": {
@@ -11695,6 +11755,16 @@
         }
       }
     },
+    "Reinstall Weather": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "날씨 다시 설치"
+          }
+        }
+      }
+    },
     "Release Notes": {
       "localizations": {
         "ko": {
@@ -13102,6 +13172,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "폭 지정"
+          }
+        }
+      }
+    },
+    "Set by Hand…": {
+      "extractionState": "stale",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "직접 입력…"
           }
         }
       }
@@ -17233,12 +17314,52 @@
       }
     },
     "Weather": {
-      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
             "state": "translated",
             "value": "날씨"
+          }
+        }
+      }
+    },
+    "Weather is installed but didn't load. Reinstalling puts back the copy that comes with BarShelf.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "날씨가 설치되어 있지만 불러오지 못했습니다. 다시 설치하면 BarShelf에 포함된 사본으로 되돌립니다."
+          }
+        }
+      }
+    },
+    "Weather is installed but didn't load. Try Reinstall Weather, or add it from the Gallery.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "날씨가 설치되어 있지만 불러오지 못했습니다. 날씨 다시 설치를 누르거나 갤러리에서 추가하세요."
+          }
+        }
+      }
+    },
+    "Weather isn't in this copy of BarShelf. Add it from the Gallery instead.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 BarShelf에는 날씨 위젯이 없습니다. 갤러리에서 추가하세요."
+          }
+        }
+      }
+    },
+    "Weather was added but hasn't loaded yet. It will appear in the popup.": {
+      "extractionState": "stale",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "날씨를 추가했지만 아직 불러오지 못했습니다. 곧 팝업에 나타납니다."
           }
         }
       }

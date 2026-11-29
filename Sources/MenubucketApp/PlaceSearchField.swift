@@ -78,6 +78,13 @@ final class PlaceSearchModel: ObservableObject {
         state = .idle
     }
 
+    /// Shows `state` as if a search had produced it: renders of the results
+    /// list without a lookup.
+    func showForPreview(_ state: State) {
+        cancel()
+        self.state = state
+    }
+
     /// The search under way, for tests to wait on.
     func waitForSearch() async {
         await task?.value
@@ -94,36 +101,73 @@ struct PlaceSearchField: View {
 
     /// The place the widget shows now.
     let current: String
+    /// The "City" row with the current place; off where the place is said
+    /// already (the card's prompt).
+    var showsCurrent = true
     let choose: (GeocodedPlace) -> Void
 
-    @StateObject private var model = PlaceSearchModel()
+    @StateObject private var model: PlaceSearchModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// - Parameter model: a model to show (renders); a fresh one otherwise.
+    init(
+        current: String, showsCurrent: Bool = true, model: PlaceSearchModel? = nil,
+        choose: @escaping (GeocodedPlace) -> Void
+    ) {
+        self.current = current
+        self.showsCurrent = showsCurrent
+        self.choose = choose
+        _model = StateObject(wrappedValue: model ?? PlaceSearchModel())
+    }
+
+    /// The narrowest the name field gets beside its Search button; below
+    /// it (a half-width card, larger text) the button goes under the field.
+    static let fieldMinimumWidth: CGFloat = 120
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.xs) {
-            LabeledContent("City") {
-                Text(verbatim: current.isEmpty ? "—" : current)
-                    .foregroundStyle(.secondary)
+            if showsCurrent {
+                LabeledContent("City") {
+                    Text(verbatim: current.isEmpty ? "—" : current)
+                        .foregroundStyle(.secondary)
+                }
             }
             // Said before anything can be sent.
             Text(Self.disclosure)
-                .font(.caption2)
+                .cardFont(.caption2)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: Spacing.xs) {
-                TextField("City name", text: $model.query)
-                    .textFieldStyle(.roundedBorder)
-                    .onSubmit { model.search() }
-                    .accessibilityLabel("City name")
-                    .accessibilityHint(Self.disclosure)
-                Button("Search") { model.search() }
-                    .disabled(!model.canSearch)
-                    .accessibilityHint(Self.disclosure)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Spacing.xs) {
+                    nameField.frame(minWidth: Self.fieldMinimumWidth)
+                    searchButton
+                }
+                VStack(alignment: .trailing, spacing: Spacing.xs) {
+                    nameField
+                    searchButton
+                }
             }
             status
         }
         .animation(Motion.respecting(reduceMotion, Motion.quick), value: model.state)
         .onDisappear { model.cancel() }
+    }
+
+    private var nameField: some View {
+        TextField("City name", text: $model.query)
+            .textFieldStyle(.roundedBorder)
+            .cardFont(.body)
+            .onSubmit { model.search() }
+            .accessibilityLabel("City name")
+            .accessibilityHint(Self.disclosure)
+    }
+
+    private var searchButton: some View {
+        Button("Search") { model.search() }
+            .disabled(!model.canSearch)
+            .cardFont(.body)
+            .fixedSize()
+            .accessibilityHint(Self.disclosure)
     }
 
     @ViewBuilder
@@ -134,22 +178,22 @@ struct PlaceSearchField: View {
         case .searching:
             HStack(spacing: Spacing.xs) {
                 ProgressView().controlSize(.small)
-                Text("Searching…").font(.callout).foregroundStyle(.secondary)
+                Text("Searching…").cardFont(.callout).foregroundStyle(.secondary)
             }
         case .empty(let query):
             Text("No place called “\(query)”. Try another spelling or a nearby city.")
-                .font(.callout)
+                .cardFont(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         case .failed:
-            HStack(alignment: .firstTextBaseline, spacing: Spacing.xs) {
+            VStack(alignment: .leading, spacing: Spacing.xs) {
                 Label("Couldn’t reach the place search. Check your internet connection.", systemImage: "wifi.exclamationmark")
-                    .font(.callout)
+                    .cardFont(.callout)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: Spacing.xs)
                 Button("Try Again") { model.search() }
                     .controlSize(.small)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
             }
         case .results(let places):
             VStack(spacing: 0) {
@@ -162,10 +206,12 @@ struct PlaceSearchField: View {
                     } label: {
                         VStack(alignment: .leading, spacing: Spacing.hair) {
                             Text(verbatim: place.name)
+                                .cardFont(.body)
                             if !place.detail.isEmpty {
                                 Text(verbatim: place.detail)
-                                    .font(.caption)
+                                    .cardFont(.caption)
                                     .foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
                             }
                         }
                         .frame(maxWidth: .infinity, minHeight: ControlMetrics.height, alignment: .leading)
@@ -179,5 +225,71 @@ struct PlaceSearchField: View {
             .padding(.horizontal, Spacing.xs)
             .cardSurface(radius: Radius.control)
         }
+    }
+}
+
+/// A new Weather or Air Quality card asking for the city, above its reading
+/// (and above its permission request, which stays its own explicit step):
+/// search by name, keep the default, or open its settings (where it can
+/// also be set by hand).
+struct CityPromptView: View {
+    let widgetName: String
+    /// The default place as the card shows it ("서울"); nil when it should
+    /// not be offered (stored coordinates point elsewhere).
+    let defaultPlace: String?
+    var searchModel: PlaceSearchModel?
+    let choose: (GeocodedPlace) -> Void
+    let keepDefault: () -> Void
+    let openSettings: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.xs) {
+            Label("Choose your city", systemImage: "mappin.and.ellipse")
+                .cardFont(.callout, weight: .medium)
+                .accessibilityAddTraits(.isHeader)
+            PlaceSearchField(current: defaultPlace ?? "", showsCurrent: false, model: searchModel, choose: choose)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Spacing.xs) {
+                    otherChoices
+                    Spacer(minLength: 0)
+                }
+                VStack(alignment: .leading, spacing: Spacing.xs) { otherChoices }
+            }
+            .controlSize(.small)
+        }
+        .padding(Spacing.xs)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .cardSurface(dimmed: true)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Choose the city for \(widgetName)")
+    }
+
+    @ViewBuilder
+    private var otherChoices: some View {
+        if let defaultPlace, !defaultPlace.isEmpty {
+            Button("Keep \(defaultPlace)", action: keepDefault)
+                .buttonStyle(.glass(.secondary))
+                .cardFont(.callout)
+                .fixedSize()
+        }
+        // Settings has the same search first and the name and coordinates
+        // to type in below it.
+        Button("Open Settings…", action: openSettings)
+            .buttonStyle(.glass(.plain))
+            .cardFont(.callout)
+            .fixedSize()
+    }
+}
+
+/// Shows its content while a widget still asks for its city, watching the
+/// flag itself: a city chosen in Settings, or the default kept, takes the
+/// prompt off the card at once.
+struct CityPromptSlot<Content: View>: View {
+    @ObservedObject var prefs: WidgetPrefs
+    let widgetID: String
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        if prefs.needsPlace(widgetID) { content() }
     }
 }

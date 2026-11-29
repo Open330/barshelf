@@ -232,6 +232,59 @@ final class PlaceSearchFieldTests: XCTestCase {
         XCTAssertEqual(prefs.effectiveSettings(for: weather, widgetID: id).objectValue?["place"], .string("Seoul"))
     }
 
+    /// A new place widget asks for its city until a place is written by any
+    /// route or the default is kept; one that already has a place never
+    /// asks; the question survives a relaunch.
+    func testCityPromptLifecycle() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("prompt-prefs-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let prefs = WidgetPrefs(fileURL: url)
+
+        prefs.armPlacePrompt("w", key: "place")
+        XCTAssertTrue(prefs.needsPlace("w"))
+        XCTAssertTrue(WidgetPrefs(fileURL: url).needsPlace("w"), "kept across launches")
+
+        // Another setting does not answer it; the place does.
+        prefs.setSettings(widgetID: "w", ["unit": .string("fahrenheit")])
+        XCTAssertTrue(prefs.needsPlace("w"))
+        prefs.setSettings(widgetID: "w", ["place": .string("Berlin"), "lat": .string("52.52"), "lon": .string("13.41")])
+        XCTAssertFalse(prefs.needsPlace("w"))
+        XCTAssertFalse(WidgetPrefs(fileURL: url).needsPlace("w"))
+
+        // Picking the default city again is an answer too (nothing stored).
+        prefs.armPlacePrompt("v", key: "place")
+        prefs.setSettings(widgetID: "v", ["place": JSONValue?.none])
+        XCTAssertFalse(prefs.needsPlace("v"))
+        XCTAssertEqual(prefs.settings(for: "v"), [:])
+
+        // Keeping the default stores nothing.
+        prefs.armPlacePrompt("k", key: "place")
+        prefs.settlePlacePrompt("k")
+        XCTAssertFalse(prefs.needsPlace("k"))
+        XCTAssertEqual(prefs.settings(for: "k"), [:])
+
+        // A widget that already has its own place is not asked.
+        prefs.armPlacePrompt("w", key: "place")
+        XCTAssertFalse(prefs.needsPlace("w"))
+        // Nor one with coordinates alone (carried over from another Mac).
+        prefs.setSettings(widgetID: "c", ["lat": .string("52.5"), "lon": .string("13.4")])
+        prefs.armPlacePrompt("c", key: "place", locationKeys: ["lat", "lon"])
+        XCTAssertFalse(prefs.needsPlace("c"))
+        // Removing a widget drops its question.
+        prefs.armPlacePrompt("r", key: "place")
+        prefs.removeAllState(for: "r")
+        XCTAssertFalse(prefs.needsPlace("r"))
+        XCTAssertFalse(WidgetPrefs(fileURL: url).needsPlace("r"))
+    }
+
+    /// Only widgets that opt in to a place search are asked for a city.
+    func testOnlyPlaceWidgetsAreAsked() throws {
+        XCTAssertNotNil(WidgetSettingsView.placeSearchEntry(try manifest("weather").settings ?? []))
+        XCTAssertNotNil(WidgetSettingsView.placeSearchEntry(try manifest("air-quality").settings ?? []))
+        XCTAssertNil(WidgetSettingsView.placeSearchEntry(try manifest("system").settings ?? []))
+        XCTAssertNil(WidgetSettingsView.placeSearchEntry(try manifest("today").settings ?? []))
+    }
+
     /// The card's Show in Menu Bar says what happened and what to do next.
     func testMenuBarOutcomesExplainThemselves() {
         XCTAssertNil(MenuBarShowOutcome.shown.detail)

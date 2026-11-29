@@ -68,6 +68,115 @@ enum HubScreenshotMode {
                      (cpuSeconds() - cpuStart) / wall * 100, wall, intervals))
     }
 
+    /// A smoke test of Weather where people are (round 4): Weather added
+    /// from onboarding, its city chosen on the card's prompt (a real
+    /// lookup), allowed, reading. Runtime calls, not clicks; prints each
+    /// step's time and a person's clicks, renders `wx-*`.
+    @MainActor
+    private static func runWeatherOnboarding(runtime: WidgetRuntime, prefs: AppPrefs, city: String, dir: URL) -> Bool {
+        let started = Date()
+        var ok = true
+        func step(_ name: String, clicks: String, _ body: () -> Bool) {
+            let begin = Date()
+            let worked = body()
+            ok = ok && worked
+            print(String(format: "wx: %@ %@ in %.2f s; a person: %@", worked ? "ok" : "FAIL", name,
+                         Date().timeIntervalSince(begin), clicks))
+        }
+        func spin(until done: () -> Bool, seconds: TimeInterval = 15) -> Bool {
+            let deadline = Date().addingTimeInterval(seconds)
+            while !done(), Date() < deadline { RunLoop.main.run(until: Date().addingTimeInterval(0.1)) }
+            return done()
+        }
+        let id = OnboardingView.weatherID
+        _ = render(OnboardingView(runtime: runtime, appPrefs: prefs, startAt: .widgets) { _ in },
+                   size: NSSize(width: OnboardingView.width, height: OnboardingView.maximumHeight),
+                   name: "wx-1-onboarding-offer", to: dir)
+
+        step("add Weather in onboarding", clicks: "Add Weather (1 click)") {
+            guard let directory = WidgetInstallFlow.bundledWidgetDirectory(named: "weather"),
+                  let candidate = try? WidgetInstallFlow.discoverBundledWidget(at: directory).candidates.first,
+                  (try? WidgetInstallFlow.install(candidate: candidate)) != nil else { return false }
+            runtime.loadWidgets()
+            if runtime.prefs.override(for: id)?.group == nil {
+                runtime.prefs.setOverride(group: WidgetRuntime.starterPage, order: 50, size: nil, for: id)
+            }
+            RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+            _ = render(OnboardingView(runtime: runtime, appPrefs: prefs, startAt: .widgets) { _ in },
+                       size: NSSize(width: OnboardingView.width, height: OnboardingView.maximumHeight),
+                       name: "wx-2-onboarding-city", to: dir)
+            // The new card as the popup shows it: the city question above its
+            // permission request.
+            if let widget = runtime.widgets.first(where: { $0.id == id }) {
+                let card = WidgetCardView(widget: widget, runtime: runtime).padding(Spacing.s)
+                let height = NSHostingView(rootView: card.frame(width: 360)).fittingSize.height
+                _ = render(card, size: NSSize(width: 360, height: max(height, 200)), name: "wx-3-card-choose-city", to: dir)
+            }
+            // The prompt at the widths a card has (half, full) with larger
+            // text, showing two places of one name.
+            let samples = [
+                GeocodedPlace(id: 1, name: "Portland", latitude: 45.52, longitude: -122.68, region: "Oregon", country: "United States"),
+                GeocodedPlace(id: 2, name: "Portland", latitude: 43.66, longitude: -70.26, region: "Maine", country: "United States"),
+            ]
+            for size in [AppPreferences.CardTextSize.large, .extraLarge] {
+                for (width, name) in [(CGFloat(166), "half"), (CGFloat(344), "full")] {
+                    let model = PlaceSearchModel()
+                    model.showForPreview(.results(samples))
+                    let prompt = CityPromptView(
+                        widgetName: "Weather", defaultPlace: runtime.defaultPlaceName(for: runtime.widgets.first { $0.id == id }!),
+                        searchModel: model, choose: { _ in }, keepDefault: {}, openSettings: {}
+                    )
+                    .environment(\.cardTextSize, size)
+                    .frame(width: width)
+                    .padding(Spacing.xs)
+                    let height = NSHostingView(rootView: prompt).fittingSize.height
+                    _ = render(prompt, size: NSSize(width: width + Spacing.xs * 2, height: max(height, 120)),
+                               name: "wx-narrow-\(size.rawValue)-\(name)", to: dir)
+                }
+            }
+            return runtime.prefs.needsPlace(id)
+        }
+        step("choose the city", clicks: "type the city, Search, pick it (2 clicks + typing)") {
+            let search = PlaceSearchModel()
+            search.query = city
+            search.search()
+            var finished = false
+            Task { await search.waitForSearch(); finished = true }
+            guard spin(until: { finished }), case .results(let places) = search.state, let place = places.first else {
+                print("wx: city search said \(search.state)")
+                return false
+            }
+            print("wx: \(city) → \(place.name), \(place.detail)")
+            runtime.choosePlace(place, for: id)
+            return !runtime.prefs.needsPlace(id)
+                && runtime.prefs.settings(for: id)["place"] == .string(place.name)
+        }
+        step("allow it and read", clicks: "Allow (1 click)") {
+            let before = runtime.snapshots[id]?.updatedAt ?? .distantPast
+            runtime.approvePermissions(widgetID: id)
+            runtime.refresh(widgetID: id, manual: true)
+            let place = runtime.prefs.settings(for: id)["place"]?.stringValue ?? "?"
+            let fresh = spin {
+                guard let snapshot = runtime.snapshots[id], let at = snapshot.updatedAt else { return false }
+                return at > before && snapshot.error == nil && (snapshot.statusTooltip ?? "").contains(place)
+            }
+            print("wx: card now says \"\(runtime.snapshots[id]?.statusTooltip ?? "-")\"")
+            if let widget = runtime.widgets.first(where: { $0.id == id }) {
+                let card = WidgetCardView(widget: widget, runtime: runtime).padding(Spacing.s)
+                let height = NSHostingView(rootView: card.frame(width: 360)).fittingSize.height
+                _ = render(card, size: NSSize(width: 360, height: max(height, 120)), name: "wx-4-card-reading", to: dir)
+            }
+            if let widget = runtime.widgets.first(where: { $0.id == id }) {
+                _ = render(WidgetSettingsView(widget: widget, runtime: runtime, page: .general),
+                           size: NSSize(width: 640, height: 760), name: "wx-5-settings", to: dir)
+            }
+            return fresh
+        }
+        print(String(format: "wx: smoke test %@ in %.1f s of app time (runtime calls, not clicks); a person in onboarding: 4 clicks and 1 bit of typing",
+                     ok ? "passed" : "FAILED", Date().timeIntervalSince(started)))
+        return ok
+    }
+
     /// A smoke test of the G4 task on a fresh home, through the calls the UI
     /// makes (not by clicking it):
     /// find Weather in the Gallery and add it, allow it, set the city by
@@ -248,6 +357,9 @@ enum HubScreenshotMode {
             for problem in problems { print("first-run: FAIL \(problem)") }
             firstRunFailed = !problems.isEmpty
             sampleIdleCost(runtime)
+            if let city = ProcessInfo.processInfo.environment["BARSHELF_R4_CITY"], !city.isEmpty {
+                firstRunFailed = !runWeatherOnboarding(runtime: runtime, prefs: prefs, city: city, dir: dir) || firstRunFailed
+            }
             if let city = ProcessInfo.processInfo.environment["BARSHELF_G4_CITY"], !city.isEmpty {
                 firstRunFailed = !runG4Task(runtime: runtime, prefs: prefs, city: city, dir: dir) || firstRunFailed
             }
