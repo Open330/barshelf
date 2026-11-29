@@ -322,7 +322,11 @@ struct GalleryWidgetPreview: View {
     var body: some View {
         let name = GalleryEntryText.title(for: entry)
         let language = WidgetLocalization.appLanguage
-        let url = GalleryLinks.screenshotURL(entry, colorScheme: colorScheme, language: language)
+        // A native sample matches every appearance and language, so it wins
+        // over the single light English screenshot wherever there is one.
+        let url = GalleryPreviewStandIn.hasSample(entry)
+            ? nil
+            : GalleryLinks.screenshotURL(entry, colorScheme: colorScheme, language: language)
 
         RoundedRectangle(cornerRadius: Radius.nested(in: Radius.card, inset: Spacing.xs), style: .continuous)
             .fill(Fill.card)
@@ -355,7 +359,7 @@ struct GalleryWidgetPreview: View {
     }
 }
 
-private struct GalleryPreviewStandIn: View {
+struct GalleryPreviewStandIn: View {
     let entry: RegistryWidgetEntry
 
     private static let cardWidth = Spacing.xl * 7
@@ -448,6 +452,13 @@ private struct GalleryPreviewStandIn: View {
             }
         }
         .font(.caption2)
+    }
+
+    /// Whether the stand-in draws a sample reading (or the calendar week)
+    /// rather than just the description.
+    static func hasSample(_ entry: RegistryWidgetEntry) -> Bool {
+        GalleryEntryText.isOfficial(entry)
+            && (entry.id == "dev.barshelf.calendar" || GalleryPreviewStandIn(entry: entry).sample != nil)
     }
 
     private struct Sample {
