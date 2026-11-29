@@ -3611,6 +3611,16 @@
         }
       }
     },
+    "City name": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "도시 이름"
+          }
+        }
+      }
+    },
     "City set to %@": {
       "localizations": {
         "ko": {
@@ -8467,6 +8477,7 @@
       }
     },
     "Looks the name up at %@. Only what you type and your language are sent; BarShelf does not use your location.": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -12766,11 +12777,22 @@
       }
     },
     "Search for a city": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
             "state": "translated",
             "value": "도시 검색"
+          }
+        }
+      }
+    },
+    "Search sends the name you type and your language to %@. BarShelf does not use your location.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "검색하면 입력한 이름과 언어를 %@에 보냅니다. BarShelf는 내 위치를 사용하지 않습니다."
           }
         }
       }
@@ -13027,6 +13049,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "폭 지정"
+          }
+        }
+      }
+    },
+    "Set by hand (name, latitude and longitude)": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "직접 입력(이름, 위도, 경도)"
           }
         }
       }

@@ -91,14 +91,16 @@ public enum PlaceSearch {
             throw ParseError.unexpectedResponse(object["reason"] as? String)
         }
         guard let results = object["results"] as? [[String: Any]] else { return [] }
+        var seen: Set<Int> = []
         return results.compactMap { entry in
-            guard let name = (entry["name"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+            guard let id = exactInteger(entry["id"]), seen.insert(id).inserted,
+                  let name = (entry["name"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
                   !name.isEmpty,
                   let latitude = number(entry["latitude"]), (-90...90).contains(latitude),
                   let longitude = number(entry["longitude"]), (-180...180).contains(longitude)
             else { return nil }
             return GeocodedPlace(
-                id: (entry["id"] as? Int) ?? Int(number(entry["id"]) ?? 0),
+                id: id,
                 name: name,
                 latitude: latitude,
                 longitude: longitude,
@@ -117,6 +119,18 @@ public enum PlaceSearch {
         while text.contains("."), text.hasSuffix("0") { text.removeLast() }
         if text.hasSuffix(".") { text.removeLast() }
         return text == "-0" ? "0" : text
+    }
+
+    /// An id the service sent as a whole number that fits an `Int`; a
+    /// fraction, a string, a Boolean or an out-of-range number is not one,
+    /// and the entry is skipped rather than given a made-up id.
+    static func exactInteger(_ value: Any?) -> Int? {
+        guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() else { return nil }
+        let double = number.doubleValue
+        guard double.isFinite, double == double.rounded(),
+              double >= -9_007_199_254_740_992, double <= 9_007_199_254_740_992
+        else { return nil }
+        return Int(exactly: double)
     }
 
     private static func number(_ value: Any?) -> Double? {

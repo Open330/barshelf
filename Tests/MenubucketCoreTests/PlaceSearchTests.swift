@@ -30,6 +30,28 @@ final class PlaceSearchTests: XCTestCase {
         XCTAssertEqual(places[0].countryCode, "US")
     }
 
+    /// Ids come from the network: anything but a whole number that fits is
+    /// skipped (never trapped on, never made up), and a repeated id keeps its
+    /// first place.
+    func testOnlyExactUniqueIdsAreKept() throws {
+        let data = Data(#"""
+        {"results":[
+          {"id":1e30,"name":"Huge","latitude":1,"longitude":1},
+          {"id":-1e300,"name":"Tiny","latitude":1,"longitude":1},
+          {"name":"No id","latitude":1,"longitude":1},
+          {"id":2.5,"name":"Half","latitude":1,"longitude":1},
+          {"id":"7","name":"Text","latitude":1,"longitude":1},
+          {"id":true,"name":"Yes","latitude":1,"longitude":1},
+          {"id":42,"name":"First","latitude":1,"longitude":1},
+          {"id":42,"name":"Again","latitude":2,"longitude":2},
+          {"id":43.0,"name":"Whole","latitude":3,"longitude":3}
+        ]}
+        """#.utf8)
+        let places = try PlaceSearch.parse(data)
+        XCTAssertEqual(places.map(\.name), ["First", "Whole"])
+        XCTAssertEqual(places.map(\.id), [42, 43])
+    }
+
     func testNoResultsIsAnEmptyListNotAnError() throws {
         XCTAssertEqual(try PlaceSearch.parse(Data(#"{"generationtime_ms":0.3}"#.utf8)), [])
     }
@@ -72,20 +94,25 @@ final class PlaceSearchTests: XCTestCase {
         XCTAssertEqual(PlaceSearch.coordinateText(-0.00001), "0")
     }
 
-    /// A Weather card nobody set reads "서울" in Korean, while its stored
-    /// coordinates, options and anything the person chose stay as they are.
-    func testPlaceNameDefaultIsShownInTheAppLanguage() throws {
+    /// Only the place setting's default has a display form ("서울" for
+    /// "Seoul"); every other default (coordinates, options, numbers) is
+    /// data and is never translated.
+    func testOnlyThePlaceDefaultHasADisplayForm() throws {
         let root = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         for name in ["weather", "air-quality"] {
             let manifest = try Manifest.decode(from: Data(contentsOf: root.appendingPathComponent("widgets/\(name)/widget.json")))
-            let korean = try XCTUnwrap(manifest.localization(for: "ko")).settingsDefaults(of: manifest).objectValue ?? [:]
-            XCTAssertEqual(korean["place"], .string("서울"), name)
-            XCTAssertEqual(korean["lat"], .string("37.57"), name)
-            let plain = manifest.settingsDefaults().objectValue ?? [:]
-            for (key, value) in plain where key != "place" {
-                XCTAssertEqual(korean[key], value, "\(name).\(key) is data, not text")
-            }
+            XCTAssertEqual(manifest.settings?.filter(\.looksUpPlace).map(\.key), ["place"], name)
+            let korean = try XCTUnwrap(manifest.localization(for: "ko"))
+            XCTAssertEqual(korean.placeDisplayDefaults(of: manifest), ["place": .string("서울")], name)
+            XCTAssertEqual(manifest.settingsDefaults().objectValue?["place"], .string("Seoul"), "the canonical default stays: \(name)")
         }
+        // Without the opt-in, a matching default is left alone.
+        let plain = try Manifest.decode(from: Data(#"""
+        {"schemaVersion":1,"id":"t","name":"t","entry":{"kind":"workflow"},
+         "settings":[{"key":"place","type":"string","default":"Seoul"},{"key":"unit","type":"enum","options":["Seoul"],"default":"Seoul"}],
+         "localizations":{"ko":{"Seoul":"서울"}}}
+        """#.utf8))
+        XCTAssertEqual(try XCTUnwrap(plain.localization(for: "ko")).placeDisplayDefaults(of: plain), [:])
     }
 }

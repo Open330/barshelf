@@ -32,6 +32,7 @@
       "key": "place",
       "title": "Place name",
       "type": "string",
+      "lookup": "place",
       "default": "Seoul"
     },
     {

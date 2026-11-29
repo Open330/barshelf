@@ -235,9 +235,9 @@ final class WidgetLocalizationTests: XCTestCase {
             for setting in manifest.settings ?? [] {
                 shown += [setting.title, setting.label].compactMap { $0 }
                 shown += setting.optionTitles ?? setting.options ?? []
-                // A text setting's default is shown until replaced: a place
+                // A place setting's default is shown until replaced: a place
                 // name ("Seoul") on the card.
-                if setting.type == nil || setting.type == "string", case .string(let value)? = setting.defaultValue {
+                if setting.looksUpPlace, case .string(let value)? = setting.defaultValue {
                     shown.append(value)
                 }
             }

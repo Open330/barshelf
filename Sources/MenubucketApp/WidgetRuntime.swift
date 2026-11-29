@@ -1863,7 +1863,11 @@ final class WidgetRuntime: ObservableObject {
             recordRefreshFailure(widgetID: id, error: error.localizedDescription)
             return
         }
-        let settings = prefs.effectiveSettings(for: widget.manifest, widgetID: widget.id)
+        // A workflow's settings feed its display; a place left at its
+        // default is named in the app's language there.
+        let settings = widget.manifest.entry.kind == "workflow"
+            ? prefs.displaySettings(for: widget.manifest, widgetID: widget.id)
+            : prefs.effectiveSettings(for: widget.manifest, widgetID: widget.id)
         // Read here, on the main actor, where visibility and size live. The
         // refresh itself runs off the main actor, and three promoted widgets
         // refresh at nearly the same moment — reading this state there, and

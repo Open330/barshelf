@@ -64,7 +64,8 @@ enum HubScreenshotMode {
                      (cpuSeconds() - cpuStart) / wall * 100, wall, intervals))
     }
 
-    /// The G4 task on a fresh home, through the same calls the UI makes:
+    /// A smoke test of the G4 task on a fresh home, through the calls the UI
+    /// makes (not by clicking it):
     /// find Weather in the Gallery and add it, allow it, set the city by
     /// name (a real lookup), put it in the menu bar from its card, move it
     /// to another page. Prints each step's time and the clicks a person
@@ -105,27 +106,37 @@ enum HubScreenshotMode {
             runtime.refresh(widgetID: id, manual: true)
             return spin { runtime.snapshots[id] != nil }
         }
-        step("set the city by name", clicks: "⋯, Settings…, type the city, pick it (3 clicks + typing)") {
+        step("set the city by name", clicks: "⋯, Settings…, type the city, Search, pick it (4 clicks + typing)") {
             guard let widget = runtime.widgets.first(where: { $0.id == id }) else { return false }
             let search = PlaceSearchModel()
             search.query = city
+            search.search()
             var finished = false
-            Task { await search.run(); finished = true }
+            Task { await search.waitForSearch(); finished = true }
             guard spin(until: { finished }), case .results(let places) = search.state, let place = places.first else {
                 print("g4: city search said \(search.state)")
                 return false
             }
             print("g4: \(city) → \(place.name), \(place.detail) (\(place.latitudeText), \(place.longitudeText)); \(places.count) matches")
+            // As the settings pane saves it: one patch from the old draft.
             let settings = widget.manifest.settings ?? []
             let current = runtime.prefs.effectiveSettings(for: widget.manifest, widgetID: id).objectValue ?? [:]
             let updated = WidgetSettingsView.applying(place, to: current, coordinates: settings.filter(WidgetSettingsView.isCoordinate))
-            for key in ["place", "lat", "lon"] { runtime.prefs.setSetting(widgetID: id, key: key, value: updated[key]) }
+            runtime.prefs.setSettings(
+                widgetID: id, WidgetSettingsView.settingsPatch(from: current, to: updated, settings: settings)
+            )
+            let before = runtime.snapshots[id]?.updatedAt ?? .distantPast
             runtime.refresh(widgetID: id, manual: true)
-            let before = runtime.snapshots[id]?.updatedAt
-            _ = spin { runtime.snapshots[id]?.updatedAt != before }
+            // A new, successful reading for the chosen city, not the old one.
+            let fresh = spin {
+                guard let snapshot = runtime.snapshots[id], let at = snapshot.updatedAt else { return false }
+                return at > before && snapshot.error == nil
+                    && (snapshot.statusTooltip ?? "").contains(place.name)
+            }
+            print("g4: card now says \"\(runtime.snapshots[id]?.statusTooltip ?? "-")\"")
             _ = render(WidgetSettingsView(widget: widget, runtime: runtime, page: .general),
                        size: NSSize(width: 640, height: 760), name: "g4-3-settings", to: dir)
-            return runtime.snapshots[id]?.error == nil
+            return fresh
         }
         step("put it in the menu bar", clicks: "⋯, Show in Menu Bar (2 clicks)") {
             let outcome = runtime.showInMenuBar(id)
@@ -146,8 +157,8 @@ enum HubScreenshotMode {
                        size: NSSize(width: 360, height: 640), name: "g4-5-popup", to: dir)
             return runtime.effectiveGroup(for: id) == "Outside"
         }
-        print(String(format: "g4: %@ in %.1f s of app time; 14 clicks and 3 bits of typing for a person",
-                     ok ? "done" : "FAILED", Date().timeIntervalSince(started)))
+        print(String(format: "g4: smoke test %@ in %.1f s of app time (runtime calls, not clicks); a person: 15 clicks and 3 bits of typing",
+                     ok ? "passed" : "FAILED", Date().timeIntervalSince(started)))
         return ok
     }
 
