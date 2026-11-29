@@ -271,7 +271,9 @@ final class WorkflowRefresher {
                     // An optional source's own failure becomes data the view
                     // can branch on; everything else still fails the refresh.
                     guard source.optional == true,
-                          let failure = WorkflowSourceFailure.classify(error) else { throw error }
+                          var failure = WorkflowSourceFailure.classify(error) else { throw error }
+                    // Widgets show this line under their error state.
+                    failure.message = ErrorExplainer.plainDetail(failure.message)
                     sourceValues[sourceID] = .null
                     sourceErrors[sourceID] = failure.value
                 }

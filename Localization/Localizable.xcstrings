@@ -16358,6 +16358,16 @@
         }
       }
     },
+    "Took longer than %@.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 넘게 걸렸습니다."
+          }
+        }
+      }
+    },
     "Touch ID can no longer reopen the vault. Unlock with the master password.": {
       "localizations": {
         "ko": {

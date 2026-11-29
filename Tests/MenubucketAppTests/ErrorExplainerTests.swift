@@ -146,4 +146,16 @@ final class ErrorExplainerTests: XCTestCase {
         XCTAssertEqual(ErrorExplainer.explain("not valid JSON", context: .install).cause,
                        ErrorExplainer.explain("boom", context: .install).cause)
     }
+
+    /// The line a widget shows under its error state: no milliseconds.
+    func testTimeoutDetailReadsInPlainWords() {
+        let detail = ErrorExplainer.plainDetail("timed out after 20000 ms", language: "en")
+        XCTAssertFalse(detail.contains("20000"), detail)
+        XCTAssertFalse(detail.contains("ms"), detail)
+        XCTAssertTrue(detail.contains("20 seconds"), detail)
+        XCTAssertEqual(ErrorExplainer.spokenDuration(milliseconds: 20_000, locale: Locale(identifier: "ko")), "20초")
+        XCTAssertEqual(ErrorExplainer.spokenDuration(milliseconds: 400, locale: Locale(identifier: "en")), "1 second")
+        // Anything else is the source's own words.
+        XCTAssertEqual(ErrorExplainer.plainDetail("exited with code 1: -1743"), "exited with code 1: -1743")
+    }
 }

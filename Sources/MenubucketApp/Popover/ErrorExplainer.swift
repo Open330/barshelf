@@ -203,6 +203,26 @@ enum ErrorExplainer {
         return generic(context)
     }
 
+    /// A source's own message as a widget shows it under its error state
+    /// (`errors.<id>.message`): the host's phrasings a person can't use —
+    /// "timed out after 20000 ms" — in plain words ("Took longer than 20
+    /// seconds."), anything else as it was.
+    static func plainDetail(_ raw: String, language: String = WidgetLocalization.appLanguage) -> String {
+        if let match = raw.firstMatch(of: #/timed out after (\d+) ?ms/#), let ms = Int(match.1) {
+            let duration = spokenDuration(milliseconds: ms, locale: Locale(identifier: language))
+            return String(localized: "Took longer than \(duration).")
+        }
+        return raw
+    }
+
+    /// 20000 → "20 seconds", 90000 → "1 minute, 30 seconds", in `locale`.
+    static func spokenDuration(milliseconds: Int, locale: Locale) -> String {
+        let seconds = max(1, Int((Double(milliseconds) / 1000).rounded()))
+        return Duration.seconds(seconds).formatted(
+            .units(allowed: [.minutes, .seconds], width: .wide).locale(locale)
+        )
+    }
+
     private static func generic(_ context: Context) -> ErrorExplanation {
         switch context {
         case .refresh:
