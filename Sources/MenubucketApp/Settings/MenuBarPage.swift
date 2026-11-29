@@ -526,13 +526,23 @@ private struct MenuBarItemRow: View {
     }
 
     private func itemActions(_ placement: MenuBarPlacement) -> some View {
-        Menu {
+        let layout = MenuBarPolicy.entryLayout(statusItem: widget.manifest.statusItem, placement: placement) {
+            NSImage(systemSymbolName: $0, accessibilityDescription: nil) != nil
+        }
+        let needsOwnItem = layout.style == .stacked || layout.style == .metrics
+        return Menu {
             Picker("Placement", selection: Binding(
-                get: { placement.separate },
+                get: { layout.separate },
                 set: { value in runtime.updateMenuBarPlacement(for: widget.id) { $0.separate = value } }
             )) {
                 Text("Next to the BarShelf icon").tag(false)
                 Text("Its own item").tag(true)
+            }
+            .disabled(!layout.canShareStrip || needsOwnItem)
+            if !layout.canShareStrip {
+                Text("This widget shows no text, and an icon cannot join the shared strip.")
+            } else if needsOwnItem {
+                Text("Two rows need their own item.")
             }
             if let index = sharedOrder.firstIndex(of: widget.id) {
                 Divider()

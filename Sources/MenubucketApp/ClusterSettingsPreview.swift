@@ -209,6 +209,7 @@ struct ClusterStageItems<Inspector: View>: View {
     @ViewBuilder let inspector: (ClusterChip) -> Inspector
 
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var focusedChip: String?
     @State private var inspectedChip: String?
     @GestureState private var drag: ChipDrag?
@@ -253,6 +254,7 @@ struct ClusterStageItems<Inspector: View>: View {
             }
         }
         .frame(width: geometry.width, height: folded.size.height, alignment: .leading)
+        .animation(Motion.respecting(reduceMotion, Motion.chipSpread), value: drag?.source)
         .coordinateSpace(name: Self.coordinateSpace)
     }
 

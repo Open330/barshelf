@@ -736,15 +736,13 @@ struct WidgetSettingsView: View {
                             )
                         }
                     } else {
-                        settingsHint(String(localized: "Not shown: at most \(MenuBarPolicy.maxEntries) widgets fit. Turn another off to make room."))
+                        previewRow(alignment: .top) {
+                            settingsHint(String(localized: "Not shown: at most \(MenuBarPolicy.maxEntries) widgets fit. Turn another off to make room."))
+                        }
                     }
                 } else {
                     menuBarPreview
                 }
-                Button("Arrange in Menu Bar…") {
-                    HubWindowController.shared.show(runtime: runtime, tab: .menuBar)
-                }
-                .controlSize(.small)
                 menuBarControls
                 // The one thing worth saying at the bottom rather than beside
                 // a control, because it is about the widget, not a setting.
@@ -788,12 +786,19 @@ struct WidgetSettingsView: View {
     ) -> some View {
         HStack(alignment: alignment, spacing: Spacing.xs) {
             settingsRowLabel("Preview")
-            content()
+            VStack(alignment: .leading, spacing: Spacing.stack) {
+                content()
+                Button("Arrange in Menu Bar…") {
+                    flush()
+                    HubWindowController.shared.show(runtime: runtime, tab: .menuBar)
+                }
+                .controlSize(.small)
+            }
         }
     }
 
     private var menuBarPreview: some View {
-        previewRow {
+        previewRow(alignment: .top) {
             let image = MenuBarController.previewImage(for: previewEntry)
             Image(nsImage: image)
                 .renderingMode(image.isTemplate ? .template : .original)
@@ -803,7 +808,6 @@ struct WidgetSettingsView: View {
                     RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
                         .fill(Fill.card)
                 )
-            Spacer(minLength: 0)
         }
     }
 
