@@ -403,13 +403,11 @@ struct RootView: View {
 
     private func pageContent(_ page: WidgetPage, pages: [WidgetPage]) -> some View {
         VStack(spacing: Self.cardGap) {
-            if runtime.prefs.welcomePending, !pager.isEditing,
-               page.id == Self.welcomePageID(pages: pages) {
-                WelcomeCardView(addWidget: { onCommand(.addWidget) }) {
-                    runtime.prefs.dismissWelcome()
-                    runtime.objectWillChange.send()
-                }
-            }
+            WelcomeTipSlot(
+                prefs: runtime.prefs,
+                isShown: !pager.isEditing && page.id == Self.welcomePageID(pages: pages),
+                addWidget: { onCommand(.addWidget) }
+            )
             if page.widgets.isEmpty {
                 EmptyPageCard(runtime: runtime, page: page.group) { onCommand(.addWidget) }
             }

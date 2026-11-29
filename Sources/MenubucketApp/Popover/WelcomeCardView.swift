@@ -40,3 +40,19 @@ struct WelcomeCardView: View {
         .accessibilityElement(children: .contain)
     }
 }
+
+/// Where the welcome tip goes: it watches the welcome flag itself, so the tip
+/// leaves an open popup the moment setup finishes, is skipped or closed —
+/// not only when its own close button is pressed.
+struct WelcomeTipSlot: View {
+    @ObservedObject var prefs: WidgetPrefs
+    /// The page and mode it belongs on (the first page, not while editing).
+    let isShown: Bool
+    let addWidget: () -> Void
+
+    var body: some View {
+        if isShown, prefs.welcomePending {
+            WelcomeCardView(addWidget: addWidget) { prefs.dismissWelcome() }
+        }
+    }
+}

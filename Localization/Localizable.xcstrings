@@ -5783,6 +5783,16 @@
         }
       }
     },
+    "Example": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "예시"
+          }
+        }
+      }
+    },
     "Exit full screen before moving this window.": {
       "localizations": {
         "ko": {

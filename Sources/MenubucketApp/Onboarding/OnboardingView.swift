@@ -12,6 +12,13 @@ final class OnboardingWindowController: NSObject, NSWindowDelegate {
     static let shared = OnboardingWindowController()
 
     private var window: NSWindow?
+    /// The runtime that opened setup: closing the window retires its
+    /// welcome, not whichever runtime the BarShelf window has.
+    private weak var runtime: WidgetRuntime?
+    /// The height the current step asked for, applied once per run loop
+    /// turn after layout, so content and footer measurements land as one fit.
+    private var requestedHeight: CGFloat?
+    private var fitScheduled = false
 
     /// Opens the welcome window if this is the first launch that seeded the
     /// starter widgets.
@@ -38,33 +45,75 @@ final class OnboardingWindowController: NSObject, NSWindowDelegate {
         window.titlebarAppearsTransparent = true
         window.isReleasedWhenClosed = false
         window.delegate = self
+        // Before the view is attached: its first height report must find a
+        // window to fit.
+        self.window = window
+        self.runtime = runtime
         let hosting = NSHostingView(rootView: OnboardingView(
             runtime: runtime,
             appPrefs: .shared,
-            onFittedHeight: { [weak self] height in self?.fit(height: height) },
+            onFittedHeight: { [weak self] height in self?.requestFit(height: height) },
             finish: { [weak self] openPopup in self?.finish(runtime: runtime, openPopup: openPopup) }
         ))
-        // The window follows the step's own height (see `fit`), not the
+        // The window follows the step's own height (see `applyFit`), not the
         // hosting view's size constraints, so its top edge can stay put.
         hosting.sizingOptions = []
         window.contentView = hosting
         window.center()
         window.makeKeyAndOrderFront(nil)
-        self.window = window
     }
 
-    /// Resizes the window to a step's height, keeping its top edge where it
-    /// is, so the title and the step dots do not move; animated unless
-    /// Reduce Motion is on.
-    private func fit(height: CGFloat) {
-        guard let window else { return }
+    private func requestFit(height: CGFloat) {
+        requestedHeight = height
+        guard !fitScheduled else { return }
+        fitScheduled = true
+        DispatchQueue.main.async { [weak self] in
+            self?.fitScheduled = false
+            self?.applyFit()
+        }
+    }
+
+    /// Resizes the window to the requested step height, keeping its top edge
+    /// where it is, so the title and the step dots do not move, unless that
+    /// would leave the screen's visible frame; animated unless Reduce Motion
+    /// is on.
+    private func applyFit() {
+        guard let window, let height = requestedHeight else { return }
         let content = window.contentRect(forFrameRect: window.frame)
-        guard abs(content.height - height) > 0.5 else { return }
-        let target = window.frameRect(forContentRect: NSRect(
+        let ideal = window.frameRect(forContentRect: NSRect(
             x: content.minX, y: content.maxY - height, width: content.width, height: height
         ))
+        let target = Self.placedFrame(ideal, within: window.screen?.visibleFrame)
+        guard !Self.isSameFrame(target, window.frame) else { return }
         let animate = window.isVisible && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         window.setFrame(target, display: true, animate: animate)
+    }
+
+    func windowDidChangeScreen(_ notification: Notification) {
+        applyFit()
+    }
+
+    /// `frame` moved and, if it must, shortened to sit inside `visible` (a
+    /// screen's visible frame, in global coordinates): its top edge stays
+    /// where it is when the whole frame fits; otherwise it moves down from
+    /// above the visible top, or up from below the visible bottom (a
+    /// shorter work area, the Dock), and is cut to the visible height when
+    /// even that is too little — the step then scrolls. Nil: unchanged.
+    nonisolated static func placedFrame(_ frame: NSRect, within visible: NSRect?) -> NSRect {
+        guard let visible, !visible.isEmpty else { return frame }
+        var placed = frame
+        placed.size.height = min(placed.height, visible.height)
+        placed.size.width = min(placed.width, visible.width)
+        if placed.maxY > visible.maxY { placed.origin.y = visible.maxY - placed.height }
+        if placed.minY < visible.minY { placed.origin.y = visible.minY }
+        if placed.maxX > visible.maxX { placed.origin.x = visible.maxX - placed.width }
+        if placed.minX < visible.minX { placed.origin.x = visible.minX }
+        return placed
+    }
+
+    private static func isSameFrame(_ a: NSRect, _ b: NSRect) -> Bool {
+        abs(a.minX - b.minX) < 0.5 && abs(a.minY - b.minY) < 0.5
+            && abs(a.width - b.width) < 0.5 && abs(a.height - b.height) < 0.5
     }
 
     private func finish(runtime: WidgetRuntime, openPopup: Bool) {
@@ -81,8 +130,10 @@ final class OnboardingWindowController: NSObject, NSWindowDelegate {
 
     func windowWillClose(_ notification: Notification) {
         guard let closing = notification.object as? NSWindow, closing === window else { return }
-        HubWindowController.shared.runtime?.prefs.dismissWelcome()
+        (runtime ?? HubWindowController.shared.runtime)?.prefs.dismissWelcome()
         window = nil
+        runtime = nil
+        requestedHeight = nil
         DispatchQueue.main.async {
             let othersOpen = NSApp.windows.contains { win in
                 win !== closing && win.isVisible && win.styleMask.contains(.titled)
@@ -393,9 +444,11 @@ struct OnboardingView: View {
     private var menuBarStep: some View {
         title("Values in the menu bar", "A widget can also show its reading right in the menu bar — a battery level, CPU load, a temperature.")
         OnboardingMenuBarScene(
+            store: runtime.menuBar,
             markSymbol: appPrefs.preferences.menuBarSymbol,
             look: appPrefs.preferences.menuBarChips,
-            layout: appPrefs.preferences.menuBarLayout
+            layout: appPrefs.preferences.menuBarLayout,
+            chipColor: { runtime.chipColor(for: $0) }
         )
         let candidates = runtime.menuBarCandidates
         if candidates.isEmpty {
