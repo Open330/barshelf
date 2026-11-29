@@ -96,18 +96,23 @@ struct WidgetCardView: View {
         runtime: WidgetRuntime,
         isHighlighted: Bool = false,
         compactHeight: CGFloat? = nil,
-        placement: CardPlacement = .shelf
+        placement: CardPlacement = .shelf,
+        menuBarSnapshot: WidgetSnapshot? = nil
     ) {
         self.widget = widget
         self.runtime = runtime
         self.isHighlighted = isHighlighted
         self.compactHeight = compactHeight
         self.placement = placement
+        self.menuBarSnapshot = menuBarSnapshot
         _model = ObservedObject(wrappedValue: runtime.cardModel(for: widget.id))
     }
 
+    /// The standalone card frames its hero and body from the same render.
+    private let menuBarSnapshot: WidgetSnapshot?
+
     var body: some View {
-        let snapshot = model.snapshot
+        let snapshot = menuBarSnapshot ?? model.snapshot
         cardStack(snapshot: snapshot)
             .padding(contentInset)
             .frame(maxWidth: .infinity, alignment: .topLeading)

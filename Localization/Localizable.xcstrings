@@ -8958,6 +8958,16 @@
         }
       }
     },
+    "More Tools": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "추가 도구"
+          }
+        }
+      }
+    },
     "More Ways to Add": {
       "comment": "Empty popup: menu with Create, Install from URL, Getting Started",
       "localizations": {
@@ -17905,6 +17915,7 @@
       }
     },
     "^[%lld widget](inflect: true)": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -18459,6 +18470,7 @@
       }
     },
     "v%@": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {

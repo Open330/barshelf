@@ -43,6 +43,8 @@ public struct AppPreferences: Codable, Equatable, Sendable {
     /// The tallest the popup grows before its pages scroll.
     public var popupHeight: PopupHeight
     public var cardTextSize: CardTextSize
+    /// The user's chosen expansion of More Tools in the Hub sidebar.
+    public var hubMoreToolsExpanded: Bool
     /// Promoted widgets as text and items of their own, or as one cluster of
     /// chips beside the BarShelf icon.
     public var menuBarLayout: MenuBarLayout
@@ -97,7 +99,8 @@ public struct AppPreferences: Codable, Equatable, Sendable {
         menuBarPulse: Bool = true,
         menuBarChips: ChipAppearance = ChipAppearance(),
         usageCountsEnabled: Bool = true,
-        popupRemembersPage: Bool = true
+        popupRemembersPage: Bool = true,
+        hubMoreToolsExpanded: Bool = false
     ) {
         self.menuBarSymbol = menuBarSymbol
         self.refreshMultiplier = refreshMultiplier
@@ -116,6 +119,7 @@ public struct AppPreferences: Codable, Equatable, Sendable {
         self.menuBarChips = menuBarChips
         self.usageCountsEnabled = usageCountsEnabled
         self.popupRemembersPage = popupRemembersPage
+        self.hubMoreToolsExpanded = hubMoreToolsExpanded
         normalize()
     }
 
@@ -160,6 +164,7 @@ public struct AppPreferences: Codable, Equatable, Sendable {
         // the whole file.
         popupHeight = (try? container.decodeIfPresent(PopupHeight.self, forKey: .popupHeight)) ?? .standard
         cardTextSize = container.lenient(CardTextSize.self, forKey: .cardTextSize) ?? .standard
+        hubMoreToolsExpanded = container.lenient(Bool.self, forKey: .hubMoreToolsExpanded) ?? false
         menuBarLayout = (try? container.decodeIfPresent(MenuBarLayout.self, forKey: .menuBarLayout)) ?? .items
         menuBarPulse = (try? container.decodeIfPresent(Bool.self, forKey: .menuBarPulse)) ?? true
         // Lenient inside too; a block that is not an object is the defaults.

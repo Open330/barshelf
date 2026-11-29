@@ -176,12 +176,7 @@ struct WidgetSettingsView: View {
     private var header: some View {
         HStack(spacing: Spacing.xs) {
             WidgetMark(widget: widget, runtime: runtime, size: 28)
-            VStack(alignment: .leading, spacing: Spacing.hair / 2) {
-                Text(widget.displayName).font(.headline)
-                Text("Version \(widget.packageInfo.version ?? "–")")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
+            Text(widget.displayName).font(.headline)
         }
         .padding(Spacing.m)
         .accessibilityElement(children: .combine)

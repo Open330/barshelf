@@ -139,8 +139,9 @@ enum HubScreenshotMode {
             return fresh
         }
         step("put it in the menu bar", clicks: "⋯, Show in Menu Bar (2 clicks)") {
+            guard let widget = runtime.widgets.first(where: { $0.id == id }) else { return false }
             let outcome = runtime.showInMenuBar(id)
-            print("g4: menu bar said \"\(outcome.message(for: "Weather"))\"")
+            print("g4: menu bar said \"\(outcome.message(for: widget.displayName))\"")
             RunLoop.main.run(until: Date().addingTimeInterval(0.5))
             _ = render(MenuBarPage(appPrefs: prefs, runtime: runtime),
                        size: NSSize(width: 640, height: 900), name: "g4-4-menubar-settings-preview", to: dir)

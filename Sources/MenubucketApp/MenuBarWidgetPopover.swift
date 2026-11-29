@@ -63,6 +63,7 @@ private struct MenuBarCardFrame: View {
     }
 
     var body: some View {
+        let snapshot = model.snapshot
         VStack(alignment: .leading, spacing: Spacing.s) {
             header
             if model.overlay == nil, snapshot.error == nil, let hero = MenuBarCardHero.Content(
@@ -75,16 +76,16 @@ private struct MenuBarCardFrame: View {
             // does not fit, since a scroll view always takes all the height
             // it is offered and would hold the card at its maximum.
             ViewThatFits(in: .vertical) {
-                content
-                ScrollView(.vertical) { content }
+                content(snapshot: snapshot)
+                ScrollView(.vertical) { content(snapshot: snapshot) }
             }
             footer
         }
         .padding(Spacing.s)
     }
 
-    private var content: some View {
-        WidgetCardView(widget: widget, runtime: runtime, placement: .menuBar)
+    private func content(snapshot: WidgetSnapshot) -> some View {
+        WidgetCardView(widget: widget, runtime: runtime, placement: .menuBar, menuBarSnapshot: snapshot)
             .opacity(isStale ? Fill.staleOpacity : 1)
     }
 
@@ -256,13 +257,24 @@ struct MenuBarCardHero: View {
         let tint: String?
         let history: [Double]
         let isPercent: Bool
+        var mirrorsSystemCPU = false
         /// Holding the place of a reading that has not arrived yet.
         var isPlaceholder = false
 
         /// Nil when the widget has nothing for the menu bar, or opted out.
         init?(widget: LoadedWidget, snapshot: WidgetSnapshot, history: [Double]) {
             guard widget.manifest.statusItem?.popoverHero != false else { return nil }
-            if let metric = snapshot.statusMetrics?.first(where: { !$0.value.isEmpty }) {
+            let metric = snapshot.statusMetrics?.first(where: { !$0.value.isEmpty })
+            if widget.manifest.id == "dev.barshelf.system",
+               metric.map({ $0.id == "cpu" || ($0.id == nil && $0.label == "CPU") })
+                   ?? (snapshot.statusPrefix == "CPU"),
+               let reading = Self.systemCPUReading(in: snapshot.treeForMenuBarCard), let text = reading.text {
+                label = "CPU"
+                value = text
+                tint = reading.foreground
+                isPercent = true
+                mirrorsSystemCPU = true
+            } else if let metric {
                 label = metric.label
                 value = metric.value
                 tint = metric.tint ?? snapshot.statusTint
@@ -282,6 +294,18 @@ struct MenuBarCardHero: View {
                snapshot.treeForMenuBarCard?.showsReading(value, minimumSize: Double(Typography.heroThreshold)) == true {
                 return nil
             }
+        }
+
+        /// The built-in System workflow's first CPU row ends in the total.
+        /// Resolve it from the body even for already-installed workflow versions.
+        private static func systemCPUReading(in node: UINode?) -> UINode? {
+            guard let node, node.hidden != true else { return nil }
+            if node.type == "section", node.title == "CPU" {
+                guard let reading = node.children?.first(where: { $0.type == "hstack" })?.children?.last,
+                      reading.type == "text", reading.text?.hasSuffix("%") == true else { return nil }
+                return reading
+            }
+            return node.children?.lazy.compactMap { systemCPUReading(in: $0) }.first
         }
 
         private init(label: String, value: String) {
@@ -353,8 +377,11 @@ struct MenuBarCardHero: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
                         // Digits roll to the new reading instead of jumping.
-                        .contentTransition(reduceMotion ? .identity : .numericText())
-                        .animation(Motion.respecting(reduceMotion, Motion.quick), value: content.value)
+                        .contentTransition(reduceMotion || content.mirrorsSystemCPU ? .identity : .numericText())
+                        .animation(
+                            Motion.respecting(reduceMotion || content.mirrorsSystemCPU, Motion.quick),
+                            value: content.value
+                        )
                 }
                 if !content.label.isEmpty {
                     Text(content.label)

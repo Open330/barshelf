@@ -6,10 +6,31 @@ import MenubucketCore
 final class HubSettingsTests: XCTestCase {
     /// Every page appears in the sidebar exactly once, workspace first.
     func testEveryHubPageIsInExactlyOneSidebarGroup() {
-        let listed = HubTab.workspace + HubTab.settingsPages
+        let listed = HubTab.workspace + HubTab.moreTools + HubTab.settingsPages
         XCTAssertEqual(Set(listed), Set(HubTab.allCases))
         XCTAssertEqual(listed.count, HubTab.allCases.count)
         XCTAssertEqual(HubTab.workspace.first, .shelf)
+        XCTAssertEqual(HubTab.moreTools, [.dock, .create, .automation])
+    }
+
+    @MainActor
+    func testDeepLinkRevealsToolWithoutChangingSavedExpansion() {
+        let model = HubModel(tab: .create)
+        XCTAssertTrue(model.revealsMoreTools)
+        model.revealsMoreTools = false
+        model.tab = .create
+        XCTAssertTrue(model.revealsMoreTools, "reopening the same tool reveals its row again")
+        model.tab = .gallery
+        XCTAssertFalse(model.revealsMoreTools)
+        XCTAssertFalse(AppPreferences().hubMoreToolsExpanded)
+    }
+
+    func testMoreToolsExpansionIsRememberedAndOlderPrefsStartCollapsed() throws {
+        let defaults = try JSONDecoder().decode(AppPreferences.self, from: Data("{}".utf8))
+        XCTAssertFalse(defaults.hubMoreToolsExpanded)
+        let options = AppPreferences(hubMoreToolsExpanded: true)
+        let data = try JSONEncoder().encode(options)
+        XCTAssertTrue(try JSONDecoder().decode(AppPreferences.self, from: data).hubMoreToolsExpanded)
     }
 
     /// Deep links and older call sites keep working after the rename.
