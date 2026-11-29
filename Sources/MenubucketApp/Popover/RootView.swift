@@ -163,6 +163,13 @@ struct RootView: View {
         .onChange(of: pages.map(\.id)) {
             pager.clamp(to: pages.count)
         }
+        // The page VoiceOver was reading has just left the tree (only the
+        // page on screen is in it); say where the swipe, arrow key or jump
+        // landed instead of leaving the cursor on nothing.
+        .onChange(of: pager.index) { _, newIndex in
+            guard let message = Self.pageChangeAnnouncement(pages: runtime.pages, index: newIndex) else { return }
+            AccessibilityAnnouncer.shared.announce(message)
+        }
         .onChange(of: Self.visibleWidgetIDs(
             pages: pages, index: pager.index, pinnedIDs: runtime.prefs.pinned
         )) { _, ids in
@@ -243,6 +250,13 @@ struct RootView: View {
     /// `true`, which put every page's cards in the tree at once.
     static func pageIsAccessible(isCurrent: Bool, searchPresented: Bool) -> Bool {
         isCurrent && !searchPresented
+    }
+
+    /// "Page 2 of 3, Beta": what VoiceOver hears when the page changes.
+    static func pageChangeAnnouncement(pages: [WidgetPage], index: Int) -> String? {
+        guard pages.indices.contains(index) else { return nil }
+        let position = String(localized: "Page \(index + 1) of \(pages.count)")
+        return "\(position), \(PageName.label(pages[index].group))"
     }
 
     static func shouldMaterializePage(

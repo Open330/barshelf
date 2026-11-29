@@ -80,6 +80,13 @@ final class PopupAccessibilityTreeTests: XCTestCase {
         XCTAssertTrue(tree.contains { $0.label == "Usage" }, "a stacked meter named by its label")
     }
 
+    func testAPageChangeIsAnnouncedWithItsPositionAndName() throws {
+        let (_, _, runtime) = try hostedShelfWithRuntime()
+        XCTAssertEqual(RootView.pageChangeAnnouncement(pages: runtime.pages, index: 1), "Page 2 of 3, Beta")
+        XCTAssertNil(RootView.pageChangeAnnouncement(pages: runtime.pages, index: 3))
+        XCTAssertNil(RootView.pageChangeAnnouncement(pages: [], index: 0))
+    }
+
     func testPageAccessibilityFollowsTheScreenAndTheSearch() {
         XCTAssertTrue(RootView.pageIsAccessible(isCurrent: true, searchPresented: false))
         XCTAssertFalse(RootView.pageIsAccessible(isCurrent: false, searchPresented: false))
@@ -90,6 +97,11 @@ final class PopupAccessibilityTreeTests: XCTestCase {
 
     /// Three pages (two cards, one, one), every card drawing the same tree.
     private func hostedShelf() throws -> (NSHostingView<RootView>, PagerState) {
+        let (host, pager, _) = try hostedShelfWithRuntime()
+        return (host, pager)
+    }
+
+    private func hostedShelfWithRuntime() throws -> (NSHostingView<RootView>, PagerState, WidgetRuntime) {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("popup-ax-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
@@ -138,7 +150,7 @@ final class PopupAccessibilityTreeTests: XCTestCase {
         settle(host)
         XCTAssertTrue(elements(in: host).contains { $0.role == NSAccessibility.Role.button.rawValue },
                       "SwiftUI built the popup's accessibility tree")
-        return (host, pager)
+        return (host, pager, runtime)
     }
 
     /// SwiftUI builds and updates its accessibility nodes over a few run

@@ -12,10 +12,12 @@ label, title or description from a fresh dump. ACTION defaults to AXPress.
 dump lists the status item (status/), windows and popovers (window/) and
 open menus (menu/), such as the ⌘L reading picker while it is shown.
 
---prefix matches a label that starts with EXPECTED_LABEL, for a label that
-changes on every refresh (the status item's "BarShelf, System, CPU 23%…"):
+--prefix matches a label that starts with EXPECTED_LABEL (at least 3
+characters), for a label that changes on every refresh (the status item's "BarShelf, System, CPU 23%…"):
   barshelf-ax press --prefix status/0 'BarShelf'
 """
+
+private let minimumPrefixLength = 3
 
 private func fail(_ message: String, code: Int32 = 1) -> Never {
     FileHandle.standardError.write(Data((message + "\n").utf8))
@@ -174,6 +176,11 @@ private func run() {
     }
     guard isDump || (arguments.first == "press" && (3...4).contains(arguments.count)) else {
         fail(usage, code: 2)
+    }
+    // A one- or two-letter prefix matches nearly anything; "BarShelf" is
+    // the status item's.
+    if matchesPrefix, arguments[2].count < minimumPrefixLength {
+        fail("--prefix needs at least \(minimumPrefixLength) characters, such as 'BarShelf'.", code: 2)
     }
     guard AXIsProcessTrusted() else {
         fail("Accessibility access is required for this tool. Run it in the authorized test GUI session.")
