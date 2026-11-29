@@ -90,9 +90,13 @@ final class StringCatalogTests: XCTestCase {
             ("팝오버", "팝업"),
             ("허락", "허용"),
             ("Gallery", "갤러리"),
+            ("메뉴바", "메뉴 막대"),
         ]
         // Keys allowed to keep a banned word, with the reason. Keep it short.
-        let exceptions: [String: String] = [:]
+        let exceptions: [String: String] = [
+            "One icon for your whole menu bar — and for everything that never had one.":
+                "The approved Korean tagline keeps 메뉴바 (2026-11-12).",
+        ]
         var offending: [String] = []
         for entry in try liveEntries() where exceptions[entry.key] == nil {
             for value in entry.korean {
