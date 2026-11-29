@@ -165,6 +165,55 @@ final class NetworkMetricsTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(measured.download), 200 / 0.3, accuracy: 0.0001)
     }
 
+    /// The first refresh of a cold sampler is already a reading: it takes
+    /// its own short baseline instead of leaving the widget on "Measuring…"
+    /// (and, on a slow cadence, "Measuring…" next to "Not updated
+    /// recently") until the next refresh.
+    func testColdSampleTakesItsOwnBaselineAndReportsARate() throws {
+        let sampler = NetworkMetrics.Sampler()
+        var reads = 0
+        var clock: TimeInterval = 100
+        var waited: [TimeInterval] = []
+        let reading = sampler.sample(
+            interface: nil,
+            read: {
+                reads += 1
+                let received: UInt64 = reads == 1 ? 1_000 : 1_300
+                return [self.interface("en0", received: received, sent: 0)]
+            },
+            clock: { clock },
+            wait: { waited.append($0); clock += $0 }
+        )
+        XCTAssertEqual(reads, 2)
+        XCTAssertEqual(waited, [NetworkMetrics.Sampler.baselineWindow])
+        XCTAssertEqual(try XCTUnwrap(reading.download), 300 / NetworkMetrics.Sampler.baselineWindow, accuracy: 0.0001)
+
+        // Warm: one read, no wait.
+        clock += 2
+        let warm = sampler.sample(
+            interface: nil,
+            read: { reads += 1; return [self.interface("en0", received: 1_500, sent: 0)] },
+            clock: { clock },
+            wait: { waited.append($0) }
+        )
+        XCTAssertEqual(reads, 3)
+        XCTAssertEqual(waited.count, 1)
+        XCTAssertEqual(try XCTUnwrap(warm.download), 100, accuracy: 0.0001)
+    }
+
+    func testColdSampleWithNothingConnectedDoesNotWait() {
+        let sampler = NetworkMetrics.Sampler()
+        var waited = false
+        let reading = sampler.sample(
+            interface: nil,
+            read: { [self.interface("en0", received: 1, sent: 1, up: false)] },
+            clock: { 5 },
+            wait: { _ in waited = true }
+        )
+        XCTAssertFalse(reading.available)
+        XCTAssertFalse(waited)
+    }
+
     func testReadingJSONUsesNullForUnavailableRatesAndAddress() {
         let value = NetworkMetrics.Reading(
             available: false, interface: "all", download: nil, upload: nil,
