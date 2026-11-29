@@ -58,7 +58,7 @@ final class StarterWidgetSeederTests: XCTestCase {
 
         let outcome = seed()
 
-        XCTAssertEqual(outcome.seededNames, ["system", "today", "quick-shelf"])
+        XCTAssertEqual(outcome.seededNames, ["today", "system", "quick-shelf"])
         XCTAssertTrue(outcome.didSeed)
         let fm = FileManager.default
         for name in StarterWidgetSeeder.starterWidgetNames {

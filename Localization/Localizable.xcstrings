@@ -1148,6 +1148,7 @@
       }
     },
     "A few widgets to start with. Find more in the Gallery.": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -2614,6 +2615,7 @@
       }
     },
     "Battery": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -4945,11 +4947,22 @@
       }
     },
     "Dismiss welcome card": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
             "state": "translated",
             "value": "환영 카드 닫기"
+          }
+        }
+      }
+    },
+    "Dismiss welcome tip": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "환영 안내 닫기"
           }
         }
       }
@@ -5776,6 +5789,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "현재 값 너비에 정확히 맞추므로 자릿수가 바뀌면 항목과 주변 항목이 움직입니다."
+          }
+        }
+      }
+    },
+    "Example": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "예시"
           }
         }
       }
@@ -10930,6 +10953,16 @@
         }
       }
     },
+    "Quick Shelf": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "빠른 선반"
+          }
+        }
+      }
+    },
     "Quit": {
       "localizations": {
         "ko": {
@@ -15784,6 +15817,16 @@
         }
       }
     },
+    "Today": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "오늘"
+          }
+        }
+      }
+    },
     "Today’s date with a large day number. Needs nothing else installed.": {
       "localizations": {
         "ko": {
@@ -16905,6 +16948,7 @@
       }
     },
     "Weather": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -17500,6 +17544,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "배터리 잔량을 큰 백분율과 색상 막대로 보여 줍니다."
+          }
+        }
+      }
+    },
+    "Your first widgets.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "처음 쓸 위젯입니다."
           }
         }
       }

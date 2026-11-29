@@ -2,7 +2,9 @@ import AppKit
 import MenubucketCore
 import SwiftUI
 
-/// A miniature menu bar and shelf with fixed sample readings.
+/// A miniature menu bar and shelf showing what a new person gets: System's
+/// CPU reading in the menu bar, and System, Today and Quick Shelf on the
+/// shelf in page order (`StarterWidgetSeeder`), with sample readings.
 struct OnboardingHeroScene: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shelfVisible = false
@@ -60,17 +62,16 @@ struct OnboardingHeroScene: View {
         .padding(.horizontal, Spacing.s)
         .frame(height: ControlMetrics.height)
         .overlay {
-            HStack(spacing: -Spacing.xxs) {
-                ForEach(OnboardingWidgetSample.examples) { sample in
-                    Image(systemName: sample.symbol)
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(.white)
-                        .frame(width: ControlMetrics.keyCap, height: ControlMetrics.keyCap)
-                        .background(sample.color, in: Circle())
-                        .overlay(Circle().strokeBorder(Fill.hairline))
+            // The readings a new person has in the menu bar, as text beside
+            // the mark (the default Text and Items layout).
+            HStack(spacing: Spacing.xs) {
+                ForEach(OnboardingWidgetSample.menuBar) { sample in
+                    Text(verbatim: sample.menuBarText)
+                        .font(.caption.weight(.semibold).monospacedDigit())
+                        .foregroundStyle(.primary)
                 }
             }
-            .offset(x: -(Spacing.xl + Spacing.xs))
+            .offset(x: Spacing.xl + Spacing.s)
         }
         .overlay {
             OnboardingMark()
@@ -92,11 +93,14 @@ struct OnboardingHeroScene: View {
                 Image(systemName: "ellipsis")
             }
             .font(.caption2.weight(.medium))
-            HStack(spacing: Spacing.stack) {
+            // One height for the row, whatever each card holds.
+            HStack(alignment: .top, spacing: Spacing.stack) {
                 ForEach(OnboardingWidgetSample.examples) { sample in
                     metricCard(sample)
+                        .frame(maxHeight: .infinity, alignment: .top)
                 }
             }
+            .fixedSize(horizontal: false, vertical: true)
         }
         .padding(Spacing.xs)
         .frame(maxWidth: Spacing.xl * 11)
@@ -112,7 +116,14 @@ struct OnboardingHeroScene: View {
                     .font(.caption2.weight(.semibold))
                     .lineLimit(1)
             }
-            MetricText(value: sample.value, unit: sample.unit, size: .compact)
+            if let value = sample.value {
+                MetricText(value: value, unit: sample.unit, size: .compact)
+            } else {
+                // A shelf has no reading: where files go instead.
+                Image(systemName: "tray.and.arrow.down")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
             Capsule()
                 .fill(Fill.track)
                 .overlay(alignment: .leading) {
@@ -128,28 +139,48 @@ struct OnboardingHeroScene: View {
                 .opacity(sample.fraction == nil ? 0 : 1)
         }
         .padding(Spacing.xs)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Fill.card, in: RoundedRectangle(cornerRadius: Radius.nested(in: Radius.card, inset: Spacing.xs)))
     }
 }
 
+/// The menu bar as it is now, drawn by the menu bar's own renderers in the
+/// person's layout (Text and Items by default, chips in Cluster), so it
+/// changes with the switches below it. Until something is in the menu bar it
+/// shows what a fresh install puts there, labelled as an example.
 struct OnboardingMenuBarScene: View {
+    @ObservedObject var store: MenuBarStatusStore
     let markSymbol: String
     let look: ChipAppearance
+    var layout: MenuBarLayout = .items
+    /// A widget's chip colour, for Cluster.
+    var chipColor: (String) -> NSColor? = { _ in nil }
 
     var body: some View {
-        let examples = OnboardingWidgetSample.examples
+        let live = store.entries.filter { !$0.isEmpty }
+        let samples = OnboardingWidgetSample.menuBar
+        let entries = live.isEmpty ? samples.map(\.entry) : live
         HStack(spacing: Spacing.l) {
-            Label("Preview", systemImage: "menubar.rectangle")
+            Label(live.isEmpty ? "Example" : "Preview", systemImage: "menubar.rectangle")
                 .font(.callout.weight(.medium))
                 .foregroundStyle(.secondary)
             Spacer(minLength: 0)
-            ClusterSettingsPreview(
-                chips: examples.map(\.chip),
-                color: { chip in NSColor(examples.first { $0.id == chip.id }?.color ?? .accentColor) },
-                markSymbol: markSymbol,
-                look: look
-            )
+            switch layout {
+            case .items:
+                MenuBarItemsStrip(entries: entries, markSymbol: markSymbol)
+            case .cluster:
+                ClusterSettingsPreview(
+                    chips: live.isEmpty ? samples.map(\.chip) : MenuBarClusterPolicy.chips(from: live) {
+                        NSImage(systemSymbolName: $0, accessibilityDescription: nil) != nil
+                    },
+                    color: { chip in
+                        chipColor(chip.widgetID)
+                            ?? NSColor(samples.first { $0.id == chip.widgetID }?.color ?? .accentColor)
+                    },
+                    markSymbol: markSymbol,
+                    look: look
+                )
+            }
         }
         .padding(Spacing.s)
         .cardSurface(dimmed: true)
@@ -195,31 +226,50 @@ private struct OnboardingMark: View {
     }
 }
 
-private struct OnboardingWidgetSample: Identifiable {
+struct OnboardingWidgetSample: Identifiable {
     let id: String
     let title: String
     let symbol: String
-    let color: Color
-    let value: String
-    let unit: String
+    /// The manifest's `appearance.accent`, as cards draw it.
+    let accent: String
+    var color: Color { WidgetAppearance(accent: accent).accentColor ?? .accentColor }
+    /// Nil for a widget with no reading (Quick Shelf).
+    let value: String?
+    var unit = ""
     var fraction: CGFloat?
+    /// Shown in the menu bar on a fresh install, with this label.
+    var menuBarLabel: String?
+
+    var reading: String { (value ?? "") + unit }
+    var menuBarText: String { [menuBarLabel, reading].compactMap { $0 }.joined(separator: " ") }
+
+    /// As the shared strip draws it: "CPU 24%".
+    var entry: MenuBarEntry {
+        MenuBarEntry(widgetID: id, name: title, prefix: menuBarLabel, label: reading)
+    }
 
     var chip: ClusterChip {
-        let reading = value + unit
-        return ClusterChip(
+        ClusterChip(
             widgetID: id, name: title, symbol: symbol, initial: String(title.prefix(1)),
             fraction: fraction.map(Double.init), reading: reading, spoken: "\(title), \(reading)"
         )
     }
 
+    /// The starters, in page order, with their manifests' icons and
+    /// accents (a test holds them to the manifests). Today shows today's
+    /// date; System's "CPU" is the label its menu bar reading carries.
     static var examples: [Self] {
-        [
-            Self(id: "weather", title: String(localized: "Weather"), symbol: "cloud.sun.fill", color: .blue,
-                 value: "18", unit: "°"),
-            Self(id: "battery", title: String(localized: "Battery"), symbol: "battery.100percent", color: .green,
-                 value: "80", unit: "%", fraction: 0.8),
-            Self(id: "system", title: String(localized: "System"), symbol: "cpu.fill", color: .purple,
-                 value: "24", unit: "%", fraction: 0.24),
+        let day = Calendar.current.component(.day, from: Date())
+        return [
+            Self(id: "today", title: String(localized: "Today"), symbol: "calendar", accent: "red",
+                 value: "\(day)"),
+            Self(id: "system", title: String(localized: "System"), symbol: "cpu.fill", accent: "purple",
+                 value: "24", unit: "%", fraction: 0.24, menuBarLabel: "CPU"),
+            Self(id: "quick-shelf", title: String(localized: "Quick Shelf"), symbol: "square.grid.2x2.fill",
+                 accent: "purple", value: nil),
         ]
     }
+
+    /// The ones a fresh install puts in the menu bar.
+    static var menuBar: [Self] { examples.filter { $0.menuBarLabel != nil } }
 }
