@@ -462,6 +462,11 @@ BarShelf에는 그 함수가 없어 워크플로 평가가 "unknown function" �
   수 있는 센서 전부를 `options` 뒤에 붙인다. 저장되는 값은 `key:<KEY>`이고,
   이 값을 그대로 `system` 소스의 `sensors`에 넘기면 그 센서 하나만 읽는다.
   다른 Mac에서 고른 센서가 이 Mac에 없으면 피커가 "(not on this Mac)"로 보여준다.
+
+  위치가 필요한 위젯은 장소 이름 `string` 설정에 `"lookup": "place"`를 주고
+  `lat`, `lon` 설정을 함께 둔다. 설정 창이 도시 검색을 보여 주고, 고른 곳의
+  이름(앱 언어)과 좌표를 한 번에 채운다. 기본 장소 이름에 `localizations`
+  항목이 있으면 카드에는 번역된 이름이 보인다.
   이 이름을 모르는 호스트는 `options`만 보여준다.
 
   번들 위젯 `system`(어느 지표를 보일지 + 라벨 포함 여부)과 `sensors`(어느 센서 +

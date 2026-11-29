@@ -60,8 +60,9 @@ ready-made ones in the gallery; there is nothing to write.
   keeps its approval, anything new asks again. Settings ▸ Privacy lists what
   installed widgets may use, and every decision is recorded.
 - **🙈 No account, no analytics**: on its own, BarShelf connects only to GitHub
-  (updates, the widget gallery) and to install links you open
-  ([privacy](docs/PRIVACY.md)). A command you allow a widget to run has your
+  (updates, the widget gallery), to install links you open, and, when you press
+  Search for a city in Weather or Air Quality, to Open-Meteo with the name you
+  typed; never your location ([privacy](docs/PRIVACY.md)). A command you allow a widget to run has your
   access, network included, so allow only widgets you trust.
 - **🛠️ A home for tools that never had one**: no widget for it? Make one in
   the visual builder without code, or, if you write code, turn any command

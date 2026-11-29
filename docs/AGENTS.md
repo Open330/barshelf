@@ -494,6 +494,10 @@ sharing) the BarShelf mark.
   `enum` and the host appends every sensor this Mac can read as `key:<KEY>`;
   pass that value straight into the `system` source's `sensors` param and the
   reading comes back as `sources.<id>.sensors.picked` (`{key,name,kind,value,unit}`).
+  For a location, give the place-name `string` setting `"lookup": "place"`
+  beside `lat` and `lon` settings: the settings pane then offers a city search
+  that fills all three (the name in the app's language), and a default place
+  name with a `localizations` entry is shown translated on the card.
   Settings are per widget *instance*, so a user
   can duplicate a widget and have each copy show a different reading.
 - `status.prefix` is the short word drawn **before** the value — `CPU` in

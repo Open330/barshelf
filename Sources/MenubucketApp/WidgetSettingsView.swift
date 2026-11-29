@@ -285,15 +285,23 @@ struct WidgetSettingsView: View {
                 .foregroundStyle(.secondary)
         } else {
             let coordinates = entries.filter { Self.isCoordinate($0) }
-            ForEach(entries.filter { !Self.isCoordinate($0) }, id: \.key) { entry in
+            let placeEntry = Self.placeSearchEntry(entries)
+            if let placeEntry {
+                placeSearch(placeEntry, coordinates: coordinates)
+            }
+            ForEach(entries.filter { !Self.isCoordinate($0) && $0.key != placeEntry?.key }, id: \.key) { entry in
                 row(for: entry, key: entry.key ?? "")
             }
             // Raw latitude and longitude are rarely what anyone edits, and
             // two bare number fields read as a form to fill in. Kept, under
-            // a disclosure that says what they are.
+            // a disclosure that says what they are; with a place search, the
+            // place's name too, so it can all be set by hand offline.
             if !coordinates.isEmpty {
-                DisclosureGroup("Exact location (latitude and longitude)") {
+                DisclosureGroup(placeEntry == nil ? "Exact location (latitude and longitude)" : "Set by hand (name, latitude and longitude)") {
                     VStack(alignment: .leading, spacing: Spacing.xs) {
+                        if let placeEntry, let key = placeEntry.key {
+                            row(for: placeEntry, key: key)
+                        }
                         ForEach(coordinates, id: \.key) { entry in
                             row(for: entry, key: entry.key ?? "")
                         }
@@ -304,6 +312,46 @@ struct WidgetSettingsView: View {
                 .font(.callout)
             }
         }
+    }
+
+    /// The City row: search by name, which fills the name and coordinates.
+    private func placeSearch(_ entry: Manifest.Setting, coordinates: [Manifest.Setting]) -> some View {
+        let key = entry.key ?? Self.placeKey
+        // Shown as the card shows it: a default place in the app's language.
+        let shown = runtime.prefs.displaySettings(for: widget.manifest, widgetID: widget.id).objectValue?[key]
+        let current = values[key] == entry.defaultValue ? shown?.stringValue : values[key]?.stringValue
+        return PlaceSearchField(current: current ?? "") { place in
+            values = Self.applying(place, to: values, placeKey: key, coordinates: coordinates)
+        }
+    }
+
+    static let placeKey = "place"
+
+    /// The setting a place search fills: one that opts in with
+    /// `lookup: "place"`, beside a latitude and a longitude to fill too.
+    static func placeSearchEntry(_ entries: [Manifest.Setting]) -> Manifest.Setting? {
+        let keys = Set(entries.filter(isCoordinate).compactMap { $0.key?.lowercased() })
+        guard !keys.isDisjoint(with: ["lat", "latitude"]),
+              !keys.isDisjoint(with: ["lon", "lng", "longitude"]) else { return nil }
+        return entries.first { $0.looksUpPlace && $0.key != nil }
+    }
+
+    /// `values` with a picked place written in: its name, and its
+    /// coordinates in whatever form each coordinate setting takes.
+    static func applying(
+        _ place: GeocodedPlace, to values: [String: JSONValue], placeKey: String = placeKey,
+        coordinates: [Manifest.Setting]
+    ) -> [String: JSONValue] {
+        var values = values
+        values[placeKey] = .string(place.name)
+        for entry in coordinates {
+            guard let key = entry.key else { continue }
+            let isLatitude = ["lat", "latitude"].contains(key.lowercased())
+            let degrees = isLatitude ? place.latitude : place.longitude
+            let text = isLatitude ? place.latitudeText : place.longitudeText
+            values[key] = entry.type == "number" ? .number(Double(text) ?? degrees) : .string(text)
+        }
+        return values
     }
 
     /// A latitude or longitude setting, by its key.
@@ -490,16 +538,10 @@ struct WidgetSettingsView: View {
         _ current: Snapshot, over previous: Snapshot, widget: LoadedWidget, runtime: WidgetRuntime
     ) {
         if current.values != previous.values {
-            for entry in (widget.manifest.settings ?? []) {
-                guard let key = entry.key, current.values[key] != previous.values[key] else { continue }
-                // Integer min/max are enforced on what is stored, not on the
-                // field, so typing "1" on the way to "15" is not rewritten.
-                var value = current.values[key]
-                if entry.type == "integer", let number = value?.numberValue {
-                    value = .number(clampedInteger(number, entry: entry))
-                }
-                runtime.prefs.setSetting(widgetID: widget.id, key: key, value: value)
-            }
+            runtime.prefs.setSettings(
+                widgetID: widget.id,
+                settingsPatch(from: previous.values, to: current.values, settings: widget.manifest.settings ?? [])
+            )
         }
         if current.appearance != previous.appearance {
             // Editing everything back to the author default clears the override.
@@ -522,6 +564,26 @@ struct WidgetSettingsView: View {
             runtime.setMenuBarPlacement(placement == menuBarBase ? nil : placement, for: widget.id)
         }
         runtime.refresh(widgetID: widget.id)
+    }
+
+    /// What changed between two drafts, as one write: integer min/max
+    /// enforced on what is stored (not on the field, so typing "1" on the
+    /// way to "15" is not rewritten), and a value equal to the manifest's
+    /// default stored as no override, so undoing back to a default leaves
+    /// nothing behind.
+    static func settingsPatch(
+        from previous: [String: JSONValue], to current: [String: JSONValue], settings: [Manifest.Setting]
+    ) -> [String: JSONValue?] {
+        var patch: [String: JSONValue?] = [:]
+        for entry in settings {
+            guard let key = entry.key, current[key] != previous[key] else { continue }
+            var value = current[key]
+            if entry.type == "integer", let number = value?.numberValue {
+                value = .number(clampedInteger(number, entry: entry))
+            }
+            patch[key] = .some(value == entry.defaultValue ? nil : value)
+        }
+        return patch
     }
 
     // MARK: - Menu bar section

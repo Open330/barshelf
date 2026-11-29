@@ -388,6 +388,39 @@ struct WidgetCardView: View {
         AccessibilityAnnouncer.shared.announce(runtime.showInMenuBar(widget.id).announcement)
     }
 
+    /// Whether the widget is switched on for the menu bar.
+    private var isInMenuBar: Bool {
+        runtime.prefs.menuBarPlacement(for: widget.manifest, widgetID: widget.id).enabled
+    }
+
+    /// "Show in Menu Bar" with a checkmark, in the ⋯ and context menus of a
+    /// card in the popup: the same switch as Settings ▸ Menu Bar, and the
+    /// same policy as the VoiceOver action. What came of it is said in a
+    /// toast, which VoiceOver also reads.
+    @ViewBuilder
+    private var menuBarToggle: some View {
+        if placement == .shelf {
+            Toggle("Show in Menu Bar", isOn: Binding(
+                get: { isInMenuBar },
+                set: { setInMenuBar($0) }
+            ))
+        }
+    }
+
+    private func setInMenuBar(_ on: Bool) {
+        guard on else {
+            runtime.updateMenuBarPlacement(for: widget.id) { $0.enabled = false }
+            ToastCenter.shared.show(String(localized: "Removed from the menu bar"))
+            return
+        }
+        let outcome = runtime.showInMenuBar(widget.id)
+        ToastCenter.shared.show(
+            outcome.message(for: widget.displayName),
+            detail: outcome.detail,
+            tone: outcome == .shown || outcome == .waitingForCondition ? .neutral : .failure
+        )
+    }
+
     // MARK: - Actions
 
     fileprivate func retry() {
@@ -463,6 +496,7 @@ struct WidgetCardView: View {
             remove: onShelf ? { showRemoveConfirm = true } : nil
         ) {
             if onShelf {
+                menuBarToggle
                 moveWithinPanelButtons
                 moveToPageMenu
             }
@@ -679,6 +713,19 @@ struct WidgetCardView: View {
                 .focused($controlsFocused)
                 .hoverHint("Settings…", alignment: .trailing)
                 .accessibilityLabel("Settings for \(widget.displayName)")
+            // The rest of the card's actions (Show in Menu Bar, moves), as
+            // the corner ⋯ offers them on cards without this header row, so
+            // a full-width card is never down to a right-click.
+            Menu { moreMenuItems } label: {
+                HeaderControlLabel(symbol: "ellipsis")
+            }
+            .menuStyle(.button)
+            .buttonStyle(.plain)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .focused($controlsFocused)
+            .hoverHint("More Actions", alignment: .trailing)
+            .accessibilityLabel("More actions for \(widget.displayName)")
         }
         // Keep the controls in the focus order even while visually quiet; a
         // keyboard focus immediately reveals them.
@@ -689,15 +736,7 @@ struct WidgetCardView: View {
     /// One small `⋯` in the corner for cards with no room in a header: it
     /// covers far less of the content than a row of buttons would.
     private var moreMenu: some View {
-        Menu {
-            Button("Refresh", action: retry)
-            Button("Settings…", action: openSettings)
-            if placement == .shelf {
-                Divider()
-                moveWithinPanelButtons
-                moveToPageMenu
-            }
-        } label: {
+        Menu { moreMenuItems } label: {
             Image(systemName: "ellipsis")
                 .font(.caption2.weight(.bold))
                 .foregroundStyle(.secondary)
@@ -715,6 +754,19 @@ struct WidgetCardView: View {
         .padding(Spacing.xxs + Spacing.hair)
         .opacity(controlsVisible ? 1 : 0)
         .accessibilityHidden(!controlsVisible)
+    }
+
+    /// What both ⋯ menus hold.
+    @ViewBuilder
+    private var moreMenuItems: some View {
+        Button("Refresh", action: retry)
+        Button("Settings…", action: openSettings)
+        if placement == .shelf {
+            Divider()
+            menuBarToggle
+            moveWithinPanelButtons
+            moveToPageMenu
+        }
     }
 
     /// The card's drag proxy — a labeled chip so you can see what you're moving.
@@ -787,22 +839,32 @@ struct WidgetCardView: View {
 private struct HeaderControlButton: View {
     let symbol: String
     let action: () -> Void
-    @State private var hovering = false
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: symbol)
-                .font(.caption2.weight(.semibold))
-                .foregroundStyle(hovering ? .primary : .secondary)
-                .frame(width: 20, height: 18)
-                .background(
-                    RoundedRectangle(cornerRadius: Radius.key, style: .continuous)
-                        .fill(hovering ? Fill.hover : .clear)
-                )
-                .contentShape(Rectangle())
+            HeaderControlLabel(symbol: symbol)
         }
         .buttonStyle(.plain)
-        .onHover { hovering = $0 }
+    }
+}
+
+/// A header control's face: the symbol, with a faint fill under the
+/// pointer. Shared by the buttons and the ⋯ menu beside them.
+private struct HeaderControlLabel: View {
+    let symbol: String
+    @State private var hovering = false
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(hovering ? .primary : .secondary)
+            .frame(width: 20, height: 18)
+            .background(
+                RoundedRectangle(cornerRadius: Radius.key, style: .continuous)
+                    .fill(hovering ? Fill.hover : .clear)
+            )
+            .contentShape(Rectangle())
+            .onHover { hovering = $0 }
     }
 }
 

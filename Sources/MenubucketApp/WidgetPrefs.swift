@@ -395,20 +395,49 @@ final class WidgetPrefs: ObservableObject {
     }
 
     func setSetting(widgetID: String, key: String, value: JSONValue?) {
+        setSettings(widgetID: widgetID, [key: value])
+    }
+
+    /// Several settings of one widget in one write: a picked place sets its
+    /// name and both coordinates together, so a reader never sees one
+    /// without the others and the file is saved once. `nil` removes that
+    /// key's override, back to the manifest default.
+    func setSettings(widgetID: String, _ patch: [String: JSONValue?]) {
+        guard !patch.isEmpty else { return }
         var overrides = settings[widgetID] ?? [:]
-        overrides[key] = value
-        if value == nil { overrides.removeValue(forKey: key) }
-        settings[widgetID] = overrides.isEmpty ? nil : overrides
+        for (key, value) in patch {
+            if let value { overrides[key] = value } else { overrides.removeValue(forKey: key) }
+        }
+        let updated = overrides.isEmpty ? nil : overrides
+        guard updated != settings[widgetID] else { return }
+        settings[widgetID] = updated
         save()
     }
 
-    /// Manifest defaults overlaid with the user's stored values.
+    /// Manifest defaults overlaid with the user's stored values: canonical,
+    /// as stored and as the settings pane edits them.
     func effectiveSettings(
         for manifest: Manifest,
         widgetID: String? = nil
     ) -> JSONValue {
         var merged = manifest.settingsDefaults().objectValue ?? [:]
         for (key, value) in settings(for: widgetID ?? manifest.id) {
+            merged[key] = value
+        }
+        return .object(merged)
+    }
+
+    /// `effectiveSettings` as a workflow shows them: a place the person never
+    /// set is its default's name in the app's language ("서울", not "Seoul").
+    /// For rendering only; never stored, never sent to a script.
+    func displaySettings(
+        for manifest: Manifest,
+        widgetID: String? = nil
+    ) -> JSONValue {
+        var merged = effectiveSettings(for: manifest, widgetID: widgetID).objectValue ?? [:]
+        let stored = settings(for: widgetID ?? manifest.id)
+        for (key, value) in manifest.localization()?.placeDisplayDefaults(of: manifest) ?? [:]
+        where stored[key] == nil {
             merged[key] = value
         }
         return .object(merged)

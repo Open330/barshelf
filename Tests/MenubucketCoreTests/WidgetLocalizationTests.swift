@@ -235,6 +235,11 @@ final class WidgetLocalizationTests: XCTestCase {
             for setting in manifest.settings ?? [] {
                 shown += [setting.title, setting.label].compactMap { $0 }
                 shown += setting.optionTitles ?? setting.options ?? []
+                // A place setting's default is shown until replaced: a place
+                // name ("Seoul") on the card.
+                if setting.looksUpPlace, case .string(let value)? = setting.defaultValue {
+                    shown.append(value)
+                }
             }
             // What each command does, as the permission request says it.
             shown += (manifest.permissions?.exec ?? []).compactMap(\.purpose)

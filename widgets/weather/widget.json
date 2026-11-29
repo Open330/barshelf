@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "id": "dev.barshelf.weather",
   "name": "Weather",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "icon": "cloud.sun.fill",
   "bucket": {
     "group": "Everyday",
@@ -32,6 +32,7 @@
       "key": "place",
       "title": "Place name",
       "type": "string",
+      "lookup": "place",
       "default": "Seoul"
     },
     {
@@ -66,6 +67,7 @@
   },
   "localizations": {
     "ko": {
+      "Seoul": "서울",
       "Weather": "날씨",
       "Place name": "장소 이름",
       "Latitude (−90 to 90, e.g. 37.57)": "위도 (−90~90, 예: 37.57)",
