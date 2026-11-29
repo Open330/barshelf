@@ -77,15 +77,20 @@ final class RefreshHistoryOrderTests: XCTestCase {
         XCTAssertEqual(AdvancedSettingsPage.refreshHistoryOrder([3, 1, 2]) { _ in .working }, [3, 1, 2])
     }
 
-    /// A fix that lives in the widget's Settings puts Settings… first.
-    func testSettingsLeadsWhenTheFixIsInSettings() {
-        let leads = AdvancedSettingsPage.fixLeadsToSettings
-        XCTAssertTrue(leads(ErrorExplainer.explain("http source failed (HTTP 401)").kind))
-        XCTAssertTrue(leads(ErrorExplainer.explain("http source failed (HTTP 404)").kind))
-        XCTAssertTrue(leads(.manifestPermissionDenied))
-        XCTAssertFalse(leads(ErrorExplainer.explain("http source failed (HTTP 503)").kind))
-        XCTAssertFalse(leads(.timedOut))
-        XCTAssertFalse(leads(.generic))
-        XCTAssertFalse(leads(.exitCode(1)))
+    /// A fix that lives in the widget's Settings puts Settings… first; an
+    /// undeclared capability (fixed by a widget update) does not.
+    func testSettingsLeadsOnlyWhenTheFixIsInSettings() {
+        func leads(_ raw: String) -> Bool {
+            AdvancedSettingsPage.fixLeadsToSettings(ErrorExplainer.explain(raw, context: .refresh))
+        }
+        XCTAssertTrue(leads("http source failed (HTTP 401)"))
+        XCTAssertTrue(leads("http source failed (HTTP 403)"))
+        XCTAssertTrue(leads("http source failed (HTTP 404)"))
+        XCTAssertTrue(leads("path is not covered by permissions.readPaths: ~/Downloads/config.json"))
+        XCTAssertFalse(leads("command not permitted by manifest allowlist: /bin/rm"))
+        XCTAssertFalse(leads("http source failed (HTTP 503)"))
+        XCTAssertFalse(leads("request timed out"))
+        XCTAssertFalse(leads("something odd happened"))
+        XCTAssertFalse(leads("process exited with exit code 1"))
     }
 }

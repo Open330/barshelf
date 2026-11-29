@@ -204,17 +204,63 @@ extension View {
     }
 }
 
-/// Scrolling a settings form to a row the page jumps to. The page lights
-/// the row (`jumpHighlight`) for `highlightDuration`. Reduce Motion moves
-/// without animating.
-@MainActor
-enum SettingsJump {
+extension View {
+    /// Scrolls this settings page to the row `request` names and lights it
+    /// (`highlightedID`, for the row's `jumpHighlight`), then clears the
+    /// request. Rows must carry `.id(rowID)`.
+    func settingsJump(request: Binding<String?>, targetIDs: [String],
+                      highlightedID: Binding<String?>) -> some View {
+        modifier(SettingsJumpModifier(request: request, targetIDs: targetIDs, highlightedID: highlightedID))
+    }
+}
+
+/// A grouped Form lays its rows out lazily, and a page that just appeared
+/// (Allow… switching to Privacy) has not laid out any. So a request waits
+/// until its row is listed, then scrolls on the next run-loop pass, and
+/// only then is cleared. Reduce Motion moves and lights without animating.
+private struct SettingsJumpModifier: ViewModifier {
+    @Binding var request: String?
+    let targetIDs: [String]
+    @Binding var highlightedID: String?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// A request whose row is listed, set a run-loop pass after it was.
+    @State private var armed: String?
+
     /// How long the row stays lit.
     static let highlightDuration: TimeInterval = 1.5
 
-    static func scroll(to id: String, proxy: ScrollViewProxy, reduceMotion: Bool) {
-        withAnimation(Motion.respecting(reduceMotion, Motion.arrange)) {
-            proxy.scrollTo(id, anchor: .center)
+    func body(content: Content) -> some View {
+        ScrollViewReader { proxy in
+            content
+                .onAppear(perform: arm)
+                .onChange(of: request) { arm() }
+                .onChange(of: targetIDs) { arm() }
+                .onChange(of: armed) {
+                    guard let id = armed else { return }
+                    armed = nil
+                    // Still wanted, and the row still there: go.
+                    guard request == id, targetIDs.contains(id) else { return }
+                    withAnimation(Motion.respecting(reduceMotion, Motion.arrange)) {
+                        proxy.scrollTo(id, anchor: .center)
+                    }
+                    request = nil
+                    light(id)
+                }
+        }
+    }
+
+    /// Waits for the row to be listed; then defers a pass so it is laid out.
+    private func arm() {
+        guard let id = request, targetIDs.contains(id) else { return }
+        DispatchQueue.main.async { armed = id }
+    }
+
+    private func light(_ id: String) {
+        withAnimation(Motion.respecting(reduceMotion, Motion.quick)) { highlightedID = id }
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.highlightDuration) {
+            // A later jump to the same row gets its own full highlight.
+            guard highlightedID == id else { return }
+            withAnimation(Motion.respecting(reduceMotion, Motion.quick)) { highlightedID = nil }
         }
     }
 }

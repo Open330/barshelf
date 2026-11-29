@@ -410,7 +410,6 @@ struct PrivacySettingsPage: View {
     @State private var grouping: Grouping = .byWidget
     @State private var confirmingAllowAll = false
     @State private var highlightedID: String?
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     enum Grouping: Hashable { case byWidget, byCapability }
 
@@ -425,31 +424,23 @@ struct PrivacySettingsPage: View {
     }
 
     var body: some View {
-        ScrollViewReader { proxy in
-            page
-                .onAppear { takeFocus(proxy) }
-                .onChange(of: focusWidgetID.wrappedValue) { takeFocus(proxy) }
-        }
+        page
+            .settingsJump(request: focusWidgetID, targetIDs: rowIDs, highlightedID: $highlightedID)
     }
 
-    /// Jumps to the widget Advanced asked for.
-    private func takeFocus(_ proxy: ScrollViewProxy) {
-        guard let id = focusWidgetID.wrappedValue else { return }
-        focusWidgetID.wrappedValue = nil
-        jump(to: id, proxy: proxy)
+    /// The widgets with a permission row on the page now: waiting and denied
+    /// always, allowed while the list is grouped by widget.
+    private var rowIDs: [String] {
+        runtime.widgets.filter { widget in
+            switch runtime.permissionState(for: widget) {
+            case .notAsked, .denied: return true
+            case .allowed: return grouping == .byWidget
+            case .notNeeded: return false
+            }
+        }.map(\.id)
     }
 
-    private func jump(to id: String, proxy: ScrollViewProxy) {
-        SettingsJump.scroll(to: id, proxy: proxy, reduceMotion: reduceMotion)
-        withAnimation(Motion.respecting(reduceMotion, Motion.quick)) { highlightedID = id }
-        DispatchQueue.main.asyncAfter(deadline: .now() + SettingsJump.highlightDuration) {
-            // A later jump to the same row gets its own full highlight.
-            guard highlightedID == id else { return }
-            withAnimation(Motion.respecting(reduceMotion, Motion.quick)) { highlightedID = nil }
-        }
-    }
-
-    /// A widget's permission row, addressable for `takeFocus`.
+    /// A widget's permission row, addressable for `settingsJump`.
     private func permissionRow(_ widget: LoadedWidget) -> some View {
         PermissionRow(runtime: runtime, widget: widget, isHighlighted: highlightedID == widget.id)
             .id(widget.id)
@@ -795,10 +786,11 @@ struct AdvancedSettingsPage: View {
     @State private var confirmingReset = false
     /// Counts and timings per row: off by default, they are for debugging.
     @State private var showsTiming = false
+    /// The row the Failing figure asked to jump to, until it is shown.
+    @State private var jumpRequest: String?
     /// The row the Failing figure jumped to, lit briefly.
     @State private var highlightedID: String?
     @Environment(\.undoManager) private var undoManager
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(appPrefs: AppPrefs, runtime: WidgetRuntime) {
         self.appPrefs = appPrefs
@@ -807,14 +799,14 @@ struct AdvancedSettingsPage: View {
     }
 
     var body: some View {
-        ScrollViewReader { proxy in
-            page(scrollTo: { id in scrollToFailure(id, proxy: proxy) })
-        }
+        page
+            .settingsJump(request: $jumpRequest, targetIDs: historyRows.map(\.widget.id),
+                          highlightedID: $highlightedID)
     }
 
     @ViewBuilder
-    private func page(scrollTo: @escaping (String) -> Void) -> some View {
-        SettingsPage(.advanced, stats: stats(jumpTo: scrollTo)) {
+    private var page: some View {
+        SettingsPage(.advanced, stats: stats) {
             Section {
                 // The multiplier scales every widget's interval, so a larger
                 // number means waiting longer between refreshes.
@@ -1008,30 +1000,16 @@ struct AdvancedSettingsPage: View {
         return summary
     }
 
-    /// Whether a failure's fix is in the widget's Settings (a token, an
-    /// address, a folder), so Settings… leads instead of Retry.
-    static func fixLeadsToSettings(_ kind: ErrorExplanation.Kind) -> Bool {
-        switch kind {
-        case .manifestPermissionDenied: return true
-        case let .httpStatus(code): return [401, 403, 404].contains(code)
-        default: return false
-        }
-    }
-
-    /// Brings `id`'s row into view and lights it for a moment.
-    private func scrollToFailure(_ id: String, proxy: ScrollViewProxy) {
-        SettingsJump.scroll(to: id, proxy: proxy, reduceMotion: reduceMotion)
-        withAnimation(Motion.respecting(reduceMotion, Motion.quick)) { highlightedID = id }
-        DispatchQueue.main.asyncAfter(deadline: .now() + SettingsJump.highlightDuration) {
-            // A later jump to the same row gets its own full highlight.
-            guard highlightedID == id else { return }
-            withAnimation(Motion.respecting(reduceMotion, Motion.quick)) { highlightedID = nil }
-        }
+    /// Whether a failure's fix is in the widget's Settings (an allowed
+    /// folder, a token, an address), so Settings… leads instead of Retry.
+    /// An undeclared capability is not: its fix is a widget update.
+    static func fixLeadsToSettings(_ explanation: ErrorExplanation) -> Bool {
+        explanation.fixIsInWidgetSettings
     }
 
     /// How the widgets' last refreshes went, as the page's figures. Failing
     /// jumps to the first failing row.
-    private func stats(jumpTo: @escaping (String) -> Void) -> [SettingsStat] {
+    private var stats: [SettingsStat] {
         let summary = Self.refreshHistorySummary(historyRows.map { (id: $0.widget.id, group: $0.group) })
         return [
             SettingsStat(value: "\(summary.working)",
@@ -1039,7 +1017,7 @@ struct AdvancedSettingsPage: View {
             SettingsStat(value: "\(summary.failing)",
                          label: String(localized: "Failing", comment: "Advanced summary: widgets whose last refresh failed"),
                          tone: summary.failing > 0 ? .critical : nil,
-                         action: summary.firstFailingID.map { id -> () -> Void in { jumpTo(id) } },
+                         action: summary.firstFailingID.map { id -> () -> Void in { jumpRequest = id } },
                          actionHint: summary.firstFailingID == nil ? nil : String(localized: "Shows the first failing widget")),
             SettingsStat(value: "\(summary.waiting)",
                          label: String(localized: "Waiting", comment: "Advanced summary: widgets waiting for permission or for their first refresh")),
@@ -1114,7 +1092,7 @@ private struct DiagnosticsRow: View {
     /// Why it failed, what to try, the buttons that try it (the one the fix
     /// names first), and the raw error behind Details: what the card shows.
     private func failure(_ explanation: ErrorExplanation) -> some View {
-        let settingsFirst = AdvancedSettingsPage.fixLeadsToSettings(explanation.kind)
+        let settingsFirst = AdvancedSettingsPage.fixLeadsToSettings(explanation)
         return VStack(alignment: .leading, spacing: Spacing.xxs) {
             Text(explanation.cause)
                 .font(.callout)
@@ -1189,8 +1167,7 @@ private struct DiagnosticsRow: View {
     }
 
     private var popupButton: some View {
-        // TODO: switch to WidgetInstaller.shared.reveal(widgetID:) once #327 lands.
-        Button("Show in Popup") { WidgetInstaller.shared.onReveal?(widget.id) }
+        Button("Show in Popup") { WidgetInstaller.shared.reveal(widgetID: widget.id) }
             .buttonStyle(.glass(.plain))
             .help("Open the popup at this widget’s card")
     }
