@@ -100,10 +100,35 @@ final class ToastCenter: ObservableObject {
         lastSurface = surface
         let toast = Toast(message: message, detail: detail, tone: tone, surface: surface, action: action)
         current = toast
-        announcer.announce([message, detail].compactMap { $0 }.joined(separator: " "))
+        // The button is named too: the capsule is never focused, so this is
+        // the only way to learn it is there.
+        announcer.announce([message, detail, action.map { String(localized: "Action: \($0.title)",
+                                                                  comment: "VoiceOver: a toast's button") }]
+            .compactMap { $0 }.joined(separator: " "))
+        isHeld = false
+        armClear(for: toast, after: toast.duration)
+    }
+
+    /// Whether the pointer is over the toast, which keeps it up: a toast
+    /// with a button must not leave while someone is reaching for it.
+    private(set) var isHeld = false
+
+    /// The pointer entered (`true`) or left the toast `id`. Leaving gives
+    /// it a short grace period instead of the rest of its first timer.
+    func hold(_ id: UUID, _ held: Bool) {
+        guard let toast = current, toast.id == id, held != isHeld else { return }
+        isHeld = held
+        clearTask?.cancel()
+        if !held { armClear(for: toast, after: Self.graceAfterHover) }
+    }
+
+    /// How long a toast stays once the pointer leaves it.
+    static let graceAfterHover: Duration = .milliseconds(1_500)
+
+    private func armClear(for toast: Toast, after duration: Duration) {
         clearTask?.cancel()
         clearTask = Task { [weak self] in
-            try? await Task.sleep(for: toast.duration)
+            try? await Task.sleep(for: duration)
             guard !Task.isCancelled else { return }
             self?.dismiss(toast.id)
         }

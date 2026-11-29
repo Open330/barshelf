@@ -1358,6 +1358,17 @@
         }
       }
     },
+    "Action: %@": {
+      "comment": "VoiceOver: a toast's button",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "동작: %@"
+          }
+        }
+      }
+    },
     "Active": {
       "localizations": {
         "ko": {
@@ -8608,6 +8619,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "추가 동작"
+          }
+        }
+      }
+    },
+    "More Ways to Add": {
+      "comment": "Empty popup: menu with Create, Install from URL, Getting Started",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다른 추가 방법"
           }
         }
       }

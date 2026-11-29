@@ -512,6 +512,7 @@ final class MenuBarClusterController: NSObject {
             guard let self, let card = self.card, card.isShown,
                   PopupEventRouting.belongsToPopup(eventWindow: event.window, popupWindow: card.eventWindow),
                   event.modifierFlags.intersection([.command, .control, .option, .shift]).isEmpty,
+                  !Self.responderTakesArrows(card.eventWindow?.firstResponder),
                   let active = self.activeIndex
             else { return event }
             switch Self.arrowKey(Int(event.keyCode), active: active, count: self.chips.count) {
@@ -525,6 +526,18 @@ final class MenuBarClusterController: NSObject {
             }
             return nil
         })
+    }
+
+    /// Whether the focused view uses ←/→ itself: text being edited (or
+    /// composed with an input method), a slider, a segmented control. Those
+    /// keep their arrows; switching chips is for when nothing else wants them.
+    static func responderTakesArrows(_ responder: NSResponder?) -> Bool {
+        guard let responder else { return false }
+        if responder is NSText { return true }
+        if let input = responder as? NSTextInputClient, input.hasMarkedText() { return true }
+        if responder is NSSlider || responder is NSSegmentedControl || responder is NSStepper
+            || responder is NSTextField || responder is NSPopUpButton { return true }
+        return false
     }
 
     /// What a key does with a card open on chip `active` of `count`.
