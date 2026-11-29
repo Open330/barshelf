@@ -87,6 +87,10 @@ struct WidgetCardView: View {
         appearance.fixedHeight.map { CGFloat($0) }
     }
 
+    /// The share of a pinned card's height its waiting outline fills; the
+    /// rest is its header and the waiting line.
+    static let waitingFillShare: CGFloat = 0.45
+
     private var displayedFixedHeight: CGFloat? {
         compactHeight ?? effectiveFixedHeight
     }
@@ -233,6 +237,7 @@ struct WidgetCardView: View {
                 CityPromptView(
                     widgetName: widget.displayName,
                     defaultPlace: runtime.defaultPlaceName(for: widget),
+                    defaultIsLocal: runtime.defaultPlaceIsLocal(for: widget),
                     choose: { place in
                         runtime.choosePlace(place, for: widget.id)
                         let detail = place.detail.isEmpty ? place.name : "\(place.name), \(place.detail)"
@@ -270,8 +275,13 @@ struct WidgetCardView: View {
     private func cardContent(snapshot: WidgetSnapshot) -> some View {
         if let overlay = model.overlay {
             // Host-owned state (permission decision / crash stop) replaces the
-            // widget content until resolved.
-            overlayView(overlay)
+            // widget content until resolved. A new place widget asks its city
+            // first, then this.
+            if case .approvalNeeded = overlay, placement == .shelf {
+                PlaceFirstGate(prefs: runtime.prefs, widgetID: widget.id) { overlayView(overlay) }
+            } else {
+                overlayView(overlay)
+            }
         } else if let tree = placement == .menuBar ? snapshot.treeForMenuBarCard : snapshot.viewTree {
             if let error = snapshot.error, !showsHeader {
                 // No header to carry the badge: keep it above the content.
@@ -283,6 +293,12 @@ struct WidgetCardView: View {
             CardErrorView(error: error, onRetry: retry, onSettings: openSettings)
         } else if snapshot.isLoading {
             CardSkeleton()
+        } else if let compactHeight, snapshot.updatedAt == nil,
+                  widget.manifest.localizedEmptyHint() == nil {
+            // A pinned card keeps its height for the reading to come; until
+            // then the room is the reading's outline, not an empty block.
+            CardEmptyView(message: CardEmptyView.message(hint: nil, hasRefreshed: false))
+            CardSkeleton(lines: CardSkeleton.lines(filling: compactHeight * Self.waitingFillShare))
         } else {
             let hint = widget.manifest.localizedEmptyHint()
             CardEmptyView(

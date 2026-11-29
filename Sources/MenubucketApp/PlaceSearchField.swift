@@ -108,6 +108,8 @@ struct PlaceSearchField: View {
 
     @StateObject private var model: PlaceSearchModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Set inside a card (the prompt), nil in the settings pane.
+    @Environment(\.cardTextSize) private var textSize
 
     /// - Parameter model: a model to show (renders); a fresh one otherwise.
     init(
@@ -153,19 +155,33 @@ struct PlaceSearchField: View {
         .onDisappear { model.cancel() }
     }
 
+    /// In a card, a field drawn by SwiftUI that grows with the card text
+    /// size; the system's bordered field keeps its height and cuts larger
+    /// text at the bottom. The settings pane keeps the system field.
+    @ViewBuilder
     private var nameField: some View {
-        TextField("City name", text: $model.query)
-            .textFieldStyle(.roundedBorder)
+        let field = TextField("City name", text: $model.query)
             .cardFont(.body)
             .onSubmit { model.search() }
             .accessibilityLabel("City name")
             .accessibilityHint(Self.disclosure)
+        if textSize == nil {
+            field.textFieldStyle(.roundedBorder)
+        } else {
+            field
+                .textFieldStyle(.plain)
+                .padding(.horizontal, Spacing.xs)
+                .padding(.vertical, Spacing.stack)
+                .background(RoundedRectangle(cornerRadius: Radius.control, style: .continuous).fill(Fill.hover))
+                .overlay(RoundedRectangle(cornerRadius: Radius.control, style: .continuous).strokeBorder(Fill.hairline))
+        }
     }
 
     private var searchButton: some View {
         Button("Search") { model.search() }
             .disabled(!model.canSearch)
             .cardFont(.body)
+            .controlSize(Typography.cardScale(textSize) > 1 ? .large : .regular)
             .fixedSize()
             .accessibilityHint(Self.disclosure)
     }
@@ -237,6 +253,10 @@ struct CityPromptView: View {
     /// The default place as the card shows it ("서울"); nil when it should
     /// not be offered (stored coordinates point elsewhere).
     let defaultPlace: String?
+    /// Whether the default is a place in the person's own language (서울 for
+    /// a Korean Mac): then "Keep 서울". Otherwise it is only the widget's
+    /// default, said so: "Keep the Default (Seoul)".
+    var defaultIsLocal = false
     var searchModel: PlaceSearchModel?
     let choose: (GeocodedPlace) -> Void
     let keepDefault: () -> Void
@@ -267,7 +287,9 @@ struct CityPromptView: View {
     @ViewBuilder
     private var otherChoices: some View {
         if let defaultPlace, !defaultPlace.isEmpty {
-            Button("Keep \(defaultPlace)", action: keepDefault)
+            Button(defaultIsLocal
+                   ? String(localized: "Keep \(defaultPlace)")
+                   : String(localized: "Keep the Default (\(defaultPlace))"), action: keepDefault)
                 .buttonStyle(.glass(.secondary))
                 .cardFont(.callout)
                 .fixedSize()
@@ -291,5 +313,25 @@ struct CityPromptSlot<Content: View>: View {
 
     var body: some View {
         if prefs.needsPlace(widgetID) { content() }
+    }
+}
+
+/// A new place widget's card asks one thing at a time: its city first, then
+/// (this) its permission. Until the city is answered the permission request
+/// waits, said in one line; the card's prompt above has the city.
+struct PlaceFirstGate<Content: View>: View {
+    @ObservedObject var prefs: WidgetPrefs
+    let widgetID: String
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        if prefs.needsPlace(widgetID) {
+            Label("After the city, it asks for permission to fetch its readings.", systemImage: PermissionWaiting.symbol)
+                .cardFont(.caption)
+                .cardSecondaryInk()
+                .fixedSize(horizontal: false, vertical: true)
+        } else {
+            content()
+        }
     }
 }

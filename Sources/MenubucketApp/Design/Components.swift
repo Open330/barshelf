@@ -282,15 +282,27 @@ private struct GlassButton: View {
 /// A key as the keyboard shows it: ⌘F, ↵, esc.
 struct KeyCap: View {
     let key: String
+    /// In the popup's chrome: sized with the text beside it there.
+    var chrome = false
+    @Environment(\.cardTextSize) private var size
 
-    init(_ key: String) { self.key = key }
+    init(_ key: String, chrome: Bool = false) {
+        self.key = key
+        self.chrome = chrome
+    }
 
     var body: some View {
-        Text(key)
-            .cardFont(.caption, weight: .medium)
+        let scale = chrome ? Typography.chromeScale(size) : Typography.cardScale(size)
+        Group {
+            if chrome {
+                Text(key).chromeFont(.caption, weight: .medium)
+            } else {
+                Text(key).cardFont(.caption, weight: .medium)
+            }
+        }
             .cardSecondaryInk()
             .padding(.horizontal, Spacing.xxs)
-            .frame(minWidth: ControlMetrics.keyCap, minHeight: ControlMetrics.keyCap)
+            .frame(minWidth: ControlMetrics.keyCap * scale, minHeight: ControlMetrics.keyCap * scale)
             .background(RoundedRectangle(cornerRadius: Radius.key, style: .continuous).fill(Fill.hover))
             .accessibilityHidden(true)
     }

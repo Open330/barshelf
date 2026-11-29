@@ -1708,6 +1708,16 @@
         }
       }
     },
+    "After the city, it asks for permission to fetch its readings.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "도시를 고른 뒤에 값을 가져올 권한을 묻습니다."
+          }
+        }
+      }
+    },
     "Alerts": {
       "localizations": {
         "ko": {
@@ -8068,6 +8078,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dock에 유지"
+          }
+        }
+      }
+    },
+    "Keep the Default (%@)": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기본값 유지(%@)"
           }
         }
       }
@@ -15155,7 +15175,18 @@
         }
       }
     },
+    "The Gallery has more, ready to add: calendars, world clocks, battery, air quality and system sensors. A pack adds a few at once.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "갤러리에서 바로 추가할 수 있는 위젯이 더 있습니다. 달력, 세계 시계, 배터리, 미세먼지, 시스템 센서 등입니다. 팩을 고르면 여러 개를 한 번에 추가합니다."
+          }
+        }
+      }
+    },
     "The Gallery has more, ready to add: weather, calendars, world clocks, battery and system sensors. A pack adds a few at once.": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {

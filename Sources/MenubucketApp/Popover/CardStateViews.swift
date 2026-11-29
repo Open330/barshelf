@@ -11,16 +11,27 @@ import SwiftUI
 /// First load: grey bars where the content will be, so the card keeps its
 /// footprint instead of jumping when data arrives.
 struct CardSkeleton: View {
+    /// How many bars: three by default; more to fill a card whose height is
+    /// fixed (a pinned card at a larger text size).
+    var lines = 3
+
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.xs) {
-            bar(width: 0.55, height: 12)
-            bar(width: 0.9, height: 10)
-            bar(width: 0.7, height: 10)
+            ForEach(0..<max(lines, 1), id: \.self) { index in
+                bar(width: Self.widths[index % Self.widths.count], height: index == 0 ? 12 : 10)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, Spacing.xxs)
         .accessibilityElement()
         .accessibilityLabel("Loading")
+    }
+
+    private static let widths: [CGFloat] = [0.55, 0.9, 0.7]
+
+    /// Bars that fill `height` (bar plus gap per line), at least three.
+    static func lines(filling height: CGFloat) -> Int {
+        max(3, Int((height / (10 + Spacing.xs)).rounded(.down)))
     }
 
     private func bar(width fraction: CGFloat, height: CGFloat) -> some View {
@@ -294,11 +305,15 @@ struct PermissionApprovalView: View {
 
     private var folded: some View {
         ViewThatFits(in: .horizontal) {
+            // One row only when the whole brief fits beside the decision;
+            // a brief cut to "Connect to api.open-m…" says nothing.
             HStack(alignment: .center, spacing: Spacing.xs) {
                 heading(subtitle: Self.briefParts(requests).first, more: Self.briefParts(requests).more, truncates: true)
+                    .fixedSize(horizontal: true, vertical: false)
                 PermissionDecisionButtons(onDeny: onDeny, onAllow: onAllow)
             }
-            // A half-width card: the decision under the heading.
+            // Otherwise (a long host, a half-width card) the decision goes
+            // under the heading and the brief has two lines.
             stackedBrief
         }
     }
@@ -353,11 +368,8 @@ struct PermissionApprovalView: View {
                 if let subtitle, !subtitle.isEmpty {
                     HStack(spacing: Spacing.xxs) {
                         Text(subtitle)
-                            .lineLimit(usesLargerText ? nil : (isExpanded ? 3 : 1))
+                            .lineLimit(usesLargerText ? nil : (isExpanded ? 3 : (truncates ? 1 : 2)))
                             .fixedSize(horizontal: false, vertical: true)
-                            // A small ideal width, so `ViewThatFits` judges the
-                            // row by the title and buttons, not the full brief.
-                            .frame(idealWidth: truncates ? 40 : nil, maxWidth: truncates ? .infinity : nil, alignment: .leading)
                         if more > 0 {
                             // Never truncated: the phrase gives way first.
                             Text(Self.moreLabel(more))

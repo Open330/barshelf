@@ -148,6 +148,13 @@ enum HubScreenshotMode {
             }
             print("wx: \(city) → \(place.name), \(place.detail)")
             runtime.choosePlace(place, for: id)
+            // The card's next step: its permission, alone now.
+            RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+            if let widget = runtime.widgets.first(where: { $0.id == id }) {
+                let card = WidgetCardView(widget: widget, runtime: runtime).padding(Spacing.s)
+                let height = NSHostingView(rootView: card.frame(width: 360)).fittingSize.height
+                _ = render(card, size: NSSize(width: 360, height: max(height, 120)), name: "wx-3b-card-permission", to: dir)
+            }
             return !runtime.prefs.needsPlace(id)
                 && runtime.prefs.settings(for: id)["place"] == .string(place.name)
         }

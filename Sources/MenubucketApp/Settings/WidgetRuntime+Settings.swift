@@ -192,6 +192,12 @@ extension WidgetRuntime {
         return prefs.displaySettings(for: widget.manifest, widgetID: widget.id).objectValue?[key]?.stringValue
     }
 
+    /// Whether the default place has a name in the app's language (the
+    /// widget's table translates it), so keeping it is a local choice.
+    func defaultPlaceIsLocal(for widget: LoadedWidget) -> Bool {
+        !(widget.manifest.localization()?.placeDisplayDefaults(of: widget.manifest).isEmpty ?? true)
+    }
+
     /// Writes a picked place, its name and coordinates, as one change, the
     /// same patch the settings pane makes, and refreshes the card.
     func choosePlace(_ place: GeocodedPlace, for widgetID: String) {

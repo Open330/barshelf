@@ -7,22 +7,23 @@ struct SearchCapsule: View {
     let action: () -> Void
     @State private var hovering = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.cardTextSize) private var textSize
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: Spacing.stack) {
                 Image(systemName: "magnifyingglass")
-                    .font(.callout.weight(.medium))
+                    .chromeFont(.callout, weight: .medium)
                     .accessibilityHidden(true)
                 Text("Search widgets")
-                    .font(.callout)
+                    .chromeFont(.callout)
                 Spacer(minLength: 0)
-                KeyCap("⌘F")
+                KeyCap("⌘F", chrome: true)
             }
             .foregroundStyle(.secondary)
             .padding(.leading, Spacing.s - Spacing.hair)
             .padding(.trailing, Spacing.stack)
-            .frame(height: ControlMetrics.height)
+            .frame(height: ControlMetrics.height * Typography.chromeScale(textSize))
             .background(Capsule().fill(hovering ? Fill.pressed : Fill.hover))
             .contentShape(Capsule())
         }

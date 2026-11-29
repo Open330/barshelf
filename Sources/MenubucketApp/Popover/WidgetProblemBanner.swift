@@ -13,7 +13,7 @@ struct WidgetProblemBanner: View {
         if let first = elsewhere.first {
             HStack(spacing: Spacing.xs) {
                 Image(systemName: StatusTone.warning.symbol)
-                    .font(.caption.weight(.semibold))
+                    .chromeFont(.caption, weight: .semibold)
                     .foregroundStyle(StatusTone.warning.color)
                     .accessibilityHidden(true)
                 // One line: the widget's name carries it, the detail gives
@@ -25,7 +25,7 @@ struct WidgetProblemBanner: View {
                     Text(first.message)
                         .foregroundStyle(.secondary)
                 }
-                .font(.callout)
+                .chromeFont(.callout)
                 .lineLimit(1)
                 .truncationMode(.tail)
                 .help(Self.message(first, others: elsewhere.count - 1))
@@ -40,6 +40,7 @@ struct WidgetProblemBanner: View {
                 }
                 .buttonStyle(.glass(.secondary))
                 .controlSize(.small)
+                    .chromeFont(.callout)
                 .help(String(localized: "Go to \(first.name)"))
             }
             .padding(.leading, Spacing.s)

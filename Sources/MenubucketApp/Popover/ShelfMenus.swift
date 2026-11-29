@@ -121,11 +121,11 @@ struct PageMenu: View {
         } label: {
             HStack(spacing: Spacing.xxs) {
                 Text(PageName.label(current.group))
-                    .font(.headline)
+                    .chromeFont(.headline)
                     .lineLimit(1)
                     .truncationMode(.tail)
                 Image(systemName: "chevron.down")
-                    .font(.caption2.weight(.semibold))
+                    .chromeFont(.caption2, weight: .semibold)
                     .foregroundStyle(.secondary)
             }
             .contentShape(Rectangle())
