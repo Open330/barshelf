@@ -234,17 +234,8 @@ struct GalleryCard: View {
         }
     }
 
-    /// Optional preview image (`screenshot` registry field), loaded through
-    /// `GalleryScreenshot`; any failure degrades to nothing.
-    /// Every card gets the same preview band, so the grid lines up: the
-    /// screenshot when there is one, the widget's icon large when not.
     private var screenshotPreview: some View {
-        GalleryScreenshot(
-            url: GalleryLinks.screenshotURL(entry), name: displayName, height: 120,
-            placeholder: {
-                GalleryPreviewStandIn(symbol: entry.icon ?? "app.dashed", color: accent, name: displayName)
-            }
-        )
+        GalleryWidgetPreview(entry: entry)
     }
 
     /// Compact permission icons; the detail page spells each one out.
@@ -320,107 +311,192 @@ struct GalleryTypeBadge: View {
     }
 }
 
-/// A registry screenshot, whole, in a soft band of fixed height. While it
-/// loads the band waits; without one (or on failure) it shows `placeholder`.
-/// Screenshots are pictures of a widget card, so cropping one to fill the
-/// band cut its edges into stray vertical lines.
-struct GalleryScreenshot<Placeholder: View>: View {
-    let url: URL?
-    let name: String
-    let height: CGFloat
-    @ViewBuilder var placeholder: () -> Placeholder
+/// Registry artwork and its native fallback share one band, including while
+/// the image loads. The registry supplies a single light, English screenshot.
+struct GalleryWidgetPreview: View {
+    let entry: RegistryWidgetEntry
+    var height: CGFloat = 120
+
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+        let name = GalleryEntryText.title(for: entry)
+        let language = WidgetLocalization.appLanguage
+        // A native sample matches every appearance and language, so it wins
+        // over the single light English screenshot wherever there is one.
+        let url = GalleryPreviewStandIn.hasSample(entry)
+            ? nil
+            : GalleryLinks.screenshotURL(entry, colorScheme: colorScheme, language: language)
+
+        RoundedRectangle(cornerRadius: Radius.nested(in: Radius.card, inset: Spacing.xs), style: .continuous)
             .fill(Fill.card)
             .frame(maxWidth: .infinity)
             .frame(height: height)
             .overlay {
                 if let url {
                     AsyncImage(url: url) { phase in
-                        switch phase {
-                        case let .success(image):
+                        if case let .success(image) = phase {
                             image
                                 .resizable()
                                 .aspectRatio(contentMode: .fit)
                                 .padding(Spacing.xs)
                                 .accessibilityLabel("Preview of \(name)")
-                        case .empty:
-                            // The shape of a card, not a spinner: the band
-                            // keeps its look while the picture arrives.
-                            GalleryPreviewSkeleton()
-                        default:
-                            placeholder()
+                        } else {
+                            standIn
                         }
                     }
                 } else {
-                    placeholder()
+                    standIn
                 }
             }
-            .clipShape(RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+            .clipShape(RoundedRectangle(
+                cornerRadius: Radius.nested(in: Radius.card, inset: Spacing.xs), style: .continuous
+            ))
+    }
+
+    private var standIn: some View {
+        GalleryPreviewStandIn(entry: entry)
     }
 }
 
-/// A widget without a screenshot, drawn as the card it will be: its tile and
-/// name over a few placeholder rows, on its colour's faint wash. Reads as a
-/// widget, where a big symbol on a pastel field read as missing artwork.
 struct GalleryPreviewStandIn: View {
-    let symbol: String
-    let color: Color
-    let name: String
+    let entry: RegistryWidgetEntry
+
+    private static let cardWidth = Spacing.xl * 7
+    private static let sampleDate = Date(timeIntervalSince1970: 1_790_294_400)
+
+    private var accent: Color { GalleryIconTile.accent(for: entry) }
+    private var locale: Locale { Locale(identifier: WidgetLocalization.appLanguage) }
 
     var body: some View {
         ZStack {
             LinearGradient(
-                colors: [color.opacity(Fill.Wash.soft), .clear],
+                colors: [accent.opacity(Fill.Wash.soft), .clear],
                 startPoint: .top, endPoint: .bottom
             )
-            VStack(alignment: .leading, spacing: Spacing.xs) {
+
+            VStack(alignment: .leading, spacing: Spacing.stack) {
                 HStack(spacing: Spacing.stack) {
-                    CardIconTile(symbol: symbol, color: color)
-                    Text(name)
-                        .font(.subheadline.weight(.semibold))
+                    GalleryIconTile(entry: entry, size: ControlMetrics.keyCap)
+                    Text(GalleryEntryText.title(for: entry))
+                        .font(.caption.weight(.semibold))
                         .lineLimit(1)
                 }
-                GalleryPreviewSkeleton(tint: color)
+
+                if GalleryEntryText.isOfficial(entry), entry.id == "dev.barshelf.calendar" {
+                    calendarWeek
+                } else if let sample {
+                    HStack(alignment: .firstTextBaseline, spacing: Spacing.xs) {
+                        Text(verbatim: sample.value)
+                            .font(Typography.metric(.compact))
+                            .tracking(Typography.metricTracking(.compact))
+                            .lineLimit(1)
+                            .minimumScaleFactor(Typography.compactScale)
+                            .layoutPriority(1)
+                        Text(verbatim: sample.context)
+                            .font(.caption2.weight(.medium))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                    // The same visual vocabulary as a shelf metric: one
+                    // reading, context, and an accent for its meter.
+                    if let progress = sample.progress {
+                        GeometryReader { geometry in
+                            Capsule()
+                                .fill(accent)
+                                .frame(width: geometry.size.width * progress)
+                        }
+                        .frame(height: Spacing.hair)
+                        .background(Capsule().fill(Fill.track))
+                    }
+                } else if let description = GalleryEntryText.description(for: entry) {
+                    Text(description)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                }
             }
-            .padding(Spacing.cardInset)
-            .frame(width: Self.cardWidth, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: Radius.nested(in: Radius.card, inset: Spacing.xs), style: .continuous)
-                    .fill(Color(nsColor: .controlBackgroundColor))
-                    .elevation(.control)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(Spacing.s)
+            .frame(width: Self.cardWidth)
+            .cardSurface(radius: Radius.control)
+            .elevation(.control)
+            .padding(Spacing.xs)
+        }
+        .accessibilityHidden(true)
+    }
+
+    private var calendarWeek: some View {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.locale = locale
+        let start = calendar.dateInterval(of: .weekOfYear, for: Self.sampleDate)?.start ?? Self.sampleDate
+        return HStack(spacing: Spacing.xxs) {
+            ForEach(0..<7) { offset in
+                if let day = calendar.date(byAdding: .day, value: offset, to: start) {
+                    let selected = calendar.isDate(day, inSameDayAs: Self.sampleDate)
+                    VStack(spacing: Spacing.hair) {
+                        Text(day.formatted(.dateTime.weekday(.narrow).locale(locale)))
+                            .foregroundStyle(.secondary)
+                        Text(day.formatted(.dateTime.day().locale(locale)))
+                            .font(.caption.monospacedDigit().weight(selected ? .semibold : .regular))
+                            .foregroundStyle(selected ? accent : .primary)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, Spacing.xxs)
+                    .background {
+                        if selected {
+                            RoundedRectangle(cornerRadius: Radius.key).fill(accent.opacity(Fill.Wash.soft))
+                        }
+                    }
+                }
+            }
+        }
+        .font(.caption2)
+    }
+
+    /// Whether the stand-in draws a sample reading (or the calendar week)
+    /// rather than just the description.
+    static func hasSample(_ entry: RegistryWidgetEntry) -> Bool {
+        GalleryEntryText.isOfficial(entry)
+            && (entry.id == "dev.barshelf.calendar" || GalleryPreviewStandIn(entry: entry).sample != nil)
+    }
+
+    private struct Sample {
+        let value: String
+        let context: String
+        var progress: CGFloat?
+    }
+
+    /// Static sample data gives the preview a stable size and avoids running
+    /// an installed widget, asking for access, or exposing personal data.
+    private var sample: Sample? {
+        guard GalleryEntryText.isOfficial(entry) else { return nil }
+        let weekday = Self.sampleDate.formatted(.dateTime.weekday(.wide).locale(locale))
+        switch entry.id {
+        case "dev.barshelf.today":
+            return Sample(
+                value: Self.sampleDate.formatted(.dateTime.month(.abbreviated).day().locale(locale)),
+                context: weekday
             )
+        case "dev.barshelf.clock", "dev.barshelf.world-clock":
+            return Sample(value: "09:41", context: weekday)
+        case "dev.barshelf.weather":
+            return Sample(value: "18°", context: String(localized: "Partly cloudy", comment: "Sample weather in the Gallery"))
+        case "dev.barshelf.battery-meter", "dev.barshelf.bluetooth-battery":
+            return Sample(value: 0.8.formatted(.percent.locale(locale)), context: "", progress: 0.8)
+        case "dev.barshelf.system":
+            return Sample(value: 0.24.formatted(.percent.locale(locale)), context: "CPU", progress: 0.24)
+        case "dev.barshelf.sensors":
+            return Sample(value: "42°", context: "CPU")
+        case "dev.barshelf.air-quality":
+            return Sample(value: "23", context: "PM2.5")
+        case "dev.barshelf.internet-quality":
+            return Sample(value: "16 ms", context: String(localized: "Latency", comment: "Sample network metric in the Gallery"))
+        case "dev.barshelf.focus-timer", "dev.barshelf.break-reminder":
+            return Sample(value: "25:00", context: "")
+        default:
+            return nil
         }
-        .accessibilityHidden(true)
-    }
-
-    static let cardWidth: CGFloat = 200
-}
-
-/// Placeholder rows: a wide headline bar in the widget's colour, then two
-/// quiet lines.
-struct GalleryPreviewSkeleton: View {
-    var tint: Color?
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.stack) {
-            bar(width: 0.45, height: Spacing.s, fill: tint.map { AnyShapeStyle($0.opacity(Fill.Wash.strong)) })
-            bar(width: 0.9, height: Spacing.stack, fill: nil)
-            bar(width: 0.65, height: Spacing.stack, fill: nil)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(tint == nil ? Spacing.m : 0)
-        .accessibilityHidden(true)
-    }
-
-    private func bar(width: CGFloat, height: CGFloat, fill: AnyShapeStyle?) -> some View {
-        GeometryReader { proxy in
-            Capsule()
-                .fill(fill ?? AnyShapeStyle(Fill.pressed))
-                .frame(width: proxy.size.width * width)
-        }
-        .frame(height: height)
     }
 }
 
@@ -428,8 +504,11 @@ struct GalleryPreviewSkeleton: View {
 /// schemes; a bare relative path (unresolvable without the registry base)
 /// yields nil.
 enum GalleryLinks {
-    static func screenshotURL(_ entry: RegistryWidgetEntry) -> URL? {
-        url(entry.screenshot)
+    static func screenshotURL(_ entry: RegistryWidgetEntry, colorScheme: ColorScheme, language: String) -> URL? {
+        guard colorScheme == .light, Locale(identifier: language).language.languageCode?.identifier == "en" else {
+            return nil
+        }
+        return url(entry.screenshot)
     }
 
     static func readmeURL(_ entry: RegistryWidgetEntry) -> URL? {

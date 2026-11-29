@@ -96,7 +96,6 @@ struct GalleryView: View {
     private var browser: some View {
         VStack(spacing: 0) {
             toolbar
-            filters
             Divider()
             content
         }
@@ -112,8 +111,7 @@ struct GalleryView: View {
                 focusRequest: searchFocusRequest,
                 onCancel: { model.searchText = "" }
             )
-            .frame(minWidth: 160, idealWidth: 260, maxWidth: 300)
-            .frame(height: 22)
+            .frame(width: Self.searchWidth, height: ControlMetrics.smallHeight)
             .accessibilityLabel("Search widgets by name, description, or tag")
             .hoverHint("Search", key: "⌘F")
             // ⌘F puts the cursor in the field, as it does in the popup.
@@ -123,28 +121,41 @@ struct GalleryView: View {
                     .hidden()
                     .accessibilityHidden(true)
             }
-            Spacer(minLength: Spacing.xs)
+            categories
+            resultCount
+                .lineLimit(1)
+                .truncationMode(.tail)
+            typeMenu
+            refreshButton
+            moreMenu
+        }
+        .controlSize(.small)
+        .padding(.horizontal, Spacing.m)
+        .padding(.vertical, Spacing.xs)
+    }
+
+    private static let searchWidth: CGFloat = 144
+
+    private var moreMenu: some View {
+        Menu {
             Button {
                 WidgetInstaller.shared.promptForURL()
             } label: {
                 Label("Install Widget from URL…", systemImage: "link")
             }
-            .buttonStyle(.glass(.secondary))
-            .controlSize(.small)
-            .help("Install a widget from a GitHub repository or a .zip/.mbw link")
             Button {
                 HubWindowController.shared.show(tab: .create)
             } label: {
                 Label("Create Widget…", systemImage: "wand.and.stars")
             }
-            .buttonStyle(.glass(.secondary))
-            .controlSize(.small)
-            .help("Build your own widget")
-            refreshButton
+        } label: {
+            Image(systemName: "ellipsis")
         }
-        .padding(.horizontal, Spacing.m)
-        .padding(.top, Spacing.s)
-        .padding(.bottom, Spacing.xs)
+        .menuStyle(.button)
+        .buttonStyle(.icon)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .accessibilityLabel("More Actions")
     }
 
     private var refreshButton: some View {
@@ -165,35 +176,38 @@ struct GalleryView: View {
         .accessibilityLabel(model.isLoading ? "Loading widget list" : "Refresh widget list")
     }
 
-    /// Categories lead, as chips: what a widget is for is the first thing a
-    /// person browses by. How it is built (Command, Workflow, Script) is for
-    /// authors, so it sits behind a small menu at the end.
-    private var filters: some View {
-        HStack(spacing: Spacing.xs) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: Spacing.xxs) {
-                    categoryChip(nil, label: String(localized: "All", comment: "Gallery filter: every widget type"))
-                    ForEach(model.availableCategories, id: \.self) { category in
-                        categoryChip(category, label: GalleryEntryText.categoryLabel(category))
-                    }
+    private var categories: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: Spacing.xxs) {
+                categoryChip(nil, label: String(localized: "All", comment: "Gallery filter: every widget type"))
+                ForEach(model.availableCategories, id: \.self) { category in
+                    categoryChip(category, label: GalleryEntryText.categoryLabel(category))
                 }
-                .padding(.vertical, Spacing.hair)
             }
-            Picker(selection: $model.kindFilter) {
+            .padding(.vertical, Spacing.hair)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var typeMenu: some View {
+        Menu {
+            Picker("Type", selection: $model.kindFilter) {
                 ForEach(GalleryKindFilter.allCases) { kind in
                     Text(kind.label).tag(kind)
                 }
-            } label: {
-                Label("Type", systemImage: "line.3.horizontal.decrease")
             }
-            .pickerStyle(.menu)
-            .fixedSize()
-            .help("Command widgets run a command; Workflows are built from steps; Scripts run JavaScript")
-            resultCount
+            .pickerStyle(.inline)
+        } label: {
+            Image(systemName: model.kindFilter == .all
+                  ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill")
         }
-        .controlSize(.small)
-        .padding(.horizontal, Spacing.m)
-        .padding(.bottom, Spacing.s)
+        .menuStyle(.button)
+        .buttonStyle(.icon)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .accessibilityLabel("Type")
+        .accessibilityValue(model.kindFilter.label)
+        .help("Command widgets run a command; Workflows are built from steps; Scripts run JavaScript")
     }
 
     private func categoryChip(_ category: String?, label: String) -> some View {
@@ -207,12 +221,12 @@ struct GalleryView: View {
             model.selectedCategory = category
         } label: {
             Text(label)
-                .font(.callout.weight(selected ? .semibold : .regular))
-                .padding(.horizontal, Spacing.s)
+                .font(.caption.weight(selected ? .semibold : .regular))
+                .padding(.horizontal, Spacing.xs)
                 .padding(.vertical, Spacing.xxs)
                 .foregroundStyle(selected ? Color.white : Color.primary)
                 .background(
-                    Capsule().fill(selected ? Color.accentColor : Fill.pressed)
+                    Capsule().fill(selected ? Fill.primaryButton : Fill.hover)
                 )
                 .contentShape(Capsule())
         }
@@ -343,26 +357,22 @@ struct GalleryView: View {
             Text("Packs")
                 .font(.headline)
                 .accessibilityAddTraits(.isHeader)
-            Text("Sets of widgets that work well together. Installing grants no permissions; a widget that needs one asks on its card.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            LazyVGrid(
-                columns: [GridItem(.adaptive(minimum: 290), spacing: Spacing.s, alignment: .top)],
-                alignment: .leading,
-                spacing: Spacing.s
-            ) {
-                ForEach(model.packs) { pack in
-                    let members = model.entries(in: pack)
-                    GalleryPackCard(
-                        pack: pack,
-                        members: members,
-                        missing: model.installable(in: pack).count,
-                        installedCount: members.filter { model.installedIDs.contains($0.id) }.count,
-                        install: { model.installPack(pack) }
-                    )
+            ScrollView(.horizontal) {
+                HStack(alignment: .top, spacing: Spacing.s) {
+                    ForEach(model.packs) { pack in
+                        let members = model.entries(in: pack)
+                        GalleryPackCard(
+                            pack: pack,
+                            members: members,
+                            missing: model.installable(in: pack).count,
+                            installedCount: members.filter { model.installedIDs.contains($0.id) }.count,
+                            install: { model.installPack(pack) }
+                        )
+                    }
                 }
+                .padding(.bottom, Spacing.xs)
             }
-            .padding(.top, Spacing.xxs)
+            .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -424,48 +434,72 @@ struct GalleryPackCard: View {
     let installedCount: Int
     let install: () -> Void
 
+    private static let width: CGFloat = 248
+
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.xs) {
             HStack(spacing: Spacing.xs) {
-                Image(systemName: pack.icon ?? "square.stack.3d.up")
-                    .font(.title3)
-                    .foregroundStyle(.tint)
-                    .frame(width: 28)
-                    .accessibilityHidden(true)
-                Text(GalleryEntryText.packTitle(pack)).font(.headline)
-                Spacer(minLength: Spacing.xs)
-                if missing == 0 && installedCount == members.count {
-                    Label("Installed", systemImage: StatusTone.success.symbol)
-                        .font(.callout)
-                        .foregroundStyle(StatusTone.success.color)
-                } else if missing == 0 {
-                    Text("Needs a newer BarShelf")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                } else {
-                    // Reads as an action, not a count ("7 installed"), and
-                    // carries the same weight as each card's Install.
-                    Button(installedCount == 0
-                           ? String(localized: "Install All \(missing)", comment: "Pack button: install every widget in the pack")
-                           : String(localized: "Install the Other \(missing)", comment: "Pack button: install the pack's widgets not installed yet"),
-                           action: install)
-                        .buttonStyle(.glass(.secondary))
-                        .controlSize(.small)
-                }
+                CardIconTile(symbol: pack.icon ?? "square.stack.3d.up",
+                             color: members.first.map { GalleryIconTile.accent(for: $0) } ?? .accentColor,
+                             size: ControlMetrics.smallHeight)
+                Text(GalleryEntryText.packTitle(pack))
+                    .font(.headline)
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+                installControl
+                    .fixedSize()
             }
-            if let description = GalleryEntryText.packDescription(pack), !description.isEmpty {
-                Text(description)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Text(members.map { GalleryEntryText.title(for: $0) }.joined(separator: " · "))
+            Text(GalleryEntryText.packDescription(pack) ?? "")
                 .font(.caption)
                 .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+                .lineLimit(2, reservesSpace: true)
+            ViewThatFits(in: .horizontal) {
+                memberIcons(limit: 7)
+                memberIcons(limit: 5)
+            }
         }
         .padding(Spacing.s)
+        .frame(width: Self.width, alignment: .leading)
         .cardSurface()
         .accessibilityElement(children: .contain)
+    }
+
+    private func memberIcons(limit: Int) -> some View {
+        HStack(spacing: Spacing.xxs) {
+            ForEach(members.prefix(limit), id: \.id) { member in
+                let name = GalleryEntryText.title(for: member)
+                GalleryIconTile(entry: member, size: ControlMetrics.smallHeight)
+                    .help(name)
+                    .accessibilityLabel(name)
+            }
+            if members.count > limit {
+                Text(verbatim: "+\(members.count - limit)")
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .fixedSize()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: members.map { GalleryEntryText.title(for: $0) }.joined(separator: ", ")))
+    }
+
+    @ViewBuilder
+    private var installControl: some View {
+        if missing == 0 && installedCount == members.count {
+            Label("Installed", systemImage: StatusTone.success.symbol)
+                .font(.caption)
+                .foregroundStyle(StatusTone.success.color)
+        } else if missing == 0 {
+            Text("Needs a newer BarShelf")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        } else {
+            Button(installedCount == 0
+                   ? String(localized: "Install All \(missing)", comment: "Pack button: install every widget in the pack")
+                   : String(localized: "Install the Other \(missing)", comment: "Pack button: install the pack's widgets not installed yet"),
+                   action: install)
+                .buttonStyle(.glass(.secondary))
+                .controlSize(.small)
+        }
     }
 }

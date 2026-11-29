@@ -2767,11 +2767,23 @@
       }
     },
     "Build your own widget": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
             "state": "translated",
             "value": "나만의 위젯 만들기"
+          }
+        }
+      }
+    },
+    "Builds, services and a developer inbox.": {
+      "comment": "Gallery pack summary",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "빌드, 서비스, 개발자 받은편지함을 확인합니다."
           }
         }
       }
@@ -2808,6 +2820,7 @@
     },
     "CI runs, a site you watch, open ports, Homebrew updates, agent usage and the inbox that needs you. Some need their own CLI.": {
       "comment": "Gallery pack summary",
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -2839,6 +2852,7 @@
     },
     "CPU, memory, temperatures, network, battery and your Bluetooth devices, ready for the menu bar.": {
       "comment": "Gallery pack summary",
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -3897,6 +3911,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "다음 웹사이트에 연결합니다: %@."
+          }
+        }
+      }
+    },
+    "Containers, network and vault status.": {
+      "comment": "Gallery pack summary",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "컨테이너, 네트워크, 보관함의 상태를 확인합니다."
           }
         }
       }
@@ -7234,6 +7259,7 @@
       }
     },
     "Install a widget from a GitHub repository or a .zip/.mbw link": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -8038,6 +8064,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "최근 새로고침 실패"
+          }
+        }
+      }
+    },
+    "Latency": {
+      "comment": "Sample network metric in the Gallery",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "지연 시간"
           }
         }
       }
@@ -10358,6 +10395,17 @@
         }
       }
     },
+    "Partly cloudy": {
+      "comment": "Sample weather in the Gallery",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "구름 조금"
+          }
+        }
+      }
+    },
     "Password copied · clears in 30 s": {
       "localizations": {
         "ko": {
@@ -11046,6 +11094,17 @@
         }
       }
     },
+    "Readings from your Mac and its devices.": {
+      "comment": "Gallery pack summary",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mac과 연결된 기기의 상태를 확인합니다."
+          }
+        }
+      }
+    },
     "Readings past a threshold turn warning or danger; the widget's own colors no longer apply. Blank turns one off.": {
       "localizations": {
         "ko": {
@@ -11163,6 +11222,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "선택한 폴더의 최근 파일을 미리보기·격자·검색 가능한 목록으로 보여 줍니다. 파일을 다른 앱으로 바로 드래그할 수 있습니다."
+          }
+        }
+      }
+    },
+    "Recent files, downloads and a drop shelf.": {
+      "comment": "Gallery pack summary",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "최근 파일과 다운로드를 확인하고 파일을 선반에 모읍니다."
           }
         }
       }
@@ -12759,6 +12829,7 @@
       }
     },
     "Sets of widgets that work well together. Installing grants no permissions; a widget that needs one asks on its card.": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -14683,6 +14754,7 @@
     },
     "The date, the weather and air quality, other cities' time, a countdown, your next meeting and your reminders.": {
       "comment": "Gallery pack summary",
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -16759,6 +16831,17 @@
         }
       }
     },
+    "Weather, calendars and reminders at a glance.": {
+      "comment": "Gallery pack summary",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "날씨, 일정, 미리 알림을 한눈에 봅니다."
+          }
+        }
+      }
+    },
     "Welcome to BarShelf": {
       "localizations": {
         "ko": {
@@ -16843,6 +16926,7 @@
     },
     "What just arrived in Downloads, recent files, and a shelf to drop things on.": {
       "comment": "Gallery pack summary",
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -17379,6 +17463,7 @@
     },
     "Your tailnet, containers, a Kubernetes namespace and your password vault's sync. Each needs its own CLI.": {
       "comment": "Gallery pack summary",
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
