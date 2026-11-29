@@ -3,30 +3,64 @@ import XCTest
 
 /// Settings ▸ Advanced lists the widgets that need you first, so the red
 /// Failing figure leads to a row near the top instead of one among dozens.
+/// The rows and the figures come from one classification.
 final class RefreshHistoryOrderTests: XCTestCase {
     typealias Group = AdvancedSettingsPage.RefreshHistoryGroup
 
     func testGroupFromOutcomeAndPermission() {
         XCTAssertEqual(Group(lastOutcomeWasSuccess: false, permission: .allowed), .failing)
-        // A failure stays a failure even while it waits for permission: the
-        // row offers Allow… as its fix.
-        XCTAssertEqual(Group(lastOutcomeWasSuccess: false, permission: .notAsked), .failing)
-        XCTAssertEqual(Group(lastOutcomeWasSuccess: nil, permission: .notNeeded), .waiting)
-        XCTAssertEqual(Group(lastOutcomeWasSuccess: nil, permission: .allowed), .waiting)
-        // Worked once, but will not run again until allowed.
-        XCTAssertEqual(Group(lastOutcomeWasSuccess: true, permission: .notAsked), .waiting)
-        XCTAssertEqual(Group(lastOutcomeWasSuccess: true, permission: .denied), .waiting)
+        XCTAssertEqual(Group(lastOutcomeWasSuccess: false, permission: .notNeeded), .failing)
+        XCTAssertEqual(Group(lastOutcomeWasSuccess: nil, permission: .notNeeded), .notRunYet)
+        XCTAssertEqual(Group(lastOutcomeWasSuccess: nil, permission: .allowed), .notRunYet)
+        XCTAssertEqual(Group(lastOutcomeWasSuccess: nil, permission: .notAsked), .waitingForPermission)
         XCTAssertEqual(Group(lastOutcomeWasSuccess: true, permission: .allowed), .working)
         XCTAssertEqual(Group(lastOutcomeWasSuccess: true, permission: .notNeeded), .working)
     }
 
+    /// Worked, then revoked: the row says it waits for permission, and the
+    /// figures count it as waiting, not working.
+    func testRevokeAfterSuccessIsWaitingNotWorking() {
+        let revoked = Group(lastOutcomeWasSuccess: true, permission: .notAsked)
+        XCTAssertEqual(revoked, .waitingForPermission)
+        XCTAssertEqual(Group(lastOutcomeWasSuccess: true, permission: .denied), .waitingForPermission)
+        let summary = AdvancedSettingsPage.refreshHistorySummary([(id: "weather", group: revoked)])
+        XCTAssertEqual(summary, .init(working: 0, failing: 0, waiting: 1, firstFailingID: nil))
+    }
+
+    /// A failure whose current blocker is permission: the permission state
+    /// leads (the error is stale), and the Failing figure neither counts it
+    /// nor jumps to it.
+    func testFailureBlockedByPermissionIsWaiting() {
+        let blocked = Group(lastOutcomeWasSuccess: false, permission: .notAsked)
+        XCTAssertEqual(blocked, .waitingForPermission)
+        XCTAssertEqual(Group(lastOutcomeWasSuccess: false, permission: .denied), .waitingForPermission)
+        let rows = AdvancedSettingsPage.refreshHistoryOrder(
+            [(id: "vault", group: blocked), (id: "github", group: Group.failing)]) { $0.group }
+        XCTAssertEqual(rows.map(\.id), ["github", "vault"])
+        let summary = AdvancedSettingsPage.refreshHistorySummary(rows)
+        XCTAssertEqual(summary, .init(working: 0, failing: 1, waiting: 1, firstFailingID: "github"))
+    }
+
     func testFailingThenWaitingThenWorking() {
         let items: [(String, Group)] = [
-            ("cpu", .working), ("weather", .waiting), ("github", .failing),
-            ("battery", .working), ("calendar", .failing), ("vault", .waiting),
+            ("cpu", .working), ("weather", .notRunYet), ("github", .failing),
+            ("battery", .working), ("calendar", .failing), ("vault", .waitingForPermission),
         ]
         let ordered = AdvancedSettingsPage.refreshHistoryOrder(items) { $0.1 }.map(\.0)
+        // Not run and waiting for permission share a group: runtime order.
         XCTAssertEqual(ordered, ["github", "calendar", "weather", "vault", "cpu", "battery"])
+    }
+
+    func testSummaryCountsEveryGroupAndJumpsToTheFirstFailingRow() {
+        let items: [(id: String, group: Group)] = [
+            (id: "cpu", group: .working), (id: "weather", group: .notRunYet),
+            (id: "github", group: .failing), (id: "calendar", group: .failing),
+            (id: "vault", group: .waitingForPermission),
+        ]
+        let ordered = AdvancedSettingsPage.refreshHistoryOrder(items) { $0.group }
+        XCTAssertEqual(AdvancedSettingsPage.refreshHistorySummary(ordered),
+                       .init(working: 1, failing: 2, waiting: 2, firstFailingID: "github"))
+        XCTAssertEqual(AdvancedSettingsPage.refreshHistorySummary([]), .init())
     }
 
     /// Within a group the runtime's order stays, even across many equal keys.
@@ -41,5 +75,17 @@ final class RefreshHistoryOrderTests: XCTestCase {
     func testEmptyAndAllWorkingAreUnchanged() {
         XCTAssertEqual(AdvancedSettingsPage.refreshHistoryOrder([Int]()) { _ in .working }, [])
         XCTAssertEqual(AdvancedSettingsPage.refreshHistoryOrder([3, 1, 2]) { _ in .working }, [3, 1, 2])
+    }
+
+    /// A fix that lives in the widget's Settings puts Settings… first.
+    func testSettingsLeadsWhenTheFixIsInSettings() {
+        let leads = AdvancedSettingsPage.fixLeadsToSettings
+        XCTAssertTrue(leads(ErrorExplainer.explain("http source failed (HTTP 401)").kind))
+        XCTAssertTrue(leads(ErrorExplainer.explain("http source failed (HTTP 404)").kind))
+        XCTAssertTrue(leads(.manifestPermissionDenied))
+        XCTAssertFalse(leads(ErrorExplainer.explain("http source failed (HTTP 503)").kind))
+        XCTAssertFalse(leads(.timedOut))
+        XCTAssertFalse(leads(.generic))
+        XCTAssertFalse(leads(.exitCode(1)))
     }
 }

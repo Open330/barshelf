@@ -191,6 +191,34 @@ struct SettingsStatTile: View {
     }
 }
 
+/// A settings row a page just jumped to (Advanced's Failing figure, a
+/// failing row's Allow…): lit for a moment so the eye lands on it.
+extension View {
+    func jumpHighlight(_ isOn: Bool, tone: StatusTone) -> some View {
+        padding(Spacing.xxs)
+            .background(
+                RoundedRectangle(cornerRadius: Radius.control)
+                    .fill(tone.color.opacity(isOn ? Fill.Wash.medium : 0))
+            )
+            .padding(-Spacing.xxs)
+    }
+}
+
+/// Scrolling a settings form to a row the page jumps to. The page lights
+/// the row (`jumpHighlight`) for `highlightDuration`. Reduce Motion moves
+/// without animating.
+@MainActor
+enum SettingsJump {
+    /// How long the row stays lit.
+    static let highlightDuration: TimeInterval = 1.5
+
+    static func scroll(to id: String, proxy: ScrollViewProxy, reduceMotion: Bool) {
+        withAnimation(Motion.respecting(reduceMotion, Motion.arrange)) {
+            proxy.scrollTo(id, anchor: .center)
+        }
+    }
+}
+
 /// What a widget may do, as a compact chip: its symbol and a short phrase.
 /// Sensitive access (secrets, the vault, environment variables, quitting
 /// apps) takes the Privacy page's colour: notable, not an error. Access the

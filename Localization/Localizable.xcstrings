@@ -6702,6 +6702,16 @@
         }
       }
     },
+    "Hide Timing": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "소요 시간 가리기"
+          }
+        }
+      }
+    },
     "Hide this page from the popup; its widgets stop refreshing": {
       "localizations": {
         "ko": {
@@ -13106,6 +13116,7 @@
       }
     },
     "Show Details": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -13152,6 +13163,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Spotlight 검색 보기"
+          }
+        }
+      }
+    },
+    "Show Timing": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "소요 시간 보기"
           }
         }
       }
@@ -16720,6 +16741,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "잠시 기다리세요. BarShelf가 자동으로 다시 시도합니다."
+          }
+        }
+      }
+    },
+    "Waiting": {
+      "comment": "Advanced summary: widgets waiting for permission or for their first refresh",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "대기 중"
           }
         }
       }
