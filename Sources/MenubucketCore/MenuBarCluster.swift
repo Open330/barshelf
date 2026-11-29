@@ -123,7 +123,9 @@ public enum MenuBarClusterPolicy {
     /// One chip per metric of a widget whose metrics are profiles: named
     /// by the metric's label, ringed by its own share and tint.
     static func profileChips(_ entry: MenuBarEntry, isSymbol: (String) -> Bool = { _ in true }) -> [ClusterChip] {
-        entry.profileReadings.enumerated().map { index, metric in
+        let override = entry.iconOverride.flatMap { $0.isEmpty ? nil : $0 }
+        let glyph = override.flatMap { isSymbol($0) ? nil : String($0.prefix(2)) }
+        return entry.profileReadings.enumerated().map { index, metric in
             let name = metric.label.isEmpty ? entry.name : metric.label
             let tint = MenuBarTint.named(metric.tint)
             let value = metric.value.isEmpty ? metric.active.map { $0 ? "●" : "○" } ?? "" : metric.value
@@ -131,12 +133,13 @@ public enum MenuBarClusterPolicy {
             var single = entry
             single.metrics = [metric]
             single.label = nil
+            let symbol = override ?? metricSymbol(for: [metric.label, metric.id ?? ""])
             return ClusterChip(
                 id: metric.id.map { "\(entry.widgetID)#metric:\($0)" } ?? "\(entry.widgetID)#metric[\(index)]",
                 widgetID: entry.widgetID,
                 name: name,
-                symbol: metricSymbol(for: [metric.label, metric.id ?? ""]).flatMap { isSymbol($0) ? $0 : nil },
-                initial: initial(of: name),
+                symbol: symbol.flatMap { isSymbol($0) ? $0 : nil },
+                initial: glyph ?? initial(of: name),
                 fraction: fraction(for: single),
                 tint: tint,
                 alert: tint == .danger,

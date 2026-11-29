@@ -235,6 +235,33 @@ final class MenuBarPromotionTests: XCTestCase {
 
     // MARK: - Reordering
 
+    func testMovingVisibleChipsKeepsHiddenSlotsAndMovesAllProfilesAsOneWidget() {
+        var system = entry("system")
+        system.profiles = true
+        system.profileMetrics = [
+            StatusMetric(id: "cpu", label: "CPU", value: "42%"),
+            StatusMetric(id: "memory", label: "Memory", value: "64%"),
+        ]
+        let chips = MenuBarClusterPolicy.chips(from: [entry("today"), system, entry("weather")])
+        let visible = chips.map(\.widgetID)
+        XCTAssertEqual(visible, ["today", "system", "system", "weather"])
+        let owned = ["today", "dormant", "system", "no-reading", "weather"]
+        XCTAssertEqual(
+            MenuBarPolicy.reorderedVisible(visible, in: owned, moving: "system", before: nil),
+            ["today", "dormant", "weather", "no-reading", "system"]
+        )
+        XCTAssertEqual(
+            MenuBarPolicy.reorderedVisible(visible, in: owned, moving: "weather", before: "system"),
+            ["today", "dormant", "weather", "no-reading", "system"]
+        )
+        XCTAssertNil(MenuBarPolicy.reorderedVisible(visible, in: owned, moving: "dormant", before: "today"))
+        XCTAssertNil(MenuBarPolicy.reorderedVisible(visible, in: owned, moving: "today", before: "no-reading"))
+        XCTAssertNil(MenuBarPolicy.reorderedVisible(visible, in: owned, moving: "today", before: "system"))
+
+        system.iconOverride = "star.fill"
+        XCTAssertEqual(MenuBarClusterPolicy.chips(from: [system]).map(\.symbol), ["star.fill", "star.fill"])
+    }
+
     func testMovingAWidgetRewritesTheWholeRun() {
         let ids = ["a", "b", "c"]
         // Every id gets a key, not just the moved one: the stored keys may be

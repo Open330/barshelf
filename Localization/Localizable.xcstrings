@@ -4694,6 +4694,7 @@
       }
     },
     "Customize…": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -5317,6 +5318,16 @@
         }
       }
     },
+    "Drag the handles to reorder shared items. To move a separate item, hold ⌘ and drag it in the menu bar.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "핸들을 드래그하여 공유 항목의 순서를 바꾸세요. 독립 항목은 메뉴 막대에서 ⌘를 누른 채 드래그하세요."
+          }
+        }
+      }
+    },
     "Drag this into the list in System Settings": {
       "localizations": {
         "ko": {
@@ -5348,12 +5359,32 @@
         }
       }
     },
+    "Drag to reorder": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "드래그하여 순서 바꾸기"
+          }
+        }
+      }
+    },
     "Drag to reorder, or onto a page dot to move it to that page": {
       "localizations": {
         "ko": {
           "stringUnit": {
             "state": "translated",
             "value": "드래그하여 순서를 바꾸거나, 페이지 점에 놓아 해당 페이지로 이동"
+          }
+        }
+      }
+    },
+    "Drag to reorder. Tab selects a chip, ⌥⌘←/→ moves it, and Return opens its settings.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "드래그하여 순서를 바꾸세요. Tab으로 칩을 선택하고, ⌥⌘←/→로 이동하고, Return으로 설정을 엽니다."
           }
         }
       }
@@ -6977,7 +7008,7 @@
       }
     },
     "Icon": {
-      "comment": "Placeholder: a chip's icon (SF Symbol or emoji)",
+      "comment": "Menu bar chip appearance field",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -7029,6 +7060,7 @@
       }
     },
     "Icon, alerts, and what a click does": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -7241,6 +7273,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "메뉴 막대에 있음"
+          }
+        }
+      }
+    },
+    "In the menu bar, point at a chip to see its reading. Click to open its card, then use ← → to browse cards.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "메뉴 막대에서 칩에 포인터를 올리면 값이 보입니다. 칩을 클릭해 카드를 열고, ← →로 다른 카드를 볼 수 있습니다."
           }
         }
       }
@@ -7798,6 +7840,7 @@
       }
     },
     "Items that share the BarShelf icon appear next to it in this order. An item of its own can be moved by holding ⌘ and dragging it in the menu bar.": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -8202,6 +8245,7 @@
       }
     },
     "Label, icon, graph, alerts, and what a click does": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -9010,6 +9054,7 @@
       }
     },
     "Move %@ left": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -9020,6 +9065,7 @@
       }
     },
     "Move %@ right": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -9180,6 +9226,7 @@
       }
     },
     "Move left": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -9210,6 +9257,7 @@
       }
     },
     "Move right": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -10087,16 +10135,6 @@
         }
       }
     },
-    "One small chip per widget beside the BarShelf icon. Point at a chip to see its reading, click it to open its card, then press ← → for the others.": {
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "BarShelf 아이콘 옆에 위젯마다 작은 칩을 하나씩 보여 줍니다. 칩에 포인터를 올리면 값이 보이고, 클릭하면 카드가 열리며, ← →로 다른 칩으로 넘어갑니다."
-          }
-        }
-      }
-    },
     "One small chip per widget beside the BarShelf icon. Point at them to fan them out, rest on one to see its reading, and click to open its card.": {
       "extractionState": "stale",
       "localizations": {
@@ -10815,6 +10853,7 @@
       }
     },
     "Placement for %@": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -10876,6 +10915,7 @@
       }
     },
     "Point at a chip to see it open, as it does in the menu bar.": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -17466,6 +17506,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "위젯 권한"
+          }
+        }
+      }
+    },
+    "Widget Settings…": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "위젯 설정…"
           }
         }
       }

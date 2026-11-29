@@ -402,12 +402,16 @@ final class MenuBarController {
 
     // MARK: - Cluster
 
+    /// The drawable chips, in the same order for the status item and editor.
+    static func clusterChips(for entries: [MenuBarEntry]) -> [ClusterChip] {
+        MenuBarClusterPolicy.chips(from: MenuBarPolicy.promoted(entries).filter { !$0.isEmpty }) {
+            NSImage(systemSymbolName: $0, accessibilityDescription: nil) != nil
+        }
+    }
+
     private func applyCluster() {
         guard let button = mainItem.button else { return }
-        let drawable = MenuBarPolicy.promoted(currentEntries).filter { !$0.isEmpty }
-        let chips = MenuBarClusterPolicy.chips(from: drawable) { name in
-            NSImage(systemSymbolName: name, accessibilityDescription: nil) != nil
-        }
+        let chips = Self.clusterChips(for: currentEntries)
         guard !chips.isEmpty else {
             // Nothing promoted: the plain icon, drawn the usual way.
             if appliedChips != [] {

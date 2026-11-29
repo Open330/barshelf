@@ -1,5 +1,7 @@
+import CoreTransferable
 import MenubucketCore
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Everything about the menu bar in one place (R13 §3.2): which widgets show
 /// a value there, in what order, on the shared BarShelf item or their own,
@@ -22,11 +24,13 @@ struct MenuBarPage: View {
     @ObservedObject private var store: MenuBarStatusStore
     /// Remembered, so styling one session opens the group for the next.
     @AppStorage("settings.menuBar.appearanceExpanded") private var appearanceExpanded = false
+    private let previewsChipInspector: Bool
 
-    init(appPrefs: AppPrefs, runtime: WidgetRuntime) {
+    init(appPrefs: AppPrefs, runtime: WidgetRuntime, previewsChipInspector: Bool = false) {
         self.appPrefs = appPrefs
         self.runtime = runtime
         self.store = runtime.menuBar
+        self.previewsChipInspector = previewsChipInspector
     }
 
     private var isCluster: Bool { appPrefs.preferences.menuBarLayout == .cluster }
@@ -37,6 +41,18 @@ struct MenuBarPage: View {
             layoutSection
             appearanceSection
             itemsSection
+        }
+        .overlay(alignment: .topTrailing) {
+            // The screenshot host captures its own window, so include the
+            // popover's actual content in that window for this one fixture.
+            if previewsChipInspector, let chip = chips.first, let widget = widget(for: chip) {
+                ClusterChipInspector(runtime: runtime, widget: widget)
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: Radius.card))
+                    .overlay(RoundedRectangle(cornerRadius: Radius.card).strokeBorder(Fill.hairline))
+                    .elevation(.float)
+                    .padding(.top, 2 * SettingsMetrics.menuBarStageHeight)
+                    .padding(.trailing, Spacing.l)
+            }
         }
     }
 
@@ -53,9 +69,11 @@ struct MenuBarPage: View {
 
     /// The chips the bar draws now.
     private var chips: [ClusterChip] {
-        MenuBarClusterPolicy.chips(from: store.entries.filter { !$0.isEmpty }) {
-            NSImage(systemSymbolName: $0, accessibilityDescription: nil) != nil
-        }
+        MenuBarController.clusterChips(for: store.entries)
+    }
+
+    private func widget(for chip: ClusterChip) -> LoadedWidget? {
+        runtime.widgets.first { $0.id == chip.widgetID }
     }
 
     // MARK: - Layout
@@ -74,7 +92,7 @@ struct MenuBarPage: View {
             } label: {
                 Text("Show widgets as")
                 Text(isCluster
-                    ? "One small chip per widget beside the BarShelf icon. Point at a chip to see its reading, click it to open its card, then press ← → for the others."
+                    ? "In the menu bar, point at a chip to see its reading. Click to open its card, then use ← → to browse cards."
                     : "Readings as text beside the BarShelf icon, or as items of their own.")
             }
             .pickerStyle(.radioGroup)
@@ -102,13 +120,22 @@ struct MenuBarPage: View {
                 MenuBarItemsStrip(entries: [], markSymbol: symbol)
             }
         } else if isCluster {
-            MenuBarStage(caption: "Point at a chip to see it open, as it does in the menu bar.") {
+            let visibleChips = chips
+            MenuBarStage(caption: "Drag to reorder. Tab selects a chip, ⌥⌘←/→ moves it, and Return opens its settings.") {
                 ClusterStageItems(
-                    chips: chips,
+                    chips: visibleChips,
                     color: { runtime.chipColor(for: $0.widgetID) ?? .controlAccentColor },
                     markSymbol: symbol,
-                    look: appPrefs.preferences.menuBarChips
-                )
+                    look: appPrefs.preferences.menuBarChips,
+                    previewSelection: previewsChipInspector ? visibleChips.first?.id : nil,
+                    move: { id, target in
+                        runtime.moveVisibleMenuBarWidget(id, before: target, visibleIDs: visibleChips.map(\.widgetID))
+                    }
+                ) { chip in
+                    if let widget = widget(for: chip) {
+                        ClusterChipInspector(runtime: runtime, widget: widget)
+                    }
+                }
             }
         } else {
             MenuBarStage(caption: "Your menu bar as it is now. Changes below show here at once.") {
@@ -267,7 +294,10 @@ struct MenuBarPage: View {
                     .foregroundStyle(.secondary)
             } else {
                 ForEach(candidates) { widget in
-                    MenuBarItemRow(runtime: runtime, widget: widget, isCluster: isCluster)
+                    MenuBarItemRow(
+                        runtime: runtime, widget: widget, isCluster: isCluster,
+                        sharedOrder: isCluster ? [] : MenuBarPolicy.partition(store.entries).strip.map(\.widgetID)
+                    )
                 }
             }
             addWidgetRow
@@ -286,7 +316,7 @@ struct MenuBarPage: View {
         } footer: {
             Text(isCluster
                 ? "Chips appear left to right in this order. At most \(MenuBarPolicy.maxEntries) widgets are shown; colours come from each widget's accent."
-                : "Items that share the BarShelf icon appear next to it in this order. An item of its own can be moved by holding ⌘ and dragging it in the menu bar.")
+                : "Drag the handles to reorder shared items. To move a separate item, hold ⌘ and drag it in the menu bar.")
                 .formFooter()
         }
     }
@@ -322,16 +352,14 @@ struct MenuBarPage: View {
     /// Shown items first, in the order they appear in the bar, then the rest
     /// by name.
     private var orderedCandidates: [LoadedWidget] {
-        let order = runtime.menuBarMoveOrder
-        let shown = runtime.menuBarWidgetIDs
+        let order = runtime.ownedMenuBarEntries.map(\.widgetID)
         return runtime.menuBarCandidates.sorted { a, b in
             let ai = order.firstIndex(of: a.id), bi = order.firstIndex(of: b.id)
-            switch (shown.contains(a.id), shown.contains(b.id)) {
-            case (true, false): return true
-            case (false, true): return false
-            default:
-                if let ai, let bi { return ai < bi }
-                return a.displayName.localizedStandardCompare(b.displayName) == .orderedAscending
+            switch (ai, bi) {
+            case let (ai?, bi?): return ai < bi
+            case (_?, nil): return true
+            case (nil, _?): return false
+            case (nil, nil): return a.displayName.localizedStandardCompare(b.displayName) == .orderedAscending
             }
         }
     }
@@ -413,29 +441,36 @@ enum MenuBarPresetName {
     }
 }
 
+private struct MenuBarRowDrag: Codable, Transferable {
+    let widgetID: String
+
+    static var transferRepresentation: some TransferRepresentation {
+        CodableRepresentation(contentType: UTType(exportedAs: "com.barshelf.menu-bar-row"))
+    }
+}
+
 /// One widget that can show a value in the menu bar.
 private struct MenuBarItemRow: View {
     @ObservedObject var runtime: WidgetRuntime
-    /// Watched so the reading beside the switch follows the menu bar.
-    @ObservedObject var store: MenuBarStatusStore
     let widget: LoadedWidget
-    /// Every item is a chip: no placement to choose, and every chip moves.
     let isCluster: Bool
-
-    init(runtime: WidgetRuntime, widget: LoadedWidget, isCluster: Bool) {
-        self.runtime = runtime
-        self.store = runtime.menuBar
-        self.widget = widget
-        self.isCluster = isCluster
-    }
+    let sharedOrder: [String]
+    @State private var dropTargeted = false
 
     var body: some View {
         let placement = runtime.prefs.menuBarPlacement(for: widget.manifest, widgetID: widget.id)
         let isShown = runtime.menuBarWidgetIDs.contains(widget.id)
-        // Switched on but past the limit is still on: the switch says what
-        // the user chose, the line under it why nothing appears.
         let isOn = isShown || placement.enabled
-        VStack(alignment: .leading, spacing: Spacing.xs) {
+        HStack(spacing: Spacing.xs) {
+            if sharedOrder.contains(widget.id) {
+                Image(systemName: "line.3.horizontal")
+                    .foregroundStyle(.secondary)
+                    .frame(width: ControlMetrics.smallHeight, height: ControlMetrics.smallHeight)
+                    .contentShape(Rectangle())
+                    .draggable(MenuBarRowDrag(widgetID: widget.id))
+                    .help("Drag to reorder")
+                    .accessibilityHidden(true)
+            }
             Toggle(isOn: Binding(
                 get: { isOn },
                 set: { value in runtime.updateMenuBarPlacement(for: widget.id) { $0.enabled = value } }
@@ -453,102 +488,125 @@ private struct MenuBarItemRow: View {
                     }
                 }
             }
-
-            if isShown {
-                HStack(spacing: Spacing.xs) {
-                    if !isCluster {
-                    Picker("Placement", selection: Binding(
-                        get: { placement.separate },
-                        set: { value in runtime.updateMenuBarPlacement(for: widget.id) { $0.separate = value } }
-                    )) {
-                        Text("Next to the BarShelf icon").tag(false)
-                        Text("Its own item").tag(true)
-                    }
-                    .labelsHidden()
-                    .accessibilityLabel("Placement for \(widget.displayName)")
-                    .fixedSize()
-                    }
-
-                    if isCluster || !placement.separate {
-                        Button {
-                            runtime.moveInMenuBar(widget.id, by: -1)
-                        } label: {
-                            Image(systemName: "arrow.left")
-                        }
-                        .disabled(!runtime.canMoveInMenuBar(widget.id, by: -1))
-                        .help("Move left")
-                        .accessibilityLabel("Move \(widget.displayName) left")
-                        Button {
-                            runtime.moveInMenuBar(widget.id, by: 1)
-                        } label: {
-                            Image(systemName: "arrow.right")
-                        }
-                        .disabled(!runtime.canMoveInMenuBar(widget.id, by: 1))
-                        .help("Move right")
-                        .accessibilityLabel("Move \(widget.displayName) right")
-                    }
-
-                    if isCluster {
-                        ClusterChipControls(runtime: runtime, widget: widget, placement: placement)
-                    }
-
-                    Spacer()
-                    Button("Customize…") {
-                        HubWindowController.shared.showWidgetSettings(widgetID: widget.id, page: .menuBar)
-                    }
-                    .help(isCluster
-                        ? "Icon, alerts, and what a click does"
-                        : "Label, icon, graph, alerts, and what a click does")
-                }
-                .controlSize(.small)
+            if isShown, !isCluster {
+                itemActions(placement)
             }
         }
         .padding(.vertical, Spacing.hair)
+        .overlay(alignment: .leading) {
+            if dropTargeted, sharedOrder.contains(widget.id) {
+                Capsule().fill(Color.accentColor)
+                    .frame(width: Spacing.hair)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        }
+        .dropDestination(for: MenuBarRowDrag.self) { payload, _ in
+            guard let source = payload.first?.widgetID,
+                  let from = sharedOrder.firstIndex(of: source),
+                  let to = sharedOrder.firstIndex(of: widget.id), from != to else { return false }
+            let insertion = from < to ? to + 1 : to
+            let before = sharedOrder.indices.contains(insertion) ? sharedOrder[insertion] : nil
+            return runtime.moveVisibleMenuBarWidget(source, before: before, visibleIDs: sharedOrder)
+        } isTargeted: { dropTargeted = $0 }
     }
 
-    /// What the item shows right now — or why a switched-on item shows
-    /// nothing, which would otherwise look broken.
+    private func itemActions(_ placement: MenuBarPlacement) -> some View {
+        Menu {
+            Picker("Placement", selection: Binding(
+                get: { placement.separate },
+                set: { value in runtime.updateMenuBarPlacement(for: widget.id) { $0.separate = value } }
+            )) {
+                Text("Next to the BarShelf icon").tag(false)
+                Text("Its own item").tag(true)
+            }
+            if let index = sharedOrder.firstIndex(of: widget.id) {
+                Divider()
+                Button("Move Left") { move(from: index, by: -1) }.disabled(index == 0)
+                Button("Move Right") { move(from: index, by: 1) }.disabled(index == sharedOrder.count - 1)
+            }
+            Button("Widget Settings…") {
+                HubWindowController.shared.showWidgetSettings(widgetID: widget.id, page: .menuBar)
+            }
+        } label: {
+            Image(systemName: "ellipsis")
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .accessibilityLabel("More actions for \(widget.displayName)")
+    }
+
+    private func move(from index: Int, by offset: Int) {
+        guard sharedOrder.indices.contains(index + offset) else { return }
+        let insertion = offset < 0 ? index - 1 : index + 2
+        let before = sharedOrder.indices.contains(insertion) ? sharedOrder[insertion] : nil
+        runtime.moveVisibleMenuBarWidget(widget.id, before: before, visibleIDs: sharedOrder)
+    }
+
+    /// What the item shows now, or why a switched-on item shows nothing.
     private func reading(isOn: Bool, isShown: Bool) -> String? {
         guard isOn else { return nil }
         guard isShown else {
-            // Not for an item waiting on something else (its permissions).
             guard runtime.menuBarWidgetIDs.count >= MenuBarPolicy.maxEntries else { return nil }
             return String(localized: "Not shown: at most \(MenuBarPolicy.maxEntries) widgets fit. Turn another off to make room.")
         }
         if runtime.dormantMenuBarWidgetIDs.contains(widget.id) {
             return String(localized: "Hidden until its reading reaches the level you set")
         }
-        return store.entries.first { $0.widgetID == widget.id }?.label
+        return runtime.menuBar.entries.first { $0.widgetID == widget.id }?.label
     }
 }
 
-/// What a chip can change without leaving the page: the icon on its face and
-/// the colour it is drawn in (the widget's accent, shared with its card).
-private struct ClusterChipControls: View {
+private struct ClusterChipInspector: View {
     @ObservedObject var runtime: WidgetRuntime
     let widget: LoadedWidget
-    let placement: MenuBarPlacement
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
-        TextField(
-            "",
-            text: Binding(
-                get: { placement.icon ?? "" },
-                set: { value in
-                    let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
-                    runtime.updateMenuBarPlacement(for: widget.id) { $0.icon = trimmed.isEmpty ? nil : trimmed }
-                }
-            ),
-            prompt: Text("Icon", comment: "Placeholder: a chip's icon (SF Symbol or emoji)")
-        )
-        .labelsHidden()
-        .textFieldStyle(.roundedBorder)
-        .frame(width: 90)
-        .help("An emoji, or a symbol name from SF Symbols, such as star.fill. Leave it empty for the widget’s icon.")
-        .accessibilityLabel("Chip icon for \(widget.displayName)")
+        VStack(alignment: .leading, spacing: Spacing.s) {
+            Label {
+                Text(widget.displayName).font(.headline)
+            } icon: {
+                WidgetMark(widget: widget, runtime: runtime)
+            }
+            .accessibilityAddTraits(.isHeader)
 
+            LabeledContent {
+                TextField("Icon", text: Binding(
+                    get: { runtime.prefs.menuBarPlacement(for: widget.manifest, widgetID: widget.id).icon ?? "" },
+                    set: { value in
+                        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+                        runtime.updateMenuBarPlacement(for: widget.id) { $0.icon = trimmed.isEmpty ? nil : trimmed }
+                    }
+                ))
+                .labelsHidden()
+                .textFieldStyle(.roundedBorder)
+                .accessibilityLabel("Chip icon for \(widget.displayName)")
+            } label: {
+                Text("Icon", comment: "Menu bar chip appearance field")
+            }
+            Text("An emoji, or a symbol name from SF Symbols, such as star.fill. Leave it empty for the widget’s icon.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            LabeledContent("Chip colour") { colourMenu }
+
+            Divider()
+            Button("Widget Settings…") {
+                dismiss()
+                HubWindowController.shared.showWidgetSettings(widgetID: widget.id, page: .menuBar)
+            }
+        }
+        .padding(Spacing.m)
+        .frame(width: SettingsMetrics.contentWidth / 2)
+    }
+
+    private var colourMenu: some View {
         let current = runtime.prefs.effectiveAppearance(for: widget.manifest, widgetID: widget.id).accent
-        Menu {
+        let colour = WidgetAppearance(accent: current).accentColor ?? .accentColor
+        return Menu {
             ForEach(AccentPalette.swatches) { swatch in
                 Toggle(swatch.name, isOn: Binding(
                     get: { AccentPalette.matches(swatch.value, current) },
@@ -556,13 +614,9 @@ private struct ClusterChipControls: View {
                 ))
             }
         } label: {
-            // A menu button draws its label through AppKit, which drops a
-            // SwiftUI shape: a drawn, non-template image keeps its colour.
-            Image(nsImage: ColorSwatchImage.make(NSColor(WidgetAppearance(accent: current).accentColor ?? .accentColor)))
+            Image(nsImage: ColorSwatchImage.make(NSColor(colour)))
         }
-        .menuIndicator(.hidden)
         .fixedSize()
-        .help("Chip colour")
         .accessibilityLabel("Chip colour for \(widget.displayName)")
     }
 }

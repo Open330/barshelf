@@ -1405,6 +1405,27 @@ public enum MenuBarPolicy {
         return target >= 0 && target < ids.count
     }
 
+    /// Moves a visible widget before another one, or to the end. Multiple
+    /// chips count as one widget. Entries absent from the preview retain
+    /// their slots so an alert or the first reading can bring them back.
+    public static func reorderedVisible(
+        _ visibleIDs: [String], in ownedIDs: [String], moving id: String, before target: String?
+    ) -> [String]? {
+        let visible = Set(visibleIDs)
+        let current = ownedIDs.filter(visible.contains)
+        guard current.contains(id), target != id else { return nil }
+        var reordered = current.filter { $0 != id }
+        if let target {
+            guard let index = reordered.firstIndex(of: target) else { return nil }
+            reordered.insert(id, at: index)
+        } else {
+            reordered.append(id)
+        }
+        guard reordered != current else { return nil }
+        var iterator = reordered.makeIterator()
+        return ownedIDs.map { visible.contains($0) ? iterator.next() ?? $0 : $0 }
+    }
+
     /// Splits the promoted entries into the shared strip and the widgets that
     /// asked for their own status item, dropping those with nothing to draw.
     public static func partition(
