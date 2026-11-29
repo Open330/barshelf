@@ -37,12 +37,17 @@ public struct ClusterChip: Equatable, Sendable, Identifiable {
     public var value: String
     /// What VoiceOver says for the chip.
     public var spoken: String
+    /// The widget's name as `spoken` starts with it: what VoiceOver names
+    /// the chip by, with the rest of `spoken` as its value. A profile chip's
+    /// `name` is its reading's label; this stays the widget's.
+    public var spokenName: String
 
     public init(
         id: String? = nil,
         widgetID: String, name: String, symbol: String? = nil, initial: String,
         fraction: Double? = nil, tint: MenuBarTint? = nil, alert: Bool = false,
-        isStale: Bool = false, reading: String = "", value: String? = nil, spoken: String = ""
+        isStale: Bool = false, reading: String = "", value: String? = nil, spoken: String = "",
+        spokenName: String? = nil
     ) {
         self.id = id ?? widgetID
         self.widgetID = widgetID
@@ -56,6 +61,15 @@ public struct ClusterChip: Equatable, Sendable, Identifiable {
         self.reading = reading
         self.value = value ?? reading
         self.spoken = spoken
+        self.spokenName = spokenName ?? name
+    }
+
+    /// `spoken` without the name it starts with: the reading alone, for a
+    /// VoiceOver value. Empty when the chip speaks only its name.
+    public var spokenReading: String {
+        let prefix = "\(spokenName), "
+        if spoken.hasPrefix(prefix) { return String(spoken.dropFirst(prefix.count)) }
+        return spoken == spokenName ? "" : spoken
     }
 }
 
@@ -82,7 +96,28 @@ public enum MenuBarClusterPolicy {
             if entry.profiles, entry.profileReadings.count > 1 { return profileChips(entry, isSymbol: isSymbol) }
             return [widgetChip(entry, isSymbol: isSymbol)]
         }
-        return Array(all.prefix(maxChips))
+        return Array(uniqueIDs(all).prefix(maxChips))
+    }
+
+    /// Chip ids are what a chip is known by from one update to the next
+    /// (VoiceOver's element for it, its pulse, its card), so no two may
+    /// share one. Ids are made to be apart — a profile's carries `#metric:`
+    /// or `#metric[n]`, never a widget copy's `#2` — and any left alike
+    /// (two readings with the same id) are told apart by `~n`.
+    static func uniqueIDs(_ chips: [ClusterChip]) -> [ClusterChip] {
+        var seen = Set<String>()
+        return chips.map { chip in
+            var chip = chip
+            var candidate = chip.id
+            var n = 1
+            while seen.contains(candidate) {
+                n += 1
+                candidate = "\(chip.id)~\(n)"
+            }
+            seen.insert(candidate)
+            chip.id = candidate
+            return chip
+        }
     }
 
     /// One chip per metric of a widget whose metrics are profiles: named
@@ -97,7 +132,7 @@ public enum MenuBarClusterPolicy {
             single.metrics = [metric]
             single.label = nil
             return ClusterChip(
-                id: "\(entry.widgetID)#\(metric.id ?? String(index))",
+                id: metric.id.map { "\(entry.widgetID)#metric:\($0)" } ?? "\(entry.widgetID)#metric[\(index)]",
                 widgetID: entry.widgetID,
                 name: name,
                 symbol: metricSymbol(for: [metric.label, metric.id ?? ""]).flatMap { isSymbol($0) ? $0 : nil },
@@ -108,7 +143,8 @@ public enum MenuBarClusterPolicy {
                 isStale: entry.isStale,
                 reading: value,
                 value: shortValue(value),
-                spoken: "\(entry.name), \(spoken)"
+                spoken: "\(entry.name), \(spoken)",
+                spokenName: entry.name
             )
         }
     }
@@ -138,7 +174,8 @@ public enum MenuBarClusterPolicy {
             isStale: entry.isStale,
             reading: reading,
             value: shortValue(pillText(entry, reading: reading)),
-            spoken: spoken.isEmpty ? entry.name : "\(entry.name), \(spoken)"
+            spoken: spoken.isEmpty ? entry.name : "\(entry.name), \(spoken)",
+            spokenName: entry.name
         )
     }
 
@@ -223,7 +260,7 @@ public enum MenuBarClusterPolicy {
     }
 
     /// The entry's own tint, else the first reading's.
-    static func tint(for entry: MenuBarEntry) -> MenuBarTint? {
+    public static func tint(for entry: MenuBarEntry) -> MenuBarTint? {
         if let tint = entry.tint { return tint }
         return entry.metrics.lazy.compactMap { MenuBarTint.named($0.tint) }.first
     }

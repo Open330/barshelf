@@ -143,6 +143,11 @@ struct WidgetCardView: View {
         .onHover { hovering in
             withAnimation(Motion.quick) { isHovering = hovering }
         }
+        // One element per card, its rows inside: VoiceOver hears the card's
+        // summary and moves on to the next card, or interacts to read the
+        // rows. Without it every text node of a long card came first.
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text(accessibilitySummary(snapshot: snapshot)))
         .modifier(CardAccessibilityActions(card: self))
         .onChange(of: model.snapshot.isLoading) { _, loading in
             guard !loading, let before = pendingRefreshOutcome else { return }
@@ -303,6 +308,84 @@ struct WidgetCardView: View {
                 onOpenLogs: { CrashDisabledView.openLogs(widgetID: widget.id) }
             )
         }
+    }
+
+    // MARK: - Accessibility
+
+    /// The card as VoiceOver names it: the widget, then the reading its
+    /// menu bar entry speaks (whether or not it is in the menu bar) and that
+    /// reading's tone, or the state standing in for the content.
+    private func accessibilitySummary(snapshot: WidgetSnapshot) -> String {
+        let entry = MenuBarPolicy.buildEntry(MenuBarEntryInputs(
+            widgetID: widget.id,
+            name: widget.displayName,
+            manifestIcon: widget.manifest.icon,
+            statusItem: widget.manifest.statusItem,
+            placement: runtime.prefs.menuBarPlacement(for: widget.manifest, widgetID: widget.id),
+            globalPresentation: runtime.globalMenuBarPresentation,
+            snapshot: snapshot,
+            // As the menu bar asks, so the entry is laid out as it is there.
+            isSymbolName: { NSImage(systemSymbolName: $0, accessibilityDescription: nil) != nil }
+        )).entry
+        return Self.accessibilitySummary(
+            name: widget.displayName, entry: entry, snapshot: snapshot, overlay: model.overlay
+        )
+    }
+
+    static func accessibilitySummary(
+        name: String, entry: MenuBarEntry, snapshot: WidgetSnapshot, overlay: CardOverlay?
+    ) -> String {
+        let reading = WidgetSpeech.cardReading(entry, fullLabel: snapshot.statusLabel)
+        return WidgetSpeech.cardSummary(
+            name: name, reading: reading?.text, tone: reading?.tone,
+            state: spokenState(overlay: overlay, snapshot: snapshot)
+        )
+    }
+
+    /// What the card shows in place of a reading, if anything: the same
+    /// words its state views use.
+    static func spokenState(overlay: CardOverlay?, snapshot: WidgetSnapshot) -> String? {
+        switch overlay {
+        case .approvalNeeded: return PermissionWaiting.title
+        case .denied: return String(localized: "Permission denied")
+        case .disabled: return String(localized: "Stopped after it kept failing")
+        case nil: break
+        }
+        // A cached tree with a failed refresh still shows its reading.
+        guard snapshot.viewTree == nil else { return nil }
+        if let error = snapshot.error, !error.isEmpty { return String(localized: "Couldn’t refresh") }
+        return snapshot.isLoading ? String(localized: "Loading") : nil
+    }
+
+    /// The card's own tap action when it opens something: the card-level
+    /// "Open" VoiceOver offers.
+    fileprivate var openAction: NodeAction? {
+        Self.openAction(of: model.snapshot.viewTree, overlay: model.overlay)
+    }
+
+    static func openAction(of tree: UINode?, overlay: CardOverlay?) -> NodeAction? {
+        guard overlay == nil, let action = tree?.action,
+              ["openURL", "openApp", "openFile"].contains(action.type) else { return nil }
+        return action
+    }
+
+    fileprivate func open(_ action: NodeAction) {
+        actionContext.perform(action, nil)
+    }
+
+    /// Whether a card in the popup can offer to put its widget in the
+    /// menu bar: allowed to run (the bar leaves out a widget waiting for
+    /// permission), not already there, and the bar has room. Not in the
+    /// Dock or a menu bar item's own card.
+    fileprivate var canShowInMenuBar: Bool {
+        placement == .shelf
+            && runtime.permissionStatus(for: widget.manifest) == .approved
+            && !runtime.prefs.menuBarPlacement(for: widget.manifest, widgetID: widget.id).enabled
+            && runtime.menuBarWidgetIDs.count < MenuBarPolicy.maxEntries
+    }
+
+    fileprivate func showInMenuBar() {
+        AccessibilityAnnouncer.shared.announce(runtime.showInMenuBar(widget.id).announcement)
     }
 
     // MARK: - Actions
@@ -759,19 +842,23 @@ private struct CardAccessibilityActions: ViewModifier {
     let card: WidgetCardView
 
     func body(content: Content) -> some View {
-        let base = content
-            .accessibilityAction(named: Text("Refresh")) { card.retry() }
-            .accessibilityAction(named: Text("Open settings")) { card.openSettings() }
-        if card.placement == .shelf {
-            base
-                .accessibilityAction(named: Text("Move up")) { card.moveWithinPanel(by: -1) }
-                .accessibilityAction(named: Text("Move down")) { card.moveWithinPanel(by: 1) }
-                .accessibilityAction(named: Text(card.pinTitle)) {
+        content.accessibilityActions {
+            Button("Refresh") { card.retry() }
+            Button("Open settings") { card.openSettings() }
+            if let action = card.openAction {
+                Button("Open") { card.open(action) }
+            }
+            if card.canShowInMenuBar {
+                Button("Show in the menu bar") { card.showInMenuBar() }
+            }
+            if card.placement == .shelf {
+                Button("Move up") { card.moveWithinPanel(by: -1) }
+                Button("Move down") { card.moveWithinPanel(by: 1) }
+                Button(card.pinTitle) {
                     guard card.runtime.canPin(card.widget.id) else { return }
                     card.togglePin()
                 }
-        } else {
-            base
+            }
         }
     }
 }

@@ -7124,12 +7124,22 @@
       }
     },
     "In the menu bar": {
-      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
             "state": "translated",
             "value": "메뉴 막대에 있음"
+          }
+        }
+      }
+    },
+    "In the menu bar. It shows there when its condition is met.": {
+      "comment": "VoiceOver: a widget was put in the menu bar but stays hidden until its 'show only when' threshold",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "메뉴 막대에 추가했습니다. 조건이 맞으면 표시됩니다."
           }
         }
       }

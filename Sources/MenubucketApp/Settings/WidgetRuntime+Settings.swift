@@ -167,6 +167,25 @@ extension WidgetRuntime {
 
     // MARK: - Menu bar
 
+    /// Puts a widget in the menu bar from its card (VoiceOver's "Show in
+    /// the menu bar") and says what came of it, from what the bar draws
+    /// once it has synced. A widget that ends up nowhere to be seen for
+    /// lack of room is taken out again, so it is not left on in secret.
+    @discardableResult
+    func showInMenuBar(_ widgetID: String) -> MenuBarShowOutcome {
+        guard let widget = widgets.first(where: { $0.id == widgetID }) else { return .noRoom }
+        guard permissionStatus(for: widget.manifest) == .approved else { return .waitingForPermission }
+        updateMenuBarPlacement(for: widgetID) { $0.enabled = true }
+        let outcome = MenuBarShowOutcome.of(
+            widgetID, owned: ownedMenuBarEntries, dormant: dormantMenuBarWidgetIDs,
+            layout: appPrefs.preferences.menuBarLayout
+        )
+        if outcome == .noRoom {
+            updateMenuBarPlacement(for: widgetID) { $0.enabled = false }
+        }
+        return outcome
+    }
+
     /// Widgets on the shelf that are not in the Menu Bar page's list — their
     /// author offered no menu bar reading — but can still be put there.
     var menuBarAddableWidgets: [LoadedWidget] {
@@ -368,5 +387,46 @@ enum ShelfPageEdit {
             placements: placements,
             pageOrder: merging ? order.filter { $0 != name } : order.map { $0 == name ? target : $0 }
         )
+    }
+}
+
+/// What became of a widget put in the menu bar.
+enum MenuBarShowOutcome: Equatable {
+    /// Drawn there now.
+    case shown
+    /// On, but hidden until its "show only when" threshold is met.
+    case waitingForCondition
+    /// Not allowed to run yet, so the menu bar leaves it out.
+    case waitingForPermission
+    /// The bar (or the cluster's chips) is full.
+    case noRoom
+
+    /// From what the bar holds after a sync: `owned` in order and capped,
+    /// `dormant` among them hidden for now; a cluster shows at most
+    /// `MenuBarClusterPolicy.maxChips` chips of the rest.
+    static func of(
+        _ widgetID: String, owned: [MenuBarEntry], dormant: Set<String>, layout: MenuBarLayout
+    ) -> MenuBarShowOutcome {
+        guard owned.contains(where: { $0.widgetID == widgetID }) else { return .noRoom }
+        if dormant.contains(widgetID) { return .waitingForCondition }
+        if layout == .cluster {
+            let drawn = owned.filter { !dormant.contains($0.widgetID) }
+            guard MenuBarClusterPolicy.chips(from: drawn).contains(where: { $0.widgetID == widgetID }) else {
+                return .noRoom
+            }
+        }
+        return .shown
+    }
+
+    /// What VoiceOver says once the change is made.
+    var announcement: String {
+        switch self {
+        case .shown: return String(localized: "In the menu bar")
+        case .waitingForCondition:
+            return String(localized: "In the menu bar. It shows there when its condition is met.",
+                          comment: "VoiceOver: a widget was put in the menu bar but stays hidden until its 'show only when' threshold")
+        case .waitingForPermission: return PermissionWaiting.title
+        case .noRoom: return String(localized: "The menu bar is full. Turn an item off to make room.")
+        }
     }
 }
