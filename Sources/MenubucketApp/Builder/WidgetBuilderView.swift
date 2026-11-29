@@ -690,6 +690,12 @@ struct WidgetBuilderView: View {
                         ), format: .number)
                             .textFieldStyle(.roundedBorder).frame(width: 60)
                     }
+                    if model.meters[index].maxValue == 100 {
+                        Toggle("Value is a percentage", isOn: Binding(
+                            get: { model.meters[index].showsPercent },
+                            set: { model.meters[index].showsPercent = $0 }
+                        ))
+                    }
                     TextField("Label (optional)", text: Binding(
                         get: { model.meters[index].label },
                         set: { model.meters[index].label = $0 }
@@ -704,7 +710,7 @@ struct WidgetBuilderView: View {
                 } label: { Label("Add meter", systemImage: "plus") }
                     .buttonStyle(.borderless).font(.caption)
             }
-            Text("Each meter reads a numeric field and fills at its max (100 → percentage).")
+            Text("Each meter reads a numeric field and fills at its maximum.")
                 .font(.caption).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -950,15 +956,15 @@ struct WidgetBuilderView: View {
         let label = MenuBarPolicy.normalizedLabel(reading)
         let entry = MenuBarPolicy.buildEntry(MenuBarEntryInputs(
             widgetID: "preview", name: model.previewTitle, manifestIcon: model.icon,
-            statusItem: Manifest.StatusItem(mode: "text"),
-            placement: MenuBarPlacement(enabled: true), globalPresentation: preferences.menuBarPresentation,
+            statusItem: Manifest.StatusItem(mode: "dynamic"),
+            placement: MenuBarPlacement(enabled: true, separate: true), globalPresentation: preferences.menuBarPresentation,
             snapshot: WidgetSnapshot(widgetID: "preview", statusLabel: label),
             isSymbolName: { NSImage(systemSymbolName: $0, accessibilityDescription: nil) != nil }
         )).entry
         return VStack(alignment: .leading, spacing: Spacing.xs) {
             Text("Menu Bar Preview").font(.caption).foregroundStyle(.secondary)
             if label == nil {
-                Text("Preview data needs a value for the selected reading.")
+                Text("Choose a field with a value to preview it in the menu bar.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
             } else if preferences.menuBarLayout == .cluster {

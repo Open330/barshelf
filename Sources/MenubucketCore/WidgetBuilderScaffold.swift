@@ -62,14 +62,16 @@ public enum WidgetBuilderScaffold {
         public var maxValue: Double
         public var label: String?
         public var style: MeterStyle
+        public var showsPercent: Bool?
         public init(
             valuePath: String, maxValue: Double = 100,
-            label: String? = nil, style: MeterStyle = .bar
+            label: String? = nil, style: MeterStyle = .bar, showsPercent: Bool? = nil
         ) {
             self.valuePath = valuePath
             self.maxValue = maxValue
             self.label = label
             self.style = style
+            self.showsPercent = showsPercent
         }
     }
 
@@ -275,7 +277,7 @@ public enum WidgetBuilderScaffold {
         }
 
         if menuBarLabel(for: spec) != nil {
-            manifest["statusItem"] = ["mode": "text"]
+            manifest["statusItem"] = ["mode": "dynamic"]
         }
 
         // Permissions mirror the selected source. These are what the first-run
@@ -433,9 +435,7 @@ public enum WidgetBuilderScaffold {
             return "${string(coalesce(sources.data.\(path), ''))}"
         case let .meters(meters):
             guard let meter = meters.first, !meter.valuePath.isEmpty else { return nil }
-            let path = "sources.data.\(meter.valuePath)"
-            let suffix = meter.maxValue <= 0 || meter.maxValue == 100 ? "%" : ""
-            return "${if(eq(\(path), null), '', concat(string(round(number(\(path)), 0)), '\(suffix)'))}"
+            return meterValue(meter, objectPath: "sources.data")
         default: return nil
         }
     }
@@ -547,14 +547,25 @@ public enum WidgetBuilderScaffold {
         }
     }
 
+    private static func meterValue(_ meter: Meter, objectPath: String) -> String {
+        let path = "\(objectPath).\(meter.valuePath)"
+        let maxValue = meter.maxValue <= 0 ? 100 : meter.maxValue
+        let suffix = maxValue == 100 && (meter.showsPercent ?? true) ? "%" : ""
+        let places = maxValue <= 10 ? 1 : 0
+        let rounded = "round(number(\(path)), \(places))"
+        let value = places == 1
+            ? "concat(string(\(rounded)), if(eq(\(rounded), round(\(rounded), 0)), '.0', ''))"
+            : "string(\(rounded))"
+        return "${if(eq(\(path), null), '', concat(\(value), '\(suffix)'))}"
+    }
+
     /// A single meter node. `bar` is a label/value row above a linear fill;
     /// `ring` is a circular gauge with the value and label beside it.
     private static func meterNode(_ meter: Meter, objectPath: String) -> [String: Any] {
         let path = "\(objectPath).\(meter.valuePath)"
         let maxValue = meter.maxValue <= 0 ? 100 : meter.maxValue
         let maxLiteral = numberLiteral(maxValue)
-        let suffix = maxValue == 100 ? "%" : ""
-        let valueText = "${string(round(number(\(path)), 0))}\(suffix)"
+        let valueText = meterValue(meter, objectPath: objectPath)
         let fraction = "${div(number(\(path)), \(maxLiteral))}"
         let label = meter.label ?? meter.valuePath
 

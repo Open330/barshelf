@@ -4,6 +4,7 @@
   "id": "dev.barshelf.network",
   "name": "Network",
   "version": "0.4.2",
+  "minHostVersion": "0.7.46",
   "icon": "arrow.up.arrow.down.circle.fill",
   "bucket": {
     "group": "System",

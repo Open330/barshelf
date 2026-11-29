@@ -183,7 +183,7 @@ struct HubCreateView: View {
                           let widget = runtime.widgets.first(where: { $0.id == widgetID }) else { return }
                     ToastCenter.shared.show(
                         outcome.message(for: widget.displayName), detail: outcome.detail,
-                        tone: outcome == .shown || outcome == .waitingForCondition ? .neutral : .failure,
+                        tone: outcome == .noRoom ? .failure : .neutral,
                         on: .hub
                     )
                 }

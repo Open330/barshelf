@@ -3593,6 +3593,16 @@
         }
       }
     },
+    "Choose a field with a value to preview it in the menu bar.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "메뉴 막대에서 미리 보려면 값이 있는 필드를 선택하세요."
+          }
+        }
+      }
+    },
     "Choose a page to show": {
       "localizations": {
         "ko": {
@@ -5594,12 +5604,12 @@
         }
       }
     },
-    "Each meter reads a numeric field and fills at its max (100 → percentage).": {
+    "Each meter reads a numeric field and fills at its maximum.": {
       "localizations": {
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "각 미터는 숫자 필드를 읽고 최댓값에서 가득 찹니다(100 → 백분율)."
+            "value": "각 미터는 숫자 필드의 값을 읽고 최댓값에 도달하면 가득 찹니다."
           }
         }
       }
@@ -11138,16 +11148,6 @@
         }
       }
     },
-    "Preview data needs a value for the selected reading.": {
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "미리보려면 선택한 항목의 값이 필요합니다."
-          }
-        }
-      }
-    },
     "Preview of %@": {
       "localizations": {
         "ko": {
@@ -14089,6 +14089,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "설정한 장소의 초미세먼지·미세먼지를 한국 기준 등급과 미국·유럽 AQI로 보여 주고, 초미세먼지가 알림 기준에 닿으면 알려 줍니다. Open-Meteo에서 받아 오며 키가 필요 없습니다."
+          }
+        }
+      }
+    },
+    "Shows in the menu bar once you allow it": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "허용하면 메뉴 막대에 표시됩니다"
           }
         }
       }
@@ -17211,6 +17221,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "값 필드"
+          }
+        }
+      }
+    },
+    "Value is a percentage": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "값이 백분율임"
           }
         }
       }

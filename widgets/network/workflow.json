@@ -21,7 +21,7 @@
     },
     "downloadText": {
       "use": "assign",
-      "from": "if(or(not(sources.data.network.available),eq(sources.data.network.download,null)),'—',if(gte(number(sources.data.network.download),1000000000),concat(string(round(div(number(sources.data.network.download),1000000000),1)),' GB/s'),if(gte(number(sources.data.network.download),1000000),concat(string(round(div(number(sources.data.network.download),1000000),1)),' MB/s'),if(gte(number(sources.data.network.download),1000),concat(string(round(div(number(sources.data.network.download),1000),1)),' KB/s'),concat(string(round(number(sources.data.network.download),0)),' B/s')))))"
+      "from": "coalesce(formatBytesPerSecond(sources.data.network.download), '—')"
     },
     "downloadDescription": {
       "use": "assign",
@@ -29,7 +29,7 @@
     },
     "uploadText": {
       "use": "assign",
-      "from": "if(or(not(sources.data.network.available),eq(sources.data.network.upload,null)),'—',if(gte(number(sources.data.network.upload),1000000000),concat(string(round(div(number(sources.data.network.upload),1000000000),1)),' GB/s'),if(gte(number(sources.data.network.upload),1000000),concat(string(round(div(number(sources.data.network.upload),1000000),1)),' MB/s'),if(gte(number(sources.data.network.upload),1000),concat(string(round(div(number(sources.data.network.upload),1000),1)),' KB/s'),concat(string(round(number(sources.data.network.upload),0)),' B/s')))))"
+      "from": "coalesce(formatBytesPerSecond(sources.data.network.upload), '—')"
     },
     "uploadDescription": {
       "use": "assign",

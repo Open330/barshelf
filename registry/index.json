@@ -587,6 +587,7 @@
         "url": "https://github.com/Open330/barshelf/tree/main/widgets/network",
         "bundled": "network"
       },
+      "minHostVersion": "0.7.46",
       "permissions": {
         "exec": [],
         "keychain": false,

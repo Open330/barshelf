@@ -228,10 +228,13 @@ extension WidgetRuntime {
     /// once it has synced. A widget that ends up nowhere to be seen for
     /// lack of room is taken out again, so it is not left on in secret.
     @discardableResult
-    func showInMenuBar(_ widgetID: String) -> MenuBarShowOutcome {
+    func showInMenuBar(_ widgetID: String, separate: Bool? = nil) -> MenuBarShowOutcome {
         guard let widget = widgets.first(where: { $0.id == widgetID }) else { return .noRoom }
         guard permissionStatus(for: widget.manifest) == .approved else { return .waitingForPermission }
-        updateMenuBarPlacement(for: widgetID) { $0.enabled = true }
+        updateMenuBarPlacement(for: widgetID) {
+            $0.enabled = true
+            if let separate { $0.separate = separate }
+        }
         let outcome = MenuBarShowOutcome.of(
             widgetID, owned: ownedMenuBarEntries, dormant: dormantMenuBarWidgetIDs,
             layout: appPrefs.preferences.menuBarLayout
@@ -246,7 +249,20 @@ extension WidgetRuntime {
     /// same permission and capacity rules used by the card's menu-bar action.
     func loadCreatedWidget(_ id: String, showInMenuBar: Bool) -> MenuBarShowOutcome? {
         loadWidgets()
-        return showInMenuBar ? self.showInMenuBar(id) : nil
+        guard let widget = widgets.first(where: { $0.id == id }) else { return showInMenuBar ? .noRoom : nil }
+        let hasIcon = widget.manifest.statusItem?.showsIcon == true
+        if showInMenuBar, permissionStatus(for: widget.manifest) == .approved {
+            return self.showInMenuBar(id, separate: hasIcon)
+        }
+        if showInMenuBar || hasIcon {
+            // The promoter leaves unapproved widgets out, then includes them
+            // on the sync that follows Allow. Remember the choice meanwhile.
+            updateMenuBarPlacement(for: id) {
+                $0.enabled = showInMenuBar
+                $0.separate = hasIcon
+            }
+        }
+        return showInMenuBar ? .queuedForPermission : nil
     }
 
     /// Widgets on the shelf that are not in the Menu Bar page's list — their
@@ -461,6 +477,8 @@ enum MenuBarShowOutcome: Equatable {
     case waitingForCondition
     /// Not allowed to run yet, so the menu bar leaves it out.
     case waitingForPermission
+    /// A saved builder choice that will take effect after approval.
+    case queuedForPermission
     /// The bar (or the cluster's chips) is full.
     case noRoom
 
@@ -487,6 +505,7 @@ enum MenuBarShowOutcome: Equatable {
         case .shown: return String(localized: "\(name) is in the menu bar")
         case .waitingForCondition: return String(localized: "\(name) is in the menu bar, shown when its condition is met")
         case .waitingForPermission: return String(localized: "\(name) can’t go in the menu bar yet")
+        case .queuedForPermission: return String(localized: "Shows in the menu bar once you allow it")
         case .noRoom: return String(localized: "The menu bar is full")
         }
     }
@@ -494,7 +513,7 @@ enum MenuBarShowOutcome: Equatable {
     /// The next step, when there is one.
     var detail: String? {
         switch self {
-        case .shown, .waitingForCondition: return nil
+        case .shown, .waitingForCondition, .queuedForPermission: return nil
         case .waitingForPermission: return String(localized: "Allow it on its card first, then try again.")
         case .noRoom: return String(localized: "Turn an item off in Settings ▸ Menu Bar to make room.")
         }
@@ -508,6 +527,7 @@ enum MenuBarShowOutcome: Equatable {
             return String(localized: "In the menu bar. It shows there when its condition is met.",
                           comment: "VoiceOver: a widget was put in the menu bar but stays hidden until its 'show only when' threshold")
         case .waitingForPermission: return PermissionWaiting.title
+        case .queuedForPermission: return message(for: "")
         case .noRoom: return String(localized: "The menu bar is full. Turn an item off to make room.")
         }
     }

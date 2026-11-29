@@ -71,15 +71,24 @@ final class NetworkWidgetTests: XCTestCase {
         XCTAssertEqual(mode, "speed")
 
         for (bytes, expected) in [(0.0, "0 B/s"), (999, "999 B/s"), (1_200, "1.2 KB/s"),
-                                  (3_200_000, "3.2 MB/s"), (2_500_000_000, "2.5 GB/s")] {
+                                  (999_960, "1 MB/s"), (3_200_000, "3.2 MB/s"), (999_960_000, "1 GB/s"),
+                                  (2_500_000_000, "2.5 GB/s")] {
             let output = try render(download: .number(bytes), upload: .number(830_000), display: mode)
             let metrics = try XCTUnwrap(output.statusMetrics)
             XCTAssertEqual(output.viewTree.children?.first?.text, "↓ \(expected)")
             XCTAssertEqual(metrics.first?.value, expected)
             XCTAssertEqual(output.viewTree.children?[1].text, "↑ 830 KB/s")
-            let chip = try XCTUnwrap(MenuBarClusterPolicy.chips(from: [
-                MenuBarEntry(widgetID: manifest.id, name: manifest.name, metrics: metrics)
-            ]).first)
+            let snapshot = WidgetSnapshot(widgetID: manifest.id, statusMetrics: metrics,
+                                          statusPresentation: output.statusPresentation)
+            let entry = MenuBarPolicy.buildEntry(MenuBarEntryInputs(
+                widgetID: manifest.id, name: manifest.name, manifestIcon: manifest.icon,
+                statusItem: manifest.statusItem, placement: MenuBarPlacement(enabled: true),
+                snapshot: snapshot, isSymbolName: { _ in true }
+            )).entry
+            // Digit padding stabilizes the item's width without changing its reading.
+            XCTAssertEqual(entry.metrics.first.map { MenuBarPolicy.spoken($0.value) }, expected)
+            XCTAssertEqual(entry.metrics.first?.label, "↓")
+            let chip = try XCTUnwrap(MenuBarClusterPolicy.chips(from: [entry]).first)
             XCTAssertEqual(chip.value, expected)
         }
     }

@@ -21,6 +21,10 @@ enum ScreenshotMode {
         ok = render(BuilderShot(), name: "builder", to: dir) && ok
         ok = render(ClusterShot(scheme: .dark), name: "menubar-cluster-dark", to: dir) && ok
         ok = render(ClusterShot(scheme: .light), name: "menubar-cluster-light", to: dir) && ok
+        guard let networkNode = try? ShotData.networkRenderNode() else {
+            FileHandle.standardError.write(Data("network tile workflow could not be rendered\n".utf8))
+            return 1
+        }
         // Standalone widget-card tiles for the landing-page preview gallery
         // (light — the landing page is a fixed light theme).
         let tiles: [(name: String, title: String, icon: String, node: UINode, accent: String?)] = [
@@ -47,7 +51,7 @@ enum ScreenshotMode {
             ("tile-downloads-new", "Downloads", "arrow.down.circle.fill", ShotData.downloadsNewRenderNode, "green"),
             ("tile-exchange", "Exchange", "dollarsign.circle.fill", ShotData.exchangeRenderNode, "green"),
             ("tile-github-status", "GitHub Status", "checkmark.seal.fill", ShotData.githubStatusRenderNode, "green"),
-            ("tile-network", "Network", "arrow.up.arrow.down.circle.fill", ShotData.networkRenderNode, "blue"),
+            ("tile-network", "Network", "arrow.up.arrow.down.circle.fill", networkNode, "blue"),
             ("tile-now-playing", "Now Playing", "music.note", ShotData.nowPlayingRenderNode, "pink"),
             ("tile-reminders", "Reminders", "checklist", ShotData.remindersRenderNode, "orange"),
             ("tile-stock", "Stock", "chart.line.uptrend.xyaxis", ShotData.stockRenderNode, "green"),
@@ -313,13 +317,19 @@ enum ShotData {
         """#)
     }
 
-    /// Real `Network` render: the widget's own `workflow.json` evaluated
-    /// by `WorkflowEngine` against the system network source with sample rates and a private LAN address.
-    /// The inner header's glyph and title are dropped: the tile header carries them.
-    static var networkRenderNode: UINode {
-        decode(#"""
-        {"action":{"type":"openURL","url":"x-apple.systempreferences:com.apple.Network-Settings.extension"},"children":[{"children":[{"type":"spacer"},{"foreground":"secondary","monospacedDigit":true,"role":"caption","text":"All interfaces","type":"text"}],"spacing":6,"type":"hstack"},{"lineLimit":1,"monospacedDigit":true,"role":"title","size":18,"text":"192.168.0.8","type":"text"},{"children":[{"children":[{"size":11,"source":{"kind":"sfSymbol","name":"arrow.down"},"tint":"accent","type":"image"},{"monospacedDigit":true,"role":"caption","text":"1.3 MB/s","type":"text"}],"spacing":4,"type":"hstack"},{"children":[{"size":11,"source":{"kind":"sfSymbol","name":"arrow.up"},"tint":"warning","type":"image"},{"monospacedDigit":true,"role":"caption","text":"86 KB/s","type":"text"}],"spacing":4,"type":"hstack"}],"spacing":12,"type":"hstack"}],"spacing":8,"type":"vstack"}
-        """#)
+    /// Evaluated from the shipped workflow so the registry art follows the card.
+    static func networkRenderNode() throws -> UINode {
+        let checkout = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let directory = WidgetInstallFlow.bundledWidgetDirectory(named: "network")
+            ?? checkout.appendingPathComponent("widgets/network")
+        let definition = try WorkflowDefinition.decode(from: Data(contentsOf: directory.appendingPathComponent("workflow.json")))
+        return try WorkflowEngine.evaluate(
+            definition, sources: ["data": .object(["network": .object([
+                "available": .bool(true), "interface": .string("all"), "address": .string("192.168.0.8"),
+                "download": .number(3_200_000), "upload": .number(830_000),
+            ])])], settings: .object([:])
+        ).viewTree
     }
 
     /// Real `Now Playing` render: the widget's own `workflow.json` evaluated

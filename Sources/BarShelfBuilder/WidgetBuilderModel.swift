@@ -172,6 +172,7 @@ package final class WidgetBuilderModel: ObservableObject {
         package var maxValue: Double = 100
         package var label = ""
         package var style: MeterStyle = .bar
+        package var showsPercent = false
 
         package init() {}
     }
@@ -592,11 +593,12 @@ package final class WidgetBuilderModel: ObservableObject {
                         valuePath: spec.field.trimmingCharacters(in: .whitespaces),
                         maxValue: spec.maxValue > 0 ? spec.maxValue : 100,
                         label: nonEmpty(spec.label),
-                        style: spec.style == .ring ? .ring : .bar
+                        style: spec.style == .ring ? .ring : .bar,
+                        showsPercent: spec.showsPercent
                     )
                 }
             display = .meters(built.isEmpty
-                ? [WidgetBuilderScaffold.Meter(valuePath: detectedFields.first ?? "value")]
+                ? [WidgetBuilderScaffold.Meter(valuePath: detectedFields.first ?? "value", showsPercent: false)]
                 : built)
         case .text:
             display = .text
