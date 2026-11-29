@@ -426,14 +426,49 @@ final class WidgetRuntime: ObservableObject {
 
     private func gatherStarters(_ names: [String]) {
         let root = Self.applicationSupportDirectory.appendingPathComponent("widgets", isDirectory: true)
+        var placements: [String: MenuBarPlacement?] = [:]
         for (index, name) in names.enumerated() {
             let manifestURL = root.appendingPathComponent(name).appendingPathComponent("widget.json")
             guard let data = try? Data(contentsOf: manifestURL),
-                  let manifest = try? Manifest.decode(from: data),
-                  prefs.override(for: manifest.id)?.group == nil else { continue }
-            prefs.setOverride(group: Self.starterPage, order: Double(index), size: nil, for: manifest.id)
+                  let manifest = try? Manifest.decode(from: data) else { continue }
+            if prefs.override(for: manifest.id)?.group == nil {
+                prefs.setOverride(group: Self.starterPage, order: Double(index), size: nil, for: manifest.id)
+            }
+            if let placement = Self.starterMenuBarPlacement(
+                name: name, manifest: manifest, stored: prefs.menuBarPlacements[manifest.id]
+            ) {
+                placements[manifest.id] = placement
+            }
         }
+        if !placements.isEmpty { prefs.setMenuBarPlacements(placements) }
     }
+
+    /// The menu bar placement a just-seeded starter gets: on, for the ones
+    /// `StarterWidgetSeeder.menuBarStarterNames` names, when the widget can
+    /// sit in the menu bar, needs no approval, and nobody has placed it yet.
+    nonisolated static func starterMenuBarPlacement(
+        name: String, manifest: Manifest, stored: MenuBarPlacement?
+    ) -> MenuBarPlacement? {
+        guard StarterWidgetSeeder.menuBarStarterNames.contains(name),
+              stored == nil,
+              manifest.statusItem?.isPromotable == true,
+              !PermissionStore.requiresApproval(for: manifest)
+        else { return nil }
+        var placement = MenuBarPolicy.resolvedPlacement(stored: nil, statusItem: manifest.statusItem)
+        placement.enabled = true
+        // A reading nobody asked for should not cost what one they chose
+        // does: System polls every 2 s on its own, all day once it is in
+        // the menu bar. The person can pick a faster cadence in its Menu Bar
+        // settings; a slower widget keeps its own.
+        if let own = manifest.refresh?.interval, own < starterMenuBarInterval {
+            placement.interval = starterMenuBarInterval
+        }
+        return placement
+    }
+
+    /// The cadence a starter put in the menu bar on a fresh install refreshes
+    /// at, in seconds — one of `MenuBarPlacement.intervalChoices`.
+    nonisolated static let starterMenuBarInterval: Double = 5
 
     /// Widget behaviour is data (`widget.json` / `workflow.json`), and until
     /// now that data only ever reached a Mac through a manual

@@ -15335,6 +15335,16 @@
         }
       }
     },
+    "These widgets work right away, with nothing to allow. Turn off the ones you don't need.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 위젯들은 허용할 것 없이 바로 작동합니다. 필요 없는 위젯은 끄세요."
+          }
+        }
+      }
+    },
     "These work in the popup and in this window.": {
       "localizations": {
         "ko": {

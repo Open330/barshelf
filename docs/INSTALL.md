@@ -142,7 +142,7 @@ BarShelf는 실행할 때 GitHub Releases를 조용히 확인한다. 새 버전�
 
 ## 설치 확인 체크리스트
 
-- [ ] 첫 실행 시 환영 창이 뜨고, 끝내면 팝업에 시작 위젯(Today / Recent Files / Quick Shelf) 표시
+- [ ] 첫 실행 시 환영 창이 뜨고, 끝내면 팝업에 시작 위젯(System / Today / Quick Shelf)이 바로 값과 함께 표시되고, 메뉴 막대에 System의 CPU 값 표시
 - [ ] 팝업 ⋯ 메뉴와 아이콘 우클릭 메뉴에 Edit Shelf / Add Widget… / Settings… 표시
 - [ ] `barshelf list` 실행 시 설치된 위젯 목록 출력
 - [ ] (선택) `brew install deno` 후 clock-script 위젯 동작

@@ -190,8 +190,89 @@ final class CardPolishTests: XCTestCase {
                                 directory: FileManager.default.temporaryDirectory)
         }
         let widgets = try ["a", "b", "c", "d"].map(widget)
-        let ordered = OnboardingView.menuBarOrder(widgets) { $0.id == "b" || $0.id == "d" }
+        let ordered = OnboardingView.menuBarOrder(
+            widgets, isOn: { _ in false }, hasReading: { _ in false },
+            canRun: { $0.id == "b" || $0.id == "d" }
+        )
         XCTAssertEqual(ordered.map(\.id), ["b", "d", "a", "c"])
+    }
+
+    func testOnboardingRecommendsWhatIsOnThenWhatHasAReading() throws {
+        func widget(_ id: String) throws -> LoadedWidget {
+            let json = #"{"schemaVersion": 1, "id": "\#(id)", "name": "\#(id)", "entry": {"kind": "workflow"}}"#
+            return LoadedWidget(manifest: try Manifest.decode(from: Data(json.utf8)),
+                                directory: FileManager.default.temporaryDirectory)
+        }
+        let widgets = try ["waiting", "quiet", "live", "on", "live2"].map(widget)
+        let ordered = OnboardingView.menuBarOrder(
+            widgets,
+            isOn: { $0.id == "on" },
+            hasReading: { $0.id.hasPrefix("live") },
+            canRun: { $0.id != "waiting" }
+        )
+        XCTAssertEqual(ordered.map(\.id), ["on", "live", "live2", "quiet", "waiting"])
+
+        // Every recommended row shows; the rest wait under "More…".
+        let recommended = OnboardingView.menuBarRecommendedCount(ordered) { ["on", "live", "live2"].contains($0.id) }
+        XCTAssertEqual(recommended, 3)
+        let four = OnboardingView.menuBarRecommendedCount(ordered) { $0.id != "waiting" }
+        XCTAssertEqual(four, 4)
+        // Before any reading arrives, still three to choose from.
+        XCTAssertEqual(OnboardingView.menuBarRecommendedCount(ordered) { _ in false }, 3)
+        XCTAssertEqual(OnboardingView.menuBarRecommendedCount(Array(ordered.prefix(2))) { _ in false }, 2)
+
+        // The frozen order holds; a newcomer goes last.
+        let later = try widgets + [widget("new")]
+        XCTAssertEqual(
+            OnboardingView.applying(order: ordered.map(\.id), to: later.reversed()).map(\.id),
+            ["on", "live", "live2", "quiet", "waiting", "new"]
+        )
+        XCTAssertEqual(OnboardingView.applying(order: nil, to: widgets).map(\.id), widgets.map(\.id))
+    }
+
+    /// The welcome lists the starters in the popup's order (their page and
+    /// place), not by id: System, Today, Quick Shelf.
+    func testOnboardingListsWidgetsInPageOrder() throws {
+        func widget(_ id: String, group: String? = nil, order: Int? = nil) throws -> LoadedWidget {
+            let bucket = group.map { #", "bucket": {"group": "\#($0)", "order": \#(order ?? 0)}"# } ?? ""
+            let json = #"{"schemaVersion": 1, "id": "\#(id)", "name": "\#(id)", "entry": {"kind": "workflow"}\#(bucket)}"#
+            return LoadedWidget(manifest: try Manifest.decode(from: Data(json.utf8)),
+                                directory: FileManager.default.temporaryDirectory)
+        }
+        let widgets = try [widget("dev.quick-shelf"), widget("dev.system"), widget("dev.today"), widget("dev.zeta", group: "Everyday", order: 50)]
+        let placed: [String: BucketOverride] = [
+            "dev.system": BucketOverride(group: "Everyday", order: 0),
+            "dev.today": BucketOverride(group: "Everyday", order: 1),
+            "dev.quick-shelf": BucketOverride(group: "Everyday", order: 2),
+        ]
+        XCTAssertEqual(
+            OnboardingView.pageOrder(widgets) { placed[$0.id] }.map(\.id),
+            ["dev.system", "dev.today", "dev.quick-shelf", "dev.zeta"]
+        )
+    }
+
+    /// A fresh install puts System's reading in the menu bar; a starter the
+    /// person already placed, one not named for it, or one that would wait
+    /// for approval is left alone.
+    func testOnlyTheNamedPermissionFreeStarterGoesInTheMenuBar() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        func manifest(_ name: String) throws -> Manifest {
+            try Manifest.decode(from: Data(contentsOf: root.appendingPathComponent("widgets/\(name)/widget.json")))
+        }
+        let system = try manifest("system")
+        let placement = WidgetRuntime.starterMenuBarPlacement(name: "system", manifest: system, stored: nil)
+        XCTAssertEqual(placement?.enabled, true)
+        // Calmer than System's own 2 s, and a choice Settings offers.
+        XCTAssertEqual(placement?.interval, WidgetRuntime.starterMenuBarInterval)
+        XCTAssertTrue(MenuBarPlacement.intervalChoices.contains(WidgetRuntime.starterMenuBarInterval))
+        XCTAssertNil(WidgetRuntime.starterMenuBarPlacement(
+            name: "system", manifest: system, stored: MenuBarPlacement(enabled: false)
+        ))
+        XCTAssertNil(WidgetRuntime.starterMenuBarPlacement(name: "today", manifest: try manifest("today"), stored: nil))
+        // Battery runs a command: even if it were named, it would not be
+        // switched on before its approval.
+        XCTAssertNil(WidgetRuntime.starterMenuBarPlacement(name: "system", manifest: try manifest("battery-meter"), stored: nil))
     }
 
     func testOnboardingShowsADashWhereAReadingWillBe() {
