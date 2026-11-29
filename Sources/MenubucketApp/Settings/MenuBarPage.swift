@@ -7,14 +7,21 @@ import SwiftUI
 /// fine-tuning (label, icon, graph, alerts, click action) stays with the
 /// widget's own settings, linked from each row.
 ///
+/// The page leads with the bar itself (`MenuBarStage`), as large as the
+/// column: what the settings make is the thing worth looking at, so there are
+/// no summary figures; how many items are in use is a line beside the list
+/// it counts. The layout choice is right under the bar it changes, and how
+/// the items look folds into one Appearance group.
+///
 /// As a cluster every item is a chip: where an item goes and the text styles
-/// do not apply, so they are not offered, and the page shows the chips as
-/// the bar draws them.
+/// do not apply, so they are not offered.
 struct MenuBarPage: View {
     @ObservedObject var appPrefs: AppPrefs
     @ObservedObject var runtime: WidgetRuntime
-    /// Watched so the chip preview follows the readings.
+    /// Watched so the preview follows the readings.
     @ObservedObject private var store: MenuBarStatusStore
+    /// Remembered, so styling one session opens the group for the next.
+    @AppStorage("settings.menuBar.appearanceExpanded") private var appearanceExpanded = false
 
     init(appPrefs: AppPrefs, runtime: WidgetRuntime) {
         self.appPrefs = appPrefs
@@ -25,33 +32,23 @@ struct MenuBarPage: View {
     private var isCluster: Bool { appPrefs.preferences.menuBarLayout == .cluster }
 
     var body: some View {
-        SettingsPage(.menuBar, stats: stats) {
+        SettingsPage(.menuBar) {
             MenuBarHiddenBanner { id in runtime.widgets.first { $0.id == id }?.displayName }
             layoutSection
-            if isCluster { chipsSection }
+            appearanceSection
             itemsSection
-            if !isCluster {
-                styleSection
-                overridesSection
-            }
         }
     }
 
-    /// How many widgets are in the menu bar, how much room is left, and —
-    /// when any — how many wait hidden for their alert level. The layout is
-    /// the radio group just below, so it is not repeated here.
-    private var stats: [SettingsStat] {
-        let shown = store.entries.filter { !$0.isEmpty }.count
-        let room = max(0, MenuBarPolicy.maxEntries - runtime.menuBarWidgetIDs.count)
-        var stats = [
-            SettingsStat(value: "\(shown)", label: String(localized: "In the menu bar")),
-            SettingsStat(value: "\(room)", label: String(localized: "Room for more", comment: "Menu Bar summary: how many more widgets fit in the menu bar")),
-        ]
+    /// How many of the menu bar's places are in use, and — when any — how
+    /// many items wait hidden for their alert level.
+    private var usage: String {
+        let owned = runtime.menuBarWidgetIDs.count
         let dormant = runtime.dormantMenuBarWidgetIDs.count
-        if dormant > 0 {
-            stats.append(SettingsStat(value: "\(dormant)", label: String(localized: "Waiting for an alert", comment: "Menu Bar summary: items hidden until their reading reaches the level set")))
-        }
-        return stats
+        let max = MenuBarPolicy.maxEntries
+        return dormant > 0
+            ? String(localized: "\(owned) of \(max) in use, \(dormant) waiting for an alert", comment: "Menu Bar: places used of the most allowed, and items hidden until their reading reaches the level set")
+            : String(localized: "\(owned) of \(max) shown", comment: "Menu Bar: widgets in the menu bar of the most allowed")
     }
 
     /// The chips the bar draws now.
@@ -63,8 +60,11 @@ struct MenuBarPage: View {
 
     // MARK: - Layout
 
+    /// The bar as it will look, then the layout that shapes it: a radio
+    /// group (`Components.swift`, choices), like the Dock's mode.
     private var layoutSection: some View {
         Section {
+            stage
             Picker(selection: Binding(
                 get: { appPrefs.preferences.menuBarLayout },
                 set: { value in appPrefs.update { $0.menuBarLayout = value } }
@@ -77,21 +77,8 @@ struct MenuBarPage: View {
                     ? "One small chip per widget beside the BarShelf icon. Point at a chip to see its reading, click it to open its card, then press ← → for the others."
                     : "Readings as text beside the BarShelf icon, or as items of their own.")
             }
-            // What the menu bar does, like the Dock's mode: a radio group
-            // (`Components.swift`, choices).
             .pickerStyle(.radioGroup)
             .accessibilityLabel("Show widgets as")
-            // Both layouts show what the bar draws now, so switching between
-            // them shows the difference rather than describing it. The
-            // cluster's is with the choices that change it (`chipsSection`).
-            if !isCluster {
-                LabeledContent("Preview") {
-                    MenuBarItemsPreview(
-                        entries: store.entries.filter { !$0.isEmpty },
-                        markSymbol: appPrefs.preferences.menuBarSymbol
-                    )
-                }
-            }
             if isCluster {
                 Toggle(isOn: Binding(
                     get: { appPrefs.preferences.menuBarPulse },
@@ -104,72 +91,130 @@ struct MenuBarPage: View {
         }
     }
 
-    // MARK: - Chips
+    /// Both layouts drawn by the bar's own renderers, so switching between
+    /// them shows the difference rather than describing it.
+    @ViewBuilder
+    private var stage: some View {
+        let entries = store.entries.filter { !$0.isEmpty }
+        let symbol = appPrefs.preferences.menuBarSymbol
+        if entries.isEmpty {
+            MenuBarStage(caption: "Nothing in the menu bar yet. Switch on a widget below.") {
+                MenuBarItemsStrip(entries: [], markSymbol: symbol)
+            }
+        } else if isCluster {
+            MenuBarStage(caption: "Point at a chip to see it open, as it does in the menu bar.") {
+                ClusterStageItems(
+                    chips: chips,
+                    color: { runtime.chipColor(for: $0.widgetID) ?? .controlAccentColor },
+                    markSymbol: symbol,
+                    look: appPrefs.preferences.menuBarChips
+                )
+            }
+        } else {
+            MenuBarStage(caption: "Your menu bar as it is now. Changes below show here at once.") {
+                MenuBarItemsStrip(entries: entries, markSymbol: symbol)
+            }
+        }
+    }
 
-    /// How the chips look, under the cluster as the bar draws it now: every
-    /// choice shows there at once. Values of a look, so segmented controls
-    /// (`Components.swift`, choices), with a line under the ones that need
-    /// saying.
-    private var chipsSection: some View {
-        let look = appPrefs.preferences.menuBarChips
-        return Section {
-            LabeledContent("Preview") {
-                if chips.isEmpty {
-                    Text("Nothing in the menu bar yet").foregroundStyle(.secondary)
-                } else {
-                    ClusterSettingsPreview(
-                        chips: chips,
-                        color: { runtime.chipColor(for: $0.widgetID) ?? .controlAccentColor },
-                        markSymbol: appPrefs.preferences.menuBarSymbol,
-                        look: look
-                    )
+    // MARK: - Appearance
+
+    /// How the items look, folded into one group under the bar that shows
+    /// it: the chips' look as a cluster, the text style as Text and Items.
+    private var appearanceSection: some View {
+        Section {
+            DisclosureGroup(isExpanded: $appearanceExpanded) {
+                // One stack, spaced: a disclosure's rows in a grouped form
+                // get no separators of their own.
+                VStack(alignment: .leading, spacing: Spacing.m) {
+                    if isCluster { chipControls } else { styleControls }
+                }
+                .padding(.top, Spacing.s)
+                .padding(.bottom, Spacing.xxs)
+            } label: {
+                VStack(alignment: .leading, spacing: Spacing.hair) {
+                    Text("Appearance")
+                    Text(appearanceSummary)
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
                 }
             }
-            chipChoice("Style", caption: styleCaption(look.style), selection: chipBinding(\.style)) {
-                Text("Solid", comment: "Chip style: a disc filled with the widget's colour").tag(ChipAppearance.Style.solid)
-                Text("Soft", comment: "Chip style: a light wash of the widget's colour").tag(ChipAppearance.Style.soft)
-                Text("Mono", comment: "Chip style: no colour, the menu bar's text colour").tag(ChipAppearance.Style.mono)
-            }
-            chipChoice(
-                "Colour strength",
-                caption: look.style == .mono
-                    ? "Mono chips have no colour, so this changes nothing."
-                    : "Every chip gets the same lightness and strength, whichever colour its widget has.",
-                selection: chipBinding(\.tone)
-            ) {
-                Text("Vivid", comment: "Chip colour strength").tag(ChipAppearance.Tone.vivid)
-                Text("Balanced", comment: "Chip colour strength").tag(ChipAppearance.Tone.balanced)
-                Text("Muted", comment: "Chip colour strength").tag(ChipAppearance.Tone.muted)
-            }
-            .disabled(look.style == .mono)
-            chipChoice(
-                "Icons",
-                caption: look.glyphSet == .simple
-                    ? "Plain filled icons for common readings such as CPU, memory, and battery. Other chips keep their SF Symbol."
-                    : "Every chip shows an SF Symbol.",
-                selection: chipBinding(\.glyphSet)
-            ) {
-                Text("Simple", comment: "Chip icons: BarShelf's plain filled icons").tag(ChipAppearance.GlyphSet.simple)
-                Text("SF Symbols").tag(ChipAppearance.GlyphSet.symbols)
-            }
-            chipChoice("Icon size", caption: nil, selection: chipBinding(\.glyphSize)) {
-                Text("Small").tag(ChipAppearance.GlyphSize.small)
-                Text("Medium").tag(ChipAppearance.GlyphSize.medium)
-                Text("Large").tag(ChipAppearance.GlyphSize.large)
-            }
-            chipChoice(
-                "Spacing",
-                caption: look.spacing == .apart
-                    ? "Chips sit side by side, each one whole."
-                    : "Chips overlap to save room, each one over the next.",
-                selection: chipBinding(\.spacing)
-            ) {
-                Text("Stacked", comment: "Chip spacing: overlapping").tag(ChipAppearance.Spacing.stacked)
-                Text("Apart", comment: "Chip spacing: side by side").tag(ChipAppearance.Spacing.apart)
-            }
-        } header: {
-            Text("Chips")
-                .settingsSectionTitle()
+        }
+    }
+
+    /// The group's choices in one line, so a folded group still says what
+    /// it holds.
+    private var appearanceSummary: String {
+        guard isCluster else {
+            return appPrefs.preferences.menuBarPresentation == nil
+                ? String(localized: "Width, text, and color for every item: the default style", comment: "Menu Bar ▸ Appearance, folded: the app-wide item style is untouched")
+                : String(localized: "Width, text, and color for every item: your own style", comment: "Menu Bar ▸ Appearance, folded: the app-wide item style was changed")
+        }
+        let look = appPrefs.preferences.menuBarChips
+        let style: String = switch look.style {
+        case .solid: String(localized: "Solid", comment: "Chip style: a disc filled with the widget's colour")
+        case .soft: String(localized: "Soft", comment: "Chip style: a light wash of the widget's colour")
+        case .mono: String(localized: "Mono", comment: "Chip style: no colour, the menu bar's text colour")
+        }
+        let tone: String = switch look.tone {
+        case .vivid: String(localized: "Vivid", comment: "Chip colour strength")
+        case .balanced: String(localized: "Balanced", comment: "Chip colour strength")
+        case .muted: String(localized: "Muted", comment: "Chip colour strength")
+        }
+        let spacing: String = switch look.spacing {
+        case .stacked: String(localized: "Stacked", comment: "Chip spacing: overlapping")
+        case .apart: String(localized: "Apart", comment: "Chip spacing: side by side")
+        }
+        return (look.style == .mono ? [style, spacing] : [style, tone, spacing]).joined(separator: " · ")
+    }
+
+    /// The chips' look. Values of a look, so segmented controls
+    /// (`Components.swift`, choices), with a line under the ones that need
+    /// saying.
+    @ViewBuilder
+    private var chipControls: some View {
+        let look = appPrefs.preferences.menuBarChips
+        chipChoice("Style", caption: styleCaption(look.style), selection: chipBinding(\.style)) {
+            Text("Solid", comment: "Chip style: a disc filled with the widget's colour").tag(ChipAppearance.Style.solid)
+            Text("Soft", comment: "Chip style: a light wash of the widget's colour").tag(ChipAppearance.Style.soft)
+            Text("Mono", comment: "Chip style: no colour, the menu bar's text colour").tag(ChipAppearance.Style.mono)
+        }
+        chipChoice(
+            "Colour strength",
+            caption: look.style == .mono
+                ? "Mono chips have no colour, so this changes nothing."
+                : "Every chip gets the same lightness and strength, whichever colour its widget has.",
+            selection: chipBinding(\.tone)
+        ) {
+            Text("Vivid", comment: "Chip colour strength").tag(ChipAppearance.Tone.vivid)
+            Text("Balanced", comment: "Chip colour strength").tag(ChipAppearance.Tone.balanced)
+            Text("Muted", comment: "Chip colour strength").tag(ChipAppearance.Tone.muted)
+        }
+        .disabled(look.style == .mono)
+        chipChoice(
+            "Icons",
+            caption: look.glyphSet == .simple
+                ? "Plain filled icons for common readings such as CPU, memory, and battery. Other chips keep their SF Symbol."
+                : "Every chip shows an SF Symbol.",
+            selection: chipBinding(\.glyphSet)
+        ) {
+            Text("Simple", comment: "Chip icons: BarShelf's plain filled icons").tag(ChipAppearance.GlyphSet.simple)
+            Text("SF Symbols").tag(ChipAppearance.GlyphSet.symbols)
+        }
+        chipChoice("Icon size", caption: nil, selection: chipBinding(\.glyphSize)) {
+            Text("Small").tag(ChipAppearance.GlyphSize.small)
+            Text("Medium").tag(ChipAppearance.GlyphSize.medium)
+            Text("Large").tag(ChipAppearance.GlyphSize.large)
+        }
+        chipChoice(
+            "Spacing",
+            caption: look.spacing == .apart
+                ? "Chips sit side by side, each one whole."
+                : "Chips overlap to save room, each one over the next.",
+            selection: chipBinding(\.spacing)
+        ) {
+            Text("Stacked", comment: "Chip spacing: overlapping").tag(ChipAppearance.Spacing.stacked)
+            Text("Apart", comment: "Chip spacing: side by side").tag(ChipAppearance.Spacing.apart)
         }
     }
 
@@ -227,8 +272,17 @@ struct MenuBarPage: View {
             }
             addWidgetRow
         } header: {
-            Text("In the Menu Bar")
-                .settingsSectionTitle()
+            // The count beside the list it counts, not as a figure of its own.
+            HStack(alignment: .firstTextBaseline) {
+                Text("In the Menu Bar")
+                    .settingsSectionTitle()
+                Spacer(minLength: Spacing.s)
+                Text(usage)
+                    .font(.callout)
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                    .textCase(nil)
+            }
         } footer: {
             Text(isCluster
                 ? "Chips appear left to right in this order. At most \(MenuBarPolicy.maxEntries) widgets are shown; colours come from each widget's accent."
@@ -284,8 +338,10 @@ struct MenuBarPage: View {
 
     // MARK: - Style
 
+    /// The style every item uses unless its own settings change it, and the
+    /// items that do.
     @ViewBuilder
-    private var styleSection: some View {
+    private var styleControls: some View {
         let stored = appPrefs.preferences.menuBarPresentation
         let controls = MenuBarStyleControls(
             shown: MenuBarPolicy.resolvedPresentation(user: nil, global: stored, live: nil, manifest: nil),
@@ -299,51 +355,34 @@ struct MenuBarPage: View {
                 }
             }
         )
-        Section {
-            styleRow("Width") { controls.width }
-            styleRow("Text") { controls.text }
-            styleRow("Color") { controls.color }
-            styleRow("Presets") {
-                HStack(spacing: Spacing.xs) {
-                    ForEach(MenuBarPresentation.appWidePresets, id: \.name) { preset in
-                        Button(MenuBarPresetName.title(preset.name)) {
-                            appPrefs.update { preferences in
-                                preferences.menuBarPresentation = (preferences.menuBarPresentation
-                                    ?? MenuBarPresentation()).applying(preset: preset.presentation)
-                            }
+        styleRow("Width") { controls.width }
+        styleRow("Text") { controls.text }
+        styleRow("Color") { controls.color }
+        styleRow("Presets") {
+            HStack(spacing: Spacing.xs) {
+                ForEach(MenuBarPresentation.appWidePresets, id: \.name) { preset in
+                    Button(MenuBarPresetName.title(preset.name)) {
+                        appPrefs.update { preferences in
+                            preferences.menuBarPresentation = (preferences.menuBarPresentation
+                                ?? MenuBarPresentation()).applying(preset: preset.presentation)
                         }
                     }
-                    if stored != nil {
-                        Spacer()
-                        Button("Restore Default Style") {
-                            appPrefs.update { $0.menuBarPresentation = nil }
-                        }
+                }
+                if stored != nil {
+                    Spacer()
+                    Button("Restore Default Style") {
+                        appPrefs.update { $0.menuBarPresentation = nil }
                     }
                 }
             }
-        } header: {
-            Text("Style for All Items")
-                .settingsSectionTitle()
-        } footer: {
-            Text("Every item uses this style unless its own settings change it.")
-                .formFooter()
         }
-    }
-
-    @ViewBuilder
-    private var overridesSection: some View {
         let overriding = runtime.widgetsOverridingMenuBarStyle
         if !overriding.isEmpty {
-            Section {
-                LabeledContent {
-                    Button("Use the Style for All") { runtime.clearItemMenuBarStyles() }
-                } label: {
-                    Text(overriding.map(\.displayName).joined(separator: ", "))
-                    Text("These items set their own width, text, or color. Their labels, icons, and row order stay either way.")
-                }
-            } header: {
+            LabeledContent {
+                Button("Use the Style for All") { runtime.clearItemMenuBarStyles() }
+            } label: {
                 Text("Items With Their Own Style")
-                    .settingsSectionTitle()
+                Text("\(overriding.map(\.displayName).joined(separator: ", ")) set their own width, text, or color. Their labels, icons, and row order stay either way.")
             }
         }
     }

@@ -38,7 +38,7 @@ struct GeneralSettingsPage: View {
     ]
 
     var body: some View {
-        SettingsPage(.general, stats: stats) {
+        SettingsPage(.general) {
             Section {
                 MenuBarIconGrid(selection: Binding(
                     get: { appPrefs.preferences.menuBarSymbol },
@@ -107,24 +107,6 @@ struct GeneralSettingsPage: View {
             PrefsErrorSection(appPrefs: appPrefs)
         }
         .onAppear(perform: syncLaunchAtLoginStatus)
-    }
-
-    /// Whether BarShelf opens at login, its icon in the menu bar, and how
-    /// tall the popup grows.
-    private var stats: [SettingsStat] {
-        let prefs = appPrefs.preferences
-        let height: String = switch prefs.popupHeight {
-        case .standard: String(localized: "Standard")
-        case .tall: String(localized: "Tall")
-        case .fitScreen: String(localized: "Fit to Screen")
-        }
-        return [
-            SettingsStat(value: prefs.launchAtLogin ? String(localized: "On", comment: "General summary: opens at login")
-                                                    : String(localized: "Off", comment: "General summary: does not open at login"),
-                         label: String(localized: "Open at login")),
-            SettingsStat(value: Self.name(for: prefs.menuBarSymbol), label: String(localized: "Menu bar icon")),
-            SettingsStat(value: height, label: String(localized: "Popup height")),
-        ]
     }
 
     static func name(for symbol: String) -> String {
@@ -241,7 +223,7 @@ struct ShortcutsSettingsPage: View {
     @ObservedObject private var dock = DockStore.shared
 
     var body: some View {
-        SettingsPage(.shortcuts, stats: stats) {
+        SettingsPage(.shortcuts) {
             Section {
                 LabeledContent {
                     KeyRecorder(
@@ -280,21 +262,6 @@ struct ShortcutsSettingsPage: View {
                 }
             }
         }
-    }
-
-    private var stats: [SettingsStat] {
-        let enabled = appPrefs.preferences.popupHotkeyEnabled && !appPrefs.preferences.popupHotkey.isEmpty
-        let config = dock.configuration
-        let profileKeys = min(config.profiles.count, DockConfiguration.hotkeyProfileLimit)
-        return [
-            SettingsStat(value: enabled ? HotkeyGrammar.displayText(appPrefs.preferences.popupHotkey)
-                                       : String(localized: "Not set", comment: "Shortcuts summary: no global shortcut set"),
-                         label: String(localized: "Opens BarShelf from any app")),
-            SettingsStat(value: config.profileHotkeysEnabled && profileKeys > 0
-                            ? (profileKeys == 1 ? "⌃⌥1" : "⌃⌥1–\(profileKeys)")
-                            : String(localized: "Off", comment: "Shortcuts summary: Dock profile keys are off"),
-                         label: String(localized: "Switches Dock profiles")),
-        ]
     }
 
     /// Keys as keycaps: "⌘F" one cap, "← →" two, "…" between caps plain.

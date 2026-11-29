@@ -403,6 +403,16 @@
         }
       }
     },
+    "%@ set their own width, text, or color. Their labels, icons, and row order stay either way.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 항목은 자체 너비, 텍스트 또는 색상을 사용합니다. 레이블, 아이콘, 행 순서는 어느 쪽이든 유지됩니다."
+          }
+        }
+      }
+    },
     "%@ stepper": {
       "localizations": {
         "ko": {
@@ -717,6 +727,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "갤러리 %2$lld개 중 %1$lld개"
+          }
+        }
+      }
+    },
+    "%lld of %lld in use, %lld waiting for an alert": {
+      "comment": "Menu Bar: places used of the most allowed, and items hidden until their reading reaches the level set",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$lld of %2$lld in use, %3$lld waiting for an alert"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%2$lld개 중 %1$lld개 사용 중, %3$lld개는 알림 대기 중"
+          }
+        }
+      }
+    },
+    "%lld of %lld shown": {
+      "comment": "Menu Bar: widgets in the menu bar of the most allowed",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$lld of %2$lld shown"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%2$lld개 중 %1$lld개 표시"
           }
         }
       }
@@ -1370,6 +1414,7 @@
     },
     "Active profile": {
       "comment": "Dock summary",
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -3306,6 +3351,7 @@
       }
     },
     "Chips": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -5573,6 +5619,7 @@
       }
     },
     "Every item uses this style unless its own settings change it.": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -6935,6 +6982,7 @@
       }
     },
     "In the menu bar": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -9433,6 +9481,7 @@
     },
     "Not set": {
       "comment": "Shortcuts summary: no global shortcut set",
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -9528,11 +9577,22 @@
       }
     },
     "Nothing in the menu bar yet": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
             "state": "translated",
             "value": "아직 메뉴 막대에 표시된 항목이 없습니다"
+          }
+        }
+      }
+    },
+    "Nothing in the menu bar yet. Switch on a widget below.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "아직 메뉴 막대에 표시된 항목이 없습니다. 아래에서 위젯을 켜세요."
           }
         }
       }
@@ -9621,7 +9681,7 @@
       }
     },
     "Off": {
-      "comment": "Automation status: the extension is not running\nGeneral summary: does not open at login\nShortcuts summary: Dock profile keys are off",
+      "comment": "Automation status: the extension is not running",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -9643,7 +9703,7 @@
       }
     },
     "On": {
-      "comment": "Automation summary: extension running\nGeneral summary: opens at login",
+      "comment": "Automation summary: extension running",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -10031,6 +10091,7 @@
       }
     },
     "Opens BarShelf from any app": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -10458,6 +10519,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "복사할 때 사운드 재생"
+          }
+        }
+      }
+    },
+    "Point at a chip to see it open, as it does in the menu bar.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "칩에 포인터를 올리면 메뉴 막대에서처럼 펼쳐집니다."
           }
         }
       }
@@ -11912,6 +11983,7 @@
     },
     "Room for more": {
       "comment": "Menu Bar summary: how many more widgets fit in the menu bar",
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -13953,6 +14025,7 @@
       }
     },
     "Style for All Items": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -14024,6 +14097,7 @@
       }
     },
     "Switches Dock profiles": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -15028,6 +15102,7 @@
       }
     },
     "These items set their own width, text, or color. Their labels, icons, and row order stay either way.": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -16450,6 +16525,7 @@
     },
     "Waiting for an alert": {
       "comment": "Menu Bar summary: items hidden until their reading reaches the level set",
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -16963,6 +17039,28 @@
         }
       }
     },
+    "Width, text, and color for every item: the default style": {
+      "comment": "Menu Bar ▸ Appearance, folded: the app-wide item style is untouched",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "모든 항목의 너비, 텍스트, 색상: 기본 스타일"
+          }
+        }
+      }
+    },
+    "Width, text, and color for every item: your own style": {
+      "comment": "Menu Bar ▸ Appearance, folded: the app-wide item style was changed",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "모든 항목의 너비, 텍스트, 색상: 직접 정한 스타일"
+          }
+        }
+      }
+    },
     "Width: %@": {
       "localizations": {
         "ko": {
@@ -17144,6 +17242,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "최근 다운로드한 파일을 썸네일이나 목록으로 보여 줍니다. 클릭해서 열거나 다른 앱으로 드래그할 수 있습니다."
+          }
+        }
+      }
+    },
+    "Your menu bar as it is now. Changes below show here at once.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "지금의 메뉴 막대입니다. 아래에서 바꾸면 여기에 바로 나타납니다."
           }
         }
       }
