@@ -246,6 +246,33 @@ extension Manifest {
         localization(for: language)?.text(name) ?? name
     }
 
+    /// What a copy of this widget is called after its name, for the label
+    /// in its instance id (`dev.barshelf.system--memory` → "Memory").
+    ///
+    /// The label is stored lowercased and hyphenated, so a copy named for
+    /// one of the widget's own choices — "memory", "cpu", or a common short
+    /// form like "ram" — reads as that choice's title, in `language`. Any
+    /// other label (a host name, "work") is shown as it was typed.
+    public func copyTitle(forInstanceLabel label: String,
+                          language: String = WidgetLocalization.appLanguage) -> String {
+        let key = Self.copyLabelAliases[label.lowercased()] ?? label.lowercased()
+        let settings = localization(for: language).map { $0.settings(self.settings ?? []) } ?? (self.settings ?? [])
+        for setting in settings {
+            guard let options = setting.options, let titles = setting.optionTitles,
+                  titles.count == options.count,
+                  let index = options.firstIndex(where: { $0.lowercased() == key }) else { continue }
+            let title = titles[index].trimmingCharacters(in: .whitespacesAndNewlines)
+            if !title.isEmpty { return title }
+        }
+        return label
+    }
+
+    /// Short forms people type for a choice a widget offers under its
+    /// full name.
+    static let copyLabelAliases: [String: String] = [
+        "ram": "memory", "mem": "memory", "net": "network", "storage": "disk",
+    ]
+
     /// The author's empty-card hint in `language`; nil when there is none
     /// (blank counts as none).
     public func localizedEmptyHint(for language: String = WidgetLocalization.appLanguage) -> String? {

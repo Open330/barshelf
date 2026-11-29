@@ -732,7 +732,7 @@
       "accent": "purple",
       "name": "Quick Shelf",
       "description": "A searchable, permission-free launcher for frequently used apps, folders, and websites, with three customizable favorites.",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "author": "barshelf",
       "icon": "square.grid.2x2.fill",
       "kind": "workflow",

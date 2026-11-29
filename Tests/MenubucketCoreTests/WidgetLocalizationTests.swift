@@ -31,6 +31,20 @@ final class WidgetLocalizationTests: XCTestCase {
 
     // MARK: Starters
 
+    /// A copy named for one of the widget's own choices reads as that
+    /// choice ("System · Memory"), not its stored label ("System · ram").
+    func testCopyNamedForAChoiceReadsAsItsTitle() throws {
+        let manifest = try starter("system").manifest
+        XCTAssertEqual(manifest.copyTitle(forInstanceLabel: "ram", language: "en"), "Memory")
+        XCTAssertEqual(manifest.copyTitle(forInstanceLabel: "memory", language: "en"), "Memory")
+        XCTAssertEqual(manifest.copyTitle(forInstanceLabel: "cpu", language: "en"), "CPU")
+        XCTAssertEqual(manifest.copyTitle(forInstanceLabel: "ram", language: "ko"),
+                       manifest.localization(for: "ko")?.text("Memory"))
+        XCTAssertNotEqual(manifest.copyTitle(forInstanceLabel: "ram", language: "ko"), "ram")
+        XCTAssertEqual(manifest.copyTitle(forInstanceLabel: "jiun-mbp", language: "en"), "jiun-mbp")
+        XCTAssertEqual(manifest.copyTitle(forInstanceLabel: "work", language: "en"), "work")
+    }
+
     func testEveryStarterHasAKoreanName() throws {
         for (name, korean) in [("today", "오늘"), ("recent-files-grid", "최근 파일"), ("quick-shelf", "빠른 선반")] {
             let manifest = try starter(name).manifest
@@ -233,7 +247,7 @@ final class WidgetLocalizationTests: XCTestCase {
             // expressions, and is actually used (no stale keys).
             var shown = [manifest.name] + [manifest.emptyHint].compactMap { $0 }
             for setting in manifest.settings ?? [] {
-                shown += [setting.title, setting.label].compactMap { $0 }
+                shown += [setting.title, setting.label, setting.hint].compactMap { $0 }
                 shown += setting.optionTitles ?? setting.options ?? []
                 // A place setting's default is shown until replaced: a place
                 // name ("Seoul") on the card.
