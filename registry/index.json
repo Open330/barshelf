@@ -498,7 +498,7 @@
         ]
       },
       "homepage": "https://open-meteo.com/",
-      "minHostVersion": "0.7.32"
+      "minHostVersion": "0.7.46"
     },
     {
       "id": "dev.barshelf.calendar",

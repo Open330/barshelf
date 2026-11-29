@@ -23,7 +23,7 @@ The current temperature and conditions for any place, from the free
 | Place name | Seoul | The label on the card. |
 | Latitude | 37.57 | Where to read the weather (−90 to 90). |
 | Longitude | 126.98 | Where to read the weather (−180 to 180). |
-| Temperature unit | Automatic | °F in the regions that use Fahrenheit (US and a few others), °C elsewhere; or always °C / °F. |
+| Temperature unit | Automatic | °F where the Mac's region prefers it for weather (CLDR: US, PR, BS, BZ, KY, PW), °C elsewhere; or always °C / °F. The card shows which. |
 
 The place name is only a label; the latitude and longitude decide the forecast.
 The temperature and a condition icon can sit in the menu bar.

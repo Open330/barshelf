@@ -271,7 +271,11 @@ struct WidgetSettingsView: View {
             columnHint(String(localized: "Slower updates use less battery. Background and energy-saving rules still apply. A menu bar interval overrides this choice while promoted."))
         }
 
-        if !widget.isSensitive, widget.manifest.desktop?.offer != false {
+        if widget.isSensitive {
+            // Said, so a widget that used to be on the desktop is not
+            // simply missing from the list.
+            settingsHint(String(localized: "Not offered as a desktop widget: what it shows is private (reminder titles, vault items), and the desktop is visible to anyone at this Mac. Its readings are not kept on disk either."))
+        } else if widget.manifest.desktop?.offer != false {
             DisclosureGroup("Desktop widget updates") {
                 Text("Desktop widgets show BarShelf’s last result. Placing one on the desktop does not keep its source running. Open its page in the popup or use Refresh to update it. To keep updating while the popup is closed, show the source in the menu bar or Dock while BarShelf runs.")
                     .font(.caption)

@@ -9929,6 +9929,16 @@
         }
       }
     },
+    "Not offered as a desktop widget: what it shows is private (reminder titles, vault items), and the desktop is visible to anyone at this Mac. Its readings are not kept on disk either.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "데스크톱 위젯으로는 제공하지 않습니다. 보여 주는 내용(미리 알림 제목, 보관함 항목)이 개인 정보이고, 데스크톱은 이 Mac 앞에 있는 누구나 볼 수 있기 때문입니다. 값도 디스크에 저장하지 않습니다."
+          }
+        }
+      }
+    },
     "Not run yet": {
       "localizations": {
         "ko": {

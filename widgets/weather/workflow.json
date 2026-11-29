@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
   "kind": "workflow",
-  "_comment": "Weather over open-meteo (no key). WMO weather codes map to a condition: 0 clear, 1-2 partly cloudy, 3 cloudy, 45/48 fog, 51-67 rain (drizzle, freezing rain), 71-77 snow, 80-82 showers, 85/86 snow showers, 95+ thunderstorm. The source is optional: offline, a timeout or a bad latitude/longitude (HTTP 400) gets its own state instead of the host's error card. Today's high and low and the next three days (by weekday, short so three fit) come from the same forecast call (daily, forecast_days=4, the place's own time zone). Automatic units are °F in the regions that use Fahrenheit (widget.region), °C elsewhere.",
+  "_comment": "Weather over open-meteo (no key). WMO weather codes map to a condition: 0 clear, 1-2 partly cloudy, 3 cloudy, 45/48 fog, 51-67 rain (drizzle, freezing rain), 71-77 snow, 80-82 showers, 85/86 snow showers, 95+ thunderstorm. The source is optional: offline, a timeout or a bad latitude/longitude (HTTP 400) gets its own state instead of the host's error card. Today's high and low and the next three days (by weekday, short so three fit) come from the same forecast call (daily, forecast_days=4, the place's own time zone). Temperatures come in °C and are converted when the unit is °F. Automatic units follow CLDR's weather preference: °F in US, BS, BZ, KY, PR and PW (the one list, in transforms.fahrenheit), °C elsewhere. Each forecast day shows only when its own readings arrived.",
   "sources": {
     "data": {
       "use": "http",
       "optional": true,
       "with": {
-        "url": "https://api.open-meteo.com/v1/forecast?latitude=${settings.lat}&longitude=${settings.lon}&current=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min,weather_code&forecast_days=4&timezone=auto&temperature_unit=${if(or(eq(settings.unit, 'fahrenheit'), and(ne(settings.unit, 'celsius'), and(ne(coalesce(widget.region, ''), ''), contains('US,LR,MM,BS,BZ,KY,PW,FM,MH', coalesce(widget.region, ''))))), 'fahrenheit', 'celsius')}"
+        "url": "https://api.open-meteo.com/v1/forecast?latitude=${settings.lat}&longitude=${settings.lon}&current=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min,weather_code&forecast_days=4&timezone=auto"
       }
     }
   },
@@ -15,6 +15,10 @@
     "ko": {
       "use": "assign",
       "from": "or(eq(coalesce(widget.locale, ''), 'ko'), or(eq(text.truncate(coalesce(widget.locale, ''), 3), 'ko-…'), eq(text.truncate(coalesce(widget.locale, ''), 3), 'ko_…')))"
+    },
+    "fahrenheit": {
+      "use": "assign",
+      "from": "or(eq(settings.unit, 'fahrenheit'), and(ne(settings.unit, 'celsius'), switch(coalesce(widget.region, ''), 'US', true, 'BS', true, 'BZ', true, 'KY', true, 'PR', true, 'PW', true, false)))"
     },
     "code": {
       "use": "assign",
@@ -34,7 +38,7 @@
     },
     "temp": {
       "use": "assign",
-      "from": "if(eq(number(sources.data.current.temperature_2m), null), null, round(number(sources.data.current.temperature_2m)))"
+      "from": "if(eq(number(sources.data.current.temperature_2m), null), null, round(if(transforms.fahrenheit, add(mul(number(sources.data.current.temperature_2m), 1.8), 32), number(sources.data.current.temperature_2m))))"
     },
     "unit": {
       "use": "assign",
@@ -46,19 +50,15 @@
     },
     "tip": {
       "use": "assign",
-      "from": "if(eq(transforms.temp, null), if(transforms.ko, concat(settings.place, ': 날씨 정보 없음'), concat(settings.place, ': no weather data')), concat(settings.place, ': ', string(sources.data.current.temperature_2m), transforms.unit, ' · ', transforms.condWord))"
-    },
-    "fahrenheit": {
-      "use": "assign",
-      "from": "or(eq(settings.unit, 'fahrenheit'), and(ne(settings.unit, 'celsius'), and(ne(coalesce(widget.region, ''), ''), contains('US,LR,MM,BS,BZ,KY,PW,FM,MH', coalesce(widget.region, '')))))"
+      "from": "if(eq(transforms.temp, null), if(transforms.ko, concat(settings.place, ': 날씨 정보 없음'), concat(settings.place, ': no weather data')), concat(settings.place, ': ', string(transforms.temp), transforms.unit, ' · ', transforms.condWord))"
     },
     "hi": {
       "use": "assign",
-      "from": "if(eq(number(get(sources.data.daily.temperature_2m_max, 0)), null), null, round(number(get(sources.data.daily.temperature_2m_max, 0))))"
+      "from": "if(eq(number(get(sources.data.daily.temperature_2m_max, 0)), null), null, round(if(transforms.fahrenheit, add(mul(number(get(sources.data.daily.temperature_2m_max, 0)), 1.8), 32), number(get(sources.data.daily.temperature_2m_max, 0)))))"
     },
     "lo": {
       "use": "assign",
-      "from": "if(eq(number(get(sources.data.daily.temperature_2m_min, 0)), null), null, round(number(get(sources.data.daily.temperature_2m_min, 0))))"
+      "from": "if(eq(number(get(sources.data.daily.temperature_2m_min, 0)), null), null, round(if(transforms.fahrenheit, add(mul(number(get(sources.data.daily.temperature_2m_min, 0)), 1.8), 32), number(get(sources.data.daily.temperature_2m_min, 0)))))"
     },
     "hasDaily": {
       "use": "assign",
@@ -82,7 +82,7 @@
     },
     "d1Range": {
       "use": "assign",
-      "from": "concat(string(if(eq(number(get(sources.data.daily.temperature_2m_max, 1)), null), null, round(number(get(sources.data.daily.temperature_2m_max, 1))))), '° ', string(if(eq(number(get(sources.data.daily.temperature_2m_min, 1)), null), null, round(number(get(sources.data.daily.temperature_2m_min, 1))))), '°')"
+      "from": "concat(string(transforms.d1Hi), '° ', string(transforms.d1Lo), '°')"
     },
     "d2Weekday": {
       "use": "assign",
@@ -98,7 +98,7 @@
     },
     "d2Range": {
       "use": "assign",
-      "from": "concat(string(if(eq(number(get(sources.data.daily.temperature_2m_max, 2)), null), null, round(number(get(sources.data.daily.temperature_2m_max, 2))))), '° ', string(if(eq(number(get(sources.data.daily.temperature_2m_min, 2)), null), null, round(number(get(sources.data.daily.temperature_2m_min, 2))))), '°')"
+      "from": "concat(string(transforms.d2Hi), '° ', string(transforms.d2Lo), '°')"
     },
     "d3Weekday": {
       "use": "assign",
@@ -114,11 +114,47 @@
     },
     "d3Range": {
       "use": "assign",
-      "from": "concat(string(if(eq(number(get(sources.data.daily.temperature_2m_max, 3)), null), null, round(number(get(sources.data.daily.temperature_2m_max, 3))))), '° ', string(if(eq(number(get(sources.data.daily.temperature_2m_min, 3)), null), null, round(number(get(sources.data.daily.temperature_2m_min, 3))))), '°')"
+      "from": "concat(string(transforms.d3Hi), '° ', string(transforms.d3Lo), '°')"
     },
     "hasDays": {
       "use": "assign",
-      "from": "and(ne(get(sources.data.daily.time, 3), null), ne(coalesce(widget.size, 'M'), 'S'))"
+      "from": "and(ne(coalesce(widget.size, 'M'), 'S'), or(transforms.d1Has, or(transforms.d2Has, transforms.d3Has)))"
+    },
+    "d1Hi": {
+      "use": "assign",
+      "from": "if(eq(number(get(sources.data.daily.temperature_2m_max, 1)), null), null, round(if(transforms.fahrenheit, add(mul(number(get(sources.data.daily.temperature_2m_max, 1)), 1.8), 32), number(get(sources.data.daily.temperature_2m_max, 1)))))"
+    },
+    "d1Lo": {
+      "use": "assign",
+      "from": "if(eq(number(get(sources.data.daily.temperature_2m_min, 1)), null), null, round(if(transforms.fahrenheit, add(mul(number(get(sources.data.daily.temperature_2m_min, 1)), 1.8), 32), number(get(sources.data.daily.temperature_2m_min, 1)))))"
+    },
+    "d1Has": {
+      "use": "assign",
+      "from": "and(ne(get(sources.data.daily.time, 1), null), and(ne(transforms.d1Hi, null), ne(transforms.d1Lo, null)))"
+    },
+    "d2Hi": {
+      "use": "assign",
+      "from": "if(eq(number(get(sources.data.daily.temperature_2m_max, 2)), null), null, round(if(transforms.fahrenheit, add(mul(number(get(sources.data.daily.temperature_2m_max, 2)), 1.8), 32), number(get(sources.data.daily.temperature_2m_max, 2)))))"
+    },
+    "d2Lo": {
+      "use": "assign",
+      "from": "if(eq(number(get(sources.data.daily.temperature_2m_min, 2)), null), null, round(if(transforms.fahrenheit, add(mul(number(get(sources.data.daily.temperature_2m_min, 2)), 1.8), 32), number(get(sources.data.daily.temperature_2m_min, 2)))))"
+    },
+    "d2Has": {
+      "use": "assign",
+      "from": "and(ne(get(sources.data.daily.time, 2), null), and(ne(transforms.d2Hi, null), ne(transforms.d2Lo, null)))"
+    },
+    "d3Hi": {
+      "use": "assign",
+      "from": "if(eq(number(get(sources.data.daily.temperature_2m_max, 3)), null), null, round(if(transforms.fahrenheit, add(mul(number(get(sources.data.daily.temperature_2m_max, 3)), 1.8), 32), number(get(sources.data.daily.temperature_2m_max, 3)))))"
+    },
+    "d3Lo": {
+      "use": "assign",
+      "from": "if(eq(number(get(sources.data.daily.temperature_2m_min, 3)), null), null, round(if(transforms.fahrenheit, add(mul(number(get(sources.data.daily.temperature_2m_min, 3)), 1.8), 32), number(get(sources.data.daily.temperature_2m_min, 3)))))"
+    },
+    "d3Has": {
+      "use": "assign",
+      "from": "and(ne(get(sources.data.daily.time, 3), null), and(ne(transforms.d3Hi, null), ne(transforms.d3Lo, null)))"
     }
   },
   "view": {
@@ -156,7 +192,7 @@
           },
           {
             "type": "text",
-            "text": "${string(transforms.temp)}°",
+            "text": "${string(transforms.temp)}${transforms.unit}",
             "size": 44,
             "role": "title",
             "monospacedDigit": true
@@ -248,100 +284,124 @@
                 "spacing": 12,
                 "children": [
                   {
-                    "type": "vstack",
-                    "spacing": 2,
-                    "children": [
-                      {
-                        "type": "text",
-                        "text": "${transforms.d1Label}",
-                        "role": "caption",
-                        "foreground": "secondary",
-                        "lineLimit": 1
-                      },
-                      {
-                        "type": "image",
-                        "source": {
-                          "kind": "sfSymbol",
-                          "name": "${transforms.d1Icon}"
-                        },
-                        "size": 14,
-                        "tint": "accent",
-                        "accessibilityLabel": ""
-                      },
-                      {
-                        "type": "text",
-                        "text": "${transforms.d1Range}",
-                        "role": "caption",
-                        "monospacedDigit": true,
-                        "lineLimit": 1
+                    "switch": "${if(transforms.d1Has, 'day', 'none')}",
+                    "cases": {
+                      "day": {
+                        "type": "vstack",
+                        "spacing": 2,
+                        "children": [
+                          {
+                            "type": "text",
+                            "text": "${transforms.d1Label}",
+                            "role": "caption",
+                            "foreground": "secondary",
+                            "lineLimit": 1
+                          },
+                          {
+                            "type": "image",
+                            "source": {
+                              "kind": "sfSymbol",
+                              "name": "${transforms.d1Icon}"
+                            },
+                            "size": 14,
+                            "tint": "accent",
+                            "accessibilityLabel": ""
+                          },
+                          {
+                            "type": "text",
+                            "text": "${transforms.d1Range}",
+                            "role": "caption",
+                            "monospacedDigit": true,
+                            "lineLimit": 1
+                          }
+                        ]
                       }
-                    ]
+                    },
+                    "default": {
+                      "type": "spacer"
+                    }
                   },
                   {
                     "type": "spacer"
                   },
                   {
-                    "type": "vstack",
-                    "spacing": 2,
-                    "children": [
-                      {
-                        "type": "text",
-                        "text": "${transforms.d2Label}",
-                        "role": "caption",
-                        "foreground": "secondary",
-                        "lineLimit": 1
-                      },
-                      {
-                        "type": "image",
-                        "source": {
-                          "kind": "sfSymbol",
-                          "name": "${transforms.d2Icon}"
-                        },
-                        "size": 14,
-                        "tint": "accent",
-                        "accessibilityLabel": ""
-                      },
-                      {
-                        "type": "text",
-                        "text": "${transforms.d2Range}",
-                        "role": "caption",
-                        "monospacedDigit": true,
-                        "lineLimit": 1
+                    "switch": "${if(transforms.d2Has, 'day', 'none')}",
+                    "cases": {
+                      "day": {
+                        "type": "vstack",
+                        "spacing": 2,
+                        "children": [
+                          {
+                            "type": "text",
+                            "text": "${transforms.d2Label}",
+                            "role": "caption",
+                            "foreground": "secondary",
+                            "lineLimit": 1
+                          },
+                          {
+                            "type": "image",
+                            "source": {
+                              "kind": "sfSymbol",
+                              "name": "${transforms.d2Icon}"
+                            },
+                            "size": 14,
+                            "tint": "accent",
+                            "accessibilityLabel": ""
+                          },
+                          {
+                            "type": "text",
+                            "text": "${transforms.d2Range}",
+                            "role": "caption",
+                            "monospacedDigit": true,
+                            "lineLimit": 1
+                          }
+                        ]
                       }
-                    ]
+                    },
+                    "default": {
+                      "type": "spacer"
+                    }
                   },
                   {
                     "type": "spacer"
                   },
                   {
-                    "type": "vstack",
-                    "spacing": 2,
-                    "children": [
-                      {
-                        "type": "text",
-                        "text": "${transforms.d3Label}",
-                        "role": "caption",
-                        "foreground": "secondary",
-                        "lineLimit": 1
-                      },
-                      {
-                        "type": "image",
-                        "source": {
-                          "kind": "sfSymbol",
-                          "name": "${transforms.d3Icon}"
-                        },
-                        "size": 14,
-                        "tint": "accent",
-                        "accessibilityLabel": ""
-                      },
-                      {
-                        "type": "text",
-                        "text": "${transforms.d3Range}",
-                        "role": "caption",
-                        "monospacedDigit": true,
-                        "lineLimit": 1
+                    "switch": "${if(transforms.d3Has, 'day', 'none')}",
+                    "cases": {
+                      "day": {
+                        "type": "vstack",
+                        "spacing": 2,
+                        "children": [
+                          {
+                            "type": "text",
+                            "text": "${transforms.d3Label}",
+                            "role": "caption",
+                            "foreground": "secondary",
+                            "lineLimit": 1
+                          },
+                          {
+                            "type": "image",
+                            "source": {
+                              "kind": "sfSymbol",
+                              "name": "${transforms.d3Icon}"
+                            },
+                            "size": 14,
+                            "tint": "accent",
+                            "accessibilityLabel": ""
+                          },
+                          {
+                            "type": "text",
+                            "text": "${transforms.d3Range}",
+                            "role": "caption",
+                            "monospacedDigit": true,
+                            "lineLimit": 1
+                          }
+                        ]
                       }
-                    ]
+                    },
+                    "default": {
+                      "type": "spacer"
+                    }
                   }
                 ]
               }

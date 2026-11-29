@@ -243,6 +243,12 @@ final class WidgetLocalizationTests: XCTestCase {
             }
             // What each command does, as the permission request says it.
             shown += (manifest.permissions?.exec ?? []).compactMap(\.purpose)
+            // The description's first sentence heads the permission card.
+            if let raw = try JSONSerialization.jsonObject(with: Data(contentsOf:
+                widgetsRoot.appendingPathComponent(name).appendingPathComponent("widget.json"))) as? [String: Any],
+               let description = raw["description"] as? String {
+                shown.append(description)
+            }
             if let workflow {
                 shown += displayStrings(workflow.view) + (workflow.empty.map(displayStrings) ?? [])
                 if let status = workflow.status { shown += displayStrings(try json(status)) }

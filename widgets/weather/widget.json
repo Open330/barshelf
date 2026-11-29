@@ -100,7 +100,7 @@
       "Automatic (by region)": "자동(지역에 따라)"
     }
   },
-  "minHostVersion": "0.7.32",
+  "minHostVersion": "0.7.46",
   "statusItem": {
     "mode": "dynamic",
     "icon": "cloud.sun.fill"
