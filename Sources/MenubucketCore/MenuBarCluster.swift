@@ -200,7 +200,7 @@ public enum MenuBarClusterPolicy {
 
     /// At most `valueLimit` characters, so a pill stays a pill.
     static let valueLimit = 10
-    static func shortValue(_ text: String) -> String {
+    public static func shortValue(_ text: String) -> String {
         let trimmed = text.trimmingCharacters(in: .whitespaces)
         guard trimmed.count > valueLimit else { return trimmed }
         return String(trimmed.prefix(valueLimit - 1)) + "…"

@@ -90,6 +90,31 @@ final class MenuBarClusterControllerTests: XCTestCase {
         )
     }
 
+    func testSelectionFollowsTheOpenProfileAndClearsWithItsCard() {
+        let firstProfile = chips[1].id
+        let secondProfile = chips[2].id
+        XCTAssertTrue(MenuBarController.clusterFocusIsSelected(chips: chips, focus: 2, selection: secondProfile))
+        XCTAssertFalse(MenuBarController.clusterFocusIsSelected(chips: chips, focus: 2, selection: firstProfile))
+        XCTAssertFalse(MenuBarController.clusterFocusIsSelected(chips: chips, focus: 2, selection: nil))
+
+        var reordered = chips
+        reordered.swapAt(2, 3)
+        XCTAssertEqual(MenuBarClusterController.cardFate(
+            card: "mail", selectedChipID: secondProfile, previous: chips.map(\.id), chips: reordered
+        ), .move(to: 3))
+        XCTAssertTrue(MenuBarController.clusterFocusIsSelected(chips: reordered, focus: 3, selection: secondProfile))
+        reordered.removeLast()
+        XCTAssertEqual(MenuBarClusterController.cardFate(
+            card: "mail", selectedChipID: secondProfile, previous: chips.map(\.id), chips: reordered
+        ), .move(to: 1))
+    }
+
+    func testChipArrivalUsesQuickMotionAndSkipsItForReduceMotionAndStillFrames() {
+        XCTAssertEqual(Motion.chipArrival(reduceMotion: false, stillFrame: false), Motion.quick)
+        XCTAssertNil(Motion.chipArrival(reduceMotion: true, stillFrame: false))
+        XCTAssertNil(Motion.chipArrival(reduceMotion: false, stillFrame: true))
+    }
+
     func testANewReadingOnTheSameChipsLeavesTheCardWhereItIs() {
         var updated = chips
         updated[3].reading = "81%"

@@ -57,9 +57,9 @@ final class MenuBarClusterController: NSObject {
     private var card: PopoverSurface?
     /// A chip's card is open.
     var isCardShown: Bool { card?.isShown == true }
-    private var cardWidgetID: String?
-    /// The chip whose card is open.
-    private var activeIndex: Int?
+    private var cardWidgetID: String? { cardModel.presentation?.widget.id }
+    private var activeChipID: String? { cardModel.presentation?.identity.chip.id }
+    private var activeIndex: Int? { chips.firstIndex { $0.id == activeChipID } }
     private var keyMonitor: EventMonitor?
     /// The chip a click landed on, so the card hangs off that chip even when
     /// a widget has more than one (profiles).
@@ -83,6 +83,12 @@ final class MenuBarClusterController: NSObject {
         super.init()
         // The chips' frames for VoiceOver follow the fold and fan out.
         menuBar.onClusterSettled = { [weak self] in self?.updateAccessibility() }
+        menuBar.onClusterSelectionChanged = { [weak self] selection in
+            guard let self else { return }
+            for element in self.chipElements.setSelection(selection) {
+                NSAccessibility.post(element: element, notification: .valueChanged)
+            }
+        }
         // A Space switch or a display change leaves a peek or card pointing
         // at nothing.
         let workspace = NSWorkspace.shared.notificationCenter
@@ -120,30 +126,57 @@ final class MenuBarClusterController: NSObject {
     func update(_ chips: [ClusterChip]) {
         let previous = self.chips
         self.chips = chips
-        updateAccessibility()
-        let fate = Self.cardFate(card: cardWidgetID, previous: previous.map(\.id), chips: chips)
-        if fate == .close {
+        let ids = previous.map(\.id)
+        switch Self.cardFate(card: cardWidgetID, selectedChipID: activeChipID, previous: ids, chips: chips) {
+        case .close:
             card?.hide()
-            return
+        case .stay:
+            if let index = activeIndex {
+                updateCardIdentity(at: index)
+                // A style change can fold the strip even when the chip ids are unchanged.
+                if menuBar.clusterFocus != index, let button = statusItem?.button {
+                    anchorCard(at: index, in: button)
+                }
+            }
+        case .move(let index):
+            if let button = statusItem?.button {
+                updateCardIdentity(at: index)
+                anchorCard(at: index, in: button)
+            }
         }
-        guard previous.map(\.id) != chips.map(\.id) else { return }
-        // Chips came or went: keep the card on its widget's chip.
-        hidePeek()
-        if case .move(let index) = fate, let button = statusItem?.button {
-            activeIndex = index
-            menuBar.setClusterFocus(index, animated: false)
-            card?.reposition(to: menuBar.clusterChipRect(index, in: button))
+        if ids != chips.map(\.id) { hidePeek() }
+        updateAccessibility()
+    }
+
+    private func updateCardIdentity(at index: Int) {
+        guard let presentation = cardModel.presentation else { return }
+        let identity = cardIdentity(at: index)
+        if identity != presentation.identity {
+            cardModel.presentation = .init(widget: presentation.widget, identity: identity)
         }
+    }
+
+    private func anchorCard(at index: Int, in button: NSStatusBarButton) {
+        menuBar.setClusterSelection(chips[index].id, focus: index, animated: false)
+        card?.reposition(to: menuBar.clusterChipRect(index, in: button))
+    }
+
+    private func cardIdentity(at index: Int) -> ClusterCardIdentity {
+        let chip = chips[index]
+        return ClusterCardIdentity(chip: chip, color: menuBar.clusterColor(for: chip), look: menuBar.chipLook)
     }
 
     /// What becomes of the open card when the chips change.
     enum CardFate: Equatable { case close, stay, move(to: Int) }
 
-    /// The card closes with its widget's last chip, stays put while the
-    /// same chips are there, and otherwise follows its widget's chip.
-    static func cardFate(card widgetID: String?, previous: [String], chips: [ClusterChip]) -> CardFate {
+    /// Follow the same profile through a reorder, falling back to the
+    /// widget's first profile only when the selected profile is gone.
+    static func cardFate(
+        card widgetID: String?, selectedChipID: String? = nil, previous: [String], chips: [ClusterChip]
+    ) -> CardFate {
         guard let widgetID else { return .stay }
-        guard let index = chips.firstIndex(where: { $0.widgetID == widgetID }) else { return .close }
+        guard let index = chips.firstIndex(where: { $0.id == selectedChipID && $0.widgetID == widgetID })
+            ?? chips.firstIndex(where: { $0.widgetID == widgetID }) else { return .close }
         return previous == chips.map(\.id) ? .stay : .move(to: index)
     }
 
@@ -152,7 +185,7 @@ final class MenuBarClusterController: NSObject {
         cancelHoverWork()
         card?.hide()
         hidePeek()
-        menuBar.setClusterFocus(nil, animated: false)
+        menuBar.setClusterSelection(nil, focus: nil, animated: false)
     }
 
     // MARK: - Pointer on the status item
@@ -263,11 +296,11 @@ final class MenuBarClusterController: NSObject {
         guard index != menuBar.clusterFocus else { return }
         if let index {
             hidePeek()
-            menuBar.setClusterFocus(index, animated: true)
             if card?.isShown == true {
                 // Moving along the chips with a card open moves the card.
-                showCard(at: index)
+                showCard(at: index, animateFocus: true)
             } else {
+                menuBar.setClusterFocus(index, animated: true)
                 schedulePeek(for: index)
             }
         } else if card?.isShown != true {
@@ -448,7 +481,6 @@ final class MenuBarClusterController: NSObject {
         let pressed = pressedIndex
         pressedIndex = nil
         guard let index = Self.cardIndex(for: widgetID, pressed: pressed, in: chips) else { return }
-        menuBar.setClusterFocus(index, animated: false)
         showCard(at: index)
     }
 
@@ -459,16 +491,16 @@ final class MenuBarClusterController: NSObject {
         return pressed ?? chips.firstIndex(where: { $0.widgetID == widgetID })
     }
 
-    private func showCard(at index: Int) {
+    private func showCard(at index: Int, animateFocus: Bool = false) {
         guard chips.indices.contains(index), let button = statusItem?.button,
               let widget = runtime.widgets.first(where: { $0.id == chips[index].widgetID })
         else { return }
         hidePeek()
         runtime.countUsage(.menuBarCardOpen, widgetID: widget.id)
-        cardModel.widget = widget
-        cardWidgetID = widget.id
-        activeIndex = index
+        let identity = cardIdentity(at: index)
+        cardModel.presentation = .init(widget: widget, identity: identity)
         runtime.menuBarPopoverWidgetID = widget.id
+        menuBar.setClusterSelection(identity.chip.id, focus: index, animated: animateFocus)
         // Where the chip will rest once its glide ends.
         let rect = menuBar.clusterChipRect(index, in: button)
         if let card, card.isShown {
@@ -476,6 +508,10 @@ final class MenuBarClusterController: NSObject {
         } else {
             let surface = card ?? makeCard()
             surface.show(relativeTo: rect, of: button)
+            guard surface.isShown else {
+                clearCardSelection()
+                return
+            }
             installKeyMonitor()
         }
         runtime.refreshMenuBarPopoverIfNeeded(widget)
@@ -494,16 +530,18 @@ final class MenuBarClusterController: NSObject {
                event.type == .leftMouseDown {
                 self.closingClick = (id, Date())
             }
-            if self.runtime.menuBarPopoverWidgetID == self.cardWidgetID {
-                self.runtime.menuBarPopoverWidgetID = nil
-            }
-            self.cardWidgetID = nil
-            self.cardModel.widget = nil
-            self.activeIndex = nil
-            if !self.pointerIsOnItem { self.menuBar.setClusterFocus(nil, animated: true) }
+            self.clearCardSelection()
         }
         card = surface
         return surface
+    }
+
+    private func clearCardSelection() {
+        if runtime.menuBarPopoverWidgetID == cardWidgetID {
+            runtime.menuBarPopoverWidgetID = nil
+        }
+        cardModel.presentation = nil
+        menuBar.setClusterSelection(nil, focus: pointerIsOnItem ? menuBar.clusterFocus : nil, animated: true)
     }
 
     private var pointerIsOnItem: Bool {
@@ -527,8 +565,7 @@ final class MenuBarClusterController: NSObject {
             case .edge:
                 NSSound.beep()
             case .move(let target):
-                self.menuBar.setClusterFocus(target, animated: true)
-                self.showCard(at: target)
+                self.showCard(at: target, animateFocus: true)
             }
             return nil
         })
@@ -641,6 +678,7 @@ final class ClusterChipElements {
 
     private(set) var byID: [String: ClusterChipElement] = [:]
     private var order: [String] = []
+    private var selectedChipID: String?
     private weak var parent: AnyObject?
 
     /// - Parameters:
@@ -669,6 +707,7 @@ final class ClusterChipElements {
                 if newParent { existing.setAccessibilityParent(parent) }
             } else {
                 element = ClusterChipElement(chipID: chip.id, parent: parent)
+                element.setCardOpen(chip.id == selectedChipID)
             }
             element.widgetID = chip.widgetID
             element.index = index
@@ -688,12 +727,24 @@ final class ClusterChipElements {
         return Update(elements: elements, childrenChanged: childrenChanged, retitled: retitled, revalued: revalued)
     }
 
+    /// Returns only the elements whose open state changed.
+    func setSelection(_ selection: String?) -> [ClusterChipElement] {
+        guard selection != selectedChipID else { return [] }
+        let previouslySelected = selectedChipID.flatMap { byID[$0] }
+        selectedChipID = selection
+        let selected = selection.flatMap { byID[$0] }
+        previouslySelected?.setCardOpen(false)
+        selected?.setCardOpen(true)
+        return [previouslySelected, selected].compactMap { $0 }
+    }
+
     /// Forgets the elements: the parent dropped them (the cluster was
     /// turned off), so the next update hands it a list again.
     func reset() {
         for element in byID.values { element.retire() }
         byID = [:]
         order = []
+        selectedChipID = nil
         parent = nil
     }
 }
@@ -745,7 +796,13 @@ final class ClusterChipElement: NSAccessibilityElement {
         }
     }
 
+    func setCardOpen(_ open: Bool) {
+        setAccessibilitySelected(open)
+        setAccessibilityExpanded(open)
+    }
+
     func retire() {
+        setCardOpen(false)
         isRetired = true
         openCard = nil
         click = nil
