@@ -58,8 +58,8 @@ struct CardEmptyView: View {
                     Text(verbatim: message)
                 }
             }
-            .font(.caption)
-            .foregroundStyle(.secondary)
+            .cardFont(.caption)
+            .cardSecondaryInk()
             .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
             if let onRefresh {
@@ -91,16 +91,20 @@ struct CardErrorView: View {
     let onRetry: () -> Void
     let onSettings: () -> Void
     @State private var showsDetails = false
+    @Environment(\.cardTextSize) private var textSize
 
     var body: some View {
         let explanation = ErrorExplainer.explain(error)
         VStack(alignment: .leading, spacing: Spacing.xs) {
             StatusBanner(tone: .critical, message: explanation.cause)
             Text(explanation.fix)
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .cardFont(.caption)
+                .cardSecondaryInk()
                 .fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: Spacing.xs) {
+            let actions = Typography.cardScale(textSize) > 1
+                ? AnyLayout(FlowLayout(spacing: Spacing.xs))
+                : AnyLayout(HStackLayout(spacing: Spacing.xs))
+            actions {
                 Button("Retry", action: onRetry)
                     .buttonStyle(.glass(.primary))
                 Button(showsDetails ? "Hide Details" : "Details") { showsDetails.toggle() }
@@ -134,15 +138,15 @@ struct ExplainedErrorView: View {
                 Image(systemName: StatusTone.critical.symbol)
                     .foregroundStyle(StatusTone.critical.color)
             }
-            .font(.caption.weight(.medium))
+            .cardFont(.caption, weight: .medium)
             HStack(alignment: .firstTextBaseline, spacing: Spacing.xs) {
                 Text(explanation.fix)
-                    .foregroundStyle(.secondary)
+                    .cardSecondaryInk()
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Button(showsDetails ? "Hide Details" : "Details") { showsDetails.toggle() }
                     .buttonStyle(.link)
             }
-            .font(.caption)
+            .cardFont(.caption)
             if showsDetails {
                 RawErrorText(error: error)
             }
@@ -158,8 +162,8 @@ struct RawErrorText: View {
 
     var body: some View {
         Text(error)
-            .font(.caption.monospaced())
-            .foregroundStyle(.secondary)
+            .cardFont(.caption, design: .monospaced)
+            .cardSecondaryInk()
             .textSelection(.enabled)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -190,11 +194,11 @@ struct CachedBadge: View {
             let explanation = ErrorExplainer.explain(error)
             VStack(alignment: .leading, spacing: Spacing.xs) {
                 Text("Showing the last good result")
-                    .font(.headline)
+                    .cardFont(.headline)
                 StatusBanner(tone: .warning, message: explanation.cause)
                 Text(explanation.fix)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .cardFont(.caption)
+                    .cardSecondaryInk()
                     .fixedSize(horizontal: false, vertical: true)
                 RawErrorText(error: error)
                 HStack {
@@ -321,7 +325,7 @@ struct PermissionApprovalView: View {
                 // Folded, the row shares its width with the decision: a
                 // shorter title keeps it on one line at the popup's width.
                 Text(isExpanded ? PermissionWaiting.title : PermissionWaiting.shortTitle)
-                    .font(.callout.weight(.medium))
+                    .cardFont(.callout, weight: .medium)
                     .lineLimit(truncates ? 1 : 2)
                 if let subtitle, !subtitle.isEmpty {
                     HStack(spacing: Spacing.xxs) {
@@ -338,8 +342,8 @@ struct PermissionApprovalView: View {
                                 .layoutPriority(1)
                         }
                     }
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .cardFont(.caption)
+                    .cardSecondaryInk()
                 }
             }
             Spacer(minLength: 0)
@@ -361,7 +365,7 @@ struct PermissionApprovalView: View {
 struct PermissionWaitingBadge: View {
     var body: some View {
         Image(systemName: PermissionWaiting.symbol)
-            .font(.caption.weight(.semibold))
+            .cardFont(.caption, weight: .semibold)
             .foregroundStyle(PermissionWaiting.tone.color)
             .frame(width: PermissionWaiting.badgeSize, height: PermissionWaiting.badgeSize)
             .background(Circle().fill(PermissionWaiting.tone.color.opacity(Fill.Wash.strong)))
@@ -381,12 +385,12 @@ struct PermissionList: View {
             ForEach(requests, id: \.self) { request in
                 HStack(alignment: .firstTextBaseline, spacing: Spacing.xs) {
                     Image(systemName: request.symbol)
-                        .font(.caption)
+                        .cardFont(.caption)
                         .foregroundStyle(request.isWarning ? StatusTone.warning.color : .secondary)
                         .frame(width: 16)
                         .accessibilityHidden(true)
                     Text(request.description)
-                        .font(.caption)
+                        .cardFont(.caption)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .accessibilityElement(children: .combine)
@@ -394,7 +398,7 @@ struct PermissionList: View {
             if !details.isEmpty {
                 Button(showsDetails ? "Hide Details" : "Details") { showsDetails.toggle() }
                     .buttonStyle(.link)
-                    .font(.caption)
+                    .cardFont(.caption)
                     .help("The exact commands this widget may run")
                 if showsDetails {
                     ScrollView {
@@ -430,8 +434,8 @@ struct PermissionDeniedView: View {
         } else {
             VStack(alignment: .leading, spacing: Spacing.xs) {
                 Label("Paused — you denied this widget’s permissions.", systemImage: "hand.raised")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .cardFont(.caption)
+                    .cardSecondaryInk()
                 HStack(spacing: Spacing.xs) {
                     Button("Review Permissions") { reviewing = true }
                         .buttonStyle(.glass(.secondary))
@@ -474,8 +478,8 @@ struct CrashDisabledView: View {
                 message: String(localized: "This widget stopped after crashing several times.")
             )
             Text(Self.fix(for: reason))
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .cardFont(.caption)
+                .cardSecondaryInk()
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: Spacing.xs) {
                 Button("Restart Widget", action: onRestart)
@@ -556,8 +560,8 @@ struct FreshnessText: View {
     private func label(now: Date) -> some View {
         if CardFreshness.isWorthShowing(updatedAt: updatedAt, staleAfter: staleAfter, now: now) {
             Text(CardFreshness.label(updatedAt: updatedAt, now: now))
-                .font(.caption2)
-                .foregroundStyle(.secondary)
+                .cardFont(.caption2)
+                .cardSecondaryInk()
                 .lineLimit(1)
                 .monospacedDigit()
         }

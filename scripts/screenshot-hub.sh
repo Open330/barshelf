@@ -16,6 +16,10 @@
 #              first-run-menubar-settings-preview (Settings' preview of the
 #              menu bar, not the live status item); fails when a starter has
 #              no reading. Not with --live or --real-data
+# BARSHELF_SHOT_CARD_TEXT_SIZE=standard|large|extraLarge sets popup/card type.
+# BARSHELF_SHOT_INCREASE_CONTRAST=1 selects the high-contrast ink swatch.
+# --only card-contrast renders card fill and before/after secondary ink swatches.
+# --only card-text-size renders just the popup and menu bar cards.
 #
 # Output: <out-dir>/{en,ko}-{light,dark}/*.png
 set -euo pipefail

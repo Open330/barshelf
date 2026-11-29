@@ -198,6 +198,7 @@ struct NodeView: View {
     @Environment(\.widgetAppearance) private var appearance
     @Environment(\.localFileReadPaths) private var localFileReadPaths
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.cardTextSize) private var textSize
 
     /// Custom accent color, or nil when the widget uses the system accent.
     private var accentOverride: Color? { appearance.accentColor }
@@ -206,7 +207,8 @@ struct NodeView: View {
     private var effectiveAccent: Color { appearance.accentColor ?? .accentColor }
     /// Compact density shrinks paddings, spacing and text ≈15%. Regular = 1.0
     /// so a neutral appearance renders identically.
-    private var scale: Double { (appearance.density ?? .regular) == .compact ? Typography.compactScale : 1 }
+    private var compact: Bool { appearance.density == .compact }
+    private var scale: CGFloat { compact ? Typography.compactScale : 1 }
 
     var body: some View {
         // Explicit widget-author label (VoiceOver). When absent, keep the
@@ -364,8 +366,8 @@ struct NodeView: View {
         VStack(alignment: .leading, spacing: (node.spacing ?? Spacing.xxs) * scale) {
             if let title = node.title {
                 Text(title)
-                    .font(Typography.widget(.sectionTitle, compact: scale < 1))
-                    .foregroundStyle(.secondary)
+                    .font(Typography.widget(.sectionTitle, compact: compact, textSize: textSize))
+                    .cardSecondaryInk()
             }
             NodeChildrenView(nodes: node.children ?? [])
         }
@@ -400,15 +402,22 @@ struct NodeView: View {
 
     @ViewBuilder
     private var textView: some View {
+        let isHero = textSize != nil && node.size.map {
+            Typography.isAuthoredReading(size: CGFloat($0), role: node.role, text: node.text ?? "")
+        } == true
+        let lineLimit = isHero ? 1 : node.lineLimit
+        let minimumScale = isHero ? 1 / Typography.cardScale(textSize) : 1
         if let fill = node.fill, let fillColor = nodeColor(fill, accent: accentOverride) {
             // Filled-circle treatment (e.g. today in a calendar) — white text.
             styledText(overrideColor: .white)
-                .lineLimit(node.lineLimit)
+                .lineLimit(lineLimit)
+                .minimumScaleFactor(minimumScale)
                 .padding(Spacing.xxs + 1)
                 .background(Circle().fill(fillColor))
         } else {
             styledText(overrideColor: nil)
-                .lineLimit(node.lineLimit)
+                .lineLimit(lineLimit)
+                .minimumScaleFactor(minimumScale)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -416,40 +425,56 @@ struct NodeView: View {
     private func styledText(overrideColor: Color?) -> Text {
         var text = Text(node.text ?? "")
         var font: Font
-        var defaultColor: Color? = nil
-        let compact = scale < 1
         switch node.role {
         case "title":
-            font = Typography.widget(.title, compact: compact)
+            font = Typography.widget(.title, compact: compact, textSize: textSize)
         case "caption":
-            font = Typography.widget(.caption, compact: compact)
-            defaultColor = .secondary
+            font = Typography.widget(.caption, compact: compact, textSize: textSize)
         case "code":
-            font = Typography.widget(.code, compact: compact)
+            font = Typography.widget(.code, compact: compact, textSize: textSize)
         default: // "body"
-            font = Typography.widget(.body, compact: compact)
+            font = Typography.widget(.body, compact: compact, textSize: textSize)
         }
         // An explicit `size` overrides the role's size — lets widgets render
         // native-widget-style large numbers/headlines. From hero size up the
         // text is a reading (23 %, 1:42, 18°), drawn as every hero number is.
         if let size = node.size {
-            font = Typography.authored(size: CGFloat(size), scale: scale, role: node.role, text: node.text ?? "")
+            font = Typography.authored(size: CGFloat(size), scale: Typography.widgetScale(textSize, compact: compact),
+                                       role: node.role, text: node.text ?? "")
         }
         if node.monospacedDigit == true {
             font = font.monospacedDigit()
         }
         text = text.font(font)
-        if let color = overrideColor ?? nodeColor(node.foreground, accent: accentOverride) ?? defaultColor {
+        if let color = overrideColor ?? Self.textInk(
+            for: node, textSize: textSize, contrast: contrast, accent: accentOverride
+        ) {
             text = text.foregroundColor(color)
         }
         return text
+    }
+
+    static func textInk(
+        for node: UINode, textSize: AppPreferences.CardTextSize?, contrast: ColorSchemeContrast,
+        accent: Color? = nil
+    ) -> Color? {
+        // Even a tertiary caption can carry information (e.g. Calendar's
+        // weekdays). Keep authored tertiary paint on decorative shapes.
+        switch (node.foreground, node.role) {
+        case ("secondary", _), ("tertiary", "caption"), (nil, "caption"):
+            if textSize != nil { return Fill.cardSecondaryInk(contrast: contrast) }
+        default:
+            break
+        }
+        return nodeColor(node.foreground, accent: accent) ?? (node.role == "caption" ? .secondary : nil)
     }
 
     @ViewBuilder
     private var imageView: some View {
         if let source = node.source, source.kind == "sfSymbol", let name = source.name {
             Image(systemName: name)
-                .font(.system(size: node.size ?? 13))
+                .font(.system(size: CGFloat(node.size ?? Double(Typography.widgetSymbolSize))
+                              * Typography.widgetScale(textSize, compact: compact)))
                 .foregroundColor(nodeColor(node.tint ?? node.foreground, accent: accentOverride) ?? .primary)
         } else if let source = node.source,
                   source.kind == "fileIcon" || source.kind == "fileThumbnail",
@@ -501,8 +526,8 @@ struct NodeView: View {
             HStack(spacing: Spacing.stack) {
                 if let label = node.label {
                     Text(label)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .cardFont(.caption)
+                        .cardSecondaryInk()
                         .lineLimit(1)
                 }
                 if let segments = node.clampedSegments {
@@ -533,15 +558,13 @@ struct NodeView: View {
                 }
                 if let title = node.title ?? node.text {
                     Text(title)
-                        .lineLimit(1)
+                        .lineLimit(Typography.cardScale(textSize) > 1 ? 2 : 1)
                 }
             }
-            .font(.callout)
         }
-        // A button keeps its whole label ("Copy u…" and "Ope…" were buttons
-        // squeezed by their row). Its natural size only, with no layout
-        // priority: a priority let it starve the text beside it.
-        .fixedSize()
+        // At Default keep the natural width. Larger labels can wrap rather
+        // than making a fixed-width card wider than its popup.
+        .fixedSize(horizontal: Typography.cardScale(textSize) == 1, vertical: true)
         // The app's capsule, so a widget's buttons match every other
         // button in BarShelf.
         .buttonStyle(.glass(.secondary))
@@ -569,7 +592,7 @@ struct NodeView: View {
             Image(systemName: node.icon ?? "exclamationmark.triangle.fill")
                 .foregroundStyle(color)
             Text(node.text ?? node.title ?? "")
-                .font(.caption)
+                .cardFont(.caption)
                 .foregroundStyle(.primary)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -585,17 +608,17 @@ struct NodeView: View {
         VStack(spacing: Spacing.stack) {
             if let icon = node.icon {
                 Image(systemName: icon)
-                    .font(.title)
+                    .cardFont(.title)
                     .foregroundStyle(.secondary)
             }
             if let title = node.title {
                 Text(title)
-                    .font(.callout.weight(.semibold))
+                    .cardFont(.callout, weight: .semibold)
             }
             if let subtitle = node.subtitle {
                 Text(subtitle)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .cardFont(.caption)
+                    .cardSecondaryInk()
                     .multilineTextAlignment(.center)
             }
         }
@@ -612,8 +635,8 @@ struct NodeView: View {
         } icon: {
             Image(systemName: "puzzlepiece.extension")
         }
-        .font(.caption)
-        .foregroundStyle(.secondary)
+        .cardFont(.caption)
+        .cardSecondaryInk()
         .padding(Spacing.xxs)
         .background(
             RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
@@ -685,16 +708,16 @@ private struct CountdownProgressView: View {
             HStack(spacing: Spacing.stack) {
                 if let label = node.label {
                     Text(label)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .cardFont(.caption)
+                        .cardSecondaryInk()
                         .lineLimit(1)
                 }
                 LinearMeter(fraction: fraction, tint: tint)
                 if let remainingText {
                     Text(node.labelFrom == "remainingSeconds" ? remainingText + "s" : remainingText)
-                        .font(.caption)
+                        .cardFont(.caption)
                         .monospacedDigit()
-                        .foregroundColor(.secondary)
+                        .cardSecondaryInk()
                 }
             }
         }
@@ -758,8 +781,8 @@ private struct NodeListView: View {
             let rows = filteredItems
             if rows.isEmpty, !query.isEmpty {
                 Text("No matches")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
+                    .cardFont(.caption)
+                    .cardSecondaryInk()
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, Spacing.s)
             } else if let maxHeight, !stillRender {
@@ -795,7 +818,7 @@ private struct NodeListView: View {
             Label(showsAll ? String(localized: "Show Fewer")
                            : String(localized: "Show All \(total)", comment: "A long list: show every row"),
                   systemImage: showsAll ? "chevron.up" : "chevron.down")
-                .font(.caption)
+                .cardFont(.caption)
         }
         .buttonStyle(.glass(.plain))
         .controlSize(.small)

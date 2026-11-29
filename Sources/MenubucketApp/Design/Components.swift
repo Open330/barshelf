@@ -69,7 +69,7 @@ struct StatusBanner<Actions: View>: View {
                 .foregroundStyle(tone.color)
                 .accessibilityHidden(true)
             Text(message)
-                .font(.caption)
+                .cardFont(.caption)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
             actions
@@ -224,16 +224,20 @@ private struct GlassButton: View {
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.controlSize) private var controlSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.cardTextSize) private var textSize
+    @Environment(\.colorSchemeContrast) private var contrast
 
     private var small: Bool { controlSize == .small || controlSize == .mini }
 
     var body: some View {
+        let scale = Typography.cardScale(textSize)
+        let height = (small ? ControlMetrics.smallHeight : ControlMetrics.height) * scale
         configuration.label
-            .font(small ? .callout.weight(.medium) : .body.weight(.medium))
-            .lineLimit(1)
+            .cardFont(small ? .callout : .body, weight: .medium)
+            .lineLimit(scale > 1 ? 2 : 1)
             .foregroundStyle(foreground)
             .padding(.horizontal, small ? ControlMetrics.smallInset : ControlMetrics.inset)
-            .frame(height: small ? ControlMetrics.smallHeight : ControlMetrics.height)
+            .frame(minHeight: height, maxHeight: scale == 1 ? height : nil)
             .background(background)
             .contentShape(Capsule())
             .scaleEffect(configuration.isPressed && !reduceMotion ? Motion.pressScale : 1)
@@ -248,7 +252,10 @@ private struct GlassButton: View {
         case .primary: return AnyShapeStyle(Fill.primaryButtonInk)
         case .accent: return AnyShapeStyle(Color.white)
         case .secondary: return AnyShapeStyle(.primary)
-        case .plain: return hovering ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary)
+        case .plain:
+            if hovering { return AnyShapeStyle(.primary) }
+            return textSize == nil
+                ? AnyShapeStyle(.secondary) : AnyShapeStyle(Fill.cardSecondaryInk(contrast: contrast))
         case .destructive: return AnyShapeStyle(Color.red)
         }
     }
@@ -280,8 +287,8 @@ struct KeyCap: View {
 
     var body: some View {
         Text(key)
-            .font(.caption.weight(.medium))
-            .foregroundStyle(.secondary)
+            .cardFont(.caption, weight: .medium)
+            .cardSecondaryInk()
             .padding(.horizontal, Spacing.xxs)
             .frame(minWidth: ControlMetrics.keyCap, minHeight: ControlMetrics.keyCap)
             .background(RoundedRectangle(cornerRadius: Radius.key, style: .continuous).fill(Fill.hover))
@@ -315,17 +322,19 @@ struct MetricText: View {
     let value: String
     var unit: String?
     var size: Typography.MetricSize = .regular
+    @Environment(\.cardTextSize) private var textSize
 
     var body: some View {
+        let scale = Typography.cardScale(textSize)
         HStack(alignment: .top, spacing: Spacing.hair / 2) {
             Text(value)
-                .font(Typography.metric(size))
-                .tracking(Typography.metricTracking(size))
+                .font(Typography.metric(size, scale: scale))
+                .tracking(Typography.metricTracking(size, scale: scale))
             if let unit {
                 Text(unit)
-                    .font(Typography.metricUnit(size))
-                    .foregroundStyle(.secondary)
-                    .padding(.top, size.unitRaise)
+                    .font(Typography.metricUnit(size, scale: scale))
+                    .cardSecondaryInk()
+                    .padding(.top, size.unitRaise * scale)
             }
         }
         .lineLimit(1)
