@@ -145,12 +145,22 @@ struct OnboardingView: View {
 
     @ViewBuilder
     private var widgetsStep: some View {
-        title(
-            "Choose your widgets",
-            "We added a few widgets to start with. Turn off the ones you don't need. Ones that ask for permission run after you allow them."
-        )
+        let widgets = Self.pageOrder(runtime.widgets) { runtime.prefs.override(for: $0.id) }
+        if widgets.contains(where: { PermissionStore.requiresApproval(for: $0.manifest) }) {
+            // Setup reopened after something that asks was added.
+            title(
+                "Choose your widgets",
+                "We added a few widgets to start with. Turn off the ones you don't need. Ones that ask for permission run after you allow them."
+            )
+        } else {
+            // The starters: none asks for anything.
+            title(
+                "Choose your widgets",
+                "These widgets work right away, with nothing to allow. Turn off the ones you don't need."
+            )
+        }
         VStack(spacing: 0) {
-            ForEach(runtime.widgets) { widget in
+            ForEach(widgets) { widget in
                 let isOn = !runtime.prefs.isDisabled(widget.id)
                 switchRow(isOn: Binding(
                     get: { isOn },
@@ -162,7 +172,7 @@ struct OnboardingView: View {
                     permissionRow(for: widget, isOn: isOn)
                         .padding(.bottom, Spacing.xs)
                 }
-                if widget.id != runtime.widgets.last?.id { Divider() }
+                if widget.id != widgets.last?.id { Divider() }
             }
         }
         .padding(.horizontal, Spacing.s)
@@ -241,6 +251,23 @@ struct OnboardingView: View {
         .padding(.leading, Spacing.l)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Permissions for \(widget.displayName)")
+    }
+
+    /// Widgets as the popup shows them: by page, then by their place on it
+    /// (the starters share one page, in the order they were added), then by
+    /// name for any without a place.
+    static func pageOrder(
+        _ widgets: [LoadedWidget], override: (LoadedWidget) -> BucketOverride?
+    ) -> [LoadedWidget] {
+        func key(_ widget: LoadedWidget) -> (String, Double, String) {
+            let placed = override(widget)
+            return (
+                placed?.group ?? widget.manifest.bucket?.group ?? "",
+                placed?.order ?? widget.manifest.bucket?.order.map(Double.init) ?? .greatestFiniteMagnitude,
+                widget.displayName
+            )
+        }
+        return widgets.sorted { key($0) < key($1) }
     }
 
     /// The first folder macOS guards with its own prompt (Downloads,

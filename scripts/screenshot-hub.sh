@@ -11,8 +11,11 @@
 # --first-run  what a new person sees: the app seeds its own starters into an
 #              empty home, as a packaged app does (the build runs beside a
 #              copy of the checkout's widgets as its bundled resources, from a
-#              folder with no ./widgets), approves nothing, and also renders
-#              first-run-menubar and prints each starter's reading
+#              folder with no ./widgets), approves nothing, writes each
+#              starter's reading to first-run.txt and renders
+#              first-run-menubar-settings-preview (Settings' preview of the
+#              menu bar, not the live status item); fails when a starter has
+#              no reading. Not with --live or --real-data
 #
 # Output: <out-dir>/{en,ko}-{light,dark}/*.png
 set -euo pipefail
@@ -27,11 +30,37 @@ while [[ $# -gt 0 ]]; do
     --live) extra+=(--live) ;;
     --real-data) real=1 ;;
     --first-run) first=1; extra+=(--first-run) ;;
-    --only) extra+=(--only "$2"); shift ;;
+    --only)
+      if [[ $# -lt 2 || -z $2 || $2 == --* ]]; then
+        echo "--only needs a shot name prefix, e.g. --only popup" >&2
+        exit 2
+      fi
+      extra+=(--only "$2"); shift ;;
     *) echo "unknown option $1" >&2; exit 2 ;;
   esac
   shift
 done
+
+live=0
+for flag in "${extra[@]+"${extra[@]}"}"; do
+  if [[ $flag == --live ]]; then live=1; fi
+done
+# A first run starts from an empty home and approves nothing: it cannot also
+# copy your widgets in, or approve everything first.
+if [[ $first == 1 && ( $real == 1 || $live == 1 ) ]]; then
+  echo "--first-run starts from an empty home with nothing approved; it cannot be combined with --real-data or --live" >&2
+  exit 2
+fi
+
+# Scratch folders go however the script ends, a failed app or grep included.
+stage=""
+home=""
+cleanup() {
+  [[ -n $stage ]] && rm -rf "$stage"
+  [[ -n $home ]] && rm -rf "$home"
+  return 0
+}
+trap cleanup EXIT
 
 cd "$(dirname "$0")/.."
 swift build --product barshelf-app >/dev/null
@@ -42,10 +71,6 @@ xcrun xcstringstool compile Localization/Localizable.xcstrings --output-director
 mkdir -p "$bin/en.lproj"
 root=$(pwd)
 
-if [[ $first == 1 && $real == 1 ]]; then
-  echo "--first-run starts from an empty home; it cannot use --real-data" >&2
-  exit 2
-fi
 # A packaged app finds its starters in Contents/Resources/widgets; a
 # development build's resources are the folder its binary is in. So the
 # first-run build is a copy of the binary in a staging folder that holds the
@@ -53,7 +78,6 @@ fi
 app="$bin/barshelf-app"
 if [[ $first == 1 ]]; then
   stage=$(mktemp -d "${TMPDIR:-/tmp}/barshelf-first-run.XXXXXX")
-  trap 'rm -rf "$stage"' EXIT
   for item in "$bin"/*.lproj "$bin"/*.bundle; do
     [[ -e $item ]] && ln -s "$item" "$stage/"
   done
@@ -86,9 +110,16 @@ for lang in en ko; do
       home=$(mktemp -d "${TMPDIR:-/tmp}/barshelf-shot-home.XXXXXX")
       # From the empty home: a run that finds the checkout's ./widgets is a
       # development run, which seeds nothing.
+      # Exits 3 when a starter shows no reading; the log is kept either way.
+      status=0
       log=$(cd "$home" && CFFIXED_USER_HOME="$home" "$app" screenshot-hub "$out/$lang-$look" \
-        "${flags[@]}" -AppleLanguages "($lang)")
-      printf '%s\n' "$log" | grep '^first-run:' > "$out/$lang-$look/first-run.txt"
+        "${flags[@]}" -AppleLanguages "($lang)") || status=$?
+      mkdir -p "$out/$lang-$look"
+      printf '%s\n' "$log" | grep '^first-run:' > "$out/$lang-$look/first-run.txt" || true
+      if [[ $status != 0 ]]; then
+        echo "first run failed ($lang-$look, exit $status); see $out/$lang-$look/first-run.txt" >&2
+        exit "$status"
+      fi
     else
       CFFIXED_USER_HOME="$home" "$app" screenshot-hub "$out/$lang-$look" \
         "${flags[@]+"${flags[@]}"}" -AppleLanguages "($lang)" >/dev/null

@@ -230,6 +230,27 @@ final class CardPolishTests: XCTestCase {
         XCTAssertEqual(OnboardingView.applying(order: nil, to: widgets).map(\.id), widgets.map(\.id))
     }
 
+    /// The welcome lists the starters in the popup's order (their page and
+    /// place), not by id: System, Today, Quick Shelf.
+    func testOnboardingListsWidgetsInPageOrder() throws {
+        func widget(_ id: String, group: String? = nil, order: Int? = nil) throws -> LoadedWidget {
+            let bucket = group.map { #", "bucket": {"group": "\#($0)", "order": \#(order ?? 0)}"# } ?? ""
+            let json = #"{"schemaVersion": 1, "id": "\#(id)", "name": "\#(id)", "entry": {"kind": "workflow"}\#(bucket)}"#
+            return LoadedWidget(manifest: try Manifest.decode(from: Data(json.utf8)),
+                                directory: FileManager.default.temporaryDirectory)
+        }
+        let widgets = try [widget("dev.quick-shelf"), widget("dev.system"), widget("dev.today"), widget("dev.zeta", group: "Everyday", order: 50)]
+        let placed: [String: BucketOverride] = [
+            "dev.system": BucketOverride(group: "Everyday", order: 0),
+            "dev.today": BucketOverride(group: "Everyday", order: 1),
+            "dev.quick-shelf": BucketOverride(group: "Everyday", order: 2),
+        ]
+        XCTAssertEqual(
+            OnboardingView.pageOrder(widgets) { placed[$0.id] }.map(\.id),
+            ["dev.system", "dev.today", "dev.quick-shelf", "dev.zeta"]
+        )
+    }
+
     /// A fresh install puts System's reading in the menu bar; a starter the
     /// person already placed, one not named for it, or one that would wait
     /// for approval is left alone.

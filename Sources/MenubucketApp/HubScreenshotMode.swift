@@ -17,10 +17,13 @@ import SwiftUI
 /// approves every widget in the scratch home and refreshes it first, so the
 /// cards show real readings instead of their empty state. `--first-run`
 /// approves nothing: it opens the popup as a new person would and waits for
-/// the readings that need no permission, then renders the menu bar as it
-/// stands before anything else is put in it (`first-run-menubar`) and prints
-/// what each starter shows — the G1 check, used with a home the app seeded
-/// itself (`scripts/screenshot-hub.sh --first-run`).
+/// the readings that need no permission, prints what each starter shows,
+/// and renders Settings ▸ Menu Bar before anything else is put in the menu
+/// bar (`first-run-menubar-settings-preview`: the settings preview, drawn by
+/// the menu bar's renderer, not the live status item). It exits non-zero
+/// when a starter has no successful reading or System's menu bar reading is
+/// empty — the G1 check, used with a home the app seeded itself
+/// (`scripts/screenshot-hub.sh --first-run`).
 /// `scripts/screenshot-hub.sh` wraps all of this, English and Korean, light
 /// and dark.
 ///
@@ -61,6 +64,36 @@ enum HubScreenshotMode {
                      (cpuSeconds() - cpuStart) / wall * 100, wall, intervals))
     }
 
+    /// Why the first run falls short, if it does: a starter that is missing
+    /// or has no successful refresh, or a menu bar starter not in the menu
+    /// bar or with an empty reading. Empty when a new person would see
+    /// readings everywhere.
+    @MainActor
+    static func firstRunProblems(_ runtime: WidgetRuntime) -> [String] {
+        var problems: [String] = []
+        for name in StarterWidgetSeeder.starterWidgetNames {
+            guard let widget = runtime.widgets.first(where: { $0.directory.lastPathComponent == name }) else {
+                problems.append("\(name): not installed")
+                continue
+            }
+            guard let snapshot = runtime.snapshots[widget.id] else {
+                problems.append("\(name): no result")
+                continue
+            }
+            if let error = snapshot.error {
+                problems.append("\(name): \(error)")
+                continue
+            }
+            guard StarterWidgetSeeder.menuBarStarterNames.contains(name) else { continue }
+            if !runtime.menuBarWidgetIDs.contains(widget.id) {
+                problems.append("\(name): not in the menu bar")
+            } else if (OnboardingView.menuBarReading(snapshot) ?? "").isEmpty {
+                problems.append("\(name): empty menu bar reading")
+            }
+        }
+        return problems
+    }
+
     @MainActor
     static func run(
         outputDir: String, dark: Bool = false, only: String? = nil, live: Bool = false, firstRun: Bool = false
@@ -78,21 +111,22 @@ enum HubScreenshotMode {
         let dir = URL(fileURLWithPath: (outputDir as NSString).expandingTildeInPath)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
 
+        // The first-minute clock starts when the app does: seeding, loading
+        // and the first refreshes all count.
+        let launched = Date()
         let prefs = AppPrefs(fileURL: URL(fileURLWithPath: home).appendingPathComponent("shot-app-prefs.json"))
         let runtime = WidgetRuntime(appPrefs: prefs)
         runtime.loadWidgets()
-        RunLoop.main.run(until: Date().addingTimeInterval(1))
+        var firstRunFailed = false
         if firstRun {
             // What a new person sees: the popup opened, nothing approved.
-            let started = Date()
             runtime.setVisibleWidgetIDs(Set(runtime.widgets.map(\.id)))
             runtime.popupOpened()
-            let deadline = started.addingTimeInterval(20)
-            while Date() < deadline,
-                  runtime.widgets.contains(where: { runtime.snapshots[$0.id] == nil && $0.manifest.refresh?.interval != nil }) {
+            let deadline = launched.addingTimeInterval(20)
+            while Date() < deadline, !firstRunProblems(runtime).isEmpty {
                 RunLoop.main.run(until: Date().addingTimeInterval(0.25))
             }
-            print(String(format: "first-run: readings after %.1f s", Date().timeIntervalSince(started)))
+            print(String(format: "first-run: readings %.1f s after launch", Date().timeIntervalSince(launched)))
             for widget in runtime.widgets {
                 let snapshot = runtime.snapshots[widget.id]
                 let reading = snapshot.flatMap(OnboardingView.menuBarReading) ?? "-"
@@ -100,7 +134,12 @@ enum HubScreenshotMode {
                 print("first-run: \(widget.id) approved=\(runtime.permissionStore.status(for: widget.manifest) == .approved) "
                     + "menubar=\(runtime.menuBarWidgetIDs.contains(widget.id)) reading=\(reading) \(state)")
             }
+            let problems = firstRunProblems(runtime)
+            for problem in problems { print("first-run: FAIL \(problem)") }
+            firstRunFailed = !problems.isEmpty
             sampleIdleCost(runtime)
+        } else {
+            RunLoop.main.run(until: Date().addingTimeInterval(1))
         }
         if live {
             // The scratch home's own widgets, approved there only.
@@ -167,8 +206,10 @@ enum HubScreenshotMode {
         }
         if firstRun {
             // Before the shots below put more widgets in the menu bar.
+            // Settings ▸ Menu Bar's preview, drawn by the menu bar renderer;
+            // not a capture of the live status item.
             ok = render(MenuBarPage(appPrefs: prefs, runtime: runtime),
-                        size: NSSize(width: 640, height: 900), name: "first-run-menubar", to: dir) && ok
+                        size: NSSize(width: 640, height: 900), name: "first-run-menubar-settings-preview", to: dir) && ok
         }
         // Settings ▸ Menu Bar in both layouts, and a widget's own Menu Bar
         // page as a chip, with a few widgets that need no approval in the bar.
@@ -204,6 +245,7 @@ enum HubScreenshotMode {
             ok = render(WidgetSettingsView(widget: widget, runtime: runtime, page: .general),
                         size: NSSize(width: 640, height: 760), name: "inspector-general", to: dir) && ok
         }
+        if firstRunFailed { return 3 }
         return ok ? 0 : 1
     }
 
