@@ -249,28 +249,32 @@ extension Manifest {
     /// What a copy of this widget is called after its name, for the label
     /// in its instance id (`dev.barshelf.system--memory` → "Memory").
     ///
-    /// The label is stored lowercased and hyphenated, so a copy named for
-    /// one of the widget's own choices — "memory", "cpu", or a common short
-    /// form like "ram" — reads as that choice's title, in `language`. Any
-    /// other label (a host name, "work") is shown as it was typed.
+    /// Copies are made to show another reading, so only the setting that
+    /// picks the reading (`menuBarMetric`) is consulted: a label that is one
+    /// of its choices — matched exactly first, then as a common short form
+    /// ("ram" → "memory") — reads as that choice's title, in `language`.
+    /// Any other label (a host name, "work") is shown as it was typed.
     public func copyTitle(forInstanceLabel label: String,
                           language: String = WidgetLocalization.appLanguage) -> String {
-        let key = Self.copyLabelAliases[label.lowercased()] ?? label.lowercased()
-        let settings = localization(for: language).map { $0.settings(self.settings ?? []) } ?? (self.settings ?? [])
-        for setting in settings {
-            guard let options = setting.options, let titles = setting.optionTitles,
-                  titles.count == options.count,
-                  let index = options.firstIndex(where: { $0.lowercased() == key }) else { continue }
+        guard let raw = settings?.first(where: { $0.key == Self.readingSettingKey }) else { return label }
+        let reading = localization(for: language).map { $0.settings([raw])[0] } ?? raw
+        guard let options = reading.options, let titles = reading.optionTitles,
+              titles.count == options.count else { return label }
+        func title(for key: String) -> String? {
+            guard let index = options.firstIndex(where: { $0.lowercased() == key }) else { return nil }
             let title = titles[index].trimmingCharacters(in: .whitespacesAndNewlines)
-            if !title.isEmpty { return title }
+            return title.isEmpty ? nil : title
         }
-        return label
+        let key = label.lowercased()
+        return title(for: key) ?? Self.copyLabelAliases[key].flatMap(title(for:)) ?? label
     }
 
-    /// Short forms people type for a choice a widget offers under its
-    /// full name.
+    /// The setting that picks what a widget reads in the menu bar.
+    static let readingSettingKey = "menuBarMetric"
+
+    /// Short forms people type for a reading offered under its full name.
     static let copyLabelAliases: [String: String] = [
-        "ram": "memory", "mem": "memory", "net": "network", "storage": "disk",
+        "ram": "memory", "mem": "memory", "storage": "disk",
     ]
 
     /// The author's empty-card hint in `language`; nil when there is none

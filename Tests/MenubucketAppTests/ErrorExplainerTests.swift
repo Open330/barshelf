@@ -1,5 +1,6 @@
 import XCTest
 @testable import MenubucketApp
+import MenubucketCore
 
 /// Raw refresh errors, as the runtime stores them, become a cause and a fix.
 final class ErrorExplainerTests: XCTestCase {
@@ -147,15 +148,33 @@ final class ErrorExplainerTests: XCTestCase {
                        ErrorExplainer.explain("boom", context: .install).cause)
     }
 
-    /// The line a widget shows under its error state: no milliseconds.
-    func testTimeoutDetailReadsInPlainWords() {
-        let detail = ErrorExplainer.plainDetail("timed out after 20000 ms", language: "en")
-        XCTAssertFalse(detail.contains("20000"), detail)
-        XCTAssertFalse(detail.contains("ms"), detail)
+    /// What a workflow sees for a host timeout: the raw message it can
+    /// match on, and a `detail` it can show, without milliseconds.
+    func testTimeoutFailureKeepsTheRawMessageAndAddsAPlainDetail() throws {
+        let failure = try XCTUnwrap(WorkflowSourceFailure.classify(ExecService.ExecError.timeout(ms: 20_000)))
+        let value = try XCTUnwrap(ErrorExplainer.describing(failure, language: "en").value.objectValue)
+        XCTAssertEqual(value["kind"], .string("timeout"))
+        XCTAssertEqual(value["message"], .string("timed out after 20000 ms"))
+        XCTAssertEqual(value["timeoutMs"], .number(20_000))
+        let detail = try XCTUnwrap(value["detail"]?.stringValue)
         XCTAssertTrue(detail.contains("20 seconds"), detail)
+        XCTAssertFalse(detail.contains("ms"), detail)
         XCTAssertEqual(ErrorExplainer.spokenDuration(milliseconds: 20_000, locale: Locale(identifier: "ko")), "20초")
         XCTAssertEqual(ErrorExplainer.spokenDuration(milliseconds: 400, locale: Locale(identifier: "en")), "1 second")
-        // Anything else is the source's own words.
-        XCTAssertEqual(ErrorExplainer.plainDetail("exited with code 1: -1743"), "exited with code 1: -1743")
+    }
+
+    /// A command's own stderr that happens to say "timed out after … ms" is
+    /// the command's words, kept whole: its exit code and markers intact,
+    /// and no host timeout detail.
+    func testStderrMentioningATimeoutIsLeftAsItIs() throws {
+        let stderr = "execution error: Reminders got an error: timed out after 5000 ms (-1712)"
+        let failure = try XCTUnwrap(WorkflowSourceFailure.classify(
+            ExecService.ExecError.nonZeroExit(code: 1, stderr: stderr)
+        ))
+        let value = try XCTUnwrap(ErrorExplainer.describing(failure, language: "en").value.objectValue)
+        XCTAssertEqual(value["message"], .string(stderr))
+        XCTAssertEqual(value["code"], .number(1))
+        XCTAssertNil(value["detail"])
+        XCTAssertNil(value["timeoutMs"])
     }
 }

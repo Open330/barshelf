@@ -203,16 +203,18 @@ enum ErrorExplainer {
         return generic(context)
     }
 
-    /// A source's own message as a widget shows it under its error state
-    /// (`errors.<id>.message`): the host's phrasings a person can't use —
-    /// "timed out after 20000 ms" — in plain words ("Took longer than 20
-    /// seconds."), anything else as it was.
-    static func plainDetail(_ raw: String, language: String = WidgetLocalization.appLanguage) -> String {
-        if let match = raw.firstMatch(of: #/timed out after (\d+) ?ms/#), let ms = Int(match.1) {
+    /// The failure an optional source hands its workflow (`errors.<id>`),
+    /// with a `detail` a widget can show: a host timeout reads "Took longer
+    /// than 20 seconds." instead of "timed out after 20000 ms". `message`
+    /// stays the raw text workflows match on.
+    static func describing(_ failure: WorkflowSourceFailure,
+                           language: String = WidgetLocalization.appLanguage) -> WorkflowSourceFailure {
+        var described = failure
+        if failure.kind == .timeout, let ms = failure.timeoutMs {
             let duration = spokenDuration(milliseconds: ms, locale: Locale(identifier: language))
-            return String(localized: "Took longer than \(duration).")
+            described.detail = String(localized: "Took longer than \(duration).")
         }
-        return raw
+        return described
     }
 
     /// 20000 → "20 seconds", 90000 → "1 minute, 30 seconds", in `locale`.

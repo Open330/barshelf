@@ -83,31 +83,17 @@ public struct NetworkMetrics: Sendable {
         /// Window a cold reading waits for its second sample. Longer than
         /// `minimumWindow`, so the second read is a real one.
         static let baselineWindow: TimeInterval = 0.3
+        /// While a baseline is settling: when its window ends.
+        private var settlingUntil: TimeInterval?
 
         public func sample(interface: String? = nil) -> Reading {
-            sample(
-                interface: interface,
-                read: NetworkMetrics.readInterfaces,
-                // Sleep counts: a night asleep must exceed `maximumWindow`
-                // and re-baseline, not pass for a few seconds of traffic.
-                clock: SleepAwareClock.now,
-                wait: { Thread.sleep(forTimeInterval: $0) }
-            )
+            sample(interface: interface, read: NetworkMetrics.readInterfaces, clock: SleepAwareClock.now)
         }
 
-        /// A sample that never comes back without a rate it could have had.
-        ///
-        /// A counter needs two readings. Without a usable previous one (the
-        /// first refresh after launch, an adapter that just came up, a gap
-        /// longer than `maximumWindow`) this takes its own short baseline
-        /// first, like the CPU and process samplers, instead of leaving the
-        /// widget on "Measuring…" for a whole refresh interval — a minute
-        /// for a slowed-down menu bar item.
         func sample(
             interface requestedInterface: String?,
             read: () -> [InterfaceSample],
-            clock: () -> TimeInterval,
-            wait: (TimeInterval) -> Void
+            clock: () -> TimeInterval
         ) -> Reading {
             let interface = Self.normalizedInterface(requestedInterface)
             lock.lock()
@@ -118,10 +104,52 @@ public struct NetworkMetrics: Sendable {
             if let lastSampleAt, now - lastSampleAt < Self.minimumWindow {
                 return presented(interface: interface)
             }
-            let reading = sampleLocked(interfaces: read(), interface: interface, now: now)
-            guard reading.available, reading.download == nil else { return reading }
-            wait(Self.baselineWindow)
-            return sampleLocked(interfaces: read(), interface: interface, now: clock())
+            return sampleLocked(interfaces: read(), interface: interface, now: now)
+        }
+
+        /// Makes sure the next `sample` has a rate to report.
+        ///
+        /// A counter needs two readings. Without a usable previous one (the
+        /// first refresh after launch, an adapter that just came up, a gap
+        /// longer than `maximumWindow`) this takes the baseline now and
+        /// waits `baselineWindow`, like the CPU and process samplers, instead
+        /// of leaving the widget on "Measuring…" for a whole refresh
+        /// interval — a minute for a slowed-down menu bar item.
+        ///
+        /// The wait is a cancellable `Task.sleep`, outside the lock.
+        /// Callers that arrive while a baseline settles share it: they wait
+        /// out what is left of the same window rather than taking another.
+        public func warmUp(interface: String? = nil) async {
+            await warmUp(
+                interface: interface, read: NetworkMetrics.readInterfaces, clock: SleepAwareClock.now,
+                sleep: { try? await Task.sleep(nanoseconds: UInt64($0 * 1_000_000_000)) }
+            )
+        }
+
+        func warmUp(
+            interface requestedInterface: String?,
+            read: () -> [InterfaceSample],
+            clock: () -> TimeInterval,
+            sleep: (TimeInterval) async -> Void
+        ) async {
+            let wait: TimeInterval? = {
+                let interface = Self.normalizedInterface(requestedInterface)
+                lock.lock()
+                defer { lock.unlock() }
+                let now = clock()
+                if let settlingUntil, settlingUntil > now { return settlingUntil - now }
+                settlingUntil = nil
+                let reading: Reading
+                if let lastSampleAt, now - lastSampleAt >= 0, now - lastSampleAt < Self.minimumWindow {
+                    reading = presented(interface: interface)
+                } else {
+                    reading = sampleLocked(interfaces: read(), interface: interface, now: now)
+                }
+                guard reading.available, reading.download == nil else { return nil }
+                settlingUntil = now + Self.baselineWindow
+                return Self.baselineWindow
+            }()
+            if let wait { await sleep(wait) }
         }
 
         func sample(
@@ -203,6 +231,7 @@ public struct NetworkMetrics: Sendable {
             current = [:]
             rates = [:]
             lastSampleAt = nil
+            settlingUntil = nil
             lock.unlock()
         }
 
@@ -213,7 +242,7 @@ public struct NetworkMetrics: Sendable {
         }
     }
 
-    static let shared = Sampler()
+    public static let shared = Sampler()
 
     static func readInterfaces() -> [InterfaceSample] {
         let counters = readCounters()

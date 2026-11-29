@@ -167,11 +167,23 @@ final class WidgetPartsTests: XCTestCase {
         XCTAssertEqual(ProcessMetrics.displayName(app: nil, bundle: nil, path: nil, shortName: "WindowServer", pid: 1),
                        "WindowServer")
         XCTAssertEqual(ProcessMetrics.displayName(app: nil, bundle: nil, path: nil, shortName: nil, pid: 42), "pid 42")
+        // Only an .app counts as an app without the host's list; with it, only the list does.
+        typealias Info = ProcessMetrics.Sampler.BundleInfo
+        let xpc = Info(identity: helper, isApp: false)
+        let appBundle = Info(identity: app, isApp: true)
+        XCTAssertNil(ProcessMetrics.Sampler.appIdentity(pid: 1, apps: nil, bundle: xpc))
+        XCTAssertEqual(ProcessMetrics.Sampler.appIdentity(pid: 1, apps: nil, bundle: appBundle), app)
+        XCTAssertNil(ProcessMetrics.Sampler.appIdentity(pid: 1, apps: [:], bundle: appBundle))
+        XCTAssertEqual(ProcessMetrics.Sampler.appIdentity(pid: 1, apps: [1: app], bundle: xpc), app)
         // Words and short suffixes stay as they are.
         XCTAssertEqual(ProcessMetrics.withoutBuildHash("node-deadbeef"), "node-deadbeef")
         XCTAssertEqual(ProcessMetrics.withoutBuildHash("python3-1234"), "python3-1234")
         XCTAssertEqual(ProcessMetrics.withoutBuildHash("com.docker.backend"), "com.docker.backend")
         XCTAssertEqual(ProcessMetrics.withoutBuildHash("-0123456789"), "-0123456789")
+        XCTAssertEqual(ProcessMetrics.withoutBuildHash("backup-20261130"), "backup-20261130")
+        XCTAssertEqual(ProcessMetrics.withoutBuildHash("backup-202611301200"), "backup-202611301200")
+        XCTAssertEqual(ProcessMetrics.withoutBuildHash("app-cafe1234"), "app-cafe1234")
+        XCTAssertEqual(ProcessMetrics.withoutBuildHash("tend-25fa2a09fd69c0de"), "tend")
     }
 
     /// Cost of one warm sample — every pid's task info. Logged, and bounded

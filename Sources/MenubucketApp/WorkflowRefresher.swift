@@ -271,11 +271,9 @@ final class WorkflowRefresher {
                     // An optional source's own failure becomes data the view
                     // can branch on; everything else still fails the refresh.
                     guard source.optional == true,
-                          var failure = WorkflowSourceFailure.classify(error) else { throw error }
-                    // Widgets show this line under their error state.
-                    failure.message = ErrorExplainer.plainDetail(failure.message)
+                          let failure = WorkflowSourceFailure.classify(error) else { throw error }
                     sourceValues[sourceID] = .null
-                    sourceErrors[sourceID] = failure.value
+                    sourceErrors[sourceID] = ErrorExplainer.describing(failure).value
                 }
             }
 
@@ -396,6 +394,12 @@ final class WorkflowRefresher {
         // Running apps name the `processes` rows; read only when that group
         // is sampled.
         let apps = allowed.contains(.processes) ? await Self.runningAppIdentities() : nil
+        // A cold network counter takes its baseline here, waiting with a
+        // cancellable sleep off the main actor, so the sample below already
+        // has a rate.
+        if allowed.contains(.network) {
+            await NetworkMetrics.shared.warmUp(interface: networkInterface)
+        }
         // Sampling blocks on Mach/IOKit calls (and, on a cold CPU sampler, a
         // short baseline window), so it stays off the main thread.
         let sample = await Task.detached(priority: .userInitiated) {

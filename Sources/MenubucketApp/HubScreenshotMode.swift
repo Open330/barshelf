@@ -590,17 +590,22 @@ enum HubScreenshotMode {
         // The card a menu bar item opens, for every widget that can be in
         // the menu bar.
         for widget in runtime.widgets where widget.manifest.statusItem?.isPromotable == true {
-            if live, runtime.readingIsStale(widget, updatedAt: runtime.snapshots[widget.id]?.updatedAt) {
+            if live, runtime.snapshots[widget.id]?.updatedAt != nil,
+               runtime.readingIsStale(widget, updatedAt: runtime.snapshots[widget.id]?.updatedAt) {
                 // The shots above take longer than an interval widget's
                 // staleness threshold, and nothing polls here: read it again,
                 // as an open card would, so the card shows a current reading
                 // rather than "Not updated recently" over the first one.
-                let before = runtime.snapshots[widget.id]?.updatedAt ?? .distantPast
+                // Waits only while that refresh is in flight; a widget the
+                // runtime will not refresh (off, unapproved) is drawn as is.
                 runtime.refresh(widgetID: widget.id, manual: true)
                 let deadline = Date().addingTimeInterval(10)
-                while Date() < deadline, (runtime.snapshots[widget.id]?.updatedAt ?? .distantPast) <= before,
-                      runtime.snapshots[widget.id]?.isLoading != false {
+                while Date() < deadline, runtime.snapshots[widget.id]?.isLoading == true {
                     RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+                }
+                if runtime.readingIsStale(widget, updatedAt: runtime.snapshots[widget.id]?.updatedAt) {
+                    print("menubar-card \(widget.id): drawn with a stale reading (refresh "
+                        + (runtime.snapshots[widget.id]?.isLoading == true ? "still running)" : "did not run)"))
                 }
             }
             if let error = runtime.snapshots[widget.id]?.error {
