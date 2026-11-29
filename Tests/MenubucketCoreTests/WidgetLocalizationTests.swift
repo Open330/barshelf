@@ -31,6 +31,45 @@ final class WidgetLocalizationTests: XCTestCase {
 
     // MARK: Starters
 
+    /// A copy named for one of the widget's own choices reads as that
+    /// choice ("System · Memory"), not its stored label ("System · ram").
+    func testCopyNamedForAChoiceReadsAsItsTitle() throws {
+        let manifest = try starter("system").manifest
+        XCTAssertEqual(manifest.copyTitle(forInstanceLabel: "ram", language: "en"), "Memory")
+        XCTAssertEqual(manifest.copyTitle(forInstanceLabel: "memory", language: "en"), "Memory")
+        XCTAssertEqual(manifest.copyTitle(forInstanceLabel: "cpu", language: "en"), "CPU")
+        XCTAssertEqual(manifest.copyTitle(forInstanceLabel: "ram", language: "ko"),
+                       manifest.localization(for: "ko")?.text("Memory"))
+        XCTAssertNotEqual(manifest.copyTitle(forInstanceLabel: "ram", language: "ko"), "ram")
+        XCTAssertEqual(manifest.copyTitle(forInstanceLabel: "jiun-mbp", language: "en"), "jiun-mbp")
+        XCTAssertEqual(manifest.copyTitle(forInstanceLabel: "work", language: "en"), "work")
+    }
+
+    /// An exact choice beats a short form, and only the reading setting
+    /// names a copy: another enum's choice with the same value does not.
+    func testCopyTitleMatchesTheReadingSettingExactlyFirst() {
+        let manifest = Manifest(
+            schemaVersion: 1, id: "dev.example.meter", name: "Meter", entry: Manifest.Entry(kind: "workflow"),
+            settings: [
+                Manifest.Setting(key: "theme", type: "enum", options: ["ram", "cpu", "dark"],
+                                 optionTitles: ["Rammed", "Compact", "Dark"]),
+                Manifest.Setting(key: "menuBarMetric", type: "enum", options: ["ram", "memory", "cpu"],
+                                 optionTitles: ["RAM disk", "Memory", "Processor"]),
+            ]
+        )
+        XCTAssertEqual(manifest.copyTitle(forInstanceLabel: "ram", language: "en"), "RAM disk")
+        XCTAssertEqual(manifest.copyTitle(forInstanceLabel: "mem", language: "en"), "Memory")
+        XCTAssertEqual(manifest.copyTitle(forInstanceLabel: "cpu", language: "en"), "Processor")
+        XCTAssertEqual(manifest.copyTitle(forInstanceLabel: "dark", language: "en"), "dark")
+
+        let noReading = Manifest(
+            schemaVersion: 1, id: "dev.example.other", name: "Other", entry: Manifest.Entry(kind: "workflow"),
+            settings: [Manifest.Setting(key: "theme", type: "enum", options: ["memory"], optionTitles: ["Memory"])]
+        )
+        XCTAssertEqual(noReading.copyTitle(forInstanceLabel: "memory", language: "en"), "memory")
+        XCTAssertEqual(noReading.copyTitle(forInstanceLabel: "ram", language: "en"), "ram")
+    }
+
     func testEveryStarterHasAKoreanName() throws {
         for (name, korean) in [("today", "오늘"), ("recent-files-grid", "최근 파일"), ("quick-shelf", "빠른 선반")] {
             let manifest = try starter(name).manifest
@@ -233,7 +272,7 @@ final class WidgetLocalizationTests: XCTestCase {
             // expressions, and is actually used (no stale keys).
             var shown = [manifest.name] + [manifest.emptyHint].compactMap { $0 }
             for setting in manifest.settings ?? [] {
-                shown += [setting.title, setting.label].compactMap { $0 }
+                shown += [setting.title, setting.label, setting.hint].compactMap { $0 }
                 shown += setting.optionTitles ?? setting.options ?? []
                 // A place setting's default is shown until replaced: a place
                 // name ("Seoul") on the card.

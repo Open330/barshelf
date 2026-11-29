@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "id": "dev.barshelf.quick-shelf",
   "name": "Quick Shelf",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "icon": "square.grid.2x2.fill",
   "bucket": {
     "group": "Productivity",
@@ -28,7 +28,8 @@
     },
     {
       "key": "appIdentifier",
-      "title": "Favorite app (bundle ID, name or .app path)",
+      "title": "Favorite app",
+      "hint": "The app’s name, its .app path, or an ID like com.apple.Notes",
       "type": "string",
       "default": "com.apple.Notes"
     },
@@ -77,7 +78,7 @@
       "Applications": "응용 프로그램",
       "Website": "웹사이트",
       "Open apps, folders, and websites": "앱, 폴더, 웹사이트 열기",
-      "Favorite app (bundle ID, name or .app path)": "즐겨 쓰는 앱 (번들 ID, 이름 또는 .app 경로)"
+      "The app’s name, its .app path, or an ID like com.apple.Notes": "앱 이름, .app 경로 또는 com.apple.Notes 같은 ID"
     }
   }
 }

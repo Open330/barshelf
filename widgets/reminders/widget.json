@@ -4,7 +4,7 @@
   "id": "dev.barshelf.reminders",
   "name": "Reminders",
   "description": "Shows how many reminders are open and the next three with their due dates; since 0.3 that means reading their titles and due dates, not only the count, so it asks for permission again.",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "icon": "checklist",
   "bucket": {
     "group": "Everyday",

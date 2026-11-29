@@ -86,7 +86,22 @@ public enum ProcessMetrics {
         private var previous: [Int32: UInt64] = [:]
         private var previousAt: UInt64 = 0
         private var last: (rows: [Raw], at: Date)?
-        private var bundleCache: [String: AppIdentity?] = [:]
+        private var bundleCache: [String: BundleInfo?] = [:]
+
+        /// The app a row is (and so can be quit): the host's app list when
+        /// it gave one; without it, only an `.app`'s main executable — a
+        /// helper `.xpc` or `.appex` only lends the row its name.
+        static func appIdentity(pid: Int32, apps: [Int32: AppIdentity]?, bundle: BundleInfo?) -> AppIdentity? {
+            if let apps { return apps[pid] }
+            return bundle?.isApp == true ? bundle?.identity : nil
+        }
+
+        /// A bundle an executable is the main one of, and whether that
+        /// bundle is an `.app` (rather than an `.xpc` service or `.appex`).
+        struct BundleInfo: Equatable {
+            var identity: AppIdentity
+            var isApp: Bool
+        }
 
         public init() {}
 
@@ -144,42 +159,40 @@ public enum ProcessMetrics {
 
         private func describe(_ raw: Raw, apps: [Int32: AppIdentity]?) -> ProcessUsage {
             let path = ProcessMetrics.executablePath(raw.pid)
-            let identity: AppIdentity?
-            if let apps {
-                identity = apps[raw.pid]
-            } else {
-                identity = path.flatMap(bundleIdentity(forExecutable:))
-            }
-            let name = identity?.name
-                ?? path.map { ($0 as NSString).lastPathComponent }
-                ?? ProcessMetrics.shortName(raw.pid)
-                ?? "pid \(raw.pid)"
+            // The host's app list decides what is an app (and so can be
+            // quit); a bundle on disk only names the row.
+            let bundle = path.flatMap(bundleIdentity(forExecutable:))
+            let bundled = bundle?.identity
+            let identity = Self.appIdentity(pid: raw.pid, apps: apps, bundle: bundle)
             return ProcessUsage(
                 pid: raw.pid,
-                name: name,
+                name: ProcessMetrics.displayName(
+                    app: identity, bundle: bundled, path: path, shortName: ProcessMetrics.shortName(raw.pid), pid: raw.pid
+                ),
                 cpu: raw.cpu,
                 memory: ProcessMetrics.memory(raw.pid),
-                bundleID: identity?.bundleID,
+                bundleID: identity?.bundleID ?? bundled?.bundleID,
                 isApp: identity != nil
             )
         }
 
-        /// `/X.app/Contents/MacOS/X` → that bundle's name and identifier.
+        /// `/X.app/Contents/MacOS/X` → that bundle's name and identifier,
+        /// also for a helper's own `.app`, an `.xpc` service or an `.appex`.
         /// Cached per path: the Info.plist read is the expensive part.
-        private func bundleIdentity(forExecutable path: String) -> AppIdentity? {
+        private func bundleIdentity(forExecutable path: String) -> BundleInfo? {
             lock.lock()
             if let cached = bundleCache[path] {
                 lock.unlock()
                 return cached
             }
             lock.unlock()
-            var identity: AppIdentity?
+            var identity: BundleInfo?
             let macOS = (path as NSString).deletingLastPathComponent
             let contents = (macOS as NSString).deletingLastPathComponent
             let bundlePath = (contents as NSString).deletingLastPathComponent
             if (macOS as NSString).lastPathComponent == "MacOS",
                (contents as NSString).lastPathComponent == "Contents",
-               bundlePath.hasSuffix(".app"),
+               [".app", ".xpc", ".appex"].contains(where: bundlePath.hasSuffix),
                let bundle = Bundle(path: bundlePath),
                bundle.executablePath.map({ ($0 as NSString).standardizingPath })
                 == (path as NSString).standardizingPath {
@@ -187,7 +200,10 @@ public enum ProcessMetrics {
                 let name = (info["CFBundleDisplayName"] as? String)
                     ?? (info["CFBundleName"] as? String)
                     ?? ((bundlePath as NSString).lastPathComponent as NSString).deletingPathExtension
-                identity = AppIdentity(name: name, bundleID: bundle.bundleIdentifier)
+                identity = BundleInfo(
+                    identity: AppIdentity(name: name, bundleID: bundle.bundleIdentifier),
+                    isApp: bundlePath.hasSuffix(".app")
+                )
             }
             lock.lock()
             if bundleCache.count > 256 { bundleCache.removeAll() }
@@ -216,6 +232,34 @@ public enum ProcessMetrics {
         return Array(
             rows.sorted { $0.cpu != $1.cpu ? $0.cpu > $1.cpu : $0.pid < $1.pid }.prefix(limit)
         )
+    }
+
+    /// What a row calls a process: the running app's name, else its
+    /// bundle's display name, else the executable's file name without a
+    /// content hash some tools append to their builds ("tend-25fa2a09fd69"
+    /// → "tend").
+    static func displayName(
+        app: AppIdentity?, bundle: AppIdentity?, path: String?, shortName: String?, pid: Int32
+    ) -> String {
+        if let name = app?.name.nonBlank ?? bundle?.name.nonBlank { return name }
+        guard let raw = path.map({ ($0 as NSString).lastPathComponent }).flatMap(\.nonBlank)
+            ?? shortName?.nonBlank else { return "pid \(pid)" }
+        return withoutBuildHash(raw)
+    }
+
+    /// `name-<hash>` → `name`, for the content-addressed build names some
+    /// tools run their binaries under ("tend-25fa2a09fd69"): a suffix of at
+    /// least 12 hex digits with both letters and digits in it. Anything
+    /// that could be a date, a version or a word — "backup-20261130",
+    /// "node-deadbeef", "python3-1234" — is left as it is.
+    static func withoutBuildHash(_ name: String) -> String {
+        guard let dash = name.lastIndex(where: { $0 == "-" || $0 == "_" }) else { return name }
+        let stem = name[..<dash]
+        let suffix = name[name.index(after: dash)...]
+        guard !stem.isEmpty, suffix.count >= 12,
+              suffix.allSatisfy({ $0.isHexDigit && !$0.isUppercase }),
+              suffix.contains(where: \.isNumber), suffix.contains(where: \.isLetter) else { return name }
+        return String(stem)
     }
 
     // MARK: - libproc
@@ -286,4 +330,11 @@ public enum ProcessMetrics {
         guard mach_timebase_info(&info) == KERN_SUCCESS, info.denom > 0 else { return (1, 1) }
         return (UInt64(info.numer), UInt64(info.denom))
     }()
+}
+
+private extension String {
+    var nonBlank: String? {
+        let trimmed = trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
 }

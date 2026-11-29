@@ -153,6 +153,39 @@ final class WidgetPartsTests: XCTestCase {
         XCTAssertEqual(rows[0].cpu, 25, accuracy: 1e-9) // 500 ns of 2 × 1000 ns
     }
 
+    /// A row reads as an app's name where there is one, and never as a
+    /// build hash.
+    func testProcessDisplayNamePrefersAppThenBundleThenCleanFileName() {
+        let app = ProcessMetrics.AppIdentity(name: "Tend", bundleID: "dev.tend")
+        let helper = ProcessMetrics.AppIdentity(name: "Code Helper", bundleID: "com.microsoft.VSCode.helper")
+        XCTAssertEqual(ProcessMetrics.displayName(app: app, bundle: helper, path: "/x/tend", shortName: nil, pid: 1), "Tend")
+        XCTAssertEqual(ProcessMetrics.displayName(app: nil, bundle: helper, path: "/x/Code Helper", shortName: nil, pid: 1),
+                       "Code Helper")
+        XCTAssertEqual(ProcessMetrics.displayName(
+            app: nil, bundle: nil, path: "/Users/a/.cache/tend/tend-25fa2a09fd69", shortName: nil, pid: 1
+        ), "tend")
+        XCTAssertEqual(ProcessMetrics.displayName(app: nil, bundle: nil, path: nil, shortName: "WindowServer", pid: 1),
+                       "WindowServer")
+        XCTAssertEqual(ProcessMetrics.displayName(app: nil, bundle: nil, path: nil, shortName: nil, pid: 42), "pid 42")
+        // Only an .app counts as an app without the host's list; with it, only the list does.
+        typealias Info = ProcessMetrics.Sampler.BundleInfo
+        let xpc = Info(identity: helper, isApp: false)
+        let appBundle = Info(identity: app, isApp: true)
+        XCTAssertNil(ProcessMetrics.Sampler.appIdentity(pid: 1, apps: nil, bundle: xpc))
+        XCTAssertEqual(ProcessMetrics.Sampler.appIdentity(pid: 1, apps: nil, bundle: appBundle), app)
+        XCTAssertNil(ProcessMetrics.Sampler.appIdentity(pid: 1, apps: [:], bundle: appBundle))
+        XCTAssertEqual(ProcessMetrics.Sampler.appIdentity(pid: 1, apps: [1: app], bundle: xpc), app)
+        // Words and short suffixes stay as they are.
+        XCTAssertEqual(ProcessMetrics.withoutBuildHash("node-deadbeef"), "node-deadbeef")
+        XCTAssertEqual(ProcessMetrics.withoutBuildHash("python3-1234"), "python3-1234")
+        XCTAssertEqual(ProcessMetrics.withoutBuildHash("com.docker.backend"), "com.docker.backend")
+        XCTAssertEqual(ProcessMetrics.withoutBuildHash("-0123456789"), "-0123456789")
+        XCTAssertEqual(ProcessMetrics.withoutBuildHash("backup-20261130"), "backup-20261130")
+        XCTAssertEqual(ProcessMetrics.withoutBuildHash("backup-202611301200"), "backup-202611301200")
+        XCTAssertEqual(ProcessMetrics.withoutBuildHash("app-cafe1234"), "app-cafe1234")
+        XCTAssertEqual(ProcessMetrics.withoutBuildHash("tend-25fa2a09fd69c0de"), "tend")
+    }
+
     /// Cost of one warm sample — every pid's task info. Logged, and bounded
     /// loosely so a regression to something like a subprocess shows up.
     func testProcessSampleCost() {

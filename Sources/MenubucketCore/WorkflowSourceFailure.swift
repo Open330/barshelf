@@ -35,17 +35,30 @@ public struct WorkflowSourceFailure: Equatable, Sendable {
     /// The command that was missing, for `notFound` from exec.
     public var command: String?
     /// One short line from the error (first line of stderr, clipped), for a
-    /// tooltip or "Details". Not meant to be the card's headline.
+    /// tooltip or "Details". Not meant to be the card's headline. Raw on
+    /// purpose: workflows match on it (an AppleScript `-1743`), so it is
+    /// never reworded.
     public var message: String
+    /// How long the source was allowed, for a host timeout (`kind: timeout`
+    /// from a command the host stopped), in milliseconds.
+    public var timeoutMs: Int?
+    /// The same failure in words a person can read, in the app's language,
+    /// when the host has them ("Took longer than 20 seconds."). Display
+    /// only; `message` stays the raw text.
+    public var detail: String?
 
-    public init(kind: Kind, code: Int? = nil, command: String? = nil, message: String) {
+    public init(kind: Kind, code: Int? = nil, command: String? = nil, message: String,
+                timeoutMs: Int? = nil, detail: String? = nil) {
         self.kind = kind
         self.code = code
         self.command = command
         self.message = message
+        self.timeoutMs = timeoutMs
+        self.detail = detail
     }
 
-    /// `{ "kind": …, "code": …, "command": …, "message": … }` for `errors.<id>`.
+    /// `{ "kind": …, "code": …, "command": …, "message": …, "timeoutMs": …,
+    /// "detail": … }` for `errors.<id>`.
     public var value: JSONValue {
         var object: [String: JSONValue] = [
             "kind": .string(kind.rawValue),
@@ -53,6 +66,8 @@ public struct WorkflowSourceFailure: Equatable, Sendable {
         ]
         if let code { object["code"] = .number(Double(code)) }
         if let command { object["command"] = .string(command) }
+        if let timeoutMs { object["timeoutMs"] = .number(Double(timeoutMs)) }
+        if let detail { object["detail"] = .string(detail) }
         return .object(object)
     }
 
@@ -67,8 +82,8 @@ public struct WorkflowSourceFailure: Equatable, Sendable {
             case let .binaryNotFound(command, _):
                 return .init(kind: .notFound, command: (command as NSString).lastPathComponent,
                              message: exec.errorDescription ?? "not found")
-            case .timeout:
-                return .init(kind: .timeout, message: exec.errorDescription ?? "timed out")
+            case let .timeout(ms):
+                return .init(kind: .timeout, message: exec.errorDescription ?? "timed out", timeoutMs: ms)
             case .outputTooLarge:
                 return .init(kind: .invalid, message: exec.errorDescription ?? "output too large")
             case let .nonZeroExit(code, stderr):

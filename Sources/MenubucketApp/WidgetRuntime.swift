@@ -31,7 +31,7 @@ struct LoadedWidget: Identifiable {
         let prefix = manifest.id + "--"
         guard instanceID.hasPrefix(prefix) else { return name }
         let label = String(instanceID.dropFirst(prefix.count))
-        return label.isEmpty ? name : "\(name) · \(label)"
+        return label.isEmpty ? name : "\(name) · \(manifest.copyTitle(forInstanceLabel: label))"
     }
     var group: String { manifest.bucket?.group ?? "General" }
     var order: Int { manifest.bucket?.order ?? 0 }
