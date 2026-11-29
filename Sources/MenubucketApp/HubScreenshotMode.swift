@@ -597,6 +597,14 @@ enum HubScreenshotMode {
         window.contentView = hosting
         hosting.layoutSubtreeIfNeeded()
         RunLoop.main.run(until: Date().addingTimeInterval(0.4))
+        // A page that opens a column on appear (the Shelf's inspector) slides
+        // it in; on a busy Mac 0.4 s caught it halfway, the sidebar squeezed
+        // and the inspector past the trailing edge. Wait for the columns.
+        settleSplitColumns(in: hosting)
+        if let problem = splitColumnOverflow(in: hosting) {
+            FileHandle.standardError.write(Data("\(name): \(problem)\n".utf8))
+            return false
+        }
         guard let rep = hosting.bitmapImageRepForCachingDisplay(in: hosting.bounds) else { return false }
         hosting.cacheDisplay(in: hosting.bounds, to: rep)
         guard let png = rep.representation(using: .png, properties: [:]) else { return false }
@@ -609,6 +617,54 @@ enum HubScreenshotMode {
             FileHandle.standardError.write(Data("\(name): \(error.localizedDescription)\n".utf8))
             return false
         }
+    }
+
+    /// Spins until every split view's columns have kept the same frames for a
+    /// few ticks (a column animating in or out has finished), or `timeout`.
+    @MainActor
+    static func settleSplitColumns(in root: NSView, timeout: TimeInterval = 5) {
+        let deadline = Date().addingTimeInterval(timeout)
+        var last = splitColumnFrames(in: root)
+        var steady = 0
+        while steady < 3, Date() < deadline {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+            root.layoutSubtreeIfNeeded()
+            let now = splitColumnFrames(in: root)
+            steady = now == last ? steady + 1 : 0
+            last = now
+        }
+    }
+
+    /// Why a split view's columns do not fit it — one runs past its trailing
+    /// edge, or the outermost split's leading column (a sidebar, as in the
+    /// BarShelf window) is a sliver — or nil when they fit.
+    @MainActor
+    static func splitColumnOverflow(in root: NSView, minimumSidebar: CGFloat = 150) -> String? {
+        let splits = splitViews(in: root)
+        for split in splits {
+            let columns = split.arrangedSubviews.filter { !$0.isHidden }
+            let width = split.bounds.width
+            if let past = columns.first(where: { $0.frame.maxX > width + 1 }) {
+                return "split view column ends at \(Int(past.frame.maxX)) pt, past the \(Int(width)) pt split view"
+            }
+        }
+        if let outer = splits.first, outer.isVertical {
+            let columns = outer.arrangedSubviews.filter { !$0.isHidden }
+            if columns.count >= 2, let sidebar = columns.first, sidebar.frame.width < minimumSidebar {
+                return "sidebar is \(Int(sidebar.frame.width)) pt wide, under \(Int(minimumSidebar)) pt"
+            }
+        }
+        return nil
+    }
+
+    @MainActor
+    private static func splitColumnFrames(in root: NSView) -> [NSRect] {
+        splitViews(in: root).flatMap { $0.arrangedSubviews.map(\.frame) }
+    }
+
+    @MainActor
+    private static func splitViews(in view: NSView) -> [NSSplitView] {
+        ((view as? NSSplitView).map { [$0] } ?? []) + view.subviews.flatMap { splitViews(in: $0) }
     }
 }
 
