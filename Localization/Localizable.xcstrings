@@ -1863,6 +1863,16 @@
         }
       }
     },
+    "Allow…": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "허용…"
+          }
+        }
+      }
+    },
     "Alongside the Apple Dock": {
       "localizations": {
         "ko": {
@@ -6692,6 +6702,16 @@
         }
       }
     },
+    "Hide Timing": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "소요 시간 가리기"
+          }
+        }
+      }
+    },
     "Hide this page from the popup; its widgets stop refreshing": {
       "localizations": {
         "ko": {
@@ -10164,6 +10184,16 @@
         }
       }
     },
+    "Open the popup at this widget’s card": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "팝업을 열어 이 위젯의 카드를 표시합니다"
+          }
+        }
+      }
+    },
     "Open the release page to download it manually.": {
       "localizations": {
         "ko": {
@@ -12541,6 +12571,7 @@
       }
     },
     "Script timers can keep running in the background when this option is off. Turning it on also pauses hidden script timers; overdue callbacks resume once when the widget becomes visible.": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -13084,6 +13115,17 @@
         }
       }
     },
+    "Show Details": {
+      "extractionState": "stale",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "세부사항 보기"
+          }
+        }
+      }
+    },
     "Show Fewer": {
       "comment": "Privacy usage: collapse the widget list",
       "localizations": {
@@ -13121,6 +13163,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Spotlight 검색 보기"
+          }
+        }
+      }
+    },
+    "Show Timing": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "소요 시간 보기"
           }
         }
       }
@@ -13212,6 +13264,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "헤더 표시"
+          }
+        }
+      }
+    },
+    "Show how many refreshes worked and failed, and how long the last one took": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "새로고침 성공·실패 횟수와 마지막 새로고침에 걸린 시간을 표시합니다"
           }
         }
       }
@@ -13566,6 +13628,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "연결된 블루투스 기기마다 배터리 잔량을 보여 주고(AirPods 양쪽과 케이스 포함), 잔량이 낮아지면 알려 줍니다. macOS 기본 도구만 씁니다."
+          }
+        }
+      }
+    },
+    "Shows the first failing widget": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "실패 중인 첫 번째 위젯으로 이동합니다"
           }
         }
       }
@@ -16663,6 +16735,17 @@
         }
       }
     },
+    "Waiting": {
+      "comment": "Advanced summary: widgets waiting for permission or for their first refresh",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "대기 중"
+          }
+        }
+      }
+    },
     "Waiting for You": {
       "extractionState": "stale",
       "localizations": {
@@ -16952,6 +17035,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "클릭할 때"
+          }
+        }
+      }
+    },
+    "When this is off, script widgets can keep their timers running in the background. When it is on, those timers pause too, and anything they missed runs once when you next see the widget.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 옵션을 끄면 스크립트 위젯의 타이머가 백그라운드에서 계속 실행될 수 있습니다. 켜면 이 타이머도 일시 정지하며, 그동안 놓친 작업은 다음에 위젯이 보일 때 한 번 실행합니다."
           }
         }
       }

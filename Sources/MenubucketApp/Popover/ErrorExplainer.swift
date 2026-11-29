@@ -23,6 +23,10 @@ struct ErrorExplanation: Equatable {
     let cause: String
     /// One line: what to try.
     let fix: String
+    /// The fix is a change in the widget's own Settings (a folder, a token,
+    /// an address), so a place offering Settings… and Retry leads with
+    /// Settings….
+    var fixIsInWidgetSettings = false
 }
 
 /// Turns the raw error a refresh produced — an exec, HTTP, JSON, or script
@@ -69,7 +73,8 @@ enum ErrorExplainer {
         if widgetRan, text.contains("not covered by permissions.readpaths") {
             return ErrorExplanation(kind: .manifestPermissionDenied,
                 cause: String(localized: "This folder is outside the widget’s allowed folders."),
-                fix: String(localized: "Open this widget’s Settings and choose a folder listed under Allowed folders. Choosing another folder in macOS Privacy settings does not change the widget’s permissions."))
+                fix: String(localized: "Open this widget’s Settings and choose a folder listed under Allowed folders. Choosing another folder in macOS Privacy settings does not change the widget’s permissions."),
+                fixIsInWidgetSettings: true)
         }
 
         if widgetRan, text.contains("not permitted by manifest") || text.contains("not allowed by manifest")
@@ -137,7 +142,9 @@ enum ErrorExplainer {
                     : String(localized: "Check the address and headers, then test again.")
                 return ErrorExplanation(kind: .httpStatus(code), cause: downloadCause(code), fix: fix)
             case .refresh, .action, .save:
-                return ErrorExplanation(kind: .httpStatus(code), cause: httpCause(code), fix: httpFix(code))
+                // 401/403/404 send you to the token or address in Settings.
+                return ErrorExplanation(kind: .httpStatus(code), cause: httpCause(code), fix: httpFix(code),
+                                        fixIsInWidgetSettings: [401, 403, 404].contains(code))
             }
         }
 

@@ -34,6 +34,11 @@ struct SettingsStat: Identifiable {
     let label: String
     /// Colours the figure when it needs attention; nil keeps it plain.
     var tone: StatusTone?
+    /// What pressing the tile does (Advanced's Failing jumps to the first
+    /// failing widget); nil leaves the tile a plain figure.
+    var action: (() -> Void)?
+    /// The tooltip and VoiceOver hint for `action`.
+    var actionHint: String?
 
     var id: String { label }
 }
@@ -148,10 +153,22 @@ struct CompactPageHeader: View {
 }
 
 /// A summary figure on its own tile: big rounded digits, a caption below.
+/// A stat with an action is a button that looks the same as its neighbours.
 struct SettingsStatTile: View {
     let stat: SettingsStat
 
     var body: some View {
+        if let action = stat.action {
+            Button(action: action) { tile }
+                .buttonStyle(.plain)
+                .help(stat.actionHint ?? "")
+                .accessibilityHint(stat.actionHint ?? "")
+        } else {
+            tile
+        }
+    }
+
+    private var tile: some View {
         VStack(alignment: .leading, spacing: Spacing.hair) {
             Text(stat.value)
                 .font(Typography.metric(.compact))
@@ -169,7 +186,82 @@ struct SettingsStatTile: View {
         .padding(.vertical, Spacing.xs + Spacing.hair)
         .frame(maxWidth: .infinity, alignment: .leading)
         .cardSurface(radius: Radius.control)
+        .contentShape(RoundedRectangle(cornerRadius: Radius.control))
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// A settings row a page just jumped to (Advanced's Failing figure, a
+/// failing row's Allow…): lit for a moment so the eye lands on it.
+extension View {
+    func jumpHighlight(_ isOn: Bool, tone: StatusTone) -> some View {
+        padding(Spacing.xxs)
+            .background(
+                RoundedRectangle(cornerRadius: Radius.control)
+                    .fill(tone.color.opacity(isOn ? Fill.Wash.medium : 0))
+            )
+            .padding(-Spacing.xxs)
+    }
+}
+
+extension View {
+    /// Scrolls this settings page to the row `request` names and lights it
+    /// (`highlightedID`, for the row's `jumpHighlight`), then clears the
+    /// request. Rows must carry `.id(rowID)`.
+    func settingsJump(request: Binding<String?>, targetIDs: [String],
+                      highlightedID: Binding<String?>) -> some View {
+        modifier(SettingsJumpModifier(request: request, targetIDs: targetIDs, highlightedID: highlightedID))
+    }
+}
+
+/// A grouped Form lays its rows out lazily, and a page that just appeared
+/// (Allow… switching to Privacy) has not laid out any. So a request waits
+/// until its row is listed, then scrolls on the next run-loop pass, and
+/// only then is cleared. Reduce Motion moves and lights without animating.
+private struct SettingsJumpModifier: ViewModifier {
+    @Binding var request: String?
+    let targetIDs: [String]
+    @Binding var highlightedID: String?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// A request whose row is listed, set a run-loop pass after it was.
+    @State private var armed: String?
+
+    /// How long the row stays lit.
+    static let highlightDuration: TimeInterval = 1.5
+
+    func body(content: Content) -> some View {
+        ScrollViewReader { proxy in
+            content
+                .onAppear(perform: arm)
+                .onChange(of: request) { arm() }
+                .onChange(of: targetIDs) { arm() }
+                .onChange(of: armed) {
+                    guard let id = armed else { return }
+                    armed = nil
+                    // Still wanted, and the row still there: go.
+                    guard request == id, targetIDs.contains(id) else { return }
+                    withAnimation(Motion.respecting(reduceMotion, Motion.arrange)) {
+                        proxy.scrollTo(id, anchor: .center)
+                    }
+                    request = nil
+                    light(id)
+                }
+        }
+    }
+
+    /// Waits for the row to be listed; then defers a pass so it is laid out.
+    private func arm() {
+        guard let id = request, targetIDs.contains(id) else { return }
+        DispatchQueue.main.async { armed = id }
+    }
+
+    private func light(_ id: String) {
+        withAnimation(Motion.respecting(reduceMotion, Motion.quick)) { highlightedID = id }
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.highlightDuration) {
+            // A later jump to the same row gets its own full highlight.
+            guard highlightedID == id else { return }
+            withAnimation(Motion.respecting(reduceMotion, Motion.quick)) { highlightedID = nil }
+        }
     }
 }
 
