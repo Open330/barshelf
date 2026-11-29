@@ -153,6 +153,27 @@ final class WidgetPartsTests: XCTestCase {
         XCTAssertEqual(rows[0].cpu, 25, accuracy: 1e-9) // 500 ns of 2 × 1000 ns
     }
 
+    /// A row reads as an app's name where there is one, and never as a
+    /// build hash.
+    func testProcessDisplayNamePrefersAppThenBundleThenCleanFileName() {
+        let app = ProcessMetrics.AppIdentity(name: "Tend", bundleID: "dev.tend")
+        let helper = ProcessMetrics.AppIdentity(name: "Code Helper", bundleID: "com.microsoft.VSCode.helper")
+        XCTAssertEqual(ProcessMetrics.displayName(app: app, bundle: helper, path: "/x/tend", shortName: nil, pid: 1), "Tend")
+        XCTAssertEqual(ProcessMetrics.displayName(app: nil, bundle: helper, path: "/x/Code Helper", shortName: nil, pid: 1),
+                       "Code Helper")
+        XCTAssertEqual(ProcessMetrics.displayName(
+            app: nil, bundle: nil, path: "/Users/a/.cache/tend/tend-25fa2a09fd69", shortName: nil, pid: 1
+        ), "tend")
+        XCTAssertEqual(ProcessMetrics.displayName(app: nil, bundle: nil, path: nil, shortName: "WindowServer", pid: 1),
+                       "WindowServer")
+        XCTAssertEqual(ProcessMetrics.displayName(app: nil, bundle: nil, path: nil, shortName: nil, pid: 42), "pid 42")
+        // Words and short suffixes stay as they are.
+        XCTAssertEqual(ProcessMetrics.withoutBuildHash("node-deadbeef"), "node-deadbeef")
+        XCTAssertEqual(ProcessMetrics.withoutBuildHash("python3-1234"), "python3-1234")
+        XCTAssertEqual(ProcessMetrics.withoutBuildHash("com.docker.backend"), "com.docker.backend")
+        XCTAssertEqual(ProcessMetrics.withoutBuildHash("-0123456789"), "-0123456789")
+    }
+
     /// Cost of one warm sample — every pid's task info. Logged, and bounded
     /// loosely so a regression to something like a subprocess shows up.
     func testProcessSampleCost() {

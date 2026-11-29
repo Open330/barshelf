@@ -144,27 +144,24 @@ public enum ProcessMetrics {
 
         private func describe(_ raw: Raw, apps: [Int32: AppIdentity]?) -> ProcessUsage {
             let path = ProcessMetrics.executablePath(raw.pid)
-            let identity: AppIdentity?
-            if let apps {
-                identity = apps[raw.pid]
-            } else {
-                identity = path.flatMap(bundleIdentity(forExecutable:))
-            }
-            let name = identity?.name
-                ?? path.map { ($0 as NSString).lastPathComponent }
-                ?? ProcessMetrics.shortName(raw.pid)
-                ?? "pid \(raw.pid)"
+            // The host's app list decides what is an app (and so can be
+            // quit); a bundle on disk only names the row.
+            let bundled = path.flatMap(bundleIdentity(forExecutable:))
+            let identity = apps.map { $0[raw.pid] } ?? bundled
             return ProcessUsage(
                 pid: raw.pid,
-                name: name,
+                name: ProcessMetrics.displayName(
+                    app: identity, bundle: bundled, path: path, shortName: ProcessMetrics.shortName(raw.pid), pid: raw.pid
+                ),
                 cpu: raw.cpu,
                 memory: ProcessMetrics.memory(raw.pid),
-                bundleID: identity?.bundleID,
+                bundleID: identity?.bundleID ?? bundled?.bundleID,
                 isApp: identity != nil
             )
         }
 
-        /// `/X.app/Contents/MacOS/X` → that bundle's name and identifier.
+        /// `/X.app/Contents/MacOS/X` → that bundle's name and identifier,
+        /// also for a helper's own `.app`, an `.xpc` service or an `.appex`.
         /// Cached per path: the Info.plist read is the expensive part.
         private func bundleIdentity(forExecutable path: String) -> AppIdentity? {
             lock.lock()
@@ -179,7 +176,7 @@ public enum ProcessMetrics {
             let bundlePath = (contents as NSString).deletingLastPathComponent
             if (macOS as NSString).lastPathComponent == "MacOS",
                (contents as NSString).lastPathComponent == "Contents",
-               bundlePath.hasSuffix(".app"),
+               [".app", ".xpc", ".appex"].contains(where: bundlePath.hasSuffix),
                let bundle = Bundle(path: bundlePath),
                bundle.executablePath.map({ ($0 as NSString).standardizingPath })
                 == (path as NSString).standardizingPath {
@@ -216,6 +213,30 @@ public enum ProcessMetrics {
         return Array(
             rows.sorted { $0.cpu != $1.cpu ? $0.cpu > $1.cpu : $0.pid < $1.pid }.prefix(limit)
         )
+    }
+
+    /// What a row calls a process: the running app's name, else its
+    /// bundle's display name, else the executable's file name without a
+    /// content hash some tools append to their builds ("tend-25fa2a09fd69"
+    /// → "tend").
+    static func displayName(
+        app: AppIdentity?, bundle: AppIdentity?, path: String?, shortName: String?, pid: Int32
+    ) -> String {
+        if let name = app?.name.nonBlank ?? bundle?.name.nonBlank { return name }
+        guard let raw = path.map({ ($0 as NSString).lastPathComponent }).flatMap(\.nonBlank)
+            ?? shortName?.nonBlank else { return "pid \(pid)" }
+        return withoutBuildHash(raw)
+    }
+
+    /// `name-<hex>` → `name`, for a suffix of at least 8 hex digits with a
+    /// digit among them: a hash, not a word like "deadbeef".
+    static func withoutBuildHash(_ name: String) -> String {
+        guard let dash = name.lastIndex(where: { $0 == "-" || $0 == "_" }) else { return name }
+        let stem = name[..<dash]
+        let suffix = name[name.index(after: dash)...]
+        guard !stem.isEmpty, suffix.count >= 8,
+              suffix.allSatisfy(\.isHexDigit), suffix.contains(where: \.isNumber) else { return name }
+        return String(stem)
     }
 
     // MARK: - libproc
@@ -286,4 +307,11 @@ public enum ProcessMetrics {
         guard mach_timebase_info(&info) == KERN_SUCCESS, info.denom > 0 else { return (1, 1) }
         return (UInt64(info.numer), UInt64(info.denom))
     }()
+}
+
+private extension String {
+    var nonBlank: String? {
+        let trimmed = trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
 }
