@@ -36,6 +36,7 @@ struct WidgetCardView: View {
     /// load that changed nothing (stopped, cancelled) announces nothing.
     @State private var pendingRefreshOutcome: RefreshBaseline?
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.cardTextSize) private var textSize
     @Environment(\.shelfIsEditing) private var shelfIsEditing
     /// Where this card is drawn, so its confirmations and failures show there.
     @Environment(\.toastSurface) private var toastSurface
@@ -59,6 +60,7 @@ struct WidgetCardView: View {
         guard showsHeader else { return false }
         let isHalfOnPage = placement == .shelf && compactHeight == nil
             && runtime.effectiveSize(for: widget.id) == "S"
+            && Typography.allowsHalfWidthCards(textSize ?? .standard)
         return !isHalfOnPage
     }
 
@@ -231,7 +233,8 @@ struct WidgetCardView: View {
             }
             // While editing, a drag must never press one of the widget's buttons.
             .allowsHitTesting(!isEditing)
-            if !showsHeader, placement != .menuBar, model.overlay == nil, let updatedAt = snapshot.updatedAt {
+            if (!showsHeader || Typography.cardScale(textSize) > 1),
+               placement != .menuBar, model.overlay == nil, let updatedAt = snapshot.updatedAt {
                 FreshnessText(updatedAt: updatedAt, staleAfter: staleAfter)
             }
         }
@@ -471,10 +474,9 @@ struct WidgetCardView: View {
                 CardIconTile(symbol: icon, color: cardAccent)
             }
             Text(widget.displayName)
-                .font(.subheadline)
-                .fontWeight(.semibold)
+                .cardFont(.subheadline, weight: .semibold)
                 .foregroundStyle(.primary)
-                .lineLimit(1)
+                .lineLimit(Typography.cardScale(textSize) > 1 ? 2 : 1)
                 .truncationMode(.tail)
                 .accessibilityAddTraits(.isHeader)
         }
@@ -498,7 +500,7 @@ struct WidgetCardView: View {
     /// the title never shifts.
     @ViewBuilder
     private func headerTrailingSlot(snapshot: WidgetSnapshot) -> some View {
-        let freshness = model.overlay == nil ? snapshot.updatedAt : nil
+        let freshness = model.overlay == nil && Typography.cardScale(textSize) == 1 ? snapshot.updatedAt : nil
         if usesHeaderControls {
             ZStack(alignment: .trailing) {
                 if let freshness {
@@ -520,8 +522,8 @@ struct WidgetCardView: View {
         let isHalf = runtime.effectiveSize(for: widget.id) == "S"
         return HStack(spacing: Spacing.xs) {
             Image(systemName: "line.3.horizontal")
-                .font(.callout)
-                .foregroundStyle(.secondary)
+                .cardFont(.callout)
+                .cardSecondaryInk()
                 .frame(width: 22, height: 22)
                 .contentShape(Rectangle())
                 .onDrag { CardDrag.provider(for: widget.id) } preview: { dragPreview }
@@ -531,7 +533,7 @@ struct WidgetCardView: View {
                 .accessibilityHidden(true)
             if !showsHeader {
                 Text(widget.displayName)
-                    .font(.caption)
+                    .cardFont(.caption)
                     .fontWeight(.semibold)
                     .lineLimit(1)
             }
@@ -544,7 +546,7 @@ struct WidgetCardView: View {
                 moveToPageMenu
             } label: {
                 Image(systemName: "arrow.up.arrow.down")
-                    .font(.callout)
+                    .cardFont(.callout)
             }
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
@@ -566,7 +568,7 @@ struct WidgetCardView: View {
             .accessibilityHint(isHalf ? "Switches to Full Width" : "Switches to Half Width")
             Button { showRemoveConfirm = true } label: {
                 Image(systemName: "minus.circle.fill")
-                    .font(.callout)
+                    .cardFont(.callout)
                     .symbolRenderingMode(.palette)
                     .foregroundStyle(.white, StatusTone.critical.color)
             }
@@ -613,8 +615,8 @@ struct WidgetCardView: View {
             }
         } label: {
             Image(systemName: "ellipsis")
-                .font(.caption2.weight(.bold))
-                .foregroundStyle(.secondary)
+                .cardFont(.caption2, weight: .bold)
+                .cardSecondaryInk()
                 .frame(width: 22, height: 22)
                 .modifier(ControlCapsule())
                 .contentShape(Circle())
@@ -637,7 +639,7 @@ struct WidgetCardView: View {
             Image(systemName: widget.manifest.icon ?? "square.grid.2x2")
                 .foregroundStyle(cardAccent)
             Text(widget.displayName)
-                .font(.callout)
+                .cardFont(.callout)
                 .fontWeight(.semibold)
                 .lineLimit(1)
         }
@@ -706,7 +708,7 @@ private struct HeaderControlButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.caption2.weight(.semibold))
+                .cardFont(.caption2, weight: .semibold)
                 .foregroundStyle(hovering ? .primary : .secondary)
                 .frame(width: 20, height: 18)
                 .background(

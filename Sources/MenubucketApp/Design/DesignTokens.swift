@@ -1,5 +1,52 @@
 import AppKit
+import MenubucketCore
 import SwiftUI
+
+private struct CardTextSizeKey: EnvironmentKey {
+    static let defaultValue: AppPreferences.CardTextSize? = nil
+}
+
+extension EnvironmentValues {
+    /// Set by the popup and menu bar cards. Shared views elsewhere retain
+    /// their own typography and ink.
+    var cardTextSize: AppPreferences.CardTextSize? {
+        get { self[CardTextSizeKey.self] }
+        set { self[CardTextSizeKey.self] = newValue }
+    }
+}
+
+extension View {
+    func cardFont(
+        _ style: Font.TextStyle, weight: Font.Weight? = nil, design: Font.Design = .default
+    ) -> some View {
+        modifier(CardFont(style: style, weight: weight, design: design))
+    }
+
+    func cardSecondaryInk() -> some View {
+        modifier(CardSecondaryInk())
+    }
+}
+
+private struct CardFont: ViewModifier {
+    let style: Font.TextStyle
+    let weight: Font.Weight?
+    let design: Font.Design
+    @Environment(\.cardTextSize) private var size
+
+    func body(content: Content) -> some View {
+        content.font(Typography.cardFont(style, size: size, weight: weight, design: design))
+    }
+}
+
+private struct CardSecondaryInk: ViewModifier {
+    @Environment(\.cardTextSize) private var size
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    func body(content: Content) -> some View {
+        content.foregroundStyle(size == nil
+            ? AnyShapeStyle(.secondary) : AnyShapeStyle(Fill.cardSecondaryInk(contrast: contrast)))
+    }
+}
 
 // BarShelf's design system. Every surface the app draws — the popup and the
 // widget cards in it, the hub, gallery, settings, the Dock — takes its
@@ -10,9 +57,8 @@ import SwiftUI
 // one quiet solid fill for content cards, the system accent, and numbers as
 // the hero of a card — big, rounded, monospaced digits.
 //
-// Type comes from the system's semantic styles (`.headline`, `.callout`,
-// `.caption`…), not point sizes, so it follows the user's text size setting.
-// The one exception is `Typography.metric`, the hero number.
+// Host text uses semantic styles at Default. Card text tokens also support
+// a larger scale, including authored sizes and the hero number.
 
 /// Spacing steps on a 4 pt grid. Anything between two of these is a rounding
 /// error, not a design decision.
@@ -58,6 +104,14 @@ enum Radius {
 enum Fill {
     /// A card at rest.
     static let card = adaptive(light: 0.045, dark: 0.07)
+
+    /// Opaque ink for functional captions over neutral card fills.
+    static func cardSecondaryInk(contrast: ColorSchemeContrast) -> Color {
+        contrast == .increased ? highContrastCardSecondary : cardSecondary
+    }
+
+    private static let cardSecondary = neutralInk(light: 0.27, dark: 0.78)
+    private static let highContrastCardSecondary = neutralInk(light: 0.18, dark: 0.91)
     /// A lane that groups rows, such as a page on the Shelf board: quieter
     /// than a card, so the rows in it carry no fill of their own until
     /// hovered or chosen.
@@ -125,6 +179,13 @@ enum Fill {
         })
     }
 
+    private static func neutralInk(light: CGFloat, dark: CGFloat) -> Color {
+        Color(nsColor: NSColor(name: nil) { appearance in
+            let white = isDark(appearance) ? dark : light
+            return NSColor(srgbRed: white, green: white, blue: white, alpha: 1)
+        })
+    }
+
     private static func isDark(_ appearance: NSAppearance) -> Bool {
         appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
     }
@@ -150,8 +211,8 @@ enum Motion {
 /// Type the semantic styles cannot express.
 enum Typography {
     /// A card's hero reading: CPU 23 %, 1:42 left, 82 % battery.
-    static func metric(_ size: MetricSize = .regular) -> Font {
-        .system(size: size.points, weight: .semibold, design: .rounded).monospacedDigit()
+    static func metric(_ size: MetricSize = .regular, scale: CGFloat = 1) -> Font {
+        .system(size: size.points * scale, weight: .semibold, design: .rounded).monospacedDigit()
     }
 
     /// Text roles inside a widget. Fixed sizes rather than semantic styles:
@@ -161,12 +222,12 @@ enum Typography {
         case title, body, caption, code, sectionTitle
     }
 
-    static func widget(_ role: WidgetRole, compact: Bool = false) -> Font {
-        let scale: CGFloat = compact ? compactScale : 1
+    static func widget(_ role: WidgetRole, compact: Bool = false, textSize: AppPreferences.CardTextSize? = nil) -> Font {
+        let scale = widgetScale(textSize, compact: compact)
         switch role {
         case .title: return .system(size: 13 * scale, weight: .semibold)
         case .body: return .system(size: 12 * scale)
-        case .caption: return .caption
+        case .caption: return cardScale(textSize) == 1 ? .caption : .system(size: 11 * scale)
         case .code: return .system(size: 11 * scale, design: .monospaced)
         case .sectionTitle: return .system(size: 11 * scale, weight: .semibold)
         }
@@ -174,6 +235,47 @@ enum Typography {
 
     /// Compact density draws a widget about 15 % smaller.
     static let compactScale: CGFloat = 0.85
+
+    static func cardScale(_ size: AppPreferences.CardTextSize?) -> CGFloat {
+        switch size {
+        case .large: return 1.25
+        case .extraLarge: return 1.5
+        case .standard, nil: return 1
+        }
+    }
+
+    static func widgetScale(_ size: AppPreferences.CardTextSize?, compact: Bool) -> CGFloat {
+        cardScale(size) * (compact ? compactScale : 1)
+    }
+
+    static func allowsHalfWidthCards(_ size: AppPreferences.CardTextSize) -> Bool {
+        size != .extraLarge
+    }
+
+    static func cardFont(
+        _ style: Font.TextStyle, size: AppPreferences.CardTextSize?,
+        weight: Font.Weight? = nil, design: Font.Design = .default
+    ) -> Font {
+        guard cardScale(size) > 1 else {
+            let font = Font.system(style, design: design)
+            return weight.map { font.weight($0) } ?? font
+        }
+        let points: CGFloat
+        switch style {
+        case .caption2: points = 10
+        case .caption: points = 11
+        case .subheadline: points = 11
+        case .footnote: points = 10
+        case .callout: points = 12
+        case .title3: points = 15
+        case .title2: points = 17
+        case .title: points = 22
+        case .largeTitle: points = 26
+        default: points = 13
+        }
+        return .system(size: points * cardScale(size),
+                       weight: weight ?? (style == .headline ? .semibold : .regular), design: design)
+    }
 
     /// From this size up, text a widget sizes itself is a reading.
     static let heroThreshold: CGFloat = 20
@@ -196,14 +298,14 @@ enum Typography {
 
     /// The unit after a hero number (%, °): smaller, secondary, and raised to
     /// the cap height so the digits stay the reading.
-    static func metricUnit(_ size: MetricSize = .regular) -> Font {
-        .system(size: size.unitPoints, weight: .semibold, design: .rounded)
+    static func metricUnit(_ size: MetricSize = .regular, scale: CGFloat = 1) -> Font {
+        .system(size: size.unitPoints * scale, weight: .semibold, design: .rounded)
     }
 
     /// Hero digits are set a touch tight; at 34 pt the default tracking
     /// leaves them looking loose.
-    static func metricTracking(_ size: MetricSize = .regular) -> CGFloat {
-        -size.points * 0.025
+    static func metricTracking(_ size: MetricSize = .regular, scale: CGFloat = 1) -> CGFloat {
+        -size.points * scale * 0.025
     }
 
     enum MetricSize {

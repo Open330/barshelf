@@ -16,6 +16,7 @@ struct RootView: View {
     @Environment(\.colorSchemeContrast) private var contrast
     @ObservedObject var runtime: WidgetRuntime
     @ObservedObject var pager: PagerState
+    @ObservedObject private var appPrefs: AppPrefs
     /// Runs an app-menu command (⋯ menu, edit mode's Add Widget).
     let onCommand: (AppMenuCommand) -> Void
     @State private var searchPresented = false
@@ -51,6 +52,7 @@ struct RootView: View {
     ) {
         self.runtime = runtime
         self.pager = pager
+        self.appPrefs = runtime.appPrefs
         self.onCommand = onCommand
     }
 
@@ -121,6 +123,7 @@ struct RootView: View {
         }
         .overlay { ToastOverlay(surface: .popup, bottomInset: pages.count > 1 ? 46 : Spacing.s) }
         .environment(\.toastSurface, .popup)
+        .environment(\.cardTextSize, appPrefs.preferences.cardTextSize)
         .animation(Motion.respecting(reduceMotion, Motion.quick), value: pager.isEditing)
         .animation(Motion.respecting(reduceMotion, Motion.press), value: searchPresented)
         // ⌘F arrives as the Edit ▸ Find menu command (`AppCommands`).
@@ -283,8 +286,8 @@ struct RootView: View {
             if let target = overflowIDs.first { runtime.reveal(widgetID: target) }
         } label: {
             Text("\(overflowIDs.count) more pinned — only \(PinnedShelf.capacity) fit here. Show")
-                .font(.caption2)
-                .foregroundStyle(.secondary)
+                .cardFont(.caption2)
+                .cardSecondaryInk()
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .buttonStyle(.borderless)
@@ -304,7 +307,8 @@ struct RootView: View {
         var rows: [CardRow] = []
         var pendingSmall: LoadedWidget?
         for widget in widgets {
-            if runtime.effectiveSize(for: widget.id).uppercased() == "S" {
+            if Typography.allowsHalfWidthCards(appPrefs.preferences.cardTextSize),
+               runtime.effectiveSize(for: widget.id).uppercased() == "S" {
                 if let pending = pendingSmall {
                     rows.append(CardRow(widgets: [pending, widget]))
                     pendingSmall = nil

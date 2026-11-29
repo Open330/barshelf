@@ -39,6 +39,13 @@ enum HubScreenshotMode {
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
 
         let prefs = AppPrefs(fileURL: URL(fileURLWithPath: home).appendingPathComponent("shot-app-prefs.json"))
+        if let raw = ProcessInfo.processInfo.environment["BARSHELF_SHOT_CARD_TEXT_SIZE"] {
+            guard let size = AppPreferences.CardTextSize(rawValue: raw) else {
+                FileHandle.standardError.write(Data("Use standard, large or extraLarge for BARSHELF_SHOT_CARD_TEXT_SIZE\n".utf8))
+                return 2
+            }
+            prefs.update { $0.cardTextSize = size }
+        }
         let runtime = WidgetRuntime(appPrefs: prefs)
         runtime.loadWidgets()
         RunLoop.main.run(until: Date().addingTimeInterval(1))
@@ -49,13 +56,23 @@ enum HubScreenshotMode {
                 runtime.refresh(widgetID: widget.id, manual: true)
             }
             let deadline = Date().addingTimeInterval(20)
-            while Date() < deadline,
-                  runtime.widgets.contains(where: { runtime.snapshots[$0.id] == nil }) {
+            while Date() < deadline, runtime.widgets.contains(where: { widget in
+                guard let snapshot = runtime.snapshots[widget.id] else { return true }
+                return snapshot.isLoading
+            }) {
                 RunLoop.main.run(until: Date().addingTimeInterval(0.5))
             }
         }
 
         var ok = true
+        // Opt in to flat swatches so the colors can be sampled without
+        // counting glyph antialiasing as part of the foreground.
+        if only == "card-contrast" {
+            let increased = ProcessInfo.processInfo.environment["BARSHELF_SHOT_INCREASE_CONTRAST"] == "1"
+            return render(CardContrastSwatches(contrast: increased ? .increased : .standard),
+                          size: NSSize(width: 240, height: 80),
+                          name: "card-contrast", to: dir) ? 0 : 1
+        }
         for tab in HubTab.allCases {
             let model = HubModel(tab: tab)
             ok = render(HubView(runtime: runtime, appPrefs: prefs, model: model),
@@ -153,7 +170,11 @@ enum HubScreenshotMode {
 
     @MainActor
     private static func render<Content: View>(_ view: Content, size: NSSize, name: String, to dir: URL) -> Bool {
-        if let filter, !name.hasPrefix(filter) { return true }
+        if filter == "card-text-size" {
+            guard name == "popup" || name.hasPrefix("menubar-card-") else { return true }
+        } else if let filter, !name.hasPrefix(filter) {
+            return true
+        }
         let hosting = NSHostingView(rootView: view.frame(width: size.width, height: size.height)
             .background(Color(nsColor: .windowBackgroundColor)))
         hosting.frame = NSRect(origin: .zero, size: size)
@@ -174,5 +195,18 @@ enum HubScreenshotMode {
             FileHandle.standardError.write(Data("\(name): \(error.localizedDescription)\n".utf8))
             return false
         }
+    }
+}
+
+private struct CardContrastSwatches: View {
+    let contrast: ColorSchemeContrast
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Color.clear
+            Rectangle().fill(.secondary)
+            Fill.cardSecondaryInk(contrast: contrast)
+        }
+        .background(Fill.card)
     }
 }

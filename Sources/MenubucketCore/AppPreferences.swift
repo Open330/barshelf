@@ -42,6 +42,7 @@ public struct AppPreferences: Codable, Equatable, Sendable {
     public var skippedUpdateVersion: String?
     /// The tallest the popup grows before its pages scroll.
     public var popupHeight: PopupHeight
+    public var cardTextSize: CardTextSize
     /// Promoted widgets as text and items of their own, or as one cluster of
     /// chips beside the BarShelf icon.
     public var menuBarLayout: MenuBarLayout
@@ -53,6 +54,10 @@ public struct AppPreferences: Codable, Equatable, Sendable {
     /// Count, on this Mac only, how often the shelf opens and each widget is
     /// seen or used (`UsageStore`). Nothing is ever sent anywhere.
     public var usageCountsEnabled: Bool
+
+    public enum CardTextSize: String, Codable, CaseIterable, Sendable {
+        case standard, large, extraLarge
+    }
 
     public enum PopupHeight: String, Codable, CaseIterable, Sendable {
         /// 480 pt, the size BarShelf has always opened at.
@@ -87,6 +92,7 @@ public struct AppPreferences: Codable, Equatable, Sendable {
         checkForUpdatesAutomatically: Bool = true,
         skippedUpdateVersion: String? = nil,
         popupHeight: PopupHeight = .standard,
+        cardTextSize: CardTextSize = .standard,
         menuBarLayout: MenuBarLayout = .items,
         menuBarPulse: Bool = true,
         menuBarChips: ChipAppearance = ChipAppearance(),
@@ -104,6 +110,7 @@ public struct AppPreferences: Codable, Equatable, Sendable {
         self.checkForUpdatesAutomatically = checkForUpdatesAutomatically
         self.skippedUpdateVersion = skippedUpdateVersion
         self.popupHeight = popupHeight
+        self.cardTextSize = cardTextSize
         self.menuBarLayout = menuBarLayout
         self.menuBarPulse = menuBarPulse
         self.menuBarChips = menuBarChips
@@ -152,6 +159,7 @@ public struct AppPreferences: Codable, Equatable, Sendable {
         // An unknown value from a newer build falls back rather than failing
         // the whole file.
         popupHeight = (try? container.decodeIfPresent(PopupHeight.self, forKey: .popupHeight)) ?? .standard
+        cardTextSize = container.lenient(CardTextSize.self, forKey: .cardTextSize) ?? .standard
         menuBarLayout = (try? container.decodeIfPresent(MenuBarLayout.self, forKey: .menuBarLayout)) ?? .items
         menuBarPulse = (try? container.decodeIfPresent(Bool.self, forKey: .menuBarPulse)) ?? true
         // Lenient inside too; a block that is not an object is the defaults.

@@ -71,6 +71,23 @@ struct GeneralSettingsPage: View {
             }
 
             Section {
+                Picker(selection: Binding(
+                    get: { appPrefs.preferences.cardTextSize },
+                    set: { value in appPrefs.update { $0.cardTextSize = value } }
+                )) {
+                    Text("Default").tag(AppPreferences.CardTextSize.standard)
+                    Text("Large").tag(AppPreferences.CardTextSize.large)
+                    Text("Extra Large").tag(AppPreferences.CardTextSize.extraLarge)
+                } label: {
+                    Text("Text Size")
+                }
+                .pickerStyle(.segmented)
+            } footer: {
+                Text("Changes text in the popup and menu bar cards.")
+                    .formFooter()
+            }
+
+            Section {
                 Toggle(isOn: Binding(
                     get: { appPrefs.preferences.popupRemembersPage },
                     set: { value in appPrefs.update { $0.popupRemembersPage = value } }

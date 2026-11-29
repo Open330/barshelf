@@ -3115,6 +3115,16 @@
         }
       }
     },
+    "Changes text in the popup and menu bar cards.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "팝업과 메뉴 막대 카드의 텍스트 크기를 변경합니다."
+          }
+        }
+      }
+    },
     "Check Now": {
       "localizations": {
         "ko": {
@@ -5836,6 +5846,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "확장이 꺼져 있습니다."
+          }
+        }
+      }
+    },
+    "Extra Large": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "아주 크게"
           }
         }
       }
@@ -14477,6 +14497,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "텍스트"
+          }
+        }
+      }
+    },
+    "Text Size": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "텍스트 크기"
           }
         }
       }
