@@ -3117,6 +3117,16 @@
         }
       }
     },
+    "Change card text size in Settings → General → Text Size.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "설정 → 일반 → 텍스트 크기에서 카드의 글자 크기를 바꿀 수 있습니다."
+          }
+        }
+      }
+    },
     "Change this any time in BarShelf ▸ Menu Bar.": {
       "localizations": {
         "ko": {
@@ -6938,11 +6948,22 @@
       }
     },
     "Icon, login, and sounds.": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
             "state": "translated",
             "value": "아이콘, 로그인, 사운드입니다."
+          }
+        }
+      }
+    },
+    "Icon, text size, login, and sounds.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "아이콘, 텍스트 크기, 로그인, 사운드입니다."
           }
         }
       }
@@ -8627,6 +8648,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "메뉴 막대 아이콘"
+          }
+        }
+      }
+    },
+    "Menu Bar Readings…": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "메뉴 막대 위젯 값…"
           }
         }
       }

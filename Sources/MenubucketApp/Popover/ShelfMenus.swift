@@ -13,6 +13,8 @@ struct ShelfMoreMenu: View {
 
     var body: some View {
         Menu {
+            item(for: .menuBarReadings)
+            Divider()
             ForEach(Array(AppMenu.sections.enumerated()), id: \.offset) { index, section in
                 if index > 0 { Divider() }
                 ForEach(section, id: \.self) { command in
@@ -69,6 +71,7 @@ struct ShelfMoreMenu: View {
                 Label(command.title, systemImage: command.symbol)
             }
             .modifier(ShortcutHint(key: command.keyEquivalent))
+            .disabled(command == .menuBarReadings && runtime.menuBar.drawableEntries.isEmpty)
         }
     }
 }

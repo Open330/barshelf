@@ -12,6 +12,10 @@ import MenubucketCore
 final class MenuBarStatusStore: ObservableObject {
     @Published private(set) var entries: [MenuBarEntry] = []
 
+    var drawableEntries: [MenuBarEntry] {
+        MenuBarPolicy.promoted(entries).filter { !$0.isEmpty }
+    }
+
     /// Widget ids actually promoted — the set the scheduler keeps polling
     /// while the popup is closed.
     ///

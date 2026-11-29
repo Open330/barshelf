@@ -117,6 +117,7 @@ final class MenuBarControllerTests: XCTestCase {
             store.promotedWidgetIDs,
             Set((0..<MenuBarPolicy.maxEntries).map { "w\($0)" })
         )
+        XCTAssertEqual(store.drawableEntries.map(\.widgetID), (0..<MenuBarPolicy.maxEntries).map { "w\($0)" })
     }
 
     func testAWidgetWithNoLabelYetStaysInThePromotedSet() {
@@ -124,6 +125,7 @@ final class MenuBarControllerTests: XCTestCase {
         store.apply([entry("pending", label: nil)])
         // It needs its refresh to produce a first label.
         XCTAssertEqual(store.promotedWidgetIDs, ["pending"])
+        XCTAssertTrue(store.drawableEntries.isEmpty)
         XCTAssertEqual(MenuBarController.attributedStrip(store.entries).string, "")
     }
 

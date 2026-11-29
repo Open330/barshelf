@@ -37,6 +37,8 @@ final class ShortcutListTests: XCTestCase {
     func testMainMenuKeysMatchWhatTheMenuInstalls() {
         XCTAssertEqual(ShortcutList.keys(for: .settings), "⌘,")
         XCTAssertEqual(ShortcutList.keys(for: .find), "⌘F")
+        XCTAssertEqual(ShortcutList.keys(for: .menuBarReadings), "⌘L")
+        XCTAssertTrue(MainMenuCommand.menuBarReadings.isPopupOnly)
         XCTAssertNil(ShortcutList.keys(for: .checkForUpdates))
     }
 }

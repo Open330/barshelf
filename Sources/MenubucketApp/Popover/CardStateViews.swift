@@ -253,12 +253,20 @@ struct PermissionApprovalView: View {
     let onAllow: () -> Void
     let onDeny: () -> Void
     @State private var expanded: Bool?
+    @Environment(\.cardTextSize) private var textSize
 
     private var isExpanded: Bool { expanded ?? !startsCollapsed }
+    private var usesLargerText: Bool { Typography.cardScale(textSize) > 1 }
 
     var body: some View {
         Group {
-            if isExpanded { full } else { folded }
+            if isExpanded {
+                full
+            } else if usesLargerText {
+                stackedBrief
+            } else {
+                folded
+            }
         }
         // The widget's card is the surface; a box of its own here would be
         // a box inside a box.
@@ -291,13 +299,15 @@ struct PermissionApprovalView: View {
                 PermissionDecisionButtons(onDeny: onDeny, onAllow: onAllow)
             }
             // A half-width card: the decision under the heading.
-            VStack(alignment: .leading, spacing: Spacing.xs) {
-                heading(subtitle: Self.briefParts(requests).first, more: Self.briefParts(requests).more)
-                HStack(spacing: 0) {
-                    Spacer(minLength: 0)
-                    PermissionDecisionButtons(onDeny: onDeny, onAllow: onAllow)
-                }
-            }
+            stackedBrief
+        }
+    }
+
+    private var stackedBrief: some View {
+        let brief = Self.briefParts(requests)
+        return VStack(alignment: .leading, spacing: Spacing.xs) {
+            heading(subtitle: brief.first, more: brief.more)
+            decisions
         }
     }
 
@@ -309,11 +319,13 @@ struct PermissionApprovalView: View {
             // The decision sits on its own row, so the reason above keeps
             // the card's full width. Deliberately no `.defaultAction`: see
             // the type's note.
-            HStack(spacing: 0) {
-                Spacer(minLength: 0)
-                PermissionDecisionButtons(onDeny: onDeny, onAllow: onAllow)
-            }
+            decisions
         }
+    }
+
+    private var decisions: some View {
+        PermissionDecisionButtons(onDeny: onDeny, onAllow: onAllow)
+            .frame(maxWidth: .infinity, alignment: .trailing)
     }
 
     /// - Parameter truncates: the folded row's brief gives way to the
@@ -326,11 +338,11 @@ struct PermissionApprovalView: View {
                 // shorter title keeps it on one line at the popup's width.
                 Text(isExpanded ? PermissionWaiting.title : PermissionWaiting.shortTitle)
                     .cardFont(.callout, weight: .medium)
-                    .lineLimit(truncates ? 1 : 2)
+                    .lineLimit(usesLargerText ? nil : (truncates ? 1 : 2))
                 if let subtitle, !subtitle.isEmpty {
                     HStack(spacing: Spacing.xxs) {
                         Text(subtitle)
-                            .lineLimit(isExpanded ? 3 : 1)
+                            .lineLimit(usesLargerText ? nil : (isExpanded ? 3 : 1))
                             .fixedSize(horizontal: false, vertical: true)
                             // A small ideal width, so `ViewThatFits` judges the
                             // row by the title and buttons, not the full brief.
@@ -421,6 +433,7 @@ struct PermissionDeniedView: View {
     let onAllow: () -> Void
     let onRemove: () -> Void
     @State private var reviewing = false
+    @Environment(\.cardTextSize) private var textSize
 
     var body: some View {
         if reviewing {
@@ -436,18 +449,30 @@ struct PermissionDeniedView: View {
                 Label("Paused — you denied this widget’s permissions.", systemImage: "hand.raised")
                     .cardFont(.caption)
                     .cardSecondaryInk()
-                HStack(spacing: Spacing.xs) {
-                    Button("Review Permissions") { reviewing = true }
-                        .buttonStyle(.glass(.secondary))
-                    Button("Remove Widget…", role: .destructive, action: onRemove)
-                        .buttonStyle(.glass(.destructive))
+                    .fixedSize(horizontal: false, vertical: true)
+                if Typography.cardScale(textSize) > 1 {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: Spacing.xs) { deniedActions }
+                            .fixedSize(horizontal: true, vertical: false)
+                        VStack(alignment: .leading, spacing: Spacing.xs) { deniedActions }
+                    }
+                    .controlSize(.small)
+                } else {
+                    HStack(spacing: Spacing.xs) { deniedActions }
+                        .controlSize(.small)
                 }
-                .controlSize(.small)
             }
             .padding(Spacing.xs)
             .frame(maxWidth: .infinity, alignment: .leading)
             .cardSurface(dimmed: true)
         }
+    }
+
+    @ViewBuilder private var deniedActions: some View {
+        Button("Review Permissions") { reviewing = true }
+            .buttonStyle(.glass(.secondary))
+        Button("Remove Widget…", role: .destructive, action: onRemove)
+            .buttonStyle(.glass(.destructive))
     }
 }
 
