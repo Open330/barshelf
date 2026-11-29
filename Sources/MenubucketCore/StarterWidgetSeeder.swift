@@ -12,7 +12,9 @@ import Foundation
 /// one-time event: users who delete the starters on purpose are not re-seeded
 /// on the next launch.
 public enum StarterWidgetSeeder {
-    /// Bundled widgets a new person gets, in page order. Each one runs with
+    /// Bundled widgets a new person gets, in page order: Today's short card
+    /// first, so its date and time and System's CPU both fit in the popup's
+    /// opening view. Each one runs with
     /// no approval, no network and no external CLI, so the first popup shows
     /// real readings instead of permission prompts and empty states: System
     /// (CPU, memory, disk), Today (date and time), and the shelf they drop
@@ -22,7 +24,7 @@ public enum StarterWidgetSeeder {
     /// (Recent Files) or reach the network (Weather) are found in the
     /// gallery, where what they ask for is shown before they are added.
     public static let starterWidgetNames = [
-        "system", "today", "quick-shelf",
+        "today", "system", "quick-shelf",
     ]
 
     /// Starters whose reading goes in the menu bar on a fresh install, so the

@@ -231,7 +231,7 @@ final class CardPolishTests: XCTestCase {
     }
 
     /// The welcome lists the starters in the popup's order (their page and
-    /// place), not by id: System, Today, Quick Shelf.
+    /// place), not by id: Today, System, Quick Shelf.
     func testOnboardingListsWidgetsInPageOrder() throws {
         func widget(_ id: String, group: String? = nil, order: Int? = nil) throws -> LoadedWidget {
             let bucket = group.map { #", "bucket": {"group": "\#($0)", "order": \#(order ?? 0)}"# } ?? ""
@@ -249,6 +249,21 @@ final class CardPolishTests: XCTestCase {
             OnboardingView.pageOrder(widgets) { placed[$0.id] }.map(\.id),
             ["dev.system", "dev.today", "dev.quick-shelf", "dev.zeta"]
         )
+    }
+
+    /// The welcome scene shows what a fresh install gets: the starters in
+    /// page order, and in the menu bar only the ones put there.
+    func testWelcomeSceneShowsTheStartersThatShip() {
+        XCTAssertEqual(OnboardingWidgetSample.examples.map(\.id), StarterWidgetSeeder.starterWidgetNames)
+        XCTAssertEqual(Set(OnboardingWidgetSample.menuBar.map(\.id)), StarterWidgetSeeder.menuBarStarterNames)
+        XCTAssertEqual(OnboardingWidgetSample.menuBar.first?.menuBarText, "CPU 24%")
+    }
+
+    /// The welcome window is as tall as its step, within bounds.
+    func testOnboardingWindowFitsItsStep() {
+        XCTAssertEqual(OnboardingView.fittedHeight(content: 200, footer: 60), OnboardingView.minimumHeight)
+        XCTAssertEqual(OnboardingView.fittedHeight(content: 400, footer: 60), 461)
+        XCTAssertEqual(OnboardingView.fittedHeight(content: 900, footer: 60), OnboardingView.maximumHeight)
     }
 
     /// A fresh install puts System's reading in the menu bar; a starter the

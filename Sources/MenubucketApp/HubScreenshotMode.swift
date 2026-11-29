@@ -187,8 +187,19 @@ enum HubScreenshotMode {
                         size: NSSize(width: 1040, height: 720), name: "hub-inspector", to: dir) && ok
         }
         for step in OnboardingView.Step.allCases {
+            // At the height the window takes for this step.
+            let height = fittedOnboardingHeight(runtime: runtime, prefs: prefs, step: step)
             ok = render(OnboardingView(runtime: runtime, appPrefs: prefs, startAt: step) { _ in },
-                        size: NSSize(width: 560, height: 500), name: "onboarding-\(step.rawValue)", to: dir) && ok
+                        size: NSSize(width: OnboardingView.width, height: height),
+                        name: "onboarding-\(step.rawValue)", to: dir) && ok
+        }
+        if firstRun {
+            // Opened while the Welcome window is still up: the one-line tip.
+            ok = render(RootView(runtime: runtime, pager: PagerState()),
+                        size: NSSize(width: 360, height: 640), name: "popup-during-setup", to: dir) && ok
+            // Finishing, skipping or closing the Welcome window retires it;
+            // `popup` is what the person then sees.
+            runtime.prefs.dismissWelcome()
         }
         ok = render(RootView(runtime: runtime, pager: PagerState()),
                     size: NSSize(width: 360, height: 640), name: "popup", to: dir) && ok
@@ -251,6 +262,24 @@ enum HubScreenshotMode {
 
     @MainActor private static var appearance: NSAppearance?
     @MainActor private static var filter: String?
+
+    /// The height `OnboardingWindowController` gives the window for `step`:
+    /// what the view reports once laid out.
+    @MainActor
+    private static func fittedOnboardingHeight(runtime: WidgetRuntime, prefs: AppPrefs, step: OnboardingView.Step) -> CGFloat {
+        var fitted = OnboardingView.maximumHeight
+        let probe = NSHostingView(rootView: OnboardingView(
+            runtime: runtime, appPrefs: prefs, startAt: step, onFittedHeight: { fitted = $0 }
+        ) { _ in }
+            .frame(width: OnboardingView.width, height: OnboardingView.maximumHeight))
+        probe.frame = NSRect(x: 0, y: 0, width: OnboardingView.width, height: OnboardingView.maximumHeight)
+        let window = NSWindow(contentRect: probe.frame, styleMask: [.titled], backing: .buffered, defer: false)
+        window.appearance = appearance
+        window.contentView = probe
+        probe.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        return fitted
+    }
 
     @MainActor
     private static func render<Content: View>(_ view: Content, size: NSSize, name: String, to dir: URL) -> Bool {
