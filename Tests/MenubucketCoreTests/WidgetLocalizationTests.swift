@@ -316,6 +316,7 @@ final class WidgetLocalizationTests: XCTestCase {
             "available": .bool(true), "interface": .string("all"), "address": .string("192.168.0.8"),
             "download": .null, "upload": .null, "received": .number(8_000_000), "sent": .number(2_000_000),
         ])])], settings: .object(["menuBarDisplay": .string("activity"), "interface": .string("all")]))
+        XCTAssertTrue(online.korean.contains("측정 중…"), "\(online.korean)")
         XCTAssertTrue(online.korean.contains("모든 인터페이스"), "\(online.korean)")
         XCTAssertTrue(online.korean.contains("192.168.0.8"), "addresses are data: \(online.korean)")
         XCTAssertTrue(online.english.contains("All interfaces"), "\(online.english)")
@@ -423,11 +424,11 @@ final class WidgetLocalizationTests: XCTestCase {
         let settings: JSONValue = .object(["menuBarDisplay": .string("speed"), "interface": .string("all")])
         let live = sources(available: true, download: .number(1_500_000), upload: .null, address: .string("192.168.0.8"))
         let korean = try evaluate("network", sources: live, settings: settings, locale: "ko")
-        XCTAssertEqual(korean.statusMetrics?.map(\.accessibilityLabel), ["다운로드 1.5 MB/s", "업로드 측정 대기 중"])
-        XCTAssertEqual(korean.statusMetrics?.map(\.value), ["1.5 MB/s", "—"], "rates are not text")
+        XCTAssertEqual(korean.statusMetrics?.map(\.accessibilityLabel), ["다운로드 1.5 MB/s", ""])
+        XCTAssertEqual(MenuBarPolicy.normalizedMetrics(korean.statusMetrics ?? []).map(\.value), ["1.5 MB/s"])
         XCTAssertEqual(korean.statusTooltip, "다운로드 1.5 MB/s · 업로드 측정 대기 중 · 192.168.0.8")
         let english = try evaluate("network", sources: live, settings: settings, locale: nil)
-        XCTAssertEqual(english.statusMetrics?.map(\.accessibilityLabel), ["Download 1.5 MB/s", "Upload waiting for sample"])
+        XCTAssertEqual(english.statusMetrics?.map(\.accessibilityLabel), ["Download 1.5 MB/s", ""])
         XCTAssertEqual(english.statusTooltip, "Download 1.5 MB/s · Upload waiting for sample · 192.168.0.8")
 
         let offline = sources(available: false, download: .null, upload: .null, address: .null)

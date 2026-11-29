@@ -242,6 +242,13 @@ extension WidgetRuntime {
         return outcome
     }
 
+    /// The builder has committed its files. Discover them before applying the
+    /// same permission and capacity rules used by the card's menu-bar action.
+    func loadCreatedWidget(_ id: String, showInMenuBar: Bool) -> MenuBarShowOutcome? {
+        loadWidgets()
+        return showInMenuBar ? self.showInMenuBar(id) : nil
+    }
+
     /// Widgets on the shelf that are not in the Menu Bar page's list — their
     /// author offered no menu bar reading — but can still be put there.
     var menuBarAddableWidgets: [LoadedWidget] {

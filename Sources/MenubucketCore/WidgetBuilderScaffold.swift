@@ -149,6 +149,7 @@ public enum WidgetBuilderScaffold {
         /// the card chrome header stays off for builder widgets).
         public var showHeader: Bool
         public var appearance: WidgetAppearance?
+        public var publishesMenuBarReading: Bool
         /// Override the derived id (defaults to `dev.barshelf.user.<slug>`).
         public var id: String?
 
@@ -167,6 +168,7 @@ public enum WidgetBuilderScaffold {
             listTrailing: String? = nil,
             showHeader: Bool = true,
             appearance: WidgetAppearance? = nil,
+            publishesMenuBarReading: Bool = false,
             id: String? = nil
         ) {
             self.name = name
@@ -183,6 +185,7 @@ public enum WidgetBuilderScaffold {
             self.listTrailing = listTrailing
             self.showHeader = showHeader
             self.appearance = appearance
+            self.publishesMenuBarReading = publishesMenuBarReading
             self.id = id
         }
 
@@ -269,6 +272,10 @@ public enum WidgetBuilderScaffold {
         if let appearance = spec.appearance,
            let object = appearanceObject(appearance) {
             manifest["appearance"] = object
+        }
+
+        if menuBarLabel(for: spec) != nil {
+            manifest["statusItem"] = ["mode": "text"]
         }
 
         // Permissions mirror the selected source. These are what the first-run
@@ -394,6 +401,9 @@ public enum WidgetBuilderScaffold {
             bodyNode = ["type": "text", "role": "body", "text": content]
         }
 
+        if let label = menuBarLabel(for: spec) {
+            workflow["status"] = ["label": label]
+        }
         workflow["sources"] = sources
         if !transforms.isEmpty {
             workflow["transforms"] = transforms
@@ -410,6 +420,24 @@ public enum WidgetBuilderScaffold {
             "children": children,
         ]
         return workflow
+    }
+
+    private static func menuBarLabel(for spec: Spec) -> String? {
+        guard spec.publishesMenuBarReading else { return nil }
+        switch spec.source {
+        case .folder, .staticText: return nil
+        default: break
+        }
+        switch spec.display {
+        case let .value(path, _) where !path.isEmpty:
+            return "${string(coalesce(sources.data.\(path), ''))}"
+        case let .meters(meters):
+            guard let meter = meters.first, !meter.valuePath.isEmpty else { return nil }
+            let path = "sources.data.\(meter.valuePath)"
+            let suffix = meter.maxValue <= 0 || meter.maxValue == 100 ? "%" : ""
+            return "${if(eq(\(path), null), '', concat(string(round(number(\(path)), 0)), '\(suffix)'))}"
+        default: return nil
+        }
     }
 
     private static func headerNode(_ title: String, icon: String) -> [String: Any] {

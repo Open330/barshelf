@@ -8880,6 +8880,16 @@
         }
       }
     },
+    "Menu Bar Preview": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "메뉴 막대 미리보기"
+          }
+        }
+      }
+    },
     "Menu Bar Readings…": {
       "localizations": {
         "ko": {
@@ -10421,6 +10431,16 @@
         }
       }
     },
+    "Open System Settings": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "시스템 설정 열기"
+          }
+        }
+      }
+    },
     "Open a field as a URL": {
       "localizations": {
         "ko": {
@@ -11114,6 +11134,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "미리보기"
+          }
+        }
+      }
+    },
+    "Preview data needs a value for the selected reading.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "미리보려면 선택한 항목의 값이 필요합니다."
           }
         }
       }
@@ -12310,6 +12340,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "위젯 기본값으로 재설정"
+          }
+        }
+      }
+    },
+    "Response time": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "응답 시간"
           }
         }
       }

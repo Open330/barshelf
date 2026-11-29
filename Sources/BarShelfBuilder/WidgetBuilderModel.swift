@@ -240,6 +240,7 @@ package final class WidgetBuilderModel: ObservableObject {
     @Published package var appearanceAccent: String?
     @Published package var appearanceDensity: WidgetAppearance.Density = .regular
     @Published package var appearanceShowHeader = true
+    @Published package var showInMenuBar = true
 
     // Result
     @Published package var createdPath: URL?
@@ -249,7 +250,7 @@ package final class WidgetBuilderModel: ObservableObject {
 
     package let existingGroups: [String]
     package var onClose: (() -> Void)?
-    package var onCreated: (() -> Void)?
+    package var onCreated: ((String, Bool) -> Void)?
 
     private let exec = ExecService()
     private var userEditedName = false
@@ -617,7 +618,8 @@ package final class WidgetBuilderModel: ObservableObject {
             // The card draws the name and icon (R13 P3); the widget's own
             // content never repeats them.
             showHeader: false,
-            appearance: manifestAppearance
+            appearance: manifestAppearance,
+            publishesMenuBarReading: canPublishMenuBarReading
         )
     }
 
@@ -734,10 +736,18 @@ package final class WidgetBuilderModel: ObservableObject {
         )
     }
 
+    package var canPublishMenuBarReading: Bool {
+        switch effectiveDisplay {
+        case .value: return !valuePath.isEmpty
+        case .meter: return true
+        default: return false
+        }
+    }
+
     // MARK: - Live preview
 
     package enum Preview {
-        case tree(UINode)
+        case tree(UINode, menuBarReading: String?)
         case failure(String)
     }
 
@@ -758,7 +768,7 @@ package final class WidgetBuilderModel: ObservableObject {
                 workflow, sources: sources, settings: settings
             )
             // The page's tree, as the card on a shelf page draws it.
-            return .tree(output.viewTree.forMenuBarCard(false))
+            return .tree(output.viewTree.forMenuBarCard(false), menuBarReading: output.statusLabel)
         } catch {
             return .failure((error as? LocalizedError)?.errorDescription ?? error.localizedDescription)
         }
@@ -827,7 +837,7 @@ package final class WidgetBuilderModel: ObservableObject {
             createdPath = dir
             createdWidgetID = spec.resolvedID
             createError = nil
-            onCreated?()  // triggers WidgetRuntime rescan
+            onCreated?(spec.resolvedID, showInMenuBar && canPublishMenuBarReading)
         } catch {
             createError = String(localized: "Couldn’t save the new widget’s files. \((error as? LocalizedError)?.errorDescription ?? error.localizedDescription)")
         }

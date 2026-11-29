@@ -7,6 +7,7 @@ import SwiftUI
 /// ViewTreeRenderer, so what you see is what the widget will show.
 struct WidgetBuilderView: View {
     @ObservedObject var model: WidgetBuilderModel
+    @ObservedObject var appPrefs: AppPrefs
     @State private var advancedExpanded = false
     /// Reveals the free-text field for naming a brand-new panel (issue #5: the
     /// input is no longer permanently on screen).
@@ -819,6 +820,12 @@ struct WidgetBuilderView: View {
                 }
             }
 
+            if model.canPublishMenuBarReading, model.createdPath == nil {
+                Toggle("Show in Menu Bar", isOn: $model.showInMenuBar)
+                    .toggleStyle(.switch)
+                    .accessibilityLabel("Show in Menu Bar")
+            }
+
             appearanceSection
 
             if let created = model.createdPath {
@@ -915,10 +922,15 @@ struct WidgetBuilderView: View {
             Divider()
             Group {
                 switch model.previewTree() {
-                case let .tree(node):
+                case let .tree(node, reading):
                     ScrollView {
-                        previewCard(node)
-                            .padding(Spacing.m + Spacing.hair)
+                        VStack(alignment: .leading, spacing: Spacing.m) {
+                            previewCard(node)
+                            if model.step == .details, model.canPublishMenuBarReading, model.showInMenuBar {
+                                menuBarPreview(reading)
+                            }
+                        }
+                        .padding(Spacing.m + Spacing.hair)
                     }
                 case let .failure(message):
                     VStack(spacing: Spacing.xs) {
@@ -931,6 +943,37 @@ struct WidgetBuilderView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color(nsColor: .windowBackgroundColor))
         }
+    }
+
+    private func menuBarPreview(_ reading: String?) -> some View {
+        let preferences = appPrefs.preferences
+        let label = MenuBarPolicy.normalizedLabel(reading)
+        let entry = MenuBarPolicy.buildEntry(MenuBarEntryInputs(
+            widgetID: "preview", name: model.previewTitle, manifestIcon: model.icon,
+            statusItem: Manifest.StatusItem(mode: "text"),
+            placement: MenuBarPlacement(enabled: true), globalPresentation: preferences.menuBarPresentation,
+            snapshot: WidgetSnapshot(widgetID: "preview", statusLabel: label),
+            isSymbolName: { NSImage(systemSymbolName: $0, accessibilityDescription: nil) != nil }
+        )).entry
+        return VStack(alignment: .leading, spacing: Spacing.xs) {
+            Text("Menu Bar Preview").font(.caption).foregroundStyle(.secondary)
+            if label == nil {
+                Text("Preview data needs a value for the selected reading.")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            } else if preferences.menuBarLayout == .cluster {
+                ClusterSettingsPreview(
+                    chips: MenuBarController.clusterChips(for: [entry]),
+                    color: { _ in model.previewAppearance.accentColor.map { NSColor($0) } ?? .controlAccentColor },
+                    markSymbol: preferences.menuBarSymbol, look: preferences.menuBarChips
+                )
+            } else {
+                MenuBarItemsStrip(entries: [entry], markSymbol: preferences.menuBarSymbol)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text(verbatim: MenuBarPolicy.accessibilityText(entry)))
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     /// Drawn the way the popup draws a card: a flat section with the card

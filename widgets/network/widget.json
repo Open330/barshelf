@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "id": "dev.barshelf.network",
   "name": "Network",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "icon": "arrow.up.arrow.down.circle.fill",
   "bucket": {
     "group": "System",
@@ -21,7 +21,8 @@
   },
   "statusItem": {
     "mode": "text",
-    "style": "metrics"
+    "style": "metrics",
+    "popoverHero": false
   },
   "permissions": {
     "system": [
@@ -33,7 +34,7 @@
       "key": "menuBarDisplay",
       "title": "Menu bar shows",
       "type": "enum",
-      "default": "activity",
+      "default": "speed",
       "options": [
         "activity",
         "speed"
@@ -78,12 +79,12 @@
       "Activity": "활동",
       "Speed": "속도",
       "Network interface": "네트워크 인터페이스",
-      "Offline": "오프라인",
       "All interfaces": "모든 인터페이스",
       "No local address": "로컬 주소 없음",
       "en0 (Wi-Fi on most MacBooks)": "en0 (대부분의 MacBook에서 Wi-Fi)",
       "Copy address": "주소 복사",
-      "Copied ${sources.data.network.address}": "${sources.data.network.address} 복사됨"
+      "Copied ${sources.data.network.address}": "${sources.data.network.address} 복사됨",
+      "Local IP": "로컬 IP"
     }
   }
 }

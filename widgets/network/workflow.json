@@ -2,7 +2,7 @@
   "$schema": "https://barshelf.jiun.dev/schema/workflow-0.1.json",
   "schemaVersion": 1,
   "kind": "workflow",
-  "_comment": "Native network counters. The first sample has no rate until there is a counter baseline; the menu bar defaults to activity dots and can instead show speeds.",
+  "_comment": "Native network counters. Throughput is available after two samples; Speed is the default and Activity keeps the two dots.",
   "sources": {
     "data": {
       "use": "system",
@@ -34,6 +34,22 @@
     "uploadDescription": {
       "use": "assign",
       "from": "if(transforms.ko, if(not(sources.data.network.available),'업로드 정보 없음',if(eq(sources.data.network.upload,null),'업로드 측정 대기 중',concat('업로드 ',transforms.uploadText))), if(not(sources.data.network.available),'Upload unavailable',if(eq(sources.data.network.upload,null),'Upload waiting for sample',concat('Upload ',transforms.uploadText))))"
+    },
+    "state": {
+      "use": "assign",
+      "from": "if(not(sources.data.network.available),'offline',if(eq(sources.data.network.download,null),'measuring','live'))"
+    },
+    "speed": {
+      "use": "assign",
+      "from": "not(eq(settings.menuBarDisplay,'activity'))"
+    },
+    "downloadReading": {
+      "use": "assign",
+      "from": "if(eq(transforms.state,'live'),concat('↓ ',transforms.downloadText),if(eq(transforms.state,'measuring'),if(transforms.ko,'측정 중…','Measuring…'),if(transforms.ko,'오프라인','Offline')))"
+    },
+    "uploadReady": {
+      "use": "assign",
+      "from": "and(sources.data.network.available,not(eq(sources.data.network.upload,null)))"
     }
   },
   "view": {
@@ -45,104 +61,69 @@
     "spacing": 8,
     "children": [
       {
-        "type": "hstack",
-        "spacing": 6,
-        "children": [
-          {
-            "type": "spacer"
-          },
-          {
-            "switch": "${if(not(sources.data.network.available),'offline',if(eq(sources.data.network.interface,'all'),'all','named'))}",
-            "cases": {
-              "offline": {
-                "type": "text",
-                "text": "Offline",
-                "role": "caption",
-                "monospacedDigit": true,
-                "foreground": "secondary"
-              },
-              "all": {
-                "type": "text",
-                "text": "All interfaces",
-                "role": "caption",
-                "monospacedDigit": true,
-                "foreground": "secondary"
-              }
-            },
-            "default": {
-              "type": "text",
-              "text": "${sources.data.network.interface}",
-              "role": "caption",
-              "monospacedDigit": true,
-              "foreground": "secondary"
-            }
-          }
-        ]
+        "type": "text",
+        "text": "${transforms.downloadReading}",
+        "size": 22,
+        "role": "title",
+        "monospacedDigit": true,
+        "lineLimit": 1,
+        "accessibility": {
+          "label": "${if(eq(transforms.state,'live'),transforms.downloadDescription,transforms.downloadReading)}"
+        }
       },
       {
-        "switch": "${if(sources.data.network.address, 'some', 'none')}",
+        "switch": "${transforms.uploadReady}",
         "cases": {
-          "none": {
+          "true": {
             "type": "text",
-            "text": "No local address",
-            "size": 18,
-            "role": "title",
+            "text": "↑ ${transforms.uploadText}",
+            "role": "caption",
             "monospacedDigit": true,
-            "lineLimit": 1
+            "foreground": "secondary",
+            "lineLimit": 1,
+            "accessibility": {
+              "label": "${transforms.uploadDescription}"
+            }
           }
         },
         "default": {
-          "type": "text",
-          "text": "${sources.data.network.address}",
-          "size": 18,
-          "role": "title",
-          "monospacedDigit": true,
-          "lineLimit": 1
+          "type": "none"
         }
       },
       {
         "type": "hstack",
-        "spacing": 12,
+        "spacing": 6,
         "children": [
           {
-            "type": "hstack",
-            "spacing": 4,
+            "type": "vstack",
+            "spacing": 2,
             "children": [
               {
-                "type": "image",
-                "source": {
-                  "kind": "sfSymbol",
-                  "name": "arrow.down"
-                },
-                "size": 11,
-                "tint": "accent"
+                "type": "text",
+                "text": "Local IP",
+                "role": "caption",
+                "foreground": "secondary"
               },
               {
-                "type": "text",
-                "text": "${transforms.downloadText}",
-                "role": "caption",
-                "monospacedDigit": true
-              }
-            ]
-          },
-          {
-            "type": "hstack",
-            "spacing": 4,
-            "children": [
-              {
-                "type": "image",
-                "source": {
-                  "kind": "sfSymbol",
-                  "name": "arrow.up"
+                "switch": "${if(sources.data.network.address, 'some', 'none')}",
+                "cases": {
+                  "none": {
+                    "type": "text",
+                    "text": "No local address",
+                    "role": "caption",
+                    "monospacedDigit": true,
+                    "lineLimit": 1,
+                    "foreground": "secondary"
+                  }
                 },
-                "size": 11,
-                "tint": "warning"
-              },
-              {
-                "type": "text",
-                "text": "${transforms.uploadText}",
-                "role": "caption",
-                "monospacedDigit": true
+                "default": {
+                  "type": "text",
+                  "text": "${sources.data.network.address}",
+                  "role": "caption",
+                  "monospacedDigit": true,
+                  "lineLimit": 1,
+                  "foreground": "secondary"
+                }
               }
             ]
           },
@@ -170,36 +151,58 @@
             }
           }
         ]
+      },
+      {
+        "switch": "${if(not(sources.data.network.available),'offline',if(eq(sources.data.network.interface,'all'),'all','named'))}",
+        "cases": {
+          "offline": {
+            "type": "none"
+          },
+          "all": {
+            "type": "text",
+            "text": "All interfaces",
+            "role": "caption",
+            "monospacedDigit": true,
+            "foreground": "secondary"
+          }
+        },
+        "default": {
+          "type": "text",
+          "text": "${sources.data.network.interface}",
+          "role": "caption",
+          "monospacedDigit": true,
+          "foreground": "secondary"
+        }
       }
     ]
   },
   "status": {
     "presentation": {
-      "showValues": "${eq(settings.menuBarDisplay,'speed')}"
+      "showValues": "${transforms.speed}"
     },
     "tooltip": "${transforms.downloadDescription} · ${transforms.uploadDescription} · ${if(transforms.ko, coalesce(sources.data.network.address,'로컬 주소 없음'), coalesce(sources.data.network.address,'No local address'))}",
     "metrics": [
       {
         "id": "download",
-        "label": "${if(eq(settings.menuBarDisplay,'speed'),'↓','')}",
-        "value": "${if(eq(settings.menuBarDisplay,'speed'),transforms.downloadText,'')}",
+        "label": "${if(and(transforms.speed,eq(transforms.state,'live')),'↓','')}",
+        "value": "${if(transforms.speed,if(eq(transforms.state,'live'),transforms.downloadText,transforms.downloadReading),'')}",
         "number": "${sources.data.network.download}",
-        "format": "bytesPerSecond",
+        "format": "${if(eq(transforms.state,'live'),'bytesPerSecond','')}",
         "precision": 1,
         "tint": "accent",
-        "active": "${and(sources.data.network.available,gt(coalesce(sources.data.network.download,0),0))}",
-        "accessibilityLabel": "${transforms.downloadDescription}"
+        "active": "${if(transforms.speed,null,and(sources.data.network.available,gt(coalesce(sources.data.network.download,0),0)))}",
+        "accessibilityLabel": "${if(and(transforms.speed,not(eq(transforms.state,'live'))),transforms.downloadReading,transforms.downloadDescription)}"
       },
       {
         "id": "upload",
-        "label": "${if(eq(settings.menuBarDisplay,'speed'),'↑','')}",
-        "value": "${if(eq(settings.menuBarDisplay,'speed'),transforms.uploadText,'')}",
+        "label": "${if(and(transforms.speed,transforms.uploadReady),'↑','')}",
+        "value": "${if(and(transforms.speed,transforms.uploadReady),transforms.uploadText,'')}",
         "number": "${sources.data.network.upload}",
-        "format": "bytesPerSecond",
+        "format": "${if(transforms.uploadReady,'bytesPerSecond','')}",
         "precision": 1,
         "tint": "warning",
-        "active": "${and(sources.data.network.available,gt(coalesce(sources.data.network.upload,0),0))}",
-        "accessibilityLabel": "${transforms.uploadDescription}"
+        "active": "${if(transforms.speed,null,and(sources.data.network.available,gt(coalesce(sources.data.network.upload,0),0)))}",
+        "accessibilityLabel": "${if(and(transforms.speed,not(transforms.uploadReady)),'',transforms.uploadDescription)}"
       }
     ]
   }

@@ -1,4 +1,5 @@
 import AppKit
+import BarShelfBuilder
 import XCTest
 import MenubucketCore
 @testable import MenubucketApp
@@ -11,6 +12,45 @@ import MenubucketCore
 final class MenuBarSyncTests: XCTestCase {
     /// A fixed clock for the syncs under test; nothing here waits for time.
     private let t0 = Date(timeIntervalSinceReferenceDate: 1_000_000)
+
+    func testBuilderPromotesOnlyWhenRequestedAndKeepsItsReading() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let runtime = try fixture.makeRuntime()
+        for requested in [true, false] {
+            let builder = WidgetBuilderModel(existingGroups: ["Test"])
+            XCTAssertTrue(builder.showInMenuBar)
+            XCTAssertFalse(builder.canPublishMenuBarReading)
+            builder.sourceKind = .pastedJSON
+            builder.setPastedJSON(#"{"latency":"42 ms"}"#)
+            builder.displayKind = .value
+            builder.valuePath = "latency"
+            builder.setName("Test builder \(UUID().uuidString)")
+            XCTAssertTrue(builder.canPublishMenuBarReading)
+            guard case let .tree(_, reading) = builder.previewTree() else {
+                return XCTFail("The generated workflow should produce a preview")
+            }
+            XCTAssertEqual(reading, "42 ms")
+            builder.showInMenuBar = requested
+            var outcome: MenuBarShowOutcome?
+            builder.onCreated = { id, promote in
+                XCTAssertEqual(promote, requested)
+                outcome = runtime.loadCreatedWidget(id, showInMenuBar: promote)
+            }
+            builder.create()
+            let path = try XCTUnwrap(builder.createdPath)
+            let id = try XCTUnwrap(builder.createdWidgetID)
+            defer {
+                runtime.prefs.setMenuBarPlacement(nil, for: id)
+                try? FileManager.default.removeItem(at: path)
+                runtime.loadWidgets()
+            }
+            let widget = try XCTUnwrap(runtime.widgets.first { $0.id == id })
+            XCTAssertEqual(widget.manifest.statusItem?.mode, "text")
+            XCTAssertEqual(outcome, requested ? .shown : nil)
+            XCTAssertEqual(runtime.prefs.menuBarPlacement(for: widget.manifest, widgetID: id).enabled, requested)
+        }
+    }
 
     // MARK: - Order and cap
 

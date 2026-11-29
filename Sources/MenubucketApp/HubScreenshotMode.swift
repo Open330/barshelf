@@ -1,4 +1,5 @@
 import AppKit
+import BarShelfBuilder
 import MenubucketCore
 import SwiftUI
 
@@ -314,6 +315,58 @@ enum HubScreenshotMode {
     }
 
     @MainActor
+    private static func renderDeveloperPath(prefs: AppPrefs, to dir: URL) throws -> Bool {
+        guard let directory = WidgetInstallFlow.bundledWidgetDirectory(named: "network") else { return false }
+        let manifest = try Manifest.decode(from: Data(contentsOf: directory.appendingPathComponent("widget.json")))
+        let widget = LoadedWidget(manifest: manifest, directory: directory)
+        let workflow = try WorkflowDefinition.decode(from: Data(contentsOf: directory.appendingPathComponent("workflow.json")))
+        let definition = manifest.localization()?.workflow(workflow) ?? workflow
+        let runtime = WidgetRuntime(appPrefs: prefs)
+
+        func sample(download: JSONValue, upload: JSONValue) throws -> WidgetSnapshot {
+            let output = try WorkflowEngine.evaluate(
+                definition, sources: ["data": .object(["network": .object([
+                    "available": .bool(true), "interface": .string("all"), "address": .string("192.168.1.42"),
+                    "download": download, "upload": upload,
+                ])])], settings: manifest.settingsDefaults(),
+                widget: .object(["locale": .string(WidgetLocalization.appLanguage)])
+            )
+            var snapshot = WidgetSnapshot(
+                widgetID: widget.id, updatedAt: Date(), statusMetrics: output.statusMetrics,
+                statusTooltip: output.statusTooltip, statusPresentation: output.statusPresentation
+            )
+            snapshot.setTree(output.viewTree)
+            return snapshot
+        }
+
+        runtime.stagePreview(widgets: [widget], renders: [try sample(download: .null, upload: .null)])
+        let card = WidgetCardView(widget: widget, runtime: runtime).padding(Spacing.xs)
+        let cardWidth: CGFloat = 344
+        let pendingHeight = NSHostingView(rootView: card.frame(width: cardWidth)).fittingSize.height
+        let waiting = render(card, size: NSSize(width: cardWidth, height: pendingHeight),
+                             name: "developer-path-network-pending", to: dir)
+        runtime.stageRender(try sample(download: .number(3_200_000), upload: .number(830_000)))
+        let cardHeight = NSHostingView(rootView: card.frame(width: cardWidth)).fittingSize.height
+        let shelf = render(card, size: NSSize(width: cardWidth, height: cardHeight),
+                           name: "developer-path-network-card", to: dir)
+        let menuBar = MenuBarWidgetPopover(widget: widget, runtime: runtime)
+        let menuBarHeight = NSHostingView(rootView: menuBar).fittingSize.height
+        let popover = render(menuBar, size: NSSize(width: MenuBarWidgetPopover.width, height: menuBarHeight),
+                             name: "developer-path-network-menu-bar-card", to: dir)
+
+        let model = WidgetBuilderModel(existingGroups: [PageName.label(WidgetRuntime.starterPage)])
+        model.sourceKind = .pastedJSON
+        model.setPastedJSON(#"{"latency": "42 ms"}"#)
+        model.displayKind = .value
+        model.valuePath = "latency"
+        model.setName(String(localized: "Response time"))
+        model.step = .details
+        let builder = render(WidgetBuilderView(model: model, appPrefs: prefs),
+                             size: NSSize(width: 840, height: 680), name: "developer-path-create-details", to: dir)
+        return waiting && shelf && popover && builder
+    }
+
+    @MainActor
     static func run(
         outputDir: String, dark: Bool = false, only: String? = nil, live: Bool = false, firstRun: Bool = false
     ) -> Int32 {
@@ -340,6 +393,14 @@ enum HubScreenshotMode {
                 return 2
             }
             prefs.update { $0.cardTextSize = size }
+        }
+        if only == "developer-path" {
+            do {
+                return try renderDeveloperPath(prefs: prefs, to: dir) ? 0 : 1
+            } catch {
+                FileHandle.standardError.write(Data("developer-path: \(error)\n".utf8))
+                return 1
+            }
         }
         let runtime = WidgetRuntime(appPrefs: prefs)
         runtime.loadWidgets()
