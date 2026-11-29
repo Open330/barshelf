@@ -34,6 +34,11 @@ struct SettingsStat: Identifiable {
     let label: String
     /// Colours the figure when it needs attention; nil keeps it plain.
     var tone: StatusTone?
+    /// What pressing the tile does (Advanced's Failing jumps to the first
+    /// failing widget); nil leaves the tile a plain figure.
+    var action: (() -> Void)?
+    /// The tooltip and VoiceOver hint for `action`.
+    var actionHint: String?
 
     var id: String { label }
 }
@@ -148,10 +153,22 @@ struct CompactPageHeader: View {
 }
 
 /// A summary figure on its own tile: big rounded digits, a caption below.
+/// A stat with an action is a button that looks the same as its neighbours.
 struct SettingsStatTile: View {
     let stat: SettingsStat
 
     var body: some View {
+        if let action = stat.action {
+            Button(action: action) { tile }
+                .buttonStyle(.plain)
+                .help(stat.actionHint ?? "")
+                .accessibilityHint(stat.actionHint ?? "")
+        } else {
+            tile
+        }
+    }
+
+    private var tile: some View {
         VStack(alignment: .leading, spacing: Spacing.hair) {
             Text(stat.value)
                 .font(Typography.metric(.compact))
@@ -169,6 +186,7 @@ struct SettingsStatTile: View {
         .padding(.vertical, Spacing.xs + Spacing.hair)
         .frame(maxWidth: .infinity, alignment: .leading)
         .cardSurface(radius: Radius.control)
+        .contentShape(RoundedRectangle(cornerRadius: Radius.control))
         .accessibilityElement(children: .combine)
     }
 }

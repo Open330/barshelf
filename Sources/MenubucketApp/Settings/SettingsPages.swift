@@ -754,7 +754,12 @@ struct AdvancedSettingsPage: View {
     /// runtime's `objectWillChange` (see `RefreshStatsModel`).
     @ObservedObject private var refreshStats: RefreshStatsModel
     @State private var confirmingReset = false
+    /// Counts and timings per row: off by default, they are for debugging.
+    @State private var showsRefreshDetails = false
+    /// The row the Failing figure jumped to, lit briefly.
+    @State private var highlightedID: String?
     @Environment(\.undoManager) private var undoManager
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(appPrefs: AppPrefs, runtime: WidgetRuntime) {
         self.appPrefs = appPrefs
@@ -763,7 +768,14 @@ struct AdvancedSettingsPage: View {
     }
 
     var body: some View {
-        SettingsPage(.advanced, stats: stats) {
+        ScrollViewReader { proxy in
+            page(scrollTo: { id in scrollToFailure(id, proxy: proxy) })
+        }
+    }
+
+    @ViewBuilder
+    private func page(scrollTo: @escaping (String) -> Void) -> some View {
+        SettingsPage(.advanced, stats: stats(jumpTo: scrollTo)) {
             Section {
                 // The multiplier scales every widget's interval, so a larger
                 // number means waiting longer between refreshes.
@@ -794,7 +806,7 @@ struct AdvancedSettingsPage: View {
                     Text("Hidden widgets stop refreshing until you open the popup. Menu bar and Dock widgets keep updating; remove them from those surfaces to stop their background updates.")
                 }
                 .accessibilityLabel("Pause while the popup is closed")
-                Text("Script timers can keep running in the background when this option is off. Turning it on also pauses hidden script timers; overdue callbacks resume once when the widget becomes visible.")
+                Text("When this is off, script widgets can keep their timers running in the background. When it is on, those timers pause too, and anything they missed runs once when you next see the widget.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             } header: {
@@ -807,8 +819,13 @@ struct AdvancedSettingsPage: View {
                     Text("No widgets installed yet.")
                         .foregroundStyle(.secondary)
                 } else {
-                    ForEach(runtime.widgets) { widget in
-                        DiagnosticsRow(widget: widget, runtime: runtime, stats: refreshStats.stats[widget.id])
+                    // Failing first, so the red figure above leads somewhere.
+                    ForEach(historyWidgets) { widget in
+                        DiagnosticsRow(widget: widget, runtime: runtime,
+                                       stats: refreshStats.stats[widget.id],
+                                       permission: runtime.permissionState(for: widget),
+                                       showsDetails: showsRefreshDetails,
+                                       isHighlighted: highlightedID == widget.id)
                     }
                 }
             } header: {
@@ -820,6 +837,13 @@ struct AdvancedSettingsPage: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Spacer()
+                    Button {
+                        showsRefreshDetails.toggle()
+                    } label: {
+                        showsRefreshDetails ? Text("Hide Details") : Text("Show Details")
+                    }
+                    .buttonStyle(.link)
+                    .help("Show how many refreshes worked and failed, and how long the last one took")
                     Button("Open Logs", action: Self.openLogsFolder)
                         .buttonStyle(.link)
                 }
@@ -861,16 +885,71 @@ struct AdvancedSettingsPage: View {
         }
     }
 
-    /// How the widgets' last refreshes went, as the page's figures.
-    private var stats: [SettingsStat] {
+    /// The widgets in Refresh History order.
+    private var historyWidgets: [LoadedWidget] {
+        Self.refreshHistoryOrder(runtime.widgets) { widget in
+            RefreshHistoryGroup(lastOutcomeWasSuccess: refreshStats.stats[widget.id]?.lastOutcomeWasSuccess,
+                                permission: runtime.permissionState(for: widget))
+        }
+    }
+
+    /// Where a row sits in Refresh History: the ones that need you first.
+    enum RefreshHistoryGroup: Int, Comparable {
+        /// The last refresh failed.
+        case failing
+        /// Waiting for permission, or not refreshed yet.
+        case waiting
+        /// The last refresh worked.
+        case working
+
+        init(lastOutcomeWasSuccess: Bool?, permission: WidgetRuntime.PermissionState) {
+            switch lastOutcomeWasSuccess {
+            case .some(false): self = .failing
+            case nil: self = .waiting
+            case .some(true):
+                // Worked once, but will not run again until it is allowed.
+                self = permission == .notAsked || permission == .denied ? .waiting : .working
+            }
+        }
+
+        static func < (lhs: Self, rhs: Self) -> Bool { lhs.rawValue < rhs.rawValue }
+    }
+
+    /// Failing, then waiting or not run, then working; within a group the
+    /// runtime's order stays (a stable sort).
+    static func refreshHistoryOrder<Item>(_ items: [Item], group: (Item) -> RefreshHistoryGroup) -> [Item] {
+        items.enumerated()
+            .map { (offset: $0.offset, group: group($0.element), item: $0.element) }
+            .sorted { ($0.group, $0.offset) < ($1.group, $1.offset) }
+            .map(\.item)
+    }
+
+    /// Brings `id`'s row into view and lights it for a moment.
+    private func scrollToFailure(_ id: String, proxy: ScrollViewProxy) {
+        withAnimation(Motion.respecting(reduceMotion, Motion.arrange)) {
+            proxy.scrollTo(id, anchor: .center)
+        }
+        withAnimation(Motion.respecting(reduceMotion, Motion.quick)) { highlightedID = id }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+            guard highlightedID == id else { return }
+            withAnimation(Motion.respecting(reduceMotion, Motion.quick)) { highlightedID = nil }
+        }
+    }
+
+    /// How the widgets' last refreshes went, as the page's figures. Failing
+    /// jumps to the first failing row.
+    private func stats(jumpTo: @escaping (String) -> Void) -> [SettingsStat] {
         let outcomes = runtime.widgets.map { refreshStats.stats[$0.id]?.lastOutcomeWasSuccess }
         let failing = outcomes.filter { $0 == false }.count
+        let firstFailing = historyWidgets.first { refreshStats.stats[$0.id]?.lastOutcomeWasSuccess == false }?.id
         return [
             SettingsStat(value: "\(outcomes.filter { $0 == true }.count)",
                          label: String(localized: "Working", comment: "Advanced summary: widgets whose last refresh worked")),
             SettingsStat(value: "\(failing)",
                          label: String(localized: "Failing", comment: "Advanced summary: widgets whose last refresh failed"),
-                         tone: failing > 0 ? .critical : nil),
+                         tone: failing > 0 ? .critical : nil,
+                         action: firstFailing.map { id -> () -> Void in { jumpTo(id) } },
+                         actionHint: firstFailing == nil ? nil : String(localized: "Shows the first failing widget")),
             SettingsStat(value: "\(outcomes.filter { $0 == nil }.count)",
                          label: String(localized: "Not run yet")),
         ]
@@ -884,46 +963,108 @@ struct AdvancedSettingsPage: View {
     }
 }
 
-/// One widget's refresh record: whether the last one worked, how many have,
-/// how long it took, and when.
+/// One widget's refresh record: whether the last one worked and when. A
+/// failing row says why in plain words and offers the fix; counts and
+/// timings show only with Details.
 private struct DiagnosticsRow: View {
     let widget: LoadedWidget
     let runtime: WidgetRuntime
     let stats: WidgetRefreshStats?
+    let permission: WidgetRuntime.PermissionState
+    let showsDetails: Bool
+    let isHighlighted: Bool
 
     var body: some View {
-        LabeledContent {
-            if hasRun {
-                VStack(alignment: .trailing, spacing: Spacing.hair) {
-                    Label(outcome.text, systemImage: outcome.tone.symbol)
-                        .foregroundStyle(outcome.tone.color)
-                    Text(detail)
-                        .font(.caption)
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: Spacing.xs) {
+            LabeledContent {
+                if hasRun {
+                    VStack(alignment: .trailing, spacing: Spacing.hair) {
+                        Label(outcome.text, systemImage: outcome.tone.symbol)
+                            .foregroundStyle(outcome.tone.color)
+                        if showsDetails {
+                            Text(detail)
+                                .font(.caption)
+                                .monospacedDigit()
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                } else {
+                    // Before the first run there is one thing to say, once.
+                    Text(outcome.text).foregroundStyle(.secondary)
                 }
-            } else {
-                // Before the first run there is one thing to say, once.
-                Text(outcome.text).foregroundStyle(.secondary)
-            }
-        } label: {
-            HStack(spacing: Spacing.xs) {
-                WidgetMark(widget: widget, runtime: runtime)
-                VStack(alignment: .leading, spacing: Spacing.hair) {
-                    Text(widget.displayName)
-                    if hasRun {
-                        Text(lastRefresh)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+            } label: {
+                HStack(spacing: Spacing.xs) {
+                    WidgetMark(widget: widget, runtime: runtime)
+                    VStack(alignment: .leading, spacing: Spacing.hair) {
+                        Text(widget.displayName)
+                        if hasRun {
+                            Text(lastRefresh)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
                     }
                 }
             }
+            if let explanation {
+                failure(explanation)
+            }
         }
-        .accessibilityElement(children: .combine)
+        .padding(Spacing.xxs)
+        .background(
+            RoundedRectangle(cornerRadius: Radius.control)
+                .fill(StatusTone.critical.color.opacity(isHighlighted ? Fill.Wash.medium : 0))
+        )
+        .padding(-Spacing.xxs)
+        .accessibilityElement(children: explanation == nil ? .combine : .contain)
     }
+
+    /// Why it failed, what to try, and the buttons that try it: the same
+    /// explanation the card in the popup leads with.
+    private func failure(_ explanation: ErrorExplanation) -> some View {
+        VStack(alignment: .leading, spacing: Spacing.xxs) {
+            Text(explanation.cause)
+                .font(.callout)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(explanation.fix)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: Spacing.xxs) {
+                if waitingForPermission {
+                    // The Privacy page shows what it may do before you allow it.
+                    Button("Allow…") { HubWindowController.shared.show(tab: .privacy) }
+                        .buttonStyle(.glass(.primary))
+                        .accessibilityLabel(Text("Allow \(widget.displayName)"))
+                } else {
+                    Button("Retry") { runtime.requestRefresh(widgetID: widget.id, feedbackOn: .hub) }
+                        .buttonStyle(.glass(.primary))
+                        .accessibilityLabel(Text("Refresh \(widget.displayName)"))
+                }
+                Button("Settings…") { HubWindowController.shared.showWidgetSettings(widgetID: widget.id) }
+                    .buttonStyle(.glass(.plain))
+                    .accessibilityLabel(Text("Open \(widget.displayName) settings"))
+                Button("Show in Popup") { WidgetInstaller.shared.onReveal?(widget.id) }
+                    .buttonStyle(.glass(.plain))
+                    .help("Open the popup at this widget’s card")
+            }
+            .controlSize(.small)
+        }
+        // Under the name, past the widget's mark.
+        .padding(.leading, Spacing.l)
+    }
+
+    /// The explained error, for a row whose last refresh failed.
+    private var explanation: ErrorExplanation? {
+        guard stats?.lastOutcomeWasSuccess == false else { return nil }
+        return ErrorExplainer.explain(stats?.lastError ?? "", context: .refresh)
+    }
+
+    private var waitingForPermission: Bool { permission == .notAsked || permission == .denied }
 
     private var outcome: (text: String, tone: StatusTone) {
         switch stats?.lastOutcomeWasSuccess {
+        case _ where waitingForPermission && stats?.lastOutcomeWasSuccess != false:
+            return (PermissionWaiting.title, PermissionWaiting.tone)
         case .some(true): return (String(localized: "Working", comment: "A widget's last refresh succeeded"), .success)
         case .some(false): return (String(localized: "Failing", comment: "A widget's last refresh failed"), .critical)
         case .none: return (String(localized: "Not run yet"), .info)
