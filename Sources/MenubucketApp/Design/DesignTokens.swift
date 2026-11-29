@@ -256,6 +256,17 @@ enum StatusTone {
         case .critical: return "xmark.octagon.fill"
         }
     }
+
+    /// What VoiceOver says for the tone where the symbol alone would carry
+    /// it on screen.
+    var spokenName: String {
+        switch self {
+        case .info: return String(localized: "Information", comment: "VoiceOver: a status tone")
+        case .success: return String(localized: "OK", comment: "VoiceOver: a status tone")
+        case .warning: return String(localized: "Warning", comment: "VoiceOver: a status tone")
+        case .critical: return String(localized: "Critical", comment: "VoiceOver: a status tone")
+        }
+    }
 }
 
 /// Small charts drawn inside a widget: `sparkline` and stacked meters.

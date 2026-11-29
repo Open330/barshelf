@@ -91,7 +91,9 @@ private struct MenuBarCardFrame: View {
                     .lineLimit(1)
                     .accessibilityAddTraits(.isHeader)
                 if let updatedAt = snapshot.updatedAt, model.overlay == nil {
-                    FreshnessText(updatedAt: updatedAt)
+                    FreshnessText(updatedAt: updatedAt, staleAfter: MenuBarPolicy.stalenessThreshold(
+                        interval: runtime.effectiveReadingInterval(for: widget)
+                    ))
                 }
             }
             Spacer(minLength: Spacing.xxs)
@@ -295,14 +297,38 @@ struct MenuBarCardHero: View {
         }
     }
 
+    /// Warning and critical readings say so with a shape as well as a
+    /// colour, for anyone who cannot tell orange from red, or any colour.
+    private var tone: StatusTone? {
+        guard !content.isPlaceholder else { return nil }
+        switch content.tint {
+        case "warning": return .warning
+        case "danger", "critical", "error": return .critical
+        default: return nil
+        }
+    }
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
         HStack(alignment: .bottom, spacing: Spacing.s) {
             VStack(alignment: .leading, spacing: Spacing.hair) {
-                Text(content.value)
-                    .font(Typography.metric(.regular))
-                    .foregroundStyle(color)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
+                HStack(alignment: .firstTextBaseline, spacing: Spacing.xxs) {
+                    if let tone {
+                        Image(systemName: tone.symbol)
+                            .font(.title3.weight(.semibold))
+                            .foregroundStyle(tone.color)
+                            .accessibilityHidden(true)
+                    }
+                    Text(content.value)
+                        .font(Typography.metric(.regular))
+                        .foregroundStyle(color)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                        // Digits roll to the new reading instead of jumping.
+                        .contentTransition(reduceMotion ? .identity : .numericText())
+                        .animation(Motion.respecting(reduceMotion, Motion.quick), value: content.value)
+                }
                 if !content.label.isEmpty {
                     Text(content.label)
                         .font(.caption)
@@ -323,6 +349,7 @@ struct MenuBarCardHero: View {
         .accessibilityElement(children: .combine)
         .accessibilityLabel(content.isPlaceholder
             ? Text("\(content.label) no reading yet", comment: "VoiceOver: a card's big reading before it has one")
-            : Text(verbatim: "\(content.label) \(content.value)"))
+            : Text(verbatim: [content.label, content.value, tone?.spokenName].compactMap { $0 }
+                .filter { !$0.isEmpty }.joined(separator: ", ")))
     }
 }

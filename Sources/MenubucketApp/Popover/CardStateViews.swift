@@ -517,6 +517,15 @@ enum CardFreshness {
         return String(localized: "Updated \(relative)")
     }
 
+    /// A reading inside its refresh cadence goes without saying; the
+    /// caption appears once the reading has fallen behind (the same
+    /// threshold that dims a menu bar item, `MenuBarPolicy.isStale`), when
+    /// its age is worth knowing. A widget with no cadence never shows it.
+    static func isWorthShowing(updatedAt: Date, staleAfter: Double?, now: Date) -> Bool {
+        guard let staleAfter else { return false }
+        return now.timeIntervalSince(updatedAt) > staleAfter
+    }
+
     private static let formatter: RelativeDateTimeFormatter = {
         let formatter = RelativeDateTimeFormatter()
         formatter.unitsStyle = .short
@@ -528,6 +537,9 @@ enum CardFreshness {
 /// screen so "2 min ago" does not stay "just now".
 struct FreshnessText: View {
     let updatedAt: Date
+    /// Seconds after which the reading counts as behind; see
+    /// `CardFreshness.isWorthShowing`.
+    let staleAfter: Double?
     @Environment(\.widgetContentIsActive) private var contentIsActive
 
     var body: some View {
@@ -540,11 +552,14 @@ struct FreshnessText: View {
         }
     }
 
+    @ViewBuilder
     private func label(now: Date) -> some View {
-        Text(CardFreshness.label(updatedAt: updatedAt, now: now))
-            .font(.caption2)
-            .foregroundStyle(.tertiary)
-            .lineLimit(1)
-            .monospacedDigit()
+        if CardFreshness.isWorthShowing(updatedAt: updatedAt, staleAfter: staleAfter, now: now) {
+            Text(CardFreshness.label(updatedAt: updatedAt, now: now))
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .monospacedDigit()
+        }
     }
 }

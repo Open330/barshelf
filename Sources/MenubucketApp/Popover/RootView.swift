@@ -492,14 +492,18 @@ struct RootView: View {
                         .hoverHint("More", alignment: .trailing)
                 }
             }
+            // The page name lines up with the cards' titles, the buttons
+            // with their trailing controls.
+            .padding(.leading, Spacing.cardInset)
+            .padding(.trailing, Spacing.xxs)
             if !pager.isEditing {
                 SearchCapsule { searchPresented = true }
                     .focused($searchButtonFocused)
                     .accessibilityFocused($searchButtonAccessibilityFocused)
             }
         }
-        .padding(.leading, Spacing.s)
-        .padding(.trailing, Spacing.xs)
+        // The search field spans exactly the cards' width below it.
+        .padding(.horizontal, Self.cardGap)
         .padding(.top, Spacing.xs)
         .padding(.bottom, pager.isEditing ? 0 : Spacing.xxs)
         .frame(minHeight: 36)
