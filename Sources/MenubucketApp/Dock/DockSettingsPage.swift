@@ -47,24 +47,12 @@ struct DockSettingsPage: View {
 
     private var config: DockConfiguration { store.configuration }
 
-    /// The Dock's mode, its profiles and the active profile's items.
-    private var stats: [SettingsStat] {
-        // The mode is the radio group just below; not repeated here.
-        [
-            SettingsStat(value: config.activeProfile.displayName,
-                         label: String(localized: "Active profile", comment: "Dock summary")),
-            SettingsStat(value: "\(config.profiles.count)", label: String(localized: "Profiles")),
-            SettingsStat(value: "\(config.activeProfile.items.count)",
-                         label: String(localized: "Items in \(config.activeProfile.displayName)")),
-        ]
-    }
-
     private var selectedProfile: DockProfile {
         config.profiles.first { $0.id == selectedProfileID } ?? config.activeProfile
     }
 
     var body: some View {
-        SettingsPage(.dock, stats: stats) {
+        SettingsPage(.dock) {
             modeSection
             if let error = store.lastError {
                 Section {

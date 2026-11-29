@@ -13,9 +13,22 @@ enum SettingsMetrics {
     static let headerTile: CGFloat = 44
     /// The tile in a one-line page header (the Shelf, the Gallery, Create).
     static let compactHeaderTile: CGFloat = 32
+    /// The Menu Bar page's preview: the bar, and a strip of desktop under it.
+    static let menuBarStageHeight: CGFloat = 84
+    /// How much the preview magnifies the menu bar: its 13 pt text at the
+    /// 22 pt of `.title`, so the items read as the page's subject.
+    static let menuBarStageZoom: CGFloat = 22.0 / 13.0
 }
 
 /// A figure under a settings page's header: 13 Allowed, 2 Waiting.
+///
+/// Only for what the page's controls do not already say: counts and states
+/// the user would otherwise have to work out (Privacy's approvals, Advanced's
+/// refresh outcomes, the installed version). A figure that repeats a setting
+/// shown just below ("Off", "Standard", a shortcut) is the page saying the
+/// same thing twice at a larger size, so those pages pass no stats; a count
+/// that belongs to one list goes beside that list in small type instead (the
+/// Menu Bar page's "3 of 5 shown").
 struct SettingsStat: Identifiable {
     let value: String
     let label: String
