@@ -2477,6 +2477,7 @@
       }
     },
     "BarShelf lives in the menu bar. A few things to know:": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -2542,6 +2543,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "막대"
+          }
+        }
+      }
+    },
+    "Battery": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "배터리"
           }
         }
       }
@@ -3433,6 +3444,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "메뉴 막대에 표시할 항목과 모양을 선택합니다."
+          }
+        }
+      }
+    },
+    "Choose your widgets": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "사용할 위젯을 고르세요"
           }
         }
       }
@@ -9699,7 +9720,18 @@
         }
       }
     },
+    "One icon for your whole menu bar — and for everything that never had one.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "메뉴바 전체를 아이콘 하나에. 메뉴바가 없던 도구까지."
+          }
+        }
+      }
+    },
     "One icon for your whole menu bar. Click it for the date, your files, the weather, your battery, and anything else you add.": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -16608,6 +16640,16 @@
         }
       }
     },
+    "Weather": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "날씨"
+          }
+        }
+      }
+    },
     "Welcome to BarShelf": {
       "localizations": {
         "ko": {
@@ -17114,6 +17156,7 @@
       }
     },
     "You're set": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
