@@ -248,6 +248,12 @@ struct MenuBarCardHero: View {
                 return nil
             }
             self.history = history
+            // Without a trend to add, a number the widget already shows big
+            // in its own view would only be said twice.
+            if history.count <= 2,
+               snapshot.viewTree?.showsReading(value, minimumSize: Double(Typography.heroThreshold)) == true {
+                return nil
+            }
         }
 
         private init(label: String, value: String) {
@@ -263,9 +269,10 @@ struct MenuBarCardHero: View {
         /// has none yet (loading, nothing yet): the card keeps its height
         /// instead of jumping when the number arrives.
         static func placeholder(widget: LoadedWidget, snapshot: WidgetSnapshot) -> Content? {
-            // Only before the first reading, or while one is on its way; a
-            // widget that has refreshed and shows nothing gets no hero.
-            guard snapshot.updatedAt == nil || snapshot.isLoading,
+            // Only while the first view is on its way, under the loading
+            // skeleton. Once the card shows anything (a view, an empty
+            // state, a hint to set the widget up) it says more than a dash.
+            guard snapshot.isLoading, snapshot.viewTree == nil,
                   let statusItem = widget.manifest.statusItem, statusItem.isPromotable,
                   statusItem.popoverHero != false else { return nil }
             let label = snapshot.statusPrefix
