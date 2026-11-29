@@ -25,12 +25,17 @@ struct MenuBarPage: View {
     /// Remembered, so styling one session opens the group for the next.
     @AppStorage("settings.menuBar.appearanceExpanded") private var appearanceExpanded = false
     private let previewsChipInspector: Bool
+    private let previewsChipDrag: Bool
 
-    init(appPrefs: AppPrefs, runtime: WidgetRuntime, previewsChipInspector: Bool = false) {
+    init(
+        appPrefs: AppPrefs, runtime: WidgetRuntime,
+        previewsChipInspector: Bool = false, previewsChipDrag: Bool = false
+    ) {
         self.appPrefs = appPrefs
         self.runtime = runtime
         self.store = runtime.menuBar
         self.previewsChipInspector = previewsChipInspector
+        self.previewsChipDrag = previewsChipDrag
     }
 
     private var isCluster: Bool { appPrefs.preferences.menuBarLayout == .cluster }
@@ -128,6 +133,7 @@ struct MenuBarPage: View {
                     markSymbol: symbol,
                     look: appPrefs.preferences.menuBarChips,
                     previewSelection: previewsChipInspector ? visibleChips.first?.id : nil,
+                    previewsDrag: previewsChipDrag,
                     move: { id, target in
                         runtime.moveVisibleMenuBarWidget(id, before: target, visibleIDs: visibleChips.map(\.widgetID))
                     }
@@ -316,7 +322,7 @@ struct MenuBarPage: View {
         } footer: {
             Text(isCluster
                 ? "Chips appear left to right in this order. At most \(MenuBarPolicy.maxEntries) widgets are shown; colors come from each widget's accent."
-                : "Drag the handles to reorder shared items. To move a separate item, hold ⌘ and drag it in the menu bar.")
+                : "Drag the handles to reorder widgets next to the BarShelf icon. To move a widget that sits on its own, hold ⌘ and drag it in the menu bar.")
                 .formFooter()
         }
     }
@@ -580,24 +586,18 @@ private struct ClusterChipInspector: View {
             }
             .accessibilityAddTraits(.isHeader)
 
-            LabeledContent {
-                TextField("Icon", text: Binding(
-                    get: { runtime.prefs.menuBarPlacement(for: widget.manifest, widgetID: widget.id).icon ?? "" },
-                    set: { value in
-                        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
-                        runtime.updateMenuBarPlacement(for: widget.id) { $0.icon = trimmed.isEmpty ? nil : trimmed }
-                    }
-                ))
-                .labelsHidden()
-                .textFieldStyle(.roundedBorder)
-                .accessibilityLabel("Chip icon for \(widget.displayName)")
-            } label: {
+            VStack(alignment: .leading, spacing: Spacing.stack) {
                 Text("Icon", comment: "Menu bar chip appearance field")
+                    .font(.callout.weight(.medium))
+                MenuBarIconPicker(icon: Binding(
+                    get: { runtime.prefs.menuBarPlacement(for: widget.manifest, widgetID: widget.id).icon },
+                    set: { icon in runtime.updateMenuBarPlacement(for: widget.id) { $0.icon = icon } }
+                ))
+                Text("If the widget has several chips, only the first icon changes.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            Text("Use an emoji or an SF Symbol name, such as star.fill. For widgets with several chips, this changes the first chip’s icon.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
 
             LabeledContent("Chip color") { colorMenu }
 

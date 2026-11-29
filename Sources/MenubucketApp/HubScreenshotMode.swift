@@ -627,12 +627,18 @@ enum HubScreenshotMode {
             if layout == .cluster {
                 ok = render(MenuBarPage(appPrefs: prefs, runtime: runtime, previewsChipInspector: true),
                             size: NSSize(width: 640, height: 900), name: "settings-menubar-cluster-selected", to: dir) && ok
+                ok = render(MenuBarPage(appPrefs: prefs, runtime: runtime, previewsChipDrag: true),
+                            size: NSSize(width: 640, height: 900), name: "settings-menubar-cluster-dragging", to: dir) && ok
                 ok = render(HubView(runtime: runtime, appPrefs: prefs, model: HubModel(tab: .menuBar)),
                             size: NSSize(width: 1040, height: 720), name: "hub-menuBar-cluster", to: dir) && ok
             }
             if let widget = shown.first {
                 ok = render(WidgetSettingsView(widget: widget, runtime: runtime, page: .menuBar),
                             size: NSSize(width: 640, height: 760), name: "inspector-menubar-\(layout.rawValue)", to: dir) && ok
+                if layout == .cluster {
+                    ok = render(WidgetSettingsView(widget: widget, runtime: runtime, page: .menuBar),
+                                size: NSSize(width: 344, height: 760), name: "inspector-menubar-cluster-narrow", to: dir) && ok
+                }
             }
         }
         // The inspector's Look page: accent swatches, density, card style.
@@ -789,6 +795,8 @@ enum HubScreenshotMode {
     private static func render<Content: View>(_ view: Content, size: NSSize, name: String, to dir: URL) -> Bool {
         if filter == "card-text-size" {
             guard name.hasPrefix("popup") || name.hasPrefix("menubar-card-") else { return true }
+        } else if filter == "chip-editing" {
+            guard name.hasPrefix("settings-menubar-") || name.hasPrefix("inspector-menubar-") else { return true }
         } else if let filter, !name.hasPrefix(filter) {
             return true
         }

@@ -2010,6 +2010,7 @@
       }
     },
     "An emoji, or a symbol name from SF Symbols, such as star.fill. Leave it empty for the widget’s icon or for what it measures (CPU, memory, power, …).": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -2031,6 +2032,7 @@
       }
     },
     "An emoji, or a symbol name from SF Symbols, such as star.fill. Leave it empty for the widget’s own icon.": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -2179,6 +2181,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "앱…"
+          }
+        }
+      }
+    },
+    "Arrange in Menu Bar…": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "메뉴 막대에서 정렬…"
           }
         }
       }
@@ -2393,6 +2405,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "막대"
+          }
+        }
+      }
+    },
+    "Bar chart": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "막대 차트"
           }
         }
       }
@@ -2687,7 +2709,6 @@
       }
     },
     "Battery": {
-      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -2724,6 +2745,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "동작"
+          }
+        }
+      }
+    },
+    "Bell": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "종"
           }
         }
       }
@@ -2952,6 +2983,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "캐시됨"
+          }
+        }
+      }
+    },
+    "Calendar": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "달력"
           }
         }
       }
@@ -3472,6 +3513,16 @@
         }
       }
     },
+    "Checkmark": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "체크 표시"
+          }
+        }
+      }
+    },
     "Checks a website every minute and shows whether it is up and how fast it answered, with alerts when it goes down or comes back. Uses the built-in curl; nothing to install.": {
       "localizations": {
         "ko": {
@@ -3503,6 +3554,7 @@
       }
     },
     "Chip icon for %@": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -3853,6 +3905,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "클라이언트 비밀 키"
+          }
+        }
+      }
+    },
+    "Clock": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "시계"
           }
         }
       }
@@ -5381,6 +5443,7 @@
       }
     },
     "Drag it in the menu bar with ⌘ to reorder.": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -5390,12 +5453,12 @@
         }
       }
     },
-    "Drag the handles to reorder shared items. To move a separate item, hold ⌘ and drag it in the menu bar.": {
+    "Drag the handles to reorder widgets next to the BarShelf icon. To move a widget that sits on its own, hold ⌘ and drag it in the menu bar.": {
       "localizations": {
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "핸들을 드래그하여 공유 항목의 순서를 바꾸세요. 독립 항목은 메뉴 막대에서 ⌘를 누른 채 드래그하세요."
+            "value": "BarShelf 아이콘 옆에 있는 위젯은 손잡이를 드래그해 순서를 바꿉니다. 따로 표시되는 위젯은 메뉴 막대에서 ⌘를 누른 채 드래그합니다."
           }
         }
       }
@@ -5712,6 +5775,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "이메일"
+          }
+        }
+      }
+    },
+    "Emoji or SF Symbol name": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이모지 또는 SF Symbols 이름"
           }
         }
       }
@@ -6571,6 +6644,16 @@
         }
       }
     },
+    "Gear": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "톱니바퀴"
+          }
+        }
+      }
+    },
     "General": {
       "comment": "Settings page title\nWidget inspector tab",
       "localizations": {
@@ -6888,6 +6971,26 @@
         }
       }
     },
+    "Headphones": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "헤드폰"
+          }
+        }
+      }
+    },
+    "Heart": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "하트"
+          }
+        }
+      }
+    },
     "Height": {
       "localizations": {
         "ko": {
@@ -7122,6 +7225,7 @@
       }
     },
     "Icon name": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -7189,6 +7293,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "식별자"
+          }
+        }
+      }
+    },
+    "If the widget has several chips, only the first icon changes.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "칩이 여러 개인 위젯은 첫 번째 칩의 아이콘만 바뀝니다."
           }
         }
       }
@@ -7881,6 +7995,7 @@
       }
     },
     "Item": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -7953,6 +8068,7 @@
       }
     },
     "Its own menu bar item": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -8890,6 +9006,16 @@
         }
       }
     },
+    "Memory": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "메모리"
+          }
+        }
+      }
+    },
     "Menu Bar": {
       "comment": "Menu bar icon choice\nWidget inspector tab",
       "localizations": {
@@ -8942,6 +9068,7 @@
       }
     },
     "Menu bar item": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -9101,6 +9228,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "단색"
+          }
+        }
+      }
+    },
+    "Moon": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "달"
           }
         }
       }
@@ -9501,6 +9638,16 @@
         }
       }
     },
+    "Music note": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "음표"
+          }
+        }
+      }
+    },
     "Muted": {
       "comment": "Chip color strength",
       "localizations": {
@@ -9594,7 +9741,7 @@
       }
     },
     "Network": {
-      "comment": "Gallery card permission chip: connects to websites\nPrivacy by capability: hosts widgets may reach",
+      "comment": "Gallery card permission chip: connects to websites\nGallery pack name\nPrivacy by capability: hosts widgets may reach",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -9773,6 +9920,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "일치 항목 없음"
+          }
+        }
+      }
+    },
+    "No matching icons": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "일치하는 아이콘 없음"
           }
         }
       }
@@ -10685,6 +10842,7 @@
       }
     },
     "Order": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -11225,6 +11383,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "개인정보 보호 설정…"
+          }
+        }
+      }
+    },
+    "Processor": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "프로세서"
           }
         }
       }
@@ -13053,6 +13221,16 @@
         }
       }
     },
+    "Search icons": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "아이콘 검색"
+          }
+        }
+      }
+    },
     "Search sends the name you type and your language to %@. BarShelf does not use your location.": {
       "localizations": {
         "ko": {
@@ -13403,6 +13581,7 @@
       }
     },
     "Share the BarShelf icon": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -13439,6 +13618,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "셸 스크립트"
+          }
+        }
+      }
+    },
+    "Shield": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "방패"
           }
         }
       }
@@ -14603,6 +14792,16 @@
         }
       }
     },
+    "Star": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "별"
+          }
+        }
+      }
+    },
     "Start BarShelf when you sign in to your Mac.": {
       "localizations": {
         "ko": {
@@ -14765,6 +14964,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "모든 항목의 스타일"
+          }
+        }
+      }
+    },
+    "Sun": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "해"
           }
         }
       }
@@ -14972,6 +15181,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "표"
+          }
+        }
+      }
+    },
+    "Tag": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "태그"
           }
         }
       }
@@ -15877,6 +16096,16 @@
         }
       }
     },
+    "Thermometer": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "온도계"
+          }
+        }
+      }
+    },
     "These items set their own width, text, or color. Their labels, icons, and row order stay either way.": {
       "extractionState": "stale",
       "localizations": {
@@ -16237,6 +16466,7 @@
       }
     },
     "This widget shows no text, and an icon cannot join the shared strip.": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -16628,6 +16858,7 @@
       }
     },
     "Two rows need their own item.": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -17156,6 +17387,7 @@
       }
     },
     "Use an emoji or an SF Symbol name, such as star.fill. For widgets with several chips, this changes the first chip’s icon.": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -17475,6 +17707,16 @@
         }
       }
     },
+    "Waveform": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "파형"
+          }
+        }
+      }
+    },
     "We added a few widgets to start with. Keep the ones you want.": {
       "extractionState": "stale",
       "localizations": {
@@ -17771,6 +18013,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "선반 페이지가 보일 때: %@."
+          }
+        }
+      }
+    },
+    "Wi-Fi": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wi-Fi"
           }
         }
       }
@@ -18733,6 +18985,7 @@
     },
     "the reading's own": {
       "comment": "Placeholder: the chip shows the icon of what it measures",
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
