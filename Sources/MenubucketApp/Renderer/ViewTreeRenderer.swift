@@ -402,15 +402,22 @@ struct NodeView: View {
 
     @ViewBuilder
     private var textView: some View {
+        let isHero = textSize != nil && node.size.map {
+            Typography.isAuthoredReading(size: CGFloat($0), role: node.role, text: node.text ?? "")
+        } == true
+        let lineLimit = isHero ? 1 : node.lineLimit
+        let minimumScale = isHero ? 1 / Typography.cardScale(textSize) : 1
         if let fill = node.fill, let fillColor = nodeColor(fill, accent: accentOverride) {
             // Filled-circle treatment (e.g. today in a calendar) — white text.
             styledText(overrideColor: .white)
-                .lineLimit(node.lineLimit)
+                .lineLimit(lineLimit)
+                .minimumScaleFactor(minimumScale)
                 .padding(Spacing.xxs + 1)
                 .background(Circle().fill(fillColor))
         } else {
             styledText(overrideColor: nil)
-                .lineLimit(node.lineLimit)
+                .lineLimit(lineLimit)
+                .minimumScaleFactor(minimumScale)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -418,13 +425,11 @@ struct NodeView: View {
     private func styledText(overrideColor: Color?) -> Text {
         var text = Text(node.text ?? "")
         var font: Font
-        var defaultColor: Color? = nil
         switch node.role {
         case "title":
             font = Typography.widget(.title, compact: compact, textSize: textSize)
         case "caption":
             font = Typography.widget(.caption, compact: compact, textSize: textSize)
-            defaultColor = textSize == nil ? .secondary : Fill.cardSecondaryInk(contrast: contrast)
         case "code":
             font = Typography.widget(.code, compact: compact, textSize: textSize)
         default: // "body"
@@ -441,23 +446,35 @@ struct NodeView: View {
             font = font.monospacedDigit()
         }
         text = text.font(font)
-        // Even a tertiary caption can carry information (e.g. Calendar's
-        // weekdays). Keep authored tertiary paint on decorative shapes.
-        let needsReadableInk = node.foreground == "secondary"
-            || (node.role == "caption" && node.foreground == "tertiary")
-        let authoredColor = textSize != nil && needsReadableInk
-            ? Fill.cardSecondaryInk(contrast: contrast) : nodeColor(node.foreground, accent: accentOverride)
-        if let color = overrideColor ?? authoredColor ?? defaultColor {
+        if let color = overrideColor ?? Self.textInk(
+            for: node, textSize: textSize, contrast: contrast, accent: accentOverride
+        ) {
             text = text.foregroundColor(color)
         }
         return text
+    }
+
+    static func textInk(
+        for node: UINode, textSize: AppPreferences.CardTextSize?, contrast: ColorSchemeContrast,
+        accent: Color? = nil
+    ) -> Color? {
+        // Even a tertiary caption can carry information (e.g. Calendar's
+        // weekdays). Keep authored tertiary paint on decorative shapes.
+        switch (node.foreground, node.role) {
+        case ("secondary", _), ("tertiary", "caption"), (nil, "caption"):
+            if textSize != nil { return Fill.cardSecondaryInk(contrast: contrast) }
+        default:
+            break
+        }
+        return nodeColor(node.foreground, accent: accent) ?? (node.role == "caption" ? .secondary : nil)
     }
 
     @ViewBuilder
     private var imageView: some View {
         if let source = node.source, source.kind == "sfSymbol", let name = source.name {
             Image(systemName: name)
-                .font(.system(size: node.size ?? 13))
+                .font(.system(size: CGFloat(node.size ?? Double(Typography.widgetSymbolSize))
+                              * Typography.widgetScale(textSize, compact: compact)))
                 .foregroundColor(nodeColor(node.tint ?? node.foreground, accent: accentOverride) ?? .primary)
         } else if let source = node.source,
                   source.kind == "fileIcon" || source.kind == "fileThumbnail",
@@ -592,7 +609,7 @@ struct NodeView: View {
             if let icon = node.icon {
                 Image(systemName: icon)
                     .cardFont(.title)
-                    .cardSecondaryInk()
+                    .foregroundStyle(.secondary)
             }
             if let title = node.title {
                 Text(title)

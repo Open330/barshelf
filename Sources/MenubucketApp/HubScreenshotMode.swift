@@ -116,6 +116,17 @@ enum HubScreenshotMode {
         }
         ok = render(RootView(runtime: runtime, pager: PagerState()),
                     size: NSSize(width: 360, height: 640), name: "popup", to: dir) && ok
+        if filter == "card-text-size",
+           let pinned = runtime.enabledWidgetIDs.contains("dev.barshelf.clock")
+                ? "dev.barshelf.clock" : runtime.enabledWidgetIDs.sorted().first {
+            let originalPins = runtime.prefs.pinned
+            for id in originalPins { runtime.prefs.togglePin(id) }
+            runtime.prefs.togglePin(pinned)
+            ok = render(RootView(runtime: runtime, pager: PagerState()),
+                        size: NSSize(width: 360, height: 640), name: "popup-pinned", to: dir) && ok
+            runtime.prefs.togglePin(pinned)
+            for id in originalPins { runtime.prefs.togglePin(id) }
+        }
         // The card a menu bar item opens, for every widget that can be in
         // the menu bar.
         for widget in runtime.widgets where widget.manifest.statusItem?.isPromotable == true {
@@ -171,7 +182,7 @@ enum HubScreenshotMode {
     @MainActor
     private static func render<Content: View>(_ view: Content, size: NSSize, name: String, to dir: URL) -> Bool {
         if filter == "card-text-size" {
-            guard name == "popup" || name.hasPrefix("menubar-card-") else { return true }
+            guard name.hasPrefix("popup") || name.hasPrefix("menubar-card-") else { return true }
         } else if let filter, !name.hasPrefix(filter) {
             return true
         }

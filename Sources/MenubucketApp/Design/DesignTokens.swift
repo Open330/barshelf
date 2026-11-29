@@ -227,7 +227,7 @@ enum Typography {
         switch role {
         case .title: return .system(size: 13 * scale, weight: .semibold)
         case .body: return .system(size: 12 * scale)
-        case .caption: return cardScale(textSize) == 1 ? .caption : .system(size: 11 * scale)
+        case .caption: return cardScale(textSize) == 1 ? .caption : .system(size: 10 * scale)
         case .code: return .system(size: 11 * scale, design: .monospaced)
         case .sectionTitle: return .system(size: 11 * scale, weight: .semibold)
         }
@@ -235,6 +235,7 @@ enum Typography {
 
     /// Compact density draws a widget about 15 % smaller.
     static let compactScale: CGFloat = 0.85
+    static let widgetSymbolSize: CGFloat = 13
 
     static func cardScale(_ size: AppPreferences.CardTextSize?) -> CGFloat {
         switch size {
@@ -263,7 +264,7 @@ enum Typography {
         let points: CGFloat
         switch style {
         case .caption2: points = 10
-        case .caption: points = 11
+        case .caption: points = 10
         case .subheadline: points = 11
         case .footnote: points = 10
         case .callout: points = 12
@@ -274,11 +275,15 @@ enum Typography {
         default: points = 13
         }
         return .system(size: points * cardScale(size),
-                       weight: weight ?? (style == .headline ? .semibold : .regular), design: design)
+                       weight: weight ?? (style == .headline ? .bold : .regular), design: design)
     }
 
     /// From this size up, text a widget sizes itself is a reading.
     static let heroThreshold: CGFloat = 20
+
+    static func isAuthoredReading(size: CGFloat, role: String?, text: String) -> Bool {
+        role != "code" && size >= heroThreshold && text.contains(where: \.isNumber)
+    }
 
     /// Text at a size the widget chose, drawn at `size * scale`. Big text
     /// with a digit in it is a reading (23 %, 1:42, 18°) and is drawn as one
@@ -289,7 +294,7 @@ enum Typography {
         if role == "code" {
             return .system(size: size * scale, design: .monospaced)
         }
-        if size >= heroThreshold, text.contains(where: \.isNumber) {
+        if isAuthoredReading(size: size, role: role, text: text) {
             return .system(size: size * scale, weight: .semibold, design: .rounded).monospacedDigit()
         }
         let weight: Font.Weight = role == "title" ? .bold : .regular

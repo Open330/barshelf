@@ -84,6 +84,9 @@ struct RootView: View {
                         pinnedRow
                     }
                 }
+                // Let the pager take the remaining height. Compressing this
+                // stack lets a fixed-height pin overlap the search capsule.
+                .fixedSize(horizontal: false, vertical: true)
                 .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { topChromeHeight = $0 }
                 // Hover hints hang below the header, over the first card.
                 .zIndex(1)
@@ -123,7 +126,6 @@ struct RootView: View {
         }
         .overlay { ToastOverlay(surface: .popup, bottomInset: pages.count > 1 ? 46 : Spacing.s) }
         .environment(\.toastSurface, .popup)
-        .environment(\.cardTextSize, appPrefs.preferences.cardTextSize)
         .animation(Motion.respecting(reduceMotion, Motion.quick), value: pager.isEditing)
         .animation(Motion.respecting(reduceMotion, Motion.press), value: searchPresented)
         // ⌘F arrives as the Edit ▸ Find menu command (`AppCommands`).
@@ -264,10 +266,14 @@ struct RootView: View {
         let overflow = PinnedShelf.overflowIDs(pinned: runtime.prefs.pinned, enabledIDs: enabledIDs)
         let pinnedWidgets = shown.compactMap { id in runtime.widgets.first { $0.id == id } }
         if !pinnedWidgets.isEmpty {
+            let cardHeight = Self.pinnedCardHeight(
+                textSize: appPrefs.preferences.cardTextSize, count: pinnedWidgets.count, popupHeight: pager.maxHeight
+            )
             VStack(spacing: Self.cardGap) {
                 ForEach(pinnedWidgets) { widget in
-                    WidgetCardView(widget: widget, runtime: runtime, compactHeight: Self.pinnedCardHeight)
+                    WidgetCardView(widget: widget, runtime: runtime, compactHeight: cardHeight)
                 }
+                .environment(\.cardTextSize, appPrefs.preferences.cardTextSize)
                 if !overflow.isEmpty {
                     pinnedOverflow(overflowIDs: overflow)
                         .padding(.horizontal, Spacing.xxs)
@@ -286,8 +292,8 @@ struct RootView: View {
             if let target = overflowIDs.first { runtime.reveal(widgetID: target) }
         } label: {
             Text("\(overflowIDs.count) more pinned — only \(PinnedShelf.capacity) fit here. Show")
-                .cardFont(.caption2)
-                .cardSecondaryInk()
+                .font(.caption2)
+                .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .buttonStyle(.borderless)
@@ -303,27 +309,29 @@ struct RootView: View {
         var id: String { widgets.map(\.id).joined(separator: "|") }
     }
 
-    private func cardRows(_ widgets: [LoadedWidget]) -> [CardRow] {
-        var rows: [CardRow] = []
-        var pendingSmall: LoadedWidget?
+    nonisolated static func cardRows<Item>(
+        _ widgets: [Item], textSize: AppPreferences.CardTextSize, isHalfWidth: (Item) -> Bool
+    ) -> [[Item]] {
+        guard Typography.allowsHalfWidthCards(textSize) else { return widgets.map { [$0] } }
+        var rows: [[Item]] = []
+        var pendingSmall: Item?
         for widget in widgets {
-            if Typography.allowsHalfWidthCards(appPrefs.preferences.cardTextSize),
-               runtime.effectiveSize(for: widget.id).uppercased() == "S" {
+            if isHalfWidth(widget) {
                 if let pending = pendingSmall {
-                    rows.append(CardRow(widgets: [pending, widget]))
+                    rows.append([pending, widget])
                     pendingSmall = nil
                 } else {
                     pendingSmall = widget
                 }
             } else {
                 if let pending = pendingSmall {
-                    rows.append(CardRow(widgets: [pending]))
+                    rows.append([pending])
                     pendingSmall = nil
                 }
-                rows.append(CardRow(widgets: [widget]))
+                rows.append([widget])
             }
         }
-        if let pending = pendingSmall { rows.append(CardRow(widgets: [pending])) }
+        if let pending = pendingSmall { rows.append([pending]) }
         return rows
     }
 
@@ -417,8 +425,11 @@ struct RootView: View {
             if page.widgets.isEmpty {
                 EmptyPageCard(runtime: runtime, page: page.group) { onCommand(.addWidget) }
             }
-            let rows = cardRows(page.widgets)
-            ForEach(Array(rows.enumerated()), id: \.element.id) { _, row in
+            let textSize = appPrefs.preferences.cardTextSize
+            let rows = Self.cardRows(page.widgets, textSize: textSize) {
+                runtime.effectiveSize(for: $0.id).uppercased() == "S"
+            }.map { CardRow(widgets: $0) }
+            ForEach(rows) { row in
                 HStack(alignment: .top, spacing: Self.cardGap) {
                     ForEach(row.widgets, id: \.id) { widget in
                         WidgetCardView(
@@ -430,6 +441,7 @@ struct RootView: View {
                         .id(widget.id)
                     }
                 }
+                .environment(\.cardTextSize, textSize)
             }
             if pager.isEditing, !page.widgets.isEmpty {
                 Button {
@@ -448,8 +460,16 @@ struct RootView: View {
         .padding(.vertical, Self.cardGap)
     }
 
-    /// A pinned card's fixed height: a header and about three rows.
-    static let pinnedCardHeight: CGFloat = 130
+    /// Allow taller pins at larger text sizes, while keeping part of the
+    /// popup available to the header and scrollable page underneath.
+    nonisolated static func pinnedCardHeight(
+        textSize: AppPreferences.CardTextSize, count: Int, popupHeight: CGFloat
+    ) -> CGFloat {
+        let baseHeight: CGFloat = 130
+        guard textSize != .standard, count > 0 else { return baseHeight }
+        let budget = popupHeight * 2 / 3 - CGFloat(count) * Spacing.cardGap
+        return min(baseHeight * Typography.cardScale(textSize), max(Spacing.xl, budget / CGFloat(count)))
+    }
 
     /// Space between widget cards, and around them: cards are separated by
     /// air, not hairlines.

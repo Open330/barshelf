@@ -213,6 +213,7 @@ struct WidgetCardView: View {
         VStack(alignment: .leading, spacing: Spacing.stack) {
             if isEditing {
                 editBar
+                    .environment(\.cardTextSize, nil)
             }
             if showsHeader {
                 cardHeader(snapshot: snapshot)
@@ -522,8 +523,8 @@ struct WidgetCardView: View {
         let isHalf = runtime.effectiveSize(for: widget.id) == "S"
         return HStack(spacing: Spacing.xs) {
             Image(systemName: "line.3.horizontal")
-                .cardFont(.callout)
-                .cardSecondaryInk()
+                .font(.callout)
+                .foregroundStyle(.secondary)
                 .frame(width: 22, height: 22)
                 .contentShape(Rectangle())
                 .onDrag { CardDrag.provider(for: widget.id) } preview: { dragPreview }
@@ -615,8 +616,8 @@ struct WidgetCardView: View {
             }
         } label: {
             Image(systemName: "ellipsis")
-                .cardFont(.caption2, weight: .bold)
-                .cardSecondaryInk()
+                .font(.caption2.weight(.bold))
+                .foregroundStyle(.secondary)
                 .frame(width: 22, height: 22)
                 .modifier(ControlCapsule())
                 .contentShape(Circle())
@@ -708,7 +709,7 @@ private struct HeaderControlButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .cardFont(.caption2, weight: .semibold)
+                .font(.caption2.weight(.semibold))
                 .foregroundStyle(hovering ? .primary : .secondary)
                 .frame(width: 20, height: 18)
                 .background(

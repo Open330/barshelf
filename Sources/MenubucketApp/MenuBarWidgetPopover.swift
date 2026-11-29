@@ -56,7 +56,7 @@ private struct MenuBarCardFrame: View {
     private var snapshot: WidgetSnapshot { model.snapshot }
 
     /// Past the same threshold that dims the menu bar item it opened from.
-    /// The card explains the age in its footer and retains readable ink.
+    /// Keep the dimmed reading in sync with the chip and explain it in the footer.
     private var isStale: Bool {
         guard snapshot.updatedAt != nil, model.overlay == nil else { return false }
         return runtime.readingIsStale(widget, updatedAt: snapshot.updatedAt)
@@ -69,6 +69,7 @@ private struct MenuBarCardFrame: View {
                 widget: widget, snapshot: snapshot, history: history.values[widget.id] ?? []
             ) ?? MenuBarCardHero.Content.placeholder(widget: widget, snapshot: snapshot) {
                 MenuBarCardHero(content: hero)
+                    .opacity(isStale ? Fill.staleOpacity : 1)
             }
             // As tall as the content; a scroll view only when the content
             // does not fit, since a scroll view always takes all the height
@@ -84,10 +85,13 @@ private struct MenuBarCardFrame: View {
 
     private var content: some View {
         WidgetCardView(widget: widget, runtime: runtime, placement: .menuBar)
+            .opacity(isStale ? Fill.staleOpacity : 1)
     }
 
     // MARK: Header
 
+    /// The name and freshness belong to the card and scale. The mark and
+    /// icon-only controls use their usual sizes.
     private var header: some View {
         HStack(spacing: Spacing.xs) {
             WidgetMark(widget: widget, runtime: runtime, size: 22)
