@@ -56,7 +56,7 @@ struct BrandGlyphView: View {
         SVGPathShape(pathData: mark.pathData, viewBox: 24)
             .fill(mark.brandColor ?? foreground)
             .frame(width: size, height: size)
-            .accessibilityLabel(accessibilityLabel ?? mark.rawValue.capitalized)
+            .modifier(ImageAccessibility(label: accessibilityLabel ?? mark.rawValue.capitalized))
     }
 }
 

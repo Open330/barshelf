@@ -68,6 +68,25 @@ final class AasUsageAdapterTests: XCTestCase {
         XCTAssertNil(flatten(tree).first { $0.id == "aas-refresh" })
     }
 
+    /// The provider marks are decorative only because a section title names
+    /// the provider: every one sits inside a section titled for its provider.
+    func testDecorativeProviderIconsSitInsideATitledSection() throws {
+        let tree = AasUsageAdapter.adapt(fixture)
+        let icons = flatten(tree).filter { $0.id?.hasSuffix("-provider-icon") == true }
+        XCTAssertFalse(icons.isEmpty)
+        let sections = flatten(tree).filter { $0.type == "section" }
+        var placed = 0
+        for section in sections {
+            let title = try XCTUnwrap(section.title)
+            XCTAssertFalse(title.isEmpty)
+            let inside = flatten(section).filter { $0.id?.hasSuffix("-provider-icon") == true }
+            XCTAssertTrue(inside.allSatisfy { $0.accessibilityLabel == "" })
+            XCTAssertTrue(inside.allSatisfy { AasUsageAdapter.brandName(for: title) == $0.source?.name }, title)
+            placed += inside.count
+        }
+        XCTAssertEqual(placed, icons.count, "no provider icon outside a titled section")
+    }
+
     func testMeterSeverityTints() throws {
         let tree = AasUsageAdapter.adapt(fixture)
         let anthropic = try XCTUnwrap(tree.children?.first { $0.type == "section" && $0.title == "Claude" })
@@ -97,6 +116,9 @@ final class AasUsageAdapterTests: XCTestCase {
         XCTAssertEqual(providerIcons.map { $0.source?.name }, [
             "claude", "claude", "codex",
         ])
+        // Decorative: each section's title already names the provider.
+        XCTAssertEqual(providerIcons.map(\.accessibilityLabel), ["", "", ""])
+        XCTAssertEqual(all.filter { $0.type == "section" }.map(\.title), ["Claude", "OpenAI"])
 
         // Plan badge uses planLabel when present and normalizes max labels.
         let badges = all.filter { $0.type == "badge" }

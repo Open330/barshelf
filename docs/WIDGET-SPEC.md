@@ -356,6 +356,20 @@ VoiceOver에서 숨겨지고, 파일 썸네일은 파일명으로 읽힌다.
 라벨은 사람이 화면을 보지 않고도 이해할 수 있는 짧은 명사구가 좋다("Delete download",
 "72% used"). 장식용 요소에는 굳이 붙이지 않는다.
 
+`image` 노드는 VoiceOver에 이미지(AXImage)로 읽힌다. 라벨이 없으면 보이는 것이 이름이
+된다 — SF Symbol은 심볼 이름, `brand`는 브랜드 이름(Claude, Codex), `monogram`과 `url`은
+모노그램 글자. 바로 옆 텍스트가 이미 같은 것을 말하는 아이콘(섹션 제목이 "Claude"인 행마다
+붙은 Claude 마크 등)에는 빈 라벨 `"accessibilityLabel": ""`을 붙여 장식으로 표시한다.
+VoiceOver가 같은 이름을 두 번 읽지 않도록 그 이미지는 접근성 트리에서 빠진다.
+
+```json
+{
+  "type": "image",
+  "source": { "kind": "brand", "name": "claude" },
+  "accessibilityLabel": ""
+}
+```
+
 ## UINode 노드 예제
 
 ### `vstack`, `hstack`, `zstack`, `scroll`, `divider`, `spacer`
