@@ -327,6 +327,27 @@ struct WidgetSettingsView: View {
 
     static let placeKey = "place"
 
+    /// Whether a save gives a place widget its location: it changed a
+    /// coordinate, and latitude and longitude now form a valid pair.
+    static func answersPlacePrompt(
+        patch: [String: JSONValue?], values: [String: JSONValue], settings: [Manifest.Setting]
+    ) -> Bool {
+        let coordinates = settings.filter(isCoordinate).compactMap(\.key)
+        guard placeSearchEntry(settings) != nil, coordinates.contains(where: { patch.keys.contains($0) }) else { return false }
+        func degrees(_ keys: Set<String>) -> Double? {
+            guard let key = coordinates.first(where: { keys.contains($0.lowercased()) }) else { return nil }
+            switch values[key] {
+            case .number(let number)?: return number
+            case .string(let text)?: return Double(text.trimmingCharacters(in: .whitespaces))
+            default: return nil
+            }
+        }
+        guard let latitude = degrees(["lat", "latitude"]), let longitude = degrees(["lon", "lng", "longitude"]) else {
+            return false
+        }
+        return (-90...90).contains(latitude) && (-180...180).contains(longitude)
+    }
+
     /// The setting a place search fills: one that opts in with
     /// `lookup: "place"`, beside a latitude and a longitude to fill too.
     static func placeSearchEntry(_ entries: [Manifest.Setting]) -> Manifest.Setting? {
@@ -538,10 +559,15 @@ struct WidgetSettingsView: View {
         _ current: Snapshot, over previous: Snapshot, widget: LoadedWidget, runtime: WidgetRuntime
     ) {
         if current.values != previous.values {
-            runtime.prefs.setSettings(
-                widgetID: widget.id,
-                settingsPatch(from: previous.values, to: current.values, settings: widget.manifest.settings ?? [])
-            )
+            let settings = widget.manifest.settings ?? []
+            let patch = settingsPatch(from: previous.values, to: current.values, settings: settings)
+            runtime.prefs.setSettings(widgetID: widget.id, patch)
+            // Coordinates typed by hand answer the card's city question too,
+            // once they make a valid pair: its permission step comes next.
+            if runtime.prefs.needsPlace(widget.id),
+               answersPlacePrompt(patch: patch, values: current.values, settings: settings) {
+                runtime.prefs.settlePlacePrompt(widget.id)
+            }
         }
         if current.appearance != previous.appearance {
             // Editing everything back to the author default clears the override.

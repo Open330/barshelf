@@ -45,15 +45,18 @@ struct RootView: View {
     /// Room kept free below the popup on the status item's screen.
     static let screenMargin: CGFloat = 40
 
+    /// - Parameter searchPresented: open with search showing (renders).
     init(
         runtime: WidgetRuntime,
         pager: PagerState,
+        searchPresented: Bool = false,
         onCommand: @escaping (AppMenuCommand) -> Void = { _ in }
     ) {
         self.runtime = runtime
         self.pager = pager
         self.appPrefs = runtime.appPrefs
         self.onCommand = onCommand
+        _searchPresented = State(initialValue: searchPresented)
     }
 
     var body: some View {
@@ -70,11 +73,13 @@ struct RootView: View {
                 // on it are what is separated.
                 VStack(spacing: 0) {
                     header(pages: pages, index: index)
+                        .environment(\.chromeSizing, true)
                     if !pager.isEditing {
                         PermissionWaitingBanner(
                             attention: runtime.attention,
                             currentPageIDs: Set(pages[index].widgets.map(\.id))
                         ) { onCommand(.reviewPermissions) }
+                        .environment(\.chromeSizing, true)
                         WidgetProblemBanner(
                             attention: runtime.attention,
                             currentPageIDs: Set(pages[index].widgets.map(\.id))
@@ -82,6 +87,7 @@ struct RootView: View {
                             guard let target = pages.firstIndex(where: { $0.widgets.contains { $0.id == widgetID } }) else { return }
                             pager.jump(to: target, pageCount: pages.count)
                         }
+                        .environment(\.chromeSizing, true)
                         pinnedRow
                     }
                 }
@@ -95,6 +101,7 @@ struct RootView: View {
                 pagerStrip(pages: pages, index: index)
                 if pages.count > 1 {
                     footer(pages: pages, index: index)
+                    .environment(\.chromeSizing, true)
                     .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { footerHeight = $0 }
                     .accessibilityHidden(searchPresented)
                 }
@@ -126,6 +133,7 @@ struct RootView: View {
                         .contentShape(Rectangle())
                         .onTapGesture { searchPresented = false }
                     SearchOverlay(runtime: runtime, pager: pager, isPresented: $searchPresented)
+                        .environment(\.chromeSizing, true)
                         .padding(Spacing.xs)
                         .transition(.opacity.combined(with: .scale(scale: Motion.pressScale, anchor: .top)))
                 }
@@ -518,7 +526,7 @@ struct RootView: View {
                 )
                 // The dots show where you are; the count only when there
                 // are more pages than dots fit.
-                if Self.showsPageCount(pageCount: pages.count) {
+                if Self.showsPageCount(pageCount: pages.count, scale: chromeScale) {
                     Text(verbatim: "\(index + 1)/\(pages.count)")
                         .chromeFont(.caption, weight: .medium)
                         .monospacedDigit()
@@ -647,8 +655,9 @@ struct RootView: View {
     static let pageDotsMaxWidth: CGFloat = 220
 
     /// "2/12" beside the page name only once the dots no longer all fit.
-    static func showsPageCount(pageCount: Int) -> Bool {
-        CGFloat(pageCount) * pageDotCell > pageDotsMaxWidth
+    /// - Parameter scale: the chrome's step, which the dots' cells grow by.
+    static func showsPageCount(pageCount: Int, scale: CGFloat = 1) -> Bool {
+        CGFloat(pageCount) * pageDotCell * scale > pageDotsMaxWidth
     }
 
     /// How tall the fade at the bottom of an overflowing page is.

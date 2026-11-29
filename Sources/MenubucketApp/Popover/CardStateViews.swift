@@ -321,15 +321,11 @@ struct PermissionApprovalView: View {
     private var stackedBrief: some View {
         let brief = Self.briefParts(requests)
         return VStack(alignment: .leading, spacing: Spacing.xs) {
-            if usesLargerText {
-                ViewThatFits(in: .horizontal) {
-                    heading(subtitle: brief.first, more: brief.more)
-                    // At half width the decorative badge competes with the
-                    // permission text and the disclosure control.
-                    heading(subtitle: brief.first, more: brief.more, showsBadge: false)
-                }
-            } else {
+            ViewThatFits(in: .horizontal) {
                 heading(subtitle: brief.first, more: brief.more)
+                // At half width the decorative badge competes with the
+                // permission text and the disclosure control.
+                heading(subtitle: brief.first, more: brief.more, showsBadge: false)
             }
             decisions
         }
@@ -366,15 +362,32 @@ struct PermissionApprovalView: View {
                     .cardFont(.callout, weight: .medium)
                     .lineLimit(usesLargerText ? nil : (truncates ? 1 : 2))
                 if let subtitle, !subtitle.isEmpty {
-                    HStack(spacing: Spacing.xxs) {
-                        Text(subtitle)
-                            .lineLimit(usesLargerText ? nil : (isExpanded ? 3 : (truncates ? 1 : 2)))
-                            .fixedSize(horizontal: false, vertical: true)
-                        if more > 0 {
-                            // Never truncated: the phrase gives way first.
-                            Text(Self.moreLabel(more))
-                                .fixedSize()
-                                .layoutPriority(1)
+                    let phrase = Text(subtitle)
+                        .lineLimit(usesLargerText ? nil : (isExpanded ? 3 : (truncates ? 1 : 2)))
+                    Group {
+                        if more > 0, !truncates {
+                            // "+1 more" beside the phrase when both fit, else
+                            // under it: never squeezing the phrase to a word.
+                            ViewThatFits(in: .horizontal) {
+                                HStack(spacing: Spacing.xxs) {
+                                    phrase.fixedSize()
+                                    Text(Self.moreLabel(more)).fixedSize()
+                                }
+                                VStack(alignment: .leading, spacing: Spacing.hair) {
+                                    phrase.fixedSize(horizontal: false, vertical: true)
+                                    Text(Self.moreLabel(more)).fixedSize()
+                                }
+                            }
+                        } else {
+                            HStack(spacing: Spacing.xxs) {
+                                phrase.fixedSize(horizontal: false, vertical: true)
+                                if more > 0 {
+                                    // Never truncated: the phrase gives way first.
+                                    Text(Self.moreLabel(more))
+                                        .fixedSize()
+                                        .layoutPriority(1)
+                                }
+                            }
                         }
                     }
                     .cardFont(.caption)

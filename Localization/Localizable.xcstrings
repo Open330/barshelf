@@ -4840,6 +4840,16 @@
         }
       }
     },
+    "Default: %@": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기본값: %@"
+          }
+        }
+      }
+    },
     "Delete": {
       "extractionState": "stale",
       "localizations": {
@@ -8062,6 +8072,16 @@
         }
       }
     },
+    "Keep Default": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기본값 유지"
+          }
+        }
+      }
+    },
     "Keep Editing": {
       "localizations": {
         "ko": {
@@ -8083,6 +8103,7 @@
       }
     },
     "Keep the Default (%@)": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -15565,6 +15586,16 @@
         }
       }
     },
+    "The starter widgets below work right away, with nothing to allow. Turn off the ones you don't need.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "아래 기본 위젯들은 허용할 것 없이 바로 작동합니다. 필요 없는 위젯은 끄세요."
+          }
+        }
+      }
+    },
     "The test didn’t work.": {
       "localizations": {
         "ko": {
@@ -15798,6 +15829,7 @@
       }
     },
     "These widgets work right away, with nothing to allow. Turn off the ones you don't need.": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -17029,6 +17061,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "비밀번호 사용"
+          }
+        }
+      }
+    },
+    "Use Saved Location": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "저장된 위치 사용"
           }
         }
       }

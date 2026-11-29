@@ -225,12 +225,13 @@ private struct GlassButton: View {
     @Environment(\.controlSize) private var controlSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.cardTextSize) private var textSize
+    @Environment(\.chromeSizing) private var chrome
     @Environment(\.colorSchemeContrast) private var contrast
 
     private var small: Bool { controlSize == .small || controlSize == .mini }
 
     var body: some View {
-        let scale = Typography.cardScale(textSize)
+        let scale = Typography.scale(textSize, chrome: chrome)
         let height = (small ? ControlMetrics.smallHeight : ControlMetrics.height) * scale
         configuration.label
             .cardFont(small ? .callout : .body, weight: .medium)
@@ -285,6 +286,7 @@ struct KeyCap: View {
     /// In the popup's chrome: sized with the text beside it there.
     var chrome = false
     @Environment(\.cardTextSize) private var size
+    @Environment(\.chromeSizing) private var inChrome
 
     init(_ key: String, chrome: Bool = false) {
         self.key = key
@@ -292,7 +294,8 @@ struct KeyCap: View {
     }
 
     var body: some View {
-        let scale = chrome ? Typography.chromeScale(size) : Typography.cardScale(size)
+        let chrome = chrome || inChrome
+        let scale = Typography.scale(size, chrome: chrome)
         Group {
             if chrome {
                 Text(key).chromeFont(.caption, weight: .medium)
