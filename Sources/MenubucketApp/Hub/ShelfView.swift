@@ -450,12 +450,15 @@ struct ShelfView: View {
                     .help(status.text)
                     .accessibilityHidden(true)
             }
-            // Its width in the popup, edited in the inspector.
-            Image(systemName: LayoutSizeName.symbol(size))
-                .font(.caption)
-                .foregroundStyle(.tertiary)
-                .help(LayoutSizeName.name(size))
-                .accessibilityHidden(true)
+            // Its width in the popup, edited in the inspector. Full width is
+            // the default and goes unmarked; only the exceptions show.
+            if ["XS", "S", "L"].contains(size.uppercased()) {
+                Image(systemName: LayoutSizeName.symbol(size))
+                    .font(.caption)
+                    .foregroundStyle(.tertiary)
+                    .help(LayoutSizeName.name(size))
+                    .accessibilityHidden(true)
+            }
         }
         .padding(.horizontal, Spacing.xxs)
         .frame(minHeight: ControlMetrics.row)
