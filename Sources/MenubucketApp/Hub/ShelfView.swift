@@ -23,7 +23,12 @@ struct ShelfView: View {
         let title: String
         let message: String
     }
+    /// The page a dragged widget is over, and the widget it would land before.
     @State private var dropHighlight: String?
+    @State private var dropBeforeChip: String?
+    /// The row under the pointer, which gets a quiet fill.
+    @State private var hoveredChip: String?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The page being renamed, and the name typed for it.
     @State private var renamingPage: String?
     @State private var pageName = ""
@@ -196,9 +201,9 @@ struct ShelfView: View {
         }
     }
 
-    /// Pages wrap onto as many rows as the window needs instead of running
-    /// off its trailing edge, so every page is in view at any width and the
-    /// board scrolls one way only. Opening the inspector narrows the board;
+    /// Pages fill as many columns as the window has room for instead of
+    /// running off its trailing edge, each as tall as its widgets, so every
+    /// page is in view at any width and the board scrolls one way only. Opening the inspector narrows the board;
     /// the chosen widget is scrolled back into view once the pages reflow.
     private var shelfColumns: some View {
         ScrollViewReader { proxy in
@@ -207,7 +212,7 @@ struct ShelfView: View {
                     CompactPageHeader(tab: .shelf, summary: shelfSummary)
                     // Not lazy: every chip must exist for `scrollTo` to reach
                     // it — Show in Shelf, ⌥⌘ moves, the inspector opening.
-                    FlowLayout(spacing: Spacing.m) {
+                    ShelfLanesLayout(columnWidth: columnWidth, spacing: Spacing.m) {
                         let pages = shelfPages
                         ForEach(Array(pages.enumerated()), id: \.element.name) { index, page in
                             column(page, index: index, count: pages.count)
@@ -300,7 +305,8 @@ struct ShelfView: View {
     }
 
     private func column(_ page: ShelfPage, index: Int, count: Int) -> some View {
-        VStack(alignment: .leading, spacing: Spacing.xs) {
+        let targeted = dropHighlight == page.name
+        return VStack(alignment: .leading, spacing: Spacing.hair) {
             HStack(spacing: Spacing.xxs) {
                 Text(PageName.label(page.name))
                     .font(.headline)
@@ -319,44 +325,42 @@ struct ShelfView: View {
                 .accessibilityLabel("Page \(PageName.label(page.name)) options")
             }
             .padding(.horizontal, Spacing.xxs)
+            .padding(.bottom, Spacing.xxs)
             .accessibilityElement(children: .contain)
             .accessibilityLabel(Text("Page \(PageName.label(page.name)), ^[\(page.widgets.count) widget](inflect: true)"))
 
             if page.widgets.isEmpty {
                 EmptyPageCard(runtime: runtime, page: page.name, addWidget: { model.tab = .gallery }, compact: true)
-                    .dropDestination(for: String.self) { ids, _ in
-                        guard let id = ids.first else { return false }
-                        move(id, toPage: page.name, before: nil)
-                        return true
-                    }
             }
             ForEach(page.widgets) { widget in
                 chip(widget, in: page)
             }
-
-            // The end of the column, so a widget can be dropped last.
-            // Drawn only while a card is over it; the space stays a target.
-            RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
-                .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
-                .foregroundStyle(Color.accentColor)
-                .opacity(dropHighlight == page.name ? 1 : 0)
-                .frame(height: 30)
-                .contentShape(Rectangle())
-                .dropDestination(for: String.self) { ids, _ in
-                    guard let id = ids.first else { return false }
-                    move(id, toPage: page.name, before: nil)
-                    return true
-                } isTargeted: { targeted in
-                    dropHighlight = targeted ? page.name : (dropHighlight == page.name ? nil : dropHighlight)
-                }
-                .accessibilityHidden(true)
         }
         .padding(Spacing.xs)
+        // As tall as its widgets: a short page does not stretch to match the
+        // longest one beside it.
         .frame(width: columnWidth, alignment: .top)
         .background(
             RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
-                .fill(Fill.card)
+                .fill(targeted ? AnyShapeStyle(Color.accentColor.opacity(Fill.Wash.soft)) : AnyShapeStyle(Fill.lane))
         )
+        // The drop affordance, drawn only while a widget is over the page.
+        .overlay(
+            RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+                .strokeBorder(Color.accentColor, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+                .opacity(targeted ? 1 : 0)
+                .accessibilityHidden(true)
+        )
+        .animation(Motion.respecting(reduceMotion, Motion.quick), value: targeted)
+        // Anywhere on the page but a widget puts the dropped widget last;
+        // a widget takes the drop itself, to go just before it.
+        .dropDestination(for: String.self) { ids, _ in
+            guard let id = ids.first else { return false }
+            move(id, toPage: page.name, before: nil)
+            return true
+        } isTargeted: { targeted in
+            dropHighlight = targeted ? page.name : (dropHighlight == page.name ? nil : dropHighlight)
+        }
     }
 
     /// Everything a page can do. Pages are named groups of widgets, so these
@@ -415,45 +419,66 @@ struct ShelfView: View {
         boardFocused ? .accentColor : .secondary
     }
 
+    /// A row's highlight sits `Spacing.xs` inside the page's corner.
+    private var rowRadius: CGFloat { Radius.nested(in: Radius.card, inset: Spacing.xs) }
+
+    private func chipFill(selected: Bool, hovered: Bool) -> AnyShapeStyle {
+        if selected { return AnyShapeStyle(selectionTint.opacity(Fill.Wash.strong)) }
+        return hovered ? AnyShapeStyle(Fill.hover) : AnyShapeStyle(Color.clear)
+    }
+
     private func chip(_ widget: LoadedWidget, in page: ShelfPage) -> some View {
         let isSelected = selection == widget.id
         let disabled = runtime.prefs.isDisabled(widget.id)
         let status = chipStatus(widget, disabled: disabled)
+        let size = runtime.effectiveSize(for: widget.id)
         return HStack(spacing: Spacing.xs) {
             // The same mark the widget's card carries in the popup.
             WidgetMark(widget: widget, runtime: runtime, size: 22)
-            VStack(alignment: .leading, spacing: Spacing.hair / 2) {
+            VStack(alignment: .leading, spacing: 0) {
                 Text(widget.displayName)
                     .lineLimit(1)
-                // The widget's current reading says more about it than its
-                // size does; the size stays for widgets without one.
-                ShelfChipSubtitle(
-                    model: runtime.cardModel(for: widget.id),
-                    sizeName: LayoutSizeName.name(runtime.effectiveSize(for: widget.id)),
-                    showsReading: status == nil
-                )
+                // What the widget shows in the menu bar right now, or that
+                // it is off; nothing when it has no reading.
+                ShelfChipSubtitle(model: runtime.cardModel(for: widget.id), disabled: disabled)
             }
             Spacer(minLength: 0)
-            if let status {
+            if let status, !disabled {
                 Image(systemName: status.symbol)
                     .font(.caption)
                     .foregroundStyle(status.color)
                     .help(status.text)
                     .accessibilityHidden(true)
             }
+            // Its width in the popup, edited in the inspector.
+            Image(systemName: LayoutSizeName.symbol(size))
+                .font(.caption)
+                .foregroundStyle(.tertiary)
+                .help(LayoutSizeName.name(size))
+                .accessibilityHidden(true)
         }
-        .padding(.horizontal, Spacing.xs)
-        .padding(.vertical, Spacing.stack)
+        .padding(.horizontal, Spacing.xxs)
+        .frame(minHeight: ControlMetrics.row)
         .opacity(disabled ? Fill.disabledOpacity : 1)
         .background(
-            RoundedRectangle(cornerRadius: Radius.nested(in: Radius.card, inset: Spacing.xxs), style: .continuous)
-                .fill(isSelected ? AnyShapeStyle(selectionTint.opacity(Fill.Wash.strong)) : AnyShapeStyle(Color(nsColor: .controlBackgroundColor)))
+            RoundedRectangle(cornerRadius: rowRadius, style: .continuous)
+                .fill(chipFill(selected: isSelected, hovered: hoveredChip == widget.id))
         )
-        .overlay(
-            RoundedRectangle(cornerRadius: Radius.nested(in: Radius.card, inset: Spacing.xxs), style: .continuous)
-                .strokeBorder(isSelected ? AnyShapeStyle(selectionTint) : AnyShapeStyle(Fill.hairline), lineWidth: 1)
-        )
+        // Where a widget dropped here will land: just above this one.
+        .overlay(alignment: .top) {
+            Capsule()
+                .fill(Color.accentColor)
+                .frame(height: Spacing.hair)
+                .offset(y: -Spacing.hair)
+                .opacity(dropBeforeChip == widget.id ? 1 : 0)
+                .accessibilityHidden(true)
+        }
         .contentShape(Rectangle())
+        .onHover { inside in
+            withAnimation(Motion.respecting(reduceMotion, Motion.quick)) {
+                hoveredChip = inside ? widget.id : (hoveredChip == widget.id ? nil : hoveredChip)
+            }
+        }
         .onTapGesture {
             selection = widget.id
             boardFocused = true
@@ -468,12 +493,14 @@ struct ShelfView: View {
             guard let id = ids.first, id != widget.id else { return false }
             move(id, toPage: page.name, before: widget.id)
             return true
+        } isTargeted: { targeted in
+            dropBeforeChip = targeted ? widget.id : (dropBeforeChip == widget.id ? nil : dropBeforeChip)
         }
         .contextMenu { chipMenu(widget) }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(widget.displayName)
         .accessibilityValue(
-            [runtime.snapshots[widget.id]?.statusLabel, LayoutSizeName.name(runtime.effectiveSize(for: widget.id)), status?.text]
+            [runtime.snapshots[widget.id]?.statusLabel, LayoutSizeName.name(size), status?.text]
                 .compactMap { $0 }.joined(separator: ", ")
         )
         .accessibilityAddTraits(isSelected ? [.isSelected, .isButton] : .isButton)
@@ -723,24 +750,71 @@ struct ShelfView: View {
     }
 }
 
-/// A chip's second line: the widget's current reading, or its size when it
-/// has none. Observes the widget's own card model, so the board follows
-/// refreshes as the popup does (the runtime does not publish them).
+/// A chip's second line: what the widget shows in the menu bar right now,
+/// "Turned off" when it is switched off, or nothing. Observes the widget's own card
+/// model, so the board follows refreshes as the popup does (the runtime does
+/// not publish them).
 private struct ShelfChipSubtitle: View {
     @ObservedObject var model: WidgetCardModel
-    let sizeName: String
-    let showsReading: Bool
+    let disabled: Bool
 
     var body: some View {
-        if showsReading, let reading = model.snapshot.statusLabel, !reading.isEmpty {
+        if disabled {
+            Text("Turned off")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        } else if let reading = model.snapshot.statusLabel?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  // A lone "—" is a placeholder, not a reading.
+                  reading.contains(where: { $0.isLetter || $0.isNumber }) {
             Text(reading)
                 .font(.caption.monospacedDigit())
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
-        } else {
-            Text(sizeName)
-                .font(.caption)
-                .foregroundStyle(.secondary)
+        }
+    }
+}
+
+/// The board's pages in as many columns as fit, each page going to the next
+/// column in turn (page order reads left to right, then down) and stacking
+/// right under the page above it, so a short page leaves no gap below it.
+private struct ShelfLanesLayout: Layout {
+    let columnWidth: CGFloat
+    let spacing: CGFloat
+
+    private func columns(for width: CGFloat?, count: Int) -> Int {
+        guard let width, width.isFinite else { return max(count, 1) }
+        let fit = Int((width + spacing) / (columnWidth + spacing))
+        return min(max(fit, 1), max(count, 1))
+    }
+
+    /// Each page's origin, and the board's size.
+    private func arrange(_ width: CGFloat?, _ subviews: Subviews) -> (origins: [CGPoint], size: CGSize) {
+        let count = columns(for: width, count: subviews.count)
+        var heights = Array(repeating: CGFloat(0), count: count)
+        var origins: [CGPoint] = []
+        for (index, subview) in subviews.enumerated() {
+            let column = index % count
+            let height = subview.sizeThatFits(ProposedViewSize(width: columnWidth, height: nil)).height
+            let y = heights[column] == 0 ? 0 : heights[column] + spacing
+            origins.append(CGPoint(x: CGFloat(column) * (columnWidth + spacing), y: y))
+            heights[column] = y + height
+        }
+        let used = min(count, subviews.count)
+        let width = CGFloat(used) * columnWidth + CGFloat(max(used - 1, 0)) * spacing
+        return (origins, CGSize(width: width, height: heights.max() ?? 0))
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        arrange(proposal.width, subviews).size
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let origins = arrange(bounds.width, subviews).origins
+        for (subview, origin) in zip(subviews, origins) {
+            subview.place(
+                at: CGPoint(x: bounds.minX + origin.x, y: bounds.minY + origin.y),
+                proposal: ProposedViewSize(width: columnWidth, height: nil)
+            )
         }
     }
 }

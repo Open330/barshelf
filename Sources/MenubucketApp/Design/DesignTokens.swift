@@ -58,6 +58,10 @@ enum Radius {
 enum Fill {
     /// A card at rest.
     static let card = adaptive(light: 0.045, dark: 0.07)
+    /// A lane that groups rows, such as a page on the Shelf board: quieter
+    /// than a card, so the rows in it carry no fill of their own until
+    /// hovered or chosen.
+    static let lane = adaptive(light: 0.03, dark: 0.05)
     /// A card or row under the pointer, or being edited.
     static let hover = adaptive(light: 0.075, dark: 0.11)
     /// Pressed, or a selected row.
@@ -285,6 +289,8 @@ enum ControlMetrics {
     static let smallHeight: CGFloat = 24
     static let inset: CGFloat = 13
     static let smallInset: CGFloat = 10
+    /// A list row with an icon and up to two lines, as on the Shelf board.
+    static let row: CGFloat = 34
     static let keyCap: CGFloat = 16
     /// The ring around a chosen tile in a picker grid.
     static let selectionRing: CGFloat = 2
