@@ -80,6 +80,33 @@ final class MenuBarSyncTests: XCTestCase {
         XCTAssertEqual(runtime.menuBar.entries.map(\.widgetID), shown)
     }
 
+    func testClusterPreviewOrderReloadsFromDiskAndFeedsTheStatusRenderer() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let first = try fixture.addWidget("a", name: "First", reading: 42)
+        let hidden = try fixture.addWidget("b", name: "Hidden", reading: 10)
+        let second = try fixture.addWidget("c", name: "Second", reading: 61)
+        let runtime = try fixture.makeRuntime()
+        runtime.appPrefs.update { $0.menuBarLayout = .cluster }
+        runtime.prefs.setMenuBarPlacements([
+            first: .init(enabled: true, order: 1),
+            hidden: .init(enabled: true, order: 2, presentation: .init(showWhen: 80)),
+            second: .init(enabled: true, order: 3),
+        ])
+        runtime.syncMenuBar(now: t0)
+        let visible = runtime.menuBar.drawableEntries.map(\.widgetID)
+        XCTAssertEqual(visible, [first, second])
+        XCTAssertTrue(runtime.moveVisibleMenuBarWidget(second, before: first, visibleIDs: visible))
+
+        let restarted = try fixture.makeRuntime(expectingOwned: [first, hidden, second])
+        restarted.syncMenuBar(now: t0)
+        XCTAssertEqual(restarted.appPrefs.preferences.menuBarLayout, .cluster)
+        XCTAssertEqual(restarted.menuBarMoveOrder, [second, hidden, first])
+        let expected = [second, first]
+        XCTAssertEqual(restarted.menuBar.drawableEntries.map(\.widgetID), expected)
+        XCTAssertEqual(MenuBarController.clusterChips(for: restarted.menuBar.entries).map(\.widgetID), expected)
+    }
+
     // MARK: - Disabled widgets
 
     func testDisabledWidgetIsNoCandidateAndLosesItsChartHistoryAndShowWhenStamp() throws {

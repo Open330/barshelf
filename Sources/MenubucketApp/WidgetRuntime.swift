@@ -1374,12 +1374,34 @@ final class WidgetRuntime: ObservableObject {
     func moveInMenuBar(_ id: String, by offset: Int) {
         let ids = menuBarMoveOrder
         guard MenuBarPolicy.canMove(id, by: offset, within: ids) else { return }
-        for (widgetID, order) in MenuBarPolicy.reordered(ids, moving: id, by: offset) {
+        applyMenuBarOrder(MenuBarPolicy.reordered(ids, moving: id, by: offset))
+    }
+
+    @discardableResult
+    func moveVisibleMenuBarWidget(_ id: String, before target: String?, visibleIDs: [String]) -> Bool {
+        guard let reordered = MenuBarPolicy.reorderedVisible(
+            visibleIDs, in: menuBarMoveOrder, moving: id, before: target
+        ) else { return false }
+        applyMenuBarOrder(Dictionary(uniqueKeysWithValues: reordered.enumerated().map { ($1, Double($0)) }))
+        let visible = Set(visibleIDs)
+        let visibleOrder = reordered.filter(visible.contains)
+        if let index = visibleOrder.firstIndex(of: id), let widget = widgets.first(where: { $0.id == id }) {
+            AccessibilityAnnouncer.shared.announce(AccessibilityMessages.menuBarMove(
+                widgetName: widget.displayName, position: index + 1, count: visibleOrder.count
+            ))
+        }
+        return true
+    }
+
+    private func applyMenuBarOrder(_ orders: [String: Double]) {
+        var changes: [String: MenuBarPlacement?] = [:]
+        for (widgetID, order) in orders {
             guard let widget = widgets.first(where: { $0.id == widgetID }) else { continue }
             var placement = prefs.menuBarPlacement(for: widget.manifest, widgetID: widgetID)
             placement.order = order
-            prefs.setMenuBarPlacement(placement, for: widgetID)
+            changes[widgetID] = placement
         }
+        prefs.setMenuBarPlacements(changes)
         syncMenuBar()
         objectWillChange.send()
     }

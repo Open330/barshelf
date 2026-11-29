@@ -495,6 +495,12 @@ enum HubScreenshotMode {
             RunLoop.main.run(until: Date().addingTimeInterval(0.3))
             ok = render(MenuBarPage(appPrefs: prefs, runtime: runtime),
                         size: NSSize(width: 640, height: 900), name: "settings-menubar-\(layout.rawValue)", to: dir) && ok
+            if layout == .cluster {
+                ok = render(MenuBarPage(appPrefs: prefs, runtime: runtime, previewsChipInspector: true),
+                            size: NSSize(width: 640, height: 900), name: "settings-menubar-cluster-selected", to: dir) && ok
+                ok = render(HubView(runtime: runtime, appPrefs: prefs, model: HubModel(tab: .menuBar)),
+                            size: NSSize(width: 1040, height: 720), name: "hub-menuBar-cluster", to: dir) && ok
+            }
             if let widget = shown.first {
                 ok = render(WidgetSettingsView(widget: widget, runtime: runtime, page: .menuBar),
                             size: NSSize(width: 640, height: 760), name: "inspector-menubar-\(layout.rawValue)", to: dir) && ok

@@ -359,6 +359,17 @@
         }
       }
     },
+    "%@ moved to position %lld of %lld": {
+      "comment": "VoiceOver: a widget moved within the shared menu bar items",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 위젯을 %3$lld개 중 %2$lld번째로 옮겼습니다."
+          }
+        }
+      }
+    },
     "%@ needs a newer BarShelf": {
       "localizations": {
         "ko": {
@@ -1157,7 +1168,7 @@
         }
       }
     },
-    "A disc in the widget's colour, with a white icon.": {
+    "A disc in the widget's color, with a white icon.": {
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -1218,7 +1229,7 @@
         }
       }
     },
-    "A light wash of the widget's colour, with the icon in that colour.": {
+    "A light wash of the widget's color, with the icon in that color.": {
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -1999,6 +2010,7 @@
       }
     },
     "An emoji, or a symbol name from SF Symbols, such as star.fill. Leave it empty for the widget’s icon.": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -2354,7 +2366,7 @@
       }
     },
     "Balanced": {
-      "comment": "Chip colour strength",
+      "comment": "Chip color strength",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -3460,7 +3472,7 @@
         }
       }
     },
-    "Chip colour": {
+    "Chip color": {
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -3470,7 +3482,7 @@
         }
       }
     },
-    "Chip colour for %@": {
+    "Chip color for %@": {
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -3501,7 +3513,7 @@
         }
       }
     },
-    "Chips appear left to right in this order. At most %lld widgets are shown; colours come from each widget's accent.": {
+    "Chips appear left to right in this order. At most %lld widgets are shown; colors come from each widget's accent.": {
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -3885,7 +3897,7 @@
         }
       }
     },
-    "Colour strength": {
+    "Color strength": {
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -4724,6 +4736,7 @@
       }
     },
     "Customize…": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -5347,6 +5360,16 @@
         }
       }
     },
+    "Drag the handles to reorder shared items. To move a separate item, hold ⌘ and drag it in the menu bar.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "핸들을 드래그하여 공유 항목의 순서를 바꾸세요. 독립 항목은 메뉴 막대에서 ⌘를 누른 채 드래그하세요."
+          }
+        }
+      }
+    },
     "Drag this into the list in System Settings": {
       "localizations": {
         "ko": {
@@ -5378,12 +5401,32 @@
         }
       }
     },
+    "Drag to reorder": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "드래그하여 순서 바꾸기"
+          }
+        }
+      }
+    },
     "Drag to reorder, or onto a page dot to move it to that page": {
       "localizations": {
         "ko": {
           "stringUnit": {
             "state": "translated",
             "value": "드래그하여 순서를 바꾸거나, 페이지 점에 놓아 해당 페이지로 이동"
+          }
+        }
+      }
+    },
+    "Drag to reorder. Tab selects a chip, ⌥⌘←/→ moves it, and Return opens its settings.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "드래그하여 순서를 바꾸세요. Tab으로 칩을 선택하고, ⌥⌘←/→로 이동하고, Return으로 설정을 엽니다."
           }
         }
       }
@@ -5831,7 +5874,7 @@
         }
       }
     },
-    "Every chip gets the same lightness and strength, whichever colour its widget has.": {
+    "Every chip gets the same lightness and strength, whichever color its widget has.": {
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -7017,7 +7060,7 @@
       }
     },
     "Icon": {
-      "comment": "Placeholder: a chip's icon (SF Symbol or emoji)",
+      "comment": "Menu bar chip appearance field",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -7069,6 +7112,7 @@
       }
     },
     "Icon, alerts, and what a click does": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -7281,6 +7325,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "메뉴 막대에 있음"
+          }
+        }
+      }
+    },
+    "In the menu bar, point at a chip to see its reading. Click to open its card, then use ← → to browse cards.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "메뉴 막대에서 칩에 포인터를 올리면 값이 보입니다. 칩을 클릭해 카드를 열고, ← →로 다른 카드를 볼 수 있습니다."
           }
         }
       }
@@ -7838,6 +7892,7 @@
       }
     },
     "Items that share the BarShelf icon appear next to it in this order. An item of its own can be moved by holding ⌘ and dragging it in the menu bar.": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -8252,6 +8307,7 @@
       }
     },
     "Label, icon, graph, alerts, and what a click does": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -8958,7 +9014,7 @@
       }
     },
     "Mono": {
-      "comment": "Chip style: no colour, the menu bar's text colour",
+      "comment": "Chip style: no color, the menu bar's text color",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -8968,7 +9024,7 @@
         }
       }
     },
-    "Mono chips have no colour, so this changes nothing.": {
+    "Mono chips have no color, so this changes nothing.": {
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -9071,6 +9127,7 @@
       }
     },
     "Move %@ left": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -9081,6 +9138,7 @@
       }
     },
     "Move %@ right": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -9241,6 +9299,7 @@
       }
     },
     "Move left": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -9271,6 +9330,7 @@
       }
     },
     "Move right": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -9381,7 +9441,7 @@
       }
     },
     "Muted": {
-      "comment": "Chip colour strength",
+      "comment": "Chip color strength",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -9595,7 +9655,7 @@
         }
       }
     },
-    "No colour: chips take the menu bar's text colour, like the items around them.": {
+    "No color: chips take the menu bar's text color, like the items around them.": {
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -10144,16 +10204,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "메뉴 막대 아이콘 하나와 위젯 팝업 하나로 사용량 미터, 일회용 코드, 파일, 그리고 명령행 도구가 출력하는 모든 것을 볼 수 있습니다."
-          }
-        }
-      }
-    },
-    "One small chip per widget beside the BarShelf icon. Point at a chip to see its reading, click it to open its card, then press ← → for the others.": {
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "BarShelf 아이콘 옆에 위젯마다 작은 칩을 하나씩 보여 줍니다. 칩에 포인터를 올리면 값이 보이고, 클릭하면 카드가 열리며, ← →로 다른 칩으로 넘어갑니다."
           }
         }
       }
@@ -10886,6 +10936,7 @@
       }
     },
     "Placement for %@": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -10947,6 +10998,7 @@
       }
     },
     "Point at a chip to see it open, as it does in the menu bar.": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -14282,7 +14334,7 @@
       }
     },
     "Soft": {
-      "comment": "Chip style: a light wash of the widget's colour",
+      "comment": "Chip style: a light wash of the widget's color",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -14293,7 +14345,7 @@
       }
     },
     "Solid": {
-      "comment": "Chip style: a disc filled with the widget's colour",
+      "comment": "Chip style: a disc filled with the widget's color",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -16970,6 +17022,16 @@
         }
       }
     },
+    "Use an emoji or an SF Symbol name, such as star.fill. For widgets with several chips, this changes the first chip’s icon.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이모지나 SF Symbols의 기호 이름(예: star.fill)을 입력하세요. 칩이 여러 개인 위젯은 첫 번째 칩의 아이콘이 바뀝니다."
+          }
+        }
+      }
+    },
     "Use an https:// link to the widget.": {
       "localizations": {
         "ko": {
@@ -17134,7 +17196,7 @@
       }
     },
     "Vivid": {
-      "comment": "Chip colour strength",
+      "comment": "Chip color strength",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -17598,6 +17660,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "위젯 권한"
+          }
+        }
+      }
+    },
+    "Widget Settings…": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "위젯 설정…"
           }
         }
       }

@@ -76,6 +76,11 @@ final class AnnouncementDebouncer {
 /// The sentences VoiceOver hears. Kept apart from the views so they can be
 /// checked against what is actually selected.
 enum AccessibilityMessages {
+    static func menuBarMove(widgetName: String, position: Int, count: Int) -> String {
+        String(localized: "\(widgetName) moved to position \(position) of \(count)",
+               comment: "VoiceOver: a widget moved within the shared menu bar items")
+    }
+
     /// One search result as the selection: what it is, which widget, where.
     static func searchSelection(text: String, widgetName: String, index: Int, count: Int) -> String {
         String(localized: "\(text), \(widgetName), \(index + 1) of \(count)",
