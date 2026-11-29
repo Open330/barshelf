@@ -11,6 +11,7 @@ struct ShelfView: View {
     @ObservedObject var model: HubModel
 
     @State private var selection: String?
+    @State private var selectionWithoutInspector: String?
     @State private var inspectorShown = false
     @State private var removalTarget: LoadedWidget?
     @State private var duplicateTarget: LoadedWidget?
@@ -102,7 +103,8 @@ struct ShelfView: View {
         .onAppear(perform: openRequestedSettings)
         .onChange(of: model.settingsWidgetID) { openRequestedSettings() }
         .onChange(of: selection) { _, id in
-            if id != nil { inspectorShown = true }
+            if id != nil, id != selectionWithoutInspector { inspectorShown = true }
+            selectionWithoutInspector = nil
             if id != requestedPage?.widgetID { requestedPage = nil }
         }
         .widgetRemovalConfirmation(
@@ -230,7 +232,24 @@ struct ShelfView: View {
             .background(Color.clear.contentShape(Rectangle()).onTapGesture { selection = nil })
             .onChange(of: selection) { _, id in
                 guard let id else { return }
-                withAnimation(Motion.quick) { proxy.scrollTo(id) }
+                withAnimation(Motion.respecting(reduceMotion, Motion.quick)) { proxy.scrollTo(id) }
+            }
+            .onChange(of: model.shelfWidgetID, initial: true) {
+                guard let id = model.shelfWidgetID else { return }
+                model.shelfWidgetID = nil
+                guard runtime.widgets.contains(where: { $0.id == id }) else { return }
+                if selection != id {
+                    selectionWithoutInspector = id
+                    selection = id
+                }
+                inspectorShown = false
+                boardFocused = true
+                // Also scroll on a repeat reveal and after the inspector closes.
+                Task { @MainActor in
+                    if selection == id {
+                        withAnimation(Motion.respecting(reduceMotion, Motion.quick)) { proxy.scrollTo(id) }
+                    }
+                }
             }
             .onChange(of: revealMoved) {
                 guard let selection else { return }

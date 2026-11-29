@@ -76,14 +76,12 @@ final class StatusItemController: NSObject {
         WidgetInstaller.shared.onInstalled = { [weak self] in
             self?.runtime.loadWidgets()
         }
-        // Post-install: open the popup and (single-widget case) jump to and
-        // highlight the freshly installed widget.
+        // Install results and desktop widgets share the reveal path.
         WidgetInstaller.shared.onOpenPopup = { [weak self] in
             self?.openPopupIfNeeded()
         }
         WidgetInstaller.shared.onReveal = { [weak self] id in
-            self?.openPopupIfNeeded()
-            self?.runtime.reveal(widgetID: id)
+            self?.revealWidget(id)
         }
         // barshelf://refresh?widget=<id> — nil id means "refresh all".
         WidgetInstaller.shared.onRefreshRequest = { [weak self] widgetID in
@@ -456,6 +454,35 @@ final class StatusItemController: NSObject {
     private func openPopupIfNeeded() {
         guard !popup.isShown else { return }
         showPopup()
+    }
+
+    private func revealWidget(_ id: String) {
+        let pages = runtime.pages
+        WidgetRevealRouting.reveal(
+            widgetID: id,
+            pages: pages,
+            openPopup: { index in
+                if popup.isShown { return true }
+                guard let statusItem, statusItem.isVisible, NSMenu.menuBarVisible(),
+                      let frame = statusItem.button?.window?.frame,
+                      MenuBarVisibility.isVisible(itemFrame: frame, screens: MenuBarVisibility.currentScreens())
+                else { return false }
+
+                let previous = pager.index
+                pager.jump(to: index, pageCount: pages.count)
+                showPopup()
+                if popup.isShown {
+                    pageToRestore = nil
+                    savePopupPage(index: index)
+                    return true
+                }
+
+                pager.jump(to: previous, pageCount: pages.count)
+                return false
+            },
+            revealInPopup: { runtime.reveal(widgetID: $0) },
+            revealInShelf: { HubWindowController.shared.showShelfWidget(widgetID: $0) }
+        )
     }
 
     private func showStatusItemMenu(with event: NSEvent) {

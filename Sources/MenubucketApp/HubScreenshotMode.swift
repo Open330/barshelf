@@ -80,6 +80,12 @@ enum HubScreenshotMode {
             gallery.searchText = "날씨"
             ok = render(GalleryView(model: gallery, runtime: runtime),
                         size: NSSize(width: 840, height: 720), name: "gallery-korean-search", to: dir) && ok
+            if let entry = index.widgets.first {
+                gallery.searchText = ""
+                gallery.justInstalled = .init(widgetID: entry.id, name: GalleryEntryText.title(for: entry))
+                ok = render(GalleryView(model: gallery, runtime: runtime),
+                            size: NSSize(width: 840, height: 720), name: "gallery-installed", to: dir) && ok
+            }
         }
         if let first = runtime.widgets.first {
             let model = HubModel(tab: .shelf)

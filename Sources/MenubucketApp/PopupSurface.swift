@@ -29,6 +29,25 @@ enum PopupEventRouting {
     }
 }
 
+/// Permission-waiting cards are still part of the popup's pages. A widget
+/// without a popup card, or without a usable anchor, can be found in the Hub.
+enum WidgetRevealRouting {
+    static func reveal(
+        widgetID: String,
+        pages: [WidgetPage],
+        openPopup: (Int) -> Bool,
+        revealInPopup: (String) -> Void,
+        revealInShelf: (String) -> Void
+    ) {
+        if let page = pages.firstIndex(where: { $0.widgets.contains { $0.id == widgetID } }),
+           openPopup(page) {
+            revealInPopup(widgetID)
+        } else {
+            revealInShelf(widgetID)
+        }
+    }
+}
+
 /// NSPopover-backed popup surface (behavior `.transient`).
 @MainActor
 final class PopoverSurface: NSObject, PopupSurface, NSPopoverDelegate {
@@ -103,6 +122,10 @@ final class PopoverSurface: NSObject, PopupSurface, NSPopoverDelegate {
         NSApp.activate()
         if popover.contentViewController == nil { popover.contentViewController = makeContent() }
         popover.show(relativeTo: rect, of: view, preferredEdge: .minY)
+        guard popover.isShown else {
+            popover.contentViewController = nil
+            return
+        }
         // Make the popover window key so its text fields receive keyboard input
         // and standard editing key equivalents (⌘A/⌘C/⌘V/⌘X).
         popover.contentViewController?.view.window?.makeKey()

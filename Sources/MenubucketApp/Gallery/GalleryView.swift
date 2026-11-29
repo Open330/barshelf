@@ -68,7 +68,13 @@ struct GalleryView: View {
                 Text("\(installed.name) is on your shelf")
                     .font(.callout.weight(.medium))
                     .lineLimit(1)
-                Button("Show in Shelf") {
+                Button("Show in Popup") {
+                    model.justInstalled = nil
+                    WidgetInstaller.shared.reveal(widgetID: installed.widgetID)
+                }
+                .buttonStyle(.glass(.primary))
+                .controlSize(.small)
+                Button("Settings…") {
                     model.justInstalled = nil
                     HubWindowController.shared.showWidgetSettings(widgetID: installed.widgetID)
                 }
@@ -86,7 +92,12 @@ struct GalleryView: View {
             .padding(.leading, Spacing.s)
             .padding(.trailing, Spacing.xxs)
             .frame(height: ControlMetrics.height + Spacing.xs)
-            .glassSurface(Capsule())
+            .background {
+                Capsule()
+                    .fill(Color(nsColor: .windowBackgroundColor))
+                    .overlay(Capsule().strokeBorder(Fill.hairline))
+                    .elevation(.float)
+            }
             .padding(.bottom, Spacing.m)
             .transition(.opacity.combined(with: .move(edge: .bottom)))
             .accessibilityElement(children: .contain)

@@ -104,6 +104,8 @@ final class HubModel: ObservableObject {
     /// `HubWindowController.showWidgetSettings(widgetID:)`. The Widgets page
     /// opens that widget's settings and clears it.
     @Published var settingsWidgetID: String?
+    /// A widget to select on the Shelf board without opening the inspector.
+    @Published var shelfWidgetID: String?
     /// Which part of those settings to open on.
     var settingsPage: WidgetSettingsView.InspectorTab = .general
     /// Text to search the Gallery for, set by `showGallery(search:)`. The
@@ -156,8 +158,16 @@ final class HubWindowController: NSObject, NSWindowDelegate {
     /// so they all land in the same place.
     func showWidgetSettings(widgetID: String, page: WidgetSettingsView.InspectorTab = .general) {
         show(tab: .widgets)
+        model?.shelfWidgetID = nil
         model?.settingsPage = page
         model?.settingsWidgetID = widgetID
+    }
+
+    /// Selects a widget on the board when the popup cannot show its card.
+    func showShelfWidget(widgetID: String) {
+        show(tab: .shelf)
+        model?.settingsWidgetID = nil
+        model?.shelfWidgetID = widgetID
     }
 
     /// Opens the Gallery searching for `search`: where a popup search that

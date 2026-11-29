@@ -13247,6 +13247,7 @@
       }
     },
     "Show in Shelf": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
