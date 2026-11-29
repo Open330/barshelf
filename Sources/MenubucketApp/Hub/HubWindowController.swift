@@ -111,6 +111,10 @@ final class HubModel: ObservableObject {
     /// Text to search the Gallery for, set by `showGallery(search:)`. The
     /// Gallery page takes it into its search field and clears it.
     @Published var gallerySearch: String?
+    /// A widget whose permission row the Privacy page should scroll to, set
+    /// by `HubWindowController.showPrivacy(widgetID:)`. The page jumps there
+    /// and clears it.
+    @Published var privacyWidgetID: String?
     init(tab: HubTab) { self.tab = tab }
 }
 
@@ -161,6 +165,13 @@ final class HubWindowController: NSObject, NSWindowDelegate {
         model?.shelfWidgetID = nil
         model?.settingsPage = page
         model?.settingsWidgetID = widgetID
+    }
+
+    /// Opens the Privacy page on one widget's permission row: where a
+    /// failing widget's Allow… shows what it may do before you allow it.
+    func showPrivacy(widgetID: String) {
+        show(tab: .privacy)
+        model?.privacyWidgetID = widgetID
     }
 
     /// Selects a widget on the board when the popup cannot show its card.

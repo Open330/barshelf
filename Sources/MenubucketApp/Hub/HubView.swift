@@ -120,7 +120,7 @@ struct HubView: View {
         case .updates:
             UpdatesSettingsPage(appPrefs: appPrefs)
         case .privacy:
-            PrivacySettingsPage(runtime: runtime)
+            PrivacySettingsPage(runtime: runtime, focusWidgetID: $model.privacyWidgetID)
         case .advanced:
             AdvancedSettingsPage(appPrefs: appPrefs, runtime: runtime)
         }
