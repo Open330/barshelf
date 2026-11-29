@@ -91,8 +91,9 @@ Full guide, `barshelf` CLI, and troubleshooting: **[docs/INSTALL.md](docs/INSTAL
 
 The gallery (⋯ ▸ **Add Widget…**) has 40+ ready-made widgets, styled like
 native macOS widgets, with per-widget color and a Fit or fixed-height layout.
-**Today**, **Recent Files**, and the permission-free **Quick Shelf** are added
-on first run. Packs add a few related widgets at once. Browse them all in
+**System** (its CPU reading already in the menu bar), **Today** and
+**Quick Shelf** are added on first run; none asks for a permission or the
+network, so they show readings right away. Packs add a few related widgets at once. Browse them all in
 [Featured Widgets](docs/widgets/README.md) or on
 [barshelf.jiun.dev/widgets](https://barshelf.jiun.dev/widgets/).
 

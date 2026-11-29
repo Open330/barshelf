@@ -1,3 +1,4 @@
+import AppKit
 @testable import MenubucketApp
 import MenubucketCore
 import XCTest
@@ -190,8 +191,139 @@ final class CardPolishTests: XCTestCase {
                                 directory: FileManager.default.temporaryDirectory)
         }
         let widgets = try ["a", "b", "c", "d"].map(widget)
-        let ordered = OnboardingView.menuBarOrder(widgets) { $0.id == "b" || $0.id == "d" }
+        let ordered = OnboardingView.menuBarOrder(
+            widgets, isOn: { _ in false }, hasReading: { _ in false },
+            canRun: { $0.id == "b" || $0.id == "d" }
+        )
         XCTAssertEqual(ordered.map(\.id), ["b", "d", "a", "c"])
+    }
+
+    func testOnboardingRecommendsWhatIsOnThenWhatHasAReading() throws {
+        func widget(_ id: String) throws -> LoadedWidget {
+            let json = #"{"schemaVersion": 1, "id": "\#(id)", "name": "\#(id)", "entry": {"kind": "workflow"}}"#
+            return LoadedWidget(manifest: try Manifest.decode(from: Data(json.utf8)),
+                                directory: FileManager.default.temporaryDirectory)
+        }
+        let widgets = try ["waiting", "quiet", "live", "on", "live2"].map(widget)
+        let ordered = OnboardingView.menuBarOrder(
+            widgets,
+            isOn: { $0.id == "on" },
+            hasReading: { $0.id.hasPrefix("live") },
+            canRun: { $0.id != "waiting" }
+        )
+        XCTAssertEqual(ordered.map(\.id), ["on", "live", "live2", "quiet", "waiting"])
+
+        // Every recommended row shows; the rest wait under "More…".
+        let recommended = OnboardingView.menuBarRecommendedCount(ordered) { ["on", "live", "live2"].contains($0.id) }
+        XCTAssertEqual(recommended, 3)
+        let four = OnboardingView.menuBarRecommendedCount(ordered) { $0.id != "waiting" }
+        XCTAssertEqual(four, 4)
+        // Before any reading arrives, still three to choose from.
+        XCTAssertEqual(OnboardingView.menuBarRecommendedCount(ordered) { _ in false }, 3)
+        XCTAssertEqual(OnboardingView.menuBarRecommendedCount(Array(ordered.prefix(2))) { _ in false }, 2)
+
+        // The frozen order holds; a newcomer goes last.
+        let later = try widgets + [widget("new")]
+        XCTAssertEqual(
+            OnboardingView.applying(order: ordered.map(\.id), to: later.reversed()).map(\.id),
+            ["on", "live", "live2", "quiet", "waiting", "new"]
+        )
+        XCTAssertEqual(OnboardingView.applying(order: nil, to: widgets).map(\.id), widgets.map(\.id))
+    }
+
+    /// The welcome lists the starters in the popup's order (their page and
+    /// place), not by id: Today, System, Quick Shelf.
+    func testOnboardingListsWidgetsInPageOrder() throws {
+        func widget(_ id: String, group: String? = nil, order: Int? = nil) throws -> LoadedWidget {
+            let bucket = group.map { #", "bucket": {"group": "\#($0)", "order": \#(order ?? 0)}"# } ?? ""
+            let json = #"{"schemaVersion": 1, "id": "\#(id)", "name": "\#(id)", "entry": {"kind": "workflow"}\#(bucket)}"#
+            return LoadedWidget(manifest: try Manifest.decode(from: Data(json.utf8)),
+                                directory: FileManager.default.temporaryDirectory)
+        }
+        let widgets = try [widget("dev.quick-shelf"), widget("dev.system"), widget("dev.today"), widget("dev.zeta", group: "Everyday", order: 50)]
+        let placed: [String: BucketOverride] = [
+            "dev.system": BucketOverride(group: "Everyday", order: 0),
+            "dev.today": BucketOverride(group: "Everyday", order: 1),
+            "dev.quick-shelf": BucketOverride(group: "Everyday", order: 2),
+        ]
+        XCTAssertEqual(
+            OnboardingView.pageOrder(widgets) { placed[$0.id] }.map(\.id),
+            ["dev.system", "dev.today", "dev.quick-shelf", "dev.zeta"]
+        )
+    }
+
+    /// The welcome scene shows what a fresh install gets: the starters in
+    /// page order, and in the menu bar only the ones put there.
+    func testWelcomeSceneShowsTheStartersThatShip() {
+        XCTAssertEqual(OnboardingWidgetSample.examples.map(\.id), StarterWidgetSeeder.starterWidgetNames)
+        XCTAssertEqual(Set(OnboardingWidgetSample.menuBar.map(\.id)), StarterWidgetSeeder.menuBarStarterNames)
+        XCTAssertEqual(OnboardingWidgetSample.menuBar.first?.menuBarText, "CPU 24%")
+    }
+
+    /// The welcome scene's icons and colours are the starters' own.
+    func testWelcomeSceneMatchesTheStarterManifests() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        for sample in OnboardingWidgetSample.examples {
+            let manifest = try Manifest.decode(from: Data(contentsOf: root
+                .appendingPathComponent("widgets/\(sample.id)/widget.json")))
+            XCTAssertEqual(sample.symbol, manifest.icon, sample.id)
+            XCTAssertEqual(sample.accent, manifest.appearance?.accent, sample.id)
+            XCTAssertEqual(sample.menuBarLabel != nil, StarterWidgetSeeder.menuBarStarterNames.contains(sample.id), sample.id)
+        }
+    }
+
+    /// A resized welcome window keeps its top edge when it fits, and stays
+    /// inside the screen's visible frame when it does not.
+    func testWelcomeWindowStaysOnScreen() {
+        let main = NSRect(x: 0, y: 0, width: 1440, height: 875)
+        // Fits: unchanged, top edge kept.
+        let fits = NSRect(x: 440, y: 300, width: 560, height: 400)
+        XCTAssertEqual(OnboardingWindowController.placedFrame(fits, within: main), fits)
+        // Grows below the Dock / a short work area: moves up, same height.
+        let low = NSRect(x: 440, y: -80, width: 560, height: 560)
+        XCTAssertEqual(OnboardingWindowController.placedFrame(low, within: main), NSRect(x: 440, y: 0, width: 560, height: 560))
+        // A work area shorter than the window: cut to it, and the step scrolls.
+        let short = NSRect(x: 0, y: 0, width: 1280, height: 420)
+        XCTAssertEqual(OnboardingWindowController.placedFrame(low, within: short), NSRect(x: 440, y: 0, width: 560, height: 420))
+        // A secondary screen to the right and lower: top pulled under its
+        // visible top, x kept inside it.
+        let secondary = NSRect(x: 1440, y: -300, width: 1024, height: 700)
+        let above = NSRect(x: 2300, y: 200, width: 560, height: 500)
+        XCTAssertEqual(OnboardingWindowController.placedFrame(above, within: secondary), NSRect(x: 1904, y: -100, width: 560, height: 500))
+        // No screen known: as asked.
+        XCTAssertEqual(OnboardingWindowController.placedFrame(low, within: nil), low)
+    }
+
+    /// The welcome window is as tall as its step, within bounds.
+    func testOnboardingWindowFitsItsStep() {
+        XCTAssertEqual(OnboardingView.fittedHeight(content: 200, footer: 60), OnboardingView.minimumHeight)
+        XCTAssertEqual(OnboardingView.fittedHeight(content: 400, footer: 60), 461)
+        XCTAssertEqual(OnboardingView.fittedHeight(content: 900, footer: 60), OnboardingView.maximumHeight)
+    }
+
+    /// A fresh install puts System's reading in the menu bar; a starter the
+    /// person already placed, one not named for it, or one that would wait
+    /// for approval is left alone.
+    func testOnlyTheNamedPermissionFreeStarterGoesInTheMenuBar() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        func manifest(_ name: String) throws -> Manifest {
+            try Manifest.decode(from: Data(contentsOf: root.appendingPathComponent("widgets/\(name)/widget.json")))
+        }
+        let system = try manifest("system")
+        let placement = WidgetRuntime.starterMenuBarPlacement(name: "system", manifest: system, stored: nil)
+        XCTAssertEqual(placement?.enabled, true)
+        // Calmer than System's own 2 s, and a choice Settings offers.
+        XCTAssertEqual(placement?.interval, WidgetRuntime.starterMenuBarInterval)
+        XCTAssertTrue(MenuBarPlacement.intervalChoices.contains(WidgetRuntime.starterMenuBarInterval))
+        XCTAssertNil(WidgetRuntime.starterMenuBarPlacement(
+            name: "system", manifest: system, stored: MenuBarPlacement(enabled: false)
+        ))
+        XCTAssertNil(WidgetRuntime.starterMenuBarPlacement(name: "today", manifest: try manifest("today"), stored: nil))
+        // Battery runs a command: even if it were named, it would not be
+        // switched on before its approval.
+        XCTAssertNil(WidgetRuntime.starterMenuBarPlacement(name: "system", manifest: try manifest("battery-meter"), stored: nil))
     }
 
     func testOnboardingShowsADashWhereAReadingWillBe() {

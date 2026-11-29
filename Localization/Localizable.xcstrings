@@ -1148,6 +1148,7 @@
       }
     },
     "A few widgets to start with. Find more in the Gallery.": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -2614,6 +2615,7 @@
       }
     },
     "Battery": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -4945,11 +4947,22 @@
       }
     },
     "Dismiss welcome card": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
             "state": "translated",
             "value": "환영 카드 닫기"
+          }
+        }
+      }
+    },
+    "Dismiss welcome tip": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "환영 안내 닫기"
           }
         }
       }
@@ -5776,6 +5789,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "현재 값 너비에 정확히 맞추므로 자릿수가 바뀌면 항목과 주변 항목이 움직입니다."
+          }
+        }
+      }
+    },
+    "Example": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "예시"
           }
         }
       }
@@ -10930,6 +10953,16 @@
         }
       }
     },
+    "Quick Shelf": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "빠른 선반"
+          }
+        }
+      }
+    },
     "Quit": {
       "localizations": {
         "ko": {
@@ -15335,6 +15368,16 @@
         }
       }
     },
+    "These widgets work right away, with nothing to allow. Turn off the ones you don't need.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 위젯들은 허용할 것 없이 바로 작동합니다. 필요 없는 위젯은 끄세요."
+          }
+        }
+      }
+    },
     "These work in the popup and in this window.": {
       "localizations": {
         "ko": {
@@ -15770,6 +15813,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "업데이트하려면 링크가 가리키는 폴더를 업데이트하거나(예: git pull), 링크를 제거하고 위젯을 다시 설치하세요."
+          }
+        }
+      }
+    },
+    "Today": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "오늘"
           }
         }
       }
@@ -16895,6 +16948,7 @@
       }
     },
     "Weather": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -17490,6 +17544,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "배터리 잔량을 큰 백분율과 색상 막대로 보여 줍니다."
+          }
+        }
+      }
+    },
+    "Your first widgets.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "처음 쓸 위젯입니다."
           }
         }
       }

@@ -12,6 +12,13 @@ final class OnboardingWindowController: NSObject, NSWindowDelegate {
     static let shared = OnboardingWindowController()
 
     private var window: NSWindow?
+    /// The runtime that opened setup: closing the window retires its
+    /// welcome, not whichever runtime the BarShelf window has.
+    private weak var runtime: WidgetRuntime?
+    /// The height the current step asked for, applied once per run loop
+    /// turn after layout, so content and footer measurements land as one fit.
+    private var requestedHeight: CGFloat?
+    private var fitScheduled = false
 
     /// Opens the welcome window if this is the first launch that seeded the
     /// starter widgets.
@@ -28,7 +35,7 @@ final class OnboardingWindowController: NSObject, NSWindowDelegate {
             return
         }
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 560, height: 500),
+            contentRect: NSRect(x: 0, y: 0, width: OnboardingView.width, height: OnboardingView.maximumHeight),
             styleMask: [.titled, .closable, .fullSizeContentView],
             backing: .buffered,
             defer: false
@@ -38,14 +45,75 @@ final class OnboardingWindowController: NSObject, NSWindowDelegate {
         window.titlebarAppearsTransparent = true
         window.isReleasedWhenClosed = false
         window.delegate = self
-        window.contentView = NSHostingView(rootView: OnboardingView(
+        // Before the view is attached: its first height report must find a
+        // window to fit.
+        self.window = window
+        self.runtime = runtime
+        let hosting = NSHostingView(rootView: OnboardingView(
             runtime: runtime,
             appPrefs: .shared,
+            onFittedHeight: { [weak self] height in self?.requestFit(height: height) },
             finish: { [weak self] openPopup in self?.finish(runtime: runtime, openPopup: openPopup) }
         ))
+        // The window follows the step's own height (see `applyFit`), not the
+        // hosting view's size constraints, so its top edge can stay put.
+        hosting.sizingOptions = []
+        window.contentView = hosting
         window.center()
         window.makeKeyAndOrderFront(nil)
-        self.window = window
+    }
+
+    private func requestFit(height: CGFloat) {
+        requestedHeight = height
+        guard !fitScheduled else { return }
+        fitScheduled = true
+        DispatchQueue.main.async { [weak self] in
+            self?.fitScheduled = false
+            self?.applyFit()
+        }
+    }
+
+    /// Resizes the window to the requested step height, keeping its top edge
+    /// where it is, so the title and the step dots do not move, unless that
+    /// would leave the screen's visible frame; animated unless Reduce Motion
+    /// is on.
+    private func applyFit() {
+        guard let window, let height = requestedHeight else { return }
+        let content = window.contentRect(forFrameRect: window.frame)
+        let ideal = window.frameRect(forContentRect: NSRect(
+            x: content.minX, y: content.maxY - height, width: content.width, height: height
+        ))
+        let target = Self.placedFrame(ideal, within: window.screen?.visibleFrame)
+        guard !Self.isSameFrame(target, window.frame) else { return }
+        let animate = window.isVisible && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        window.setFrame(target, display: true, animate: animate)
+    }
+
+    func windowDidChangeScreen(_ notification: Notification) {
+        applyFit()
+    }
+
+    /// `frame` moved and, if it must, shortened to sit inside `visible` (a
+    /// screen's visible frame, in global coordinates): its top edge stays
+    /// where it is when the whole frame fits; otherwise it moves down from
+    /// above the visible top, or up from below the visible bottom (a
+    /// shorter work area, the Dock), and is cut to the visible height when
+    /// even that is too little — the step then scrolls. Nil: unchanged.
+    nonisolated static func placedFrame(_ frame: NSRect, within visible: NSRect?) -> NSRect {
+        guard let visible, !visible.isEmpty else { return frame }
+        var placed = frame
+        placed.size.height = min(placed.height, visible.height)
+        placed.size.width = min(placed.width, visible.width)
+        if placed.maxY > visible.maxY { placed.origin.y = visible.maxY - placed.height }
+        if placed.minY < visible.minY { placed.origin.y = visible.minY }
+        if placed.maxX > visible.maxX { placed.origin.x = visible.maxX - placed.width }
+        if placed.minX < visible.minX { placed.origin.x = visible.minX }
+        return placed
+    }
+
+    private static func isSameFrame(_ a: NSRect, _ b: NSRect) -> Bool {
+        abs(a.minX - b.minX) < 0.5 && abs(a.minY - b.minY) < 0.5
+            && abs(a.width - b.width) < 0.5 && abs(a.height - b.height) < 0.5
     }
 
     private func finish(runtime: WidgetRuntime, openPopup: Bool) {
@@ -62,8 +130,10 @@ final class OnboardingWindowController: NSObject, NSWindowDelegate {
 
     func windowWillClose(_ notification: Notification) {
         guard let closing = notification.object as? NSWindow, closing === window else { return }
-        HubWindowController.shared.runtime?.prefs.dismissWelcome()
+        (runtime ?? HubWindowController.shared.runtime)?.prefs.dismissWelcome()
         window = nil
+        runtime = nil
+        requestedHeight = nil
         DispatchQueue.main.async {
             let othersOpen = NSApp.windows.contains { win in
                 win !== closing && win.isVisible && win.styleMask.contains(.titled)
@@ -76,6 +146,9 @@ final class OnboardingWindowController: NSObject, NSWindowDelegate {
 struct OnboardingView: View {
     @ObservedObject var runtime: WidgetRuntime
     @ObservedObject var appPrefs: AppPrefs
+    /// Told the height the current step needs, between `minimumHeight` and
+    /// `maximumHeight`, whenever it changes; the window takes it.
+    var onFittedHeight: ((CGFloat) -> Void)?
     /// `true` opens the popup afterwards.
     let finish: (Bool) -> Void
 
@@ -90,10 +163,21 @@ struct OnboardingView: View {
     /// only when there is more below.
     @State private var contentHeight: CGFloat = 0
     @State private var viewportHeight: CGFloat = 0
+    @State private var footerHeight: CGFloat = 0
+    /// The menu bar step's rows, ordered once when it first appears, so a
+    /// reading arriving later does not move a row under the pointer.
+    @State private var menuBarRowOrder: [String]?
+    /// How many of those rows show before "Show All".
+    @State private var menuBarShownCount = 0
+    @State private var showsAllMenuBarRows = false
 
-    init(runtime: WidgetRuntime, appPrefs: AppPrefs, startAt step: Step = .welcome, finish: @escaping (Bool) -> Void) {
+    init(
+        runtime: WidgetRuntime, appPrefs: AppPrefs, startAt step: Step = .welcome,
+        onFittedHeight: ((CGFloat) -> Void)? = nil, finish: @escaping (Bool) -> Void
+    ) {
         self.runtime = runtime
         self.appPrefs = appPrefs
+        self.onFittedHeight = onFittedHeight
         self.finish = finish
         _step = State(initialValue: step)
     }
@@ -124,8 +208,34 @@ struct OnboardingView: View {
             .mask { ScrollFadeMask(fades: contentHeight > viewportHeight + 1, height: Spacing.l) }
             Divider()
             footer
+                .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { footerHeight = $0 }
         }
-        .frame(width: 560, height: 500)
+        .frame(width: Self.width)
+        // On every measurement, not on a change of the clamped result: a step
+        // shorter than the minimum clamps to the same height as "nothing
+        // measured yet", and must still be reported.
+        .onChange(of: contentHeight) { reportFittedHeight() }
+        .onChange(of: footerHeight) { reportFittedHeight() }
+    }
+
+    private func reportFittedHeight() {
+        guard contentHeight > 0, footerHeight > 0 else { return }
+        onFittedHeight?(fittedHeight)
+    }
+
+    static let width: CGFloat = 560
+    /// The window is as tall as the step it shows, within these: short steps
+    /// leave no empty half, long ones scroll.
+    static let minimumHeight: CGFloat = 360
+    static let maximumHeight: CGFloat = 560
+
+    /// The step's content and the footer below its divider, clamped.
+    static func fittedHeight(content: CGFloat, footer: CGFloat) -> CGFloat {
+        min(max((content + footer + 1).rounded(.up), minimumHeight), maximumHeight)
+    }
+
+    private var fittedHeight: CGFloat {
+        Self.fittedHeight(content: contentHeight, footer: footerHeight)
     }
 
     // MARK: - Steps
@@ -139,12 +249,22 @@ struct OnboardingView: View {
 
     @ViewBuilder
     private var widgetsStep: some View {
-        title(
-            "Choose your widgets",
-            "We added a few widgets to start with. Turn off the ones you don't need. Ones that ask for permission run after you allow them."
-        )
+        let widgets = Self.pageOrder(runtime.widgets) { runtime.prefs.override(for: $0.id) }
+        if widgets.contains(where: { PermissionStore.requiresApproval(for: $0.manifest) }) {
+            // Setup reopened after something that asks was added.
+            title(
+                "Choose your widgets",
+                "We added a few widgets to start with. Turn off the ones you don't need. Ones that ask for permission run after you allow them."
+            )
+        } else {
+            // The starters: none asks for anything.
+            title(
+                "Choose your widgets",
+                "These widgets work right away, with nothing to allow. Turn off the ones you don't need."
+            )
+        }
         VStack(spacing: 0) {
-            ForEach(runtime.widgets) { widget in
+            ForEach(widgets) { widget in
                 let isOn = !runtime.prefs.isDisabled(widget.id)
                 switchRow(isOn: Binding(
                     get: { isOn },
@@ -156,7 +276,7 @@ struct OnboardingView: View {
                     permissionRow(for: widget, isOn: isOn)
                         .padding(.bottom, Spacing.xs)
                 }
-                if widget.id != runtime.widgets.last?.id { Divider() }
+                if widget.id != widgets.last?.id { Divider() }
             }
         }
         .padding(.horizontal, Spacing.s)
@@ -237,6 +357,23 @@ struct OnboardingView: View {
         .accessibilityLabel("Permissions for \(widget.displayName)")
     }
 
+    /// Widgets as the popup shows them: by page, then by their place on it
+    /// (the starters share one page, in the order they were added), then by
+    /// name for any without a place.
+    static func pageOrder(
+        _ widgets: [LoadedWidget], override: (LoadedWidget) -> BucketOverride?
+    ) -> [LoadedWidget] {
+        func key(_ widget: LoadedWidget) -> (String, Double, String) {
+            let placed = override(widget)
+            return (
+                placed?.group ?? widget.manifest.bucket?.group ?? "",
+                placed?.order ?? widget.manifest.bucket?.order.map(Double.init) ?? .greatestFiniteMagnitude,
+                widget.displayName
+            )
+        }
+        return widgets.sorted { key($0) < key($1) }
+    }
+
     /// The first folder macOS guards with its own prompt (Downloads,
     /// Documents, Desktop) that the widget reads, as the user sees its name.
     static func protectedFolder(in manifest: Manifest) -> String? {
@@ -307,8 +444,11 @@ struct OnboardingView: View {
     private var menuBarStep: some View {
         title("Values in the menu bar", "A widget can also show its reading right in the menu bar — a battery level, CPU load, a temperature.")
         OnboardingMenuBarScene(
+            store: runtime.menuBar,
             markSymbol: appPrefs.preferences.menuBarSymbol,
-            look: appPrefs.preferences.menuBarChips
+            look: appPrefs.preferences.menuBarChips,
+            layout: appPrefs.preferences.menuBarLayout,
+            chipColor: { runtime.chipColor(for: $0) }
         )
         let candidates = runtime.menuBarCandidates
         if candidates.isEmpty {
@@ -339,9 +479,11 @@ struct OnboardingView: View {
                 .foregroundStyle(.secondary)
         } else {
             let _ = approvals
-            let ordered = Self.menuBarOrder(candidates) { canRun($0) }
+            let ordered = Self.applying(order: menuBarRowOrder, to: candidates)
+            let shown = showsAllMenuBarRows ? ordered : Array(ordered.prefix(max(menuBarShownCount, 1)))
+            let hidden = ordered.count - shown.count
             VStack(spacing: 0) {
-                ForEach(ordered) { widget in
+                ForEach(shown) { widget in
                     switchRow(isOn: Binding(
                         get: { runtime.menuBarWidgetIDs.contains(widget.id) },
                         set: { value in runtime.updateMenuBarPlacement(for: widget.id) { $0.enabled = value } }
@@ -356,11 +498,23 @@ struct OnboardingView: View {
                             )
                         }
                     }
-                    if widget.id != ordered.last?.id { Divider() }
+                    if widget.id != shown.last?.id || hidden > 0 { Divider() }
+                }
+                if hidden > 0 {
+                    // The words Privacy uses to open a long list.
+                    Button { showsAllMenuBarRows = true } label: {
+                        Text("Show All \(ordered.count)")
+                            .frame(maxWidth: .infinity, minHeight: ControlMetrics.height, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(Color.accentColor)
+                    .padding(.vertical, Spacing.hair)
                 }
             }
             .padding(.horizontal, Spacing.s)
             .cardSurface()
+            .onAppear { orderMenuBarRows(candidates) }
             Text("Change this any time in BarShelf ▸ Menu Bar.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
@@ -413,10 +567,60 @@ struct OnboardingView: View {
         runtime.permissionStore.status(for: widget.manifest) == .approved
     }
 
-    /// Widgets that can show a reading today first, then those waiting for
-    /// permission; each group keeps its own order.
-    static func menuBarOrder(_ widgets: [LoadedWidget], canRun: (LoadedWidget) -> Bool) -> [LoadedWidget] {
-        widgets.filter(canRun) + widgets.filter { !canRun($0) }
+    /// Freezes the menu bar step's row order the first time it shows: what
+    /// is already in the menu bar, then what can show a reading right now.
+    /// Those are the recommendations; the rest wait under "Show All".
+    private func orderMenuBarRows(_ candidates: [LoadedWidget]) {
+        guard menuBarRowOrder == nil else { return }
+        let isOn = { (widget: LoadedWidget) in runtime.menuBarWidgetIDs.contains(widget.id) }
+        let hasReading = { (widget: LoadedWidget) in
+            Self.menuBarReading(runtime.cardModel(for: widget.id).snapshot) != nil
+        }
+        let ordered = Self.menuBarOrder(candidates, isOn: isOn, hasReading: hasReading, canRun: canRun)
+        menuBarRowOrder = ordered.map(\.id)
+        menuBarShownCount = Self.menuBarRecommendedCount(
+            ordered, isRecommended: { isOn($0) || (canRun($0) && hasReading($0)) }
+        )
+    }
+
+    /// Widgets already in the menu bar first, then those that can show a
+    /// reading now, then those that can run but have none yet, then those
+    /// waiting for permission; each group keeps its own order.
+    static func menuBarOrder(
+        _ widgets: [LoadedWidget],
+        isOn: (LoadedWidget) -> Bool,
+        hasReading: (LoadedWidget) -> Bool,
+        canRun: (LoadedWidget) -> Bool
+    ) -> [LoadedWidget] {
+        func rank(_ widget: LoadedWidget) -> Int {
+            if isOn(widget) { return 0 }
+            guard canRun(widget) else { return 3 }
+            return hasReading(widget) ? 1 : 2
+        }
+        return widgets.enumerated()
+            .sorted { (rank($0.element), $0.offset) < (rank($1.element), $1.offset) }
+            .map(\.element)
+    }
+
+    /// Rows shown before "Show All": every recommended one, and never fewer
+    /// than three while there are that many — a list of one when readings
+    /// have not arrived yet would hide the choice.
+    static let menuBarMinimumRows = 3
+
+    static func menuBarRecommendedCount(
+        _ ordered: [LoadedWidget], isRecommended: (LoadedWidget) -> Bool
+    ) -> Int {
+        max(ordered.filter(isRecommended).count, min(menuBarMinimumRows, ordered.count))
+    }
+
+    /// `widgets` in the frozen order; any that arrived since go last, in
+    /// their own order. No frozen order yet: as they are.
+    static func applying(order: [String]?, to widgets: [LoadedWidget]) -> [LoadedWidget] {
+        guard let order else { return widgets }
+        let position = Dictionary(order.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
+        return widgets.enumerated()
+            .sorted { (position[$0.element.id] ?? Int.max, $0.offset) < (position[$1.element.id] ?? Int.max, $1.offset) }
+            .map(\.element)
     }
 
     /// The widget's current menu bar text, e.g. "CPU 23%".
@@ -522,7 +726,9 @@ struct OnboardingView: View {
                     .keyboardShortcut(.defaultAction)
                     .buttonStyle(.glass(.primary))
             } else {
-                Button { finish(false) } label: {
+                // Skipping the rest of setup still ends on the product: the
+                // popup opens, as "Show BarShelf" does on the last step.
+                Button { finish(true) } label: {
                     Text("Skip Setup")
                         .font(.callout)
                         .foregroundStyle(.secondary)
