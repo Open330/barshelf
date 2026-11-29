@@ -32,8 +32,8 @@ struct GalleryDetailView: View {
                     if let error = model.removeError {
                         StatusBanner(tone: .critical, message: error)
                     }
-                    if let url = GalleryLinks.screenshotURL(entry) {
-                        GalleryScreenshot(url: url, name: displayName, height: 240) { EmptyView() }
+                    if entry.screenshot != nil {
+                        GalleryWidgetPreview(entry: entry, height: 240)
                     }
                     if let description = GalleryEntryText.description(for: entry), !description.isEmpty {
                         Text(description)

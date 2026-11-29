@@ -51,27 +51,27 @@ enum GalleryEntryText {
         "everyday": OfficialPack(
             name: "Everyday",
             title: { String(localized: "Everyday", comment: "Gallery pack name") },
-            summary: { String(localized: "The date, the weather and air quality, other cities' time, a countdown, your next meeting and your reminders.", comment: "Gallery pack summary") }
+            summary: { String(localized: "Weather, calendars and reminders at a glance.", comment: "Gallery pack summary") }
         ),
         "system": OfficialPack(
             name: "System",
             title: { String(localized: "System", comment: "Gallery pack name") },
-            summary: { String(localized: "CPU, memory, temperatures, network, battery and your Bluetooth devices, ready for the menu bar.", comment: "Gallery pack summary") }
+            summary: { String(localized: "Readings from your Mac and its devices.", comment: "Gallery pack summary") }
         ),
         "developer": OfficialPack(
             name: "Developer",
             title: { String(localized: "Developer", comment: "Gallery pack name") },
-            summary: { String(localized: "CI runs, a site you watch, open ports, Homebrew updates, agent usage and the inbox that needs you. Some need their own CLI.", comment: "Gallery pack summary") }
+            summary: { String(localized: "Builds, services and a developer inbox.", comment: "Gallery pack summary") }
         ),
         "files": OfficialPack(
             name: "Files",
             title: { String(localized: "Files", comment: "Gallery pack name") },
-            summary: { String(localized: "What just arrived in Downloads, recent files, and a shelf to drop things on.", comment: "Gallery pack summary") }
+            summary: { String(localized: "Recent files, downloads and a drop shelf.", comment: "Gallery pack summary") }
         ),
         "infrastructure": OfficialPack(
             name: "Infrastructure",
             title: { String(localized: "Infrastructure", comment: "Gallery pack name") },
-            summary: { String(localized: "Your tailnet, containers, a Kubernetes namespace and your password vault's sync. Each needs its own CLI.", comment: "Gallery pack summary") }
+            summary: { String(localized: "Containers, network and vault status.", comment: "Gallery pack summary") }
         ),
     ]
 
