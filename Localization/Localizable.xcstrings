@@ -8959,6 +8959,7 @@
       }
     },
     "More Tools": {
+      "comment": "Hub sidebar disclosure for Dock, Create, and Automation",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -17914,17 +17915,6 @@
         }
       }
     },
-    "^[%lld widget](inflect: true)": {
-      "extractionState": "stale",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "위젯 %lld개"
-          }
-        }
-      }
-    },
     "^[%lld widget](inflect: true) on ^[%lld page](inflect: true)": {
       "comment": "Shelf header: widgets installed and the popup pages they are on",
       "localizations": {
@@ -18465,17 +18455,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "키체인 비밀값 사용"
-          }
-        }
-      }
-    },
-    "v%@": {
-      "extractionState": "stale",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "v%@"
           }
         }
       }

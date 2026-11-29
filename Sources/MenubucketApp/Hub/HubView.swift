@@ -21,8 +21,10 @@ struct HubView: View {
             List(selection: selection) {
                 Section {
                     ForEach(HubTab.workspace) { sidebarRow($0) }
-                    DisclosureGroup("More Tools", isExpanded: moreToolsExpanded) {
+                    DisclosureGroup(isExpanded: moreToolsExpanded) {
                         ForEach(HubTab.moreTools) { sidebarRow($0) }
+                    } label: {
+                        Text("More Tools", comment: "Hub sidebar disclosure for Dock, Create, and Automation")
                     }
                 }
                 Section("Settings") {

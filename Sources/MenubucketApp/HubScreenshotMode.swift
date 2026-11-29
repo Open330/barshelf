@@ -2,6 +2,10 @@ import AppKit
 import MenubucketCore
 import SwiftUI
 
+extension EnvironmentValues {
+    @Entry var capturesStillFrame = false
+}
+
 /// `barshelf-app screenshot-hub <dir>` renders every page of the BarShelf
 /// window, each onboarding step, and the popup to PNGs, then exits.
 ///
@@ -473,6 +477,7 @@ enum HubScreenshotMode {
             return true
         }
         let hosting = NSHostingView(rootView: view.frame(width: size.width, height: size.height)
+            .environment(\.capturesStillFrame, true)
             .background(Color(nsColor: .windowBackgroundColor)))
         hosting.frame = NSRect(origin: .zero, size: size)
         let window = NSWindow(contentRect: hosting.frame, styleMask: [.titled], backing: .buffered, defer: false)

@@ -257,24 +257,13 @@ struct MenuBarCardHero: View {
         let tint: String?
         let history: [Double]
         let isPercent: Bool
-        var mirrorsSystemCPU = false
         /// Holding the place of a reading that has not arrived yet.
         var isPlaceholder = false
 
         /// Nil when the widget has nothing for the menu bar, or opted out.
         init?(widget: LoadedWidget, snapshot: WidgetSnapshot, history: [Double]) {
             guard widget.manifest.statusItem?.popoverHero != false else { return nil }
-            let metric = snapshot.statusMetrics?.first(where: { !$0.value.isEmpty })
-            if widget.manifest.id == "dev.barshelf.system",
-               metric.map({ $0.id == "cpu" || ($0.id == nil && $0.label == "CPU") })
-                   ?? (snapshot.statusPrefix == "CPU"),
-               let reading = Self.systemCPUReading(in: snapshot.treeForMenuBarCard), let text = reading.text {
-                label = "CPU"
-                value = text
-                tint = reading.foreground
-                isPercent = true
-                mirrorsSystemCPU = true
-            } else if let metric {
+            if let metric = snapshot.statusMetrics?.first(where: { !$0.value.isEmpty }) {
                 label = metric.label
                 value = metric.value
                 tint = metric.tint ?? snapshot.statusTint
@@ -294,18 +283,6 @@ struct MenuBarCardHero: View {
                snapshot.treeForMenuBarCard?.showsReading(value, minimumSize: Double(Typography.heroThreshold)) == true {
                 return nil
             }
-        }
-
-        /// The built-in System workflow's first CPU row ends in the total.
-        /// Resolve it from the body even for already-installed workflow versions.
-        private static func systemCPUReading(in node: UINode?) -> UINode? {
-            guard let node, node.hidden != true else { return nil }
-            if node.type == "section", node.title == "CPU" {
-                guard let reading = node.children?.first(where: { $0.type == "hstack" })?.children?.last,
-                      reading.type == "text", reading.text?.hasSuffix("%") == true else { return nil }
-                return reading
-            }
-            return node.children?.lazy.compactMap { systemCPUReading(in: $0) }.first
         }
 
         private init(label: String, value: String) {
@@ -359,9 +336,11 @@ struct MenuBarCardHero: View {
     }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.capturesStillFrame) private var capturesStillFrame
     @Environment(\.cardTextSize) private var textSize
 
     var body: some View {
+        let still = reduceMotion || capturesStillFrame
         HStack(alignment: .bottom, spacing: Spacing.s) {
             VStack(alignment: .leading, spacing: Spacing.hair) {
                 HStack(alignment: .firstTextBaseline, spacing: Spacing.xxs) {
@@ -377,11 +356,8 @@ struct MenuBarCardHero: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
                         // Digits roll to the new reading instead of jumping.
-                        .contentTransition(reduceMotion || content.mirrorsSystemCPU ? .identity : .numericText())
-                        .animation(
-                            Motion.respecting(reduceMotion || content.mirrorsSystemCPU, Motion.quick),
-                            value: content.value
-                        )
+                        .contentTransition(still ? .identity : .numericText())
+                        .animation(Motion.respecting(still, Motion.quick), value: content.value)
                 }
                 if !content.label.isEmpty {
                     Text(content.label)

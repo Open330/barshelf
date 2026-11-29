@@ -55,41 +55,6 @@ final class MenuBarCardTests: XCTestCase {
         try JSONDecoder().decode(UINode.self, from: Data(json.utf8))
     }
 
-    func testSystemCPUHeroUsesTheSameFrozenReadingAsItsDetailSection() throws {
-        let directory = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("widgets/system")
-        let manifest = try Manifest.decode(from: Data(contentsOf: directory.appendingPathComponent("widget.json")))
-        let widget = LoadedWidget(manifest: manifest, directory: directory)
-        let workflow = try WorkflowDefinition.decode(from: Data(contentsOf: directory.appendingPathComponent("workflow.json")))
-        let output = try WorkflowEngine.evaluate(
-            workflow,
-            sources: ["data": .object([
-                "cpu": .object(["usage": .number(66), "user": .number(60), "system": .number(6)]),
-                "memory": .object(["usage": .number(83)]),
-                "disk": .object(["usage": .number(65)]),
-            ])],
-            settings: .object(["detail": .string("simple")])
-        )
-        // Reproduce the mismatched capture with a frozen earlier status sample.
-        var snapshot = WidgetSnapshot(widgetID: widget.id, statusLabel: "51%", statusPrefix: "CPU")
-        snapshot.setTree(output.viewTree)
-        let detail = try XCTUnwrap(snapshot.menuBarCardTree)
-        XCTAssertTrue(detail.showsReading("66%", minimumSize: 0))
-        let hero = try XCTUnwrap(MenuBarCardHero.Content(widget: widget, snapshot: snapshot, history: [32, 42, 51]))
-        XCTAssertEqual(hero.value, "66%")
-        XCTAssertEqual(hero.tint, "warning")
-        XCTAssertTrue(hero.mirrorsSystemCPU)
-
-        snapshot.statusMetrics = [StatusMetric(id: "cpu", label: "CPU", value: "51%", format: "percent")]
-        XCTAssertEqual(MenuBarCardHero.Content(widget: widget, snapshot: snapshot, history: [])?.value, "66%")
-
-        snapshot.statusMetrics = [StatusMetric(id: "memory", label: "RAM", value: "83%")]
-        let memoryHero = try XCTUnwrap(MenuBarCardHero.Content(widget: widget, snapshot: snapshot, history: []))
-        XCTAssertEqual(memoryHero.value, "83%")
-        XCTAssertFalse(memoryHero.mirrorsSystemCPU)
-    }
-
     func testHeroStepsAsideWhenTheWidgetShowsTheSameNumberBig() throws {
         var snapshot = WidgetSnapshot(widgetID: "test.card")
         snapshot.statusLabel = "3°"

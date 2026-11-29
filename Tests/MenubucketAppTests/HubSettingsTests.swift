@@ -21,6 +21,9 @@ final class HubSettingsTests: XCTestCase {
         model.tab = .create
         XCTAssertTrue(model.revealsMoreTools, "reopening the same tool reveals its row again")
         model.tab = .gallery
+        XCTAssertTrue(model.revealsMoreTools, "navigation leaves the revealed group open")
+        model.revealsMoreTools = false
+        model.tab = .general
         XCTAssertFalse(model.revealsMoreTools)
         XCTAssertFalse(AppPreferences().hubMoreToolsExpanded)
     }

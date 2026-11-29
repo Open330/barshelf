@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "id": "dev.barshelf.system",
   "name": "System",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "minHostVersion": "0.7.46",
   "icon": "cpu.fill",
   "bucket": {

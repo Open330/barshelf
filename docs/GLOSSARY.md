@@ -14,6 +14,7 @@ Korean forms marked "not".
 | Shelf | 선반 | | Only the arrangement of widgets and pages, and its page in the BarShelf window. Not the popup: "while the popup is closed", not "while the shelf is closed". |
 | copy (of a widget) | 사본 | instance, 복사본, 인스턴스 | A second widget made with Duplicate. |
 | Gallery | 갤러리 | "Gallery" inside Korean | The page for finding and installing widgets. |
+| More Tools | 추가 도구 | | The Hub sidebar group for Dock, Create, and Automation. |
 | online widget list | 온라인 위젯 목록 | registry, 레지스트리 | Where the Gallery's widgets come from. |
 | allow | 허용 | 허락 | Granting a widget a permission. |
 | item | 항목 | 아이템 | A menu bar item, a Dock item, a vault item. |

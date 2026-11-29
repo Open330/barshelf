@@ -101,7 +101,9 @@ enum HubTab: String, CaseIterable, Identifiable {
 @MainActor
 final class HubModel: ObservableObject {
     @Published var tab: HubTab {
-        didSet { revealsMoreTools = HubTab.moreTools.contains(tab) }
+        didSet {
+            if HubTab.moreTools.contains(tab) { revealsMoreTools = true }
+        }
     }
     /// A direct navigation request reveals its row without storing a preference.
     @Published var revealsMoreTools: Bool

@@ -11,7 +11,7 @@ final class SystemTintExpressionTests: XCTestCase {
         return try JSONDecoder().decode(WorkflowDefinition.self, from: Data(contentsOf: url))
     }
 
-    private func evaluate(_ settings: [String: String], memory: Double = 50, pressure: String = "normal")
+    private func evaluate(_ settings: [String: String], memory: Double = 50, pressure: String = "normal", cpu: Double = 1)
         throws -> WorkflowEngine.Output
     {
         let sources: [String: JSONValue] = [
@@ -23,13 +23,32 @@ final class SystemTintExpressionTests: XCTestCase {
                 ]),
                 "disk": .object(["usage": .number(1), "free": .number(245e9),
                                  "read": .number(3_400_000), "write": .null]),
-                "cpu": .object(["usage": .number(1), "user": .number(0.6), "system": .number(0.4),
+                "cpu": .object(["usage": .number(cpu), "user": .number(0.6 * cpu), "system": .number(0.4 * cpu),
                                 "coreMax": .number(97)]),
             ])
         ]
         return try WorkflowEngine.evaluate(
             try shipped(), sources: sources, settings: .object(settings.mapValues(JSONValue.string))
         )
+    }
+
+    func testTotalCPUStatusAndBodyUseTheSameSampleAndTint() throws {
+        for (usage, tint) in [(75, ""), (76, "warning"), (90, "warning"), (91, "danger")] {
+            let primary = try evaluate(["menuBarMetric": "cpu"], cpu: Double(usage))
+            let cpuSection = try XCTUnwrap(
+                primary.viewTree.children?.flatMap { $0.children ?? [] }.first { $0.title == "CPU" }
+            )
+            let total = try XCTUnwrap(cpuSection.children?.first { $0.type == "hstack" }?.children?.last)
+            XCTAssertEqual(total.text, "\(usage)%")
+            XCTAssertEqual(primary.statusLabel, total.text)
+            XCTAssertEqual(primary.statusTint, tint)
+            XCTAssertEqual(primary.statusMetrics?.first?.tint ?? "", tint)
+            XCTAssertEqual(total.foreground, tint.isEmpty ? "primary" : tint)
+            XCTAssertEqual(cpuSection.children?.first?.segments?.first?.tint, tint.isEmpty ? "secondary" : tint)
+
+            let secondary = try evaluate(["menuBarMetric": "memory", "menuBarSecondary": "cpu"], cpu: Double(usage))
+            XCTAssertEqual(secondary.statusMetrics?.last?.tint ?? "", tint)
+        }
     }
 
     func testTheShippedExpressionColoursByThreshold() throws {
