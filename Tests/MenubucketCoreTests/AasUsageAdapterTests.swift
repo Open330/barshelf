@@ -97,6 +97,9 @@ final class AasUsageAdapterTests: XCTestCase {
         XCTAssertEqual(providerIcons.map { $0.source?.name }, [
             "claude", "claude", "codex",
         ])
+        // Decorative: each section's title already names the provider.
+        XCTAssertEqual(providerIcons.map(\.accessibilityLabel), ["", "", ""])
+        XCTAssertEqual(all.filter { $0.type == "section" }.map(\.title), ["Claude", "OpenAI"])
 
         // Plan badge uses planLabel when present and normalizes max labels.
         let badges = all.filter { $0.type == "badge" }

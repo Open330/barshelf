@@ -407,6 +407,9 @@ public enum AasUsageAdapter {
     /// Leading account icon: a vector brand mark (rendered app-side via the
     /// `brand` image kind) for providers we recognize — claude/anthropic and
     /// codex/openai — falling back to a provider-tinted SF Symbol otherwise.
+    /// Decorative (empty accessibility label): the section title above the
+    /// rows already names the provider, so VoiceOver does not hear it again
+    /// on every account.
     static func providerIcon(provider: String, key: String) -> UINode {
         if let brand = brandName(for: provider) {
             return UINode(
@@ -414,7 +417,7 @@ public enum AasUsageAdapter {
                 type: "image",
                 source: ImageSource(kind: "brand", name: brand),
                 size: 16,
-                accessibilityLabel: providerTitle(provider)
+                accessibilityLabel: ""
             )
         }
         return UINode(
@@ -423,7 +426,7 @@ public enum AasUsageAdapter {
             source: ImageSource(kind: "sfSymbol", name: providerSymbol(provider)),
             size: 16,
             tint: providerTint(provider),
-            accessibilityLabel: providerTitle(provider)
+            accessibilityLabel: ""
         )
     }
 

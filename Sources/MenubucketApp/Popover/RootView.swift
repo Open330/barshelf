@@ -61,6 +61,7 @@ struct RootView: View {
         VStack(spacing: 0) {
             if pages.isEmpty {
                 emptyState
+                    .accessibilityHidden(searchPresented)
             } else {
                 let index = min(max(pager.index, 0), pages.count - 1)
 
@@ -90,16 +91,20 @@ struct RootView: View {
                 .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { topChromeHeight = $0 }
                 // Hover hints hang below the header, over the first card.
                 .zIndex(1)
+                .accessibilityHidden(searchPresented)
                 pagerStrip(pages: pages, index: index)
                 if pages.count > 1 {
                     footer(pages: pages, index: index)
                     .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { footerHeight = $0 }
+                    .accessibilityHidden(searchPresented)
                 }
             }
         }
         // The overlay is a real modal surface: keep the shelf behind it out of
-        // both VoiceOver traversal and the keyboard focus chain.
-        .accessibilityHidden(searchPresented)
+        // both VoiceOver traversal and the keyboard focus chain. Hidden part
+        // by part, not here: an `accessibilityHidden(false)` around the pager
+        // overrides the `true` on its offscreen pages' scroll views, and every
+        // page's cards come back into the tree (`pageIsAccessible`).
         .disabled(searchPresented)
         .allowsHitTesting(!searchPresented)
         .frame(width: Self.defaultSize.width, height: popupHeight(pages: pages))
@@ -231,6 +236,15 @@ struct RootView: View {
         pageID == selectedPageID
     }
 
+    /// Whether VoiceOver may reach a page: only the one on screen, and none
+    /// while the search overlay covers the shelf. The pager's ancestors must
+    /// never say `accessibilityHidden(false)`; for a SwiftUI `ScrollView`
+    /// (an AppKit scroll view) that outer `false` wins over the page's own
+    /// `true`, which put every page's cards in the tree at once.
+    static func pageIsAccessible(isCurrent: Bool, searchPresented: Bool) -> Bool {
+        isCurrent && !searchPresented
+    }
+
     static func shouldMaterializePage(
         at index: Int, selectedIndex: Int, pageID: String, visited: Set<String>
     ) -> Bool {
@@ -345,6 +359,8 @@ struct RootView: View {
 
             HStack(spacing: 0) {
                 ForEach(Array(pages.enumerated()), id: \.element.id) { pageIndex, page in
+                    let isCurrent = Self.pageContentIsActive(pageID: page.id, selectedPageID: pages[index].id)
+                    let isAccessible = Self.pageIsAccessible(isCurrent: isCurrent, searchPresented: searchPresented)
                     Group {
                         if Self.shouldMaterializePage(
                             at: pageIndex, selectedIndex: index,
@@ -363,6 +379,10 @@ struct RootView: View {
                                         // to the end it clears the fade.
                                         .padding(.bottom, overflows ? Self.scrollFadeHeight : 0)
                                 }
+                                // On the scroll view itself too: hidden only
+                                // around it, the page's AppKit scroll area
+                                // stays behind in the tree, empty.
+                                .accessibilityHidden(!isAccessible)
                                 // A page taller than the popup fades out at
                                 // the bottom instead of ending on a flat cut.
                                 .mask { ScrollFadeMask(fades: overflows, height: Self.scrollFadeHeight) }
@@ -387,16 +407,10 @@ struct RootView: View {
                     // Pages remain laid out for the horizontal swipe, but an
                     // offscreen page must not be reachable by VoiceOver, Tab,
                     // or controls embedded in a widget tree.
-                    .accessibilityHidden(page.id != pages[index].id)
-                    .disabled(page.id != pages[index].id)
-                    .allowsHitTesting(page.id == pages[index].id)
-                    .environment(
-                        \.widgetContentIsActive,
-                        Self.pageContentIsActive(
-                            pageID: page.id,
-                            selectedPageID: pages[index].id
-                        )
-                    )
+                    .accessibilityHidden(!isAccessible)
+                    .disabled(!isCurrent)
+                    .allowsHitTesting(isCurrent)
+                    .environment(\.widgetContentIsActive, isCurrent)
                 }
             }
             .offset(x: offset)

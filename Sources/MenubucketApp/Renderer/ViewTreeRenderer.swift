@@ -469,8 +469,22 @@ struct NodeView: View {
         return nodeColor(node.foreground, accent: accent) ?? (node.role == "caption" ? .secondary : nil)
     }
 
+    /// An `image` node is a picture to VoiceOver (AXImage), named by its
+    /// author's label or what it shows (a brand's name, a monogram's
+    /// letters). An empty label marks it decorative — the text beside it
+    /// already names the same thing — and hides it, as it does an image
+    /// with nothing to be called.
     @ViewBuilder
     private var imageView: some View {
+        if node.effectiveAccessibilityLabel?.isEmpty == true {
+            imageContent.accessibilityHidden(true)
+        } else {
+            imageContent
+        }
+    }
+
+    @ViewBuilder
+    private var imageContent: some View {
         if let source = node.source, source.kind == "sfSymbol", let name = source.name {
             Image(systemName: name)
                 .font(.system(size: CGFloat(node.size ?? Double(Typography.widgetSymbolSize))
@@ -485,7 +499,7 @@ struct NodeView: View {
                 url: url,
                 monogram: source.monogram,
                 pointSize: CGFloat(node.size ?? 20),
-                accessibilityLabel: node.accessibilityLabel
+                accessibilityLabel: node.effectiveAccessibilityLabel ?? source.monogram
             )
         } else if let source = node.source, source.kind == "brand",
                   let name = source.name, let mark = BrandMark(rawValue: name.lowercased()) {
@@ -493,7 +507,7 @@ struct NodeView: View {
                 mark: mark,
                 size: CGFloat(node.size ?? 16),
                 foreground: nodeColor(node.tint ?? node.foreground, accent: accentOverride) ?? .primary,
-                accessibilityLabel: node.accessibilityLabel
+                accessibilityLabel: node.effectiveAccessibilityLabel
             )
         } else if let source = node.source, source.kind == "monogram",
                   let letter = source.monogram ?? source.name {
@@ -502,10 +516,13 @@ struct NodeView: View {
                 pointSize: CGFloat(node.size ?? 20),
                 accent: nodeColor(node.tint, accent: accentOverride) ?? effectiveAccent
             )
-            .accessibilityLabel(node.accessibilityLabel ?? letter)
+            .modifier(ImageAccessibility(label: node.effectiveAccessibilityLabel ?? letter))
         } else {
+            // An image this BarShelf cannot draw: the placeholder says
+            // nothing worth hearing.
             Image(systemName: "questionmark.square.dashed")
                 .foregroundColor(.secondary)
+                .accessibilityHidden(true)
         }
     }
 
@@ -529,12 +546,15 @@ struct NodeView: View {
                         .cardFont(.caption)
                         .cardSecondaryInk()
                         .lineLimit(1)
+                        // The stacked meter carries it as its own name.
+                        .accessibilityHidden(node.clampedSegments != nil)
                 }
                 if let segments = node.clampedSegments {
                     SegmentedMeter(
                         segments: segments,
                         baseTint: nodeColor(node.tint, accent: accentOverride) ?? effectiveAccent,
-                        accent: accentOverride
+                        accent: accentOverride,
+                        label: node.label
                     )
                 } else {
                     LinearMeter(
@@ -859,6 +879,9 @@ struct SegmentedMeter: View {
     let segments: [UINode.ProgressSegment]
     let baseTint: Color
     let accent: Color?
+    /// The meter's name to VoiceOver; "Meter" when its node has none, so
+    /// the element is never a nameless unknown.
+    var label: String?
     var height: CGFloat = 6
 
     var body: some View {
@@ -877,6 +900,7 @@ struct SegmentedMeter: View {
         .frame(height: height)
         .frame(maxWidth: .infinity)
         .accessibilityElement()
+        .accessibilityLabel(label.flatMap { $0.isEmpty ? nil : $0 } ?? String(localized: "Meter"))
         .accessibilityValue(Self.accessibilityValue(for: segments))
     }
 
@@ -1269,7 +1293,7 @@ private struct RemoteImageView: View {
                 )
             }
         }
-        .accessibilityLabel(accessibilityLabel ?? "")
+        .modifier(ImageAccessibility(label: accessibilityLabel))
         .onAppear(perform: load)
         .onChange(of: url) {
             loader.reset()
@@ -1312,6 +1336,26 @@ private struct MonogramView: View {
                     .font(.system(size: pointSize * 0.5, weight: .semibold, design: .rounded))
                     .foregroundColor(accent)
             )
+    }
+}
+
+/// A drawn picture (a brand mark, a monogram tile, a remote image) as
+/// VoiceOver should meet it: one image element with a name, or nothing at
+/// all when it has no name. Without this a labelled shape is an unknown
+/// element, and a monogram reads as stray text.
+struct ImageAccessibility: ViewModifier {
+    let label: String?
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if let label, !label.isEmpty {
+            content
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(label)
+                .accessibilityAddTraits(.isImage)
+        } else {
+            content.accessibilityHidden(true)
+        }
     }
 }
 

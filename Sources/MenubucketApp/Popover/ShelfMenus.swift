@@ -129,6 +129,10 @@ struct PageMenu: View {
                     .foregroundStyle(.secondary)
             }
             .contentShape(Rectangle())
+            // One element: a styled menu exposes each child of its label as
+            // a menu button of its own, so this label read as two
+            // "Page: …" buttons.
+            .accessibilityElement(children: .combine)
         }
         .menuStyle(.button)
         .buttonStyle(.plain)
