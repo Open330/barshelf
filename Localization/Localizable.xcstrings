@@ -666,6 +666,17 @@
         }
       }
     },
+    "%lld more widgets need attention": {
+      "comment": "Popup banner: count of other widgets with a problem",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "위젯 %lld개가 더 확인이 필요합니다"
+          }
+        }
+      }
+    },
     "%lld more…": {
       "localizations": {
         "ko": {
@@ -4382,6 +4393,17 @@
         }
       }
     },
+    "Critical": {
+      "comment": "VoiceOver: a status tone",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "심각"
+          }
+        }
+      }
+    },
     "Custom": {
       "comment": "Updates summary: updates come from another repository",
       "localizations": {
@@ -6985,6 +7007,7 @@
       }
     },
     "Information": {
+      "comment": "VoiceOver: a status tone",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -9611,6 +9634,7 @@
       }
     },
     "OK": {
+      "comment": "VoiceOver: a status tone",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -16501,6 +16525,7 @@
       }
     },
     "Warning": {
+      "comment": "VoiceOver: a status tone",
       "localizations": {
         "ko": {
           "stringUnit": {
