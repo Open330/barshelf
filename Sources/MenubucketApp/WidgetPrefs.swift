@@ -301,6 +301,7 @@ final class WidgetPrefs: ObservableObject {
         if appearanceOverrides.removeValue(forKey: id) != nil { changed = true }
         if menuBarPlacements.removeValue(forKey: id) != nil { changed = true }
         if refreshIntervals.removeValue(forKey: id) != nil { changed = true }
+        if placePrompts.removeValue(forKey: id) != nil { changed = true }
         if changed { save() }
     }
 
@@ -407,8 +408,12 @@ final class WidgetPrefs: ObservableObject {
 
     func needsPlace(_ widgetID: String) -> Bool { placePrompts[widgetID] != nil }
 
-    func armPlacePrompt(_ widgetID: String, key: String) {
-        guard placePrompts[widgetID] != key, settings[widgetID]?[key] == nil else { return }
+    /// Asks for the city, unless the widget already has a location of its
+    /// own: its place, or coordinates alone (carried over from another
+    /// Mac or set by hand), which the default's name would contradict.
+    func armPlacePrompt(_ widgetID: String, key: String, locationKeys: [String] = []) {
+        let stored = settings[widgetID] ?? [:]
+        guard placePrompts[widgetID] != key, ([key] + locationKeys).allSatisfy({ stored[$0] == nil }) else { return }
         placePrompts[widgetID] = key
         save()
     }

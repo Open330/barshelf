@@ -108,6 +108,28 @@ enum HubScreenshotMode {
                 let height = NSHostingView(rootView: card.frame(width: 360)).fittingSize.height
                 _ = render(card, size: NSSize(width: 360, height: max(height, 200)), name: "wx-3-card-choose-city", to: dir)
             }
+            // The prompt at the widths a card has (half, full) with larger
+            // text, showing two places of one name.
+            let samples = [
+                GeocodedPlace(id: 1, name: "Portland", latitude: 45.52, longitude: -122.68, region: "Oregon", country: "United States"),
+                GeocodedPlace(id: 2, name: "Portland", latitude: 43.66, longitude: -70.26, region: "Maine", country: "United States"),
+            ]
+            for size in [AppPreferences.CardTextSize.large, .extraLarge] {
+                for (width, name) in [(CGFloat(166), "half"), (CGFloat(344), "full")] {
+                    let model = PlaceSearchModel()
+                    model.showForPreview(.results(samples))
+                    let prompt = CityPromptView(
+                        widgetName: "Weather", defaultPlace: runtime.defaultPlaceName(for: runtime.widgets.first { $0.id == id }!),
+                        searchModel: model, choose: { _ in }, keepDefault: {}, openSettings: {}
+                    )
+                    .environment(\.cardTextSize, size)
+                    .frame(width: width)
+                    .padding(Spacing.xs)
+                    let height = NSHostingView(rootView: prompt).fittingSize.height
+                    _ = render(prompt, size: NSSize(width: width + Spacing.xs * 2, height: max(height, 120)),
+                               name: "wx-narrow-\(size.rawValue)-\(name)", to: dir)
+                }
+            }
             return runtime.prefs.needsPlace(id)
         }
         step("choose the city", clicks: "type the city, Search, pick it (2 clicks + typing)") {

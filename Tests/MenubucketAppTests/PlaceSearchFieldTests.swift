@@ -266,6 +266,15 @@ final class PlaceSearchFieldTests: XCTestCase {
         // A widget that already has its own place is not asked.
         prefs.armPlacePrompt("w", key: "place")
         XCTAssertFalse(prefs.needsPlace("w"))
+        // Nor one with coordinates alone (carried over from another Mac).
+        prefs.setSettings(widgetID: "c", ["lat": .string("52.5"), "lon": .string("13.4")])
+        prefs.armPlacePrompt("c", key: "place", locationKeys: ["lat", "lon"])
+        XCTAssertFalse(prefs.needsPlace("c"))
+        // Removing a widget drops its question.
+        prefs.armPlacePrompt("r", key: "place")
+        prefs.removeAllState(for: "r")
+        XCTAssertFalse(prefs.needsPlace("r"))
+        XCTAssertFalse(WidgetPrefs(fileURL: url).needsPlace("r"))
     }
 
     /// Only widgets that opt in to a place search are asked for a city.

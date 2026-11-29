@@ -712,6 +712,10 @@ final class WidgetRuntime: ObservableObject {
         return (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
     }
 
+    /// Whether `loadWidgets` has run: the first load discovers the widgets
+    /// already installed; later ones also see new installs.
+    private var hasLoadedWidgets = false
+
     func loadWidgets() {
         let loaded = Self.discoverWidgets(in: Self.widgetSearchDirectories)
         let seenIDs = Set(loaded.map(\.id))
@@ -778,11 +782,14 @@ final class WidgetRuntime: ObservableObject {
 
         widgets = loaded
         prefs.migrateRenamedPages(inUse: Set(loaded.map { effectiveGroup(for: $0.id) }))
+        let appeared = loaded.filter { previous[$0.id] == nil }
         if !previous.isEmpty {
-            let appeared = loaded.filter { previous[$0.id] == nil }
             landNewWidgets(appeared.map(\.id))
-            armPlacePrompts(appeared)
         }
+        // Every load after the first finds only what was just installed,
+        // even into an empty shelf; the first finds what was already there.
+        if hasLoadedWidgets { armPlacePrompts(appeared) }
+        hasLoadedWidgets = true
         // Remove per-widget state of widgets that disappeared (hot reload).
         removeWidgetState(notIn: seenIDs)
         refreshLedger.retain(widgetIDs: seenIDs)

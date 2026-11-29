@@ -234,7 +234,7 @@ struct WidgetCardView: View {
                         ToastCenter.shared.show(String(localized: "City set to \(detail)"), on: toastSurface)
                     },
                     keepDefault: { runtime.keepDefaultPlace(for: widget.id) },
-                    setByHand: openSettings
+                    openSettings: openSettings
                 )
                 }
             }

@@ -171,14 +171,24 @@ extension WidgetRuntime {
     /// none of their own yet ask for it on their card.
     func armPlacePrompts(_ appeared: [LoadedWidget]) {
         for widget in appeared {
-            guard let key = WidgetSettingsView.placeSearchEntry(widget.manifest.settings ?? [])?.key else { continue }
-            prefs.armPlacePrompt(widget.id, key: key)
+            let settings = widget.manifest.settings ?? []
+            guard let key = WidgetSettingsView.placeSearchEntry(settings)?.key else { continue }
+            prefs.armPlacePrompt(
+                widget.id, key: key,
+                locationKeys: settings.filter(WidgetSettingsView.isCoordinate).compactMap(\.key)
+            )
         }
     }
 
-    /// The default place's name as the card shows it ("서울").
+    /// The default place's name as the card shows it ("서울"), to offer
+    /// keeping it. Nil when stored coordinates point somewhere else: keeping
+    /// "서울" there would name the wrong place.
     func defaultPlaceName(for widget: LoadedWidget) -> String? {
-        guard let key = WidgetSettingsView.placeSearchEntry(widget.manifest.settings ?? [])?.key else { return nil }
+        let settings = widget.manifest.settings ?? []
+        guard let key = WidgetSettingsView.placeSearchEntry(settings)?.key else { return nil }
+        let stored = prefs.settings(for: widget.id)
+        guard !settings.filter(WidgetSettingsView.isCoordinate).contains(where: { $0.key.map { stored[$0] != nil } ?? false })
+        else { return nil }
         return prefs.displaySettings(for: widget.manifest, widgetID: widget.id).objectValue?[key]?.stringValue
     }
 
