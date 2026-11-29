@@ -1,4 +1,5 @@
 import AppKit
+import BarShelfAutomation
 import MenubucketCore
 import SwiftUI
 
@@ -90,7 +91,7 @@ struct OnboardingView: View {
     @State private var contentHeight: CGFloat = 0
     @State private var viewportHeight: CGFloat = 0
 
-    init(runtime: WidgetRuntime, appPrefs: AppPrefs, startAt step: Step = .widgets, finish: @escaping (Bool) -> Void) {
+    init(runtime: WidgetRuntime, appPrefs: AppPrefs, startAt step: Step = .welcome, finish: @escaping (Bool) -> Void) {
         self.runtime = runtime
         self.appPrefs = appPrefs
         self.finish = finish
@@ -98,7 +99,7 @@ struct OnboardingView: View {
     }
 
     enum Step: Int, CaseIterable {
-        case widgets, access, menuBar, done
+        case welcome, widgets, menuBar, access
     }
 
     var body: some View {
@@ -106,10 +107,10 @@ struct OnboardingView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Spacing.m) {
                     switch step {
+                    case .welcome: welcomeStep
                     case .widgets: widgetsStep
-                    case .access: accessStep
                     case .menuBar: menuBarStep
-                    case .done: doneStep
+                    case .access: accessStep
                     }
                 }
                 .padding(.horizontal, Spacing.l + Spacing.xs)
@@ -118,6 +119,7 @@ struct OnboardingView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { contentHeight = $0 }
             }
+            .id(step)
             .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { viewportHeight = $0 }
             .mask { ScrollFadeMask(fades: contentHeight > viewportHeight + 1, height: Spacing.l) }
             Divider()
@@ -129,11 +131,18 @@ struct OnboardingView: View {
     // MARK: - Steps
 
     @ViewBuilder
+    private var welcomeStep: some View {
+        title("Welcome to BarShelf", "One icon for your whole menu bar — and for everything that never had one.")
+        OnboardingHeroScene()
+            .padding(.top, Spacing.xs)
+    }
+
+    @ViewBuilder
     private var widgetsStep: some View {
-        title("Welcome to BarShelf", "One icon for your whole menu bar. Click it for the date, your files, the weather, your battery, and anything else you add.")
-        Text("We added a few widgets to start with. Turn off the ones you don't need. Ones that ask for permission run after you allow them.")
-            .foregroundStyle(.secondary)
-            .fixedSize(horizontal: false, vertical: true)
+        title(
+            "Choose your widgets",
+            "We added a few widgets to start with. Turn off the ones you don't need. Ones that ask for permission run after you allow them."
+        )
         VStack(spacing: 0) {
             ForEach(runtime.widgets) { widget in
                 let isOn = !runtime.prefs.isDisabled(widget.id)
@@ -249,6 +258,7 @@ struct OnboardingView: View {
     @ViewBuilder
     private var accessStep: some View {
         title("Open it from anywhere", "Click the BarShelf icon in the menu bar, or give it a keyboard shortcut.")
+        OnboardingShortcutScene(shortcut: shortcut.isEmpty ? "⇧⌘B" : HotkeyGrammar.displayText(shortcut))
         VStack(spacing: 0) {
             HStack {
                 VStack(alignment: .leading, spacing: Spacing.hair) {
@@ -257,7 +267,7 @@ struct OnboardingView: View {
                 }
                 Spacer()
                 KeyRecorder(
-                    shortcut: appPrefs.preferences.popupHotkeyEnabled ? appPrefs.preferences.popupHotkey : "",
+                    shortcut: shortcut,
                     onRecord: { hotkey.enable(draft: $0, appPrefs: appPrefs) },
                     onClear: { hotkey.disable(appPrefs: appPrefs) }
                 )
@@ -286,11 +296,20 @@ struct OnboardingView: View {
         }
         .padding(.horizontal, Spacing.s)
         .cardSurface()
+        finishTips
+    }
+
+    private var shortcut: String {
+        appPrefs.preferences.popupHotkeyEnabled ? appPrefs.preferences.popupHotkey : ""
     }
 
     @ViewBuilder
     private var menuBarStep: some View {
         title("Values in the menu bar", "A widget can also show its reading right in the menu bar — a battery level, CPU load, a temperature.")
+        OnboardingMenuBarScene(
+            markSymbol: appPrefs.preferences.menuBarSymbol,
+            look: appPrefs.preferences.menuBarChips
+        )
         let candidates = runtime.menuBarCandidates
         if candidates.isEmpty {
             // The starters show nothing in the menu bar, so offer the one
@@ -377,14 +396,14 @@ struct OnboardingView: View {
         }
     }
 
-    @ViewBuilder
-    private var doneStep: some View {
-        title("You're set", "BarShelf lives in the menu bar. A few things to know:")
-        VStack(alignment: .leading, spacing: Spacing.s) {
+    private var finishTips: some View {
+        VStack(alignment: .leading, spacing: Spacing.xs) {
             tip("rectangle.on.rectangle", "Swipe with two fingers, press ← →, or click the page name to switch pages.")
             tip("ellipsis.circle", "Use ⋯ at the top of the popup to add widgets, rearrange them (Edit Shelf, ⌘E), or open Settings.")
             tip("hand.raised", "A widget that needs to run a command or reach the network asks first, on its card.")
         }
+        .font(.callout)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // MARK: - Pieces
@@ -438,13 +457,7 @@ struct OnboardingView: View {
     }
 
     private func title(_ heading: LocalizedStringKey, _ detail: LocalizedStringKey) -> some View {
-        // The same tile on every step, so the title stays put.
         VStack(alignment: .leading, spacing: Spacing.xs) {
-            AccentTile(size: 44) {
-                Image(nsImage: BarShelfStatusIcon.logoImage(size: NSSize(width: 34, height: 26)))
-                    .renderingMode(.template)
-            }
-            .accessibilityHidden(true)
             Text(heading)
                 .font(.largeTitle.weight(.semibold))
                 .accessibilityAddTraits(.isHeader)
@@ -500,17 +513,24 @@ struct OnboardingView: View {
             }
 
             Spacer()
-            if step == .done {
+            if step != .welcome {
+                Button("Back") { move(-1) }
+                    .buttonStyle(.glass(.plain))
+            }
+            if step == .access {
                 Button { finish(true) } label: { ShortcutLabel("Show BarShelf", key: "↵") }
                     .keyboardShortcut(.defaultAction)
                     .buttonStyle(.glass(.primary))
             } else {
-                if step != .widgets {
-                    Button("Back") { move(-1) }
-                        .buttonStyle(.glass(.plain))
+                Button { finish(false) } label: {
+                    Text("Skip Setup")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, Spacing.xs)
+                        .frame(minHeight: ControlMetrics.height)
+                        .contentShape(Rectangle())
                 }
-                Button("Skip Setup") { finish(false) }
-                    .buttonStyle(.glass(.plain))
+                .buttonStyle(.plain)
                 Button { move(1) } label: { ShortcutLabel("Continue", key: "↵") }
                     .keyboardShortcut(.defaultAction)
                     .buttonStyle(.glass(.primary))
