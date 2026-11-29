@@ -83,6 +83,12 @@ final class MenuBarClusterController: NSObject {
         super.init()
         // The chips' frames for VoiceOver follow the fold and fan out.
         menuBar.onClusterSettled = { [weak self] in self?.updateAccessibility() }
+        menuBar.onClusterSelectionChanged = { [weak self] selection in
+            guard let self else { return }
+            for element in self.chipElements.setSelection(selection) {
+                NSAccessibility.post(element: element, notification: .valueChanged)
+            }
+        }
         // A Space switch or a display change leaves a peek or card pointing
         // at nothing.
         let workspace = NSWorkspace.shared.notificationCenter
@@ -672,6 +678,7 @@ final class ClusterChipElements {
 
     private(set) var byID: [String: ClusterChipElement] = [:]
     private var order: [String] = []
+    private var selectedChipID: String?
     private weak var parent: AnyObject?
 
     /// - Parameters:
@@ -700,6 +707,7 @@ final class ClusterChipElements {
                 if newParent { existing.setAccessibilityParent(parent) }
             } else {
                 element = ClusterChipElement(chipID: chip.id, parent: parent)
+                element.setCardOpen(chip.id == selectedChipID)
             }
             element.widgetID = chip.widgetID
             element.index = index
@@ -719,12 +727,24 @@ final class ClusterChipElements {
         return Update(elements: elements, childrenChanged: childrenChanged, retitled: retitled, revalued: revalued)
     }
 
+    /// Returns only the elements whose open state changed.
+    func setSelection(_ selection: String?) -> [ClusterChipElement] {
+        guard selection != selectedChipID else { return [] }
+        let previouslySelected = selectedChipID.flatMap { byID[$0] }
+        selectedChipID = selection
+        let selected = selection.flatMap { byID[$0] }
+        previouslySelected?.setCardOpen(false)
+        selected?.setCardOpen(true)
+        return [previouslySelected, selected].compactMap { $0 }
+    }
+
     /// Forgets the elements: the parent dropped them (the cluster was
     /// turned off), so the next update hands it a list again.
     func reset() {
         for element in byID.values { element.retire() }
         byID = [:]
         order = []
+        selectedChipID = nil
         parent = nil
     }
 }
@@ -776,7 +796,13 @@ final class ClusterChipElement: NSAccessibilityElement {
         }
     }
 
+    func setCardOpen(_ open: Bool) {
+        setAccessibilitySelected(open)
+        setAccessibilityExpanded(open)
+    }
+
     func retire() {
+        setCardOpen(false)
         isRetired = true
         openCard = nil
         click = nil

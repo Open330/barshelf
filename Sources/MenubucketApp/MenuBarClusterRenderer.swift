@@ -67,6 +67,7 @@ extension MenuBarController {
         /// melting into a dark menu bar.
         static let rimAlpha: CGFloat = 0.18
         static let rimWidth: CGFloat = 0.5
+        static let selectionWidth: CGFloat = 1
         /// The chip under the pointer: a little larger, and on top of both
         /// neighbours. No ring: the peek below the bar carries the reading.
         static let focusScale: CGFloat = 1.1
@@ -498,7 +499,7 @@ extension MenuBarController {
 
     private static func drawSelection(_ outline: NSBezierPath, ink: NSColor) {
         ink.setStroke()
-        outline.lineWidth = Spacing.hair
+        outline.lineWidth = ChipMetrics.selectionWidth
         outline.stroke()
     }
 

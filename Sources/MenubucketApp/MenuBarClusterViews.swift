@@ -189,7 +189,7 @@ struct ClusterCardView: View {
                 widget: presentation.widget, runtime: runtime, switchesWithArrows: true,
                 clusterIdentity: presentation.identity
             )
-            .id(presentation.identity.chip.id)
+            .id(presentation.widget.id)
         } else {
             Color.clear.frame(width: MenuBarWidgetPopover.width, height: ControlMetrics.height)
         }

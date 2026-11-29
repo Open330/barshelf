@@ -129,6 +129,7 @@ struct OnboardingHeroScene: View {
         }
         .padding(.horizontal, Spacing.xs)
         .padding(.vertical, Spacing.xxs)
+        .frame(minHeight: ControlMetrics.height + Spacing.s)
         .background(Fill.card, in: RoundedRectangle(cornerRadius: Radius.nested(in: Radius.card, inset: Spacing.xs)))
     }
 }

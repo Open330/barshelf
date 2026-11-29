@@ -141,6 +141,7 @@ final class MenuBarController {
     /// right now (they glide between layouts).
     private(set) var clusterFocus: Int?
     private var selectedClusterChipID: String?
+    var onClusterSelectionChanged: ((String?) -> Void)?
     private var clusterPositions: [CGFloat] = []
     /// The BarShelf icon's opacity in the cluster: it fades out while a chip
     /// is in focus, so the chips can spread into its room.
@@ -629,6 +630,7 @@ final class MenuBarController {
         } else if changed {
             redrawClusterForScreens()
         }
+        if changed { onClusterSelectionChanged?(selection) }
     }
 
     ///

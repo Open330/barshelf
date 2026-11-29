@@ -86,7 +86,7 @@ private struct MenuBarCardFrame: View {
             header(compactReading: hero == nil && model.overlay == nil && snapshot.error == nil
                    ? clusterIdentity?.chip.value : nil)
             if let hero {
-                MenuBarCardHero(content: hero, startsAtChip: readingStartsAtChip && !hero.isPlaceholder)
+                MenuBarCardHero(content: hero, startsAtChip: readingStartsAtChip && hero.matchesChip(clusterIdentity?.chip))
                     .opacity(isStale ? Fill.staleOpacity : 1)
             }
             // As tall as the content; a scroll view only when the content
@@ -99,10 +99,13 @@ private struct MenuBarCardFrame: View {
             footer
         }
         .padding(Spacing.s)
-        .task {
-            guard let animation = arrivalAnimation else { return }
-            // Let the new hosting view present its starting pose first.
-            try? await Task.sleep(for: Motion.chipArrivalSettle)
+        .task(id: clusterIdentity?.chip.id) {
+            guard let animation = arrivalAnimation else {
+                readingArrived = true
+                return
+            }
+            withTransaction(Transaction(animation: nil)) { readingArrived = false }
+            await Task.yield()
             guard !Task.isCancelled else { return }
             withAnimation(animation) { readingArrived = true }
         }
@@ -148,7 +151,8 @@ private struct MenuBarCardFrame: View {
                         .lineLimit(1)
                         .opacity(isStale ? Fill.staleOpacity : 1)
                         .modifier(ClusterReadingPose(startsAtChip: readingStartsAtChip))
-                } else if let updatedAt = snapshot.updatedAt, model.overlay == nil {
+                }
+                if let updatedAt = snapshot.updatedAt, model.overlay == nil {
                     FreshnessText(updatedAt: updatedAt, staleAfter: MenuBarPolicy.stalenessThreshold(
                         interval: runtime.effectiveReadingInterval(for: widget)
                     ))
@@ -337,9 +341,6 @@ struct MenuBarCardHero: View {
             } else {
                 return nil
             }
-            if let chip, !chip.value.isEmpty, MenuBarClusterPolicy.shortValue(value) != chip.value {
-                return nil
-            }
             self.history = history
             // Without a trend to add, a number the widget already shows big
             // in its own view would only be said twice.
@@ -347,6 +348,11 @@ struct MenuBarCardHero: View {
                snapshot.treeForMenuBarCard?.showsReading(value, minimumSize: Double(Typography.heroThreshold)) == true {
                 return nil
             }
+        }
+
+        func matchesChip(_ chip: ClusterChip?) -> Bool {
+            guard !isPlaceholder, let chip, !chip.value.isEmpty else { return false }
+            return MenuBarClusterPolicy.shortValue(value) == chip.value
         }
 
         private init(label: String, value: String) {

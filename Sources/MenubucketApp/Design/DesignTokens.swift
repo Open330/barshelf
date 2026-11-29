@@ -233,7 +233,6 @@ enum Motion {
     static let pressScale: CGFloat = 0.96
 
     /// The chip's reading settles into its card on the quick curve (150 ms).
-    static let chipArrivalSettle: Duration = .milliseconds(17)
     static let chipArrivalScale: CGFloat = 0.72
     static let chipArrivalOpacity = 0.55
 

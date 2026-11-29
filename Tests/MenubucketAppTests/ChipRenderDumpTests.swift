@@ -12,6 +12,7 @@ import MenubucketCore
 /// - `grid-<bar>@<n>x.png`: style (rows) by colour strength (columns); each
 ///   cell is the five-chip cluster folded apart, folded stacked, and with
 ///   its first chip in focus as a pill (apart, then stacked).
+/// - `selected-<bar>@<n>x.png`: hovered and selected discs and pills.
 /// - `glyphs-<bar>@<n>x.png`: every simple glyph over the SF Symbol it
 ///   replaces, each in a disc, in the three sizes.
 @MainActor
@@ -39,15 +40,17 @@ final class ChipRenderDumpTests: XCTestCase {
     private static let cellGap: CGFloat = 14
     private static let margin: CGFloat = 12
 
-    private func cluster(_ look: ChipAppearance, focus: Int?, appearance: NSAppearance) -> NSImage {
-        let chips = Self.chips
+    private func cluster(
+        _ look: ChipAppearance, chips: [ClusterChip] = ChipRenderDumpTests.chips,
+        focus: Int?, selected: Bool = false, appearance: NSAppearance
+    ) -> NSImage {
         let colors = MenuBarController.clusterColors(chips, look: look, base: Self.base)
         let mark = BarShelfStatusIcon.image(
             for: AppPreferences.defaultMenuBarSymbol, fallback: AppPreferences.defaultMenuBarSymbol
         )
         return MenuBarController.clusterImage(
             chips, positions: MenuBarController.clusterTargets(chips, focus: focus, look: look), focus: focus,
-            pill: focus == nil ? nil : MenuBarController.pillWidth(chips),
+            selected: selected, pill: focus == nil ? nil : MenuBarController.pillWidth(chips),
             lead: focus == nil ? 0 : MenuBarController.clusterLead(for: chips, look: look),
             markAlpha: focus == nil ? 1 : 0, mark: mark, badged: false,
             color: { colors[$0.id] ?? .controlAccentColor }, look: look, appearance: appearance, height: Self.height
@@ -107,6 +110,7 @@ final class ChipRenderDumpTests: XCTestCase {
             for dark in [true, false] {
                 let bar = dark ? "dark" : "light"
                 try grid(scale: scale, dark: dark, to: folder.appendingPathComponent("grid-\(bar)@\(scale)x.png"))
+                try selection(scale: scale, dark: dark, to: folder.appendingPathComponent("selected-\(bar)@\(scale)x.png"))
                 try glyphs(scale: scale, dark: dark, to: folder.appendingPathComponent("glyphs-\(bar)@\(scale)x.png"))
             }
         }
@@ -138,6 +142,23 @@ final class ChipRenderDumpTests: XCTestCase {
                             at: NSPoint(x: origin.x, y: origin.y + 10 + CGFloat(index) * (Self.height + Self.rowGap))
                         )
                     }
+                }
+            }
+        }
+    }
+
+    private func selection(scale: Int, dark: Bool, to url: URL) throws {
+        let look = ChipAppearance()
+        let column: CGFloat = 144
+        let row = Self.height + Self.rowGap
+        let size = NSSize(width: Self.margin * 3 + column * 2, height: Self.margin * 2 + row * 2 + 10)
+        try canvas(size, scale: scale, dark: dark, to: url) { appearance in
+            for (index, selected) in [false, true].enumerated() {
+                let x = Self.margin + CGFloat(index) * (column + Self.margin)
+                label(selected ? "Selected" : "Hovered", at: NSPoint(x: x, y: Self.margin), dark: dark)
+                for (rowIndex, chips) in [Array(Self.chips.prefix(1)), Self.chips].enumerated() {
+                    let origin = NSPoint(x: x, y: Self.margin + 10 + CGFloat(rowIndex) * row)
+                    place(cluster(look, chips: chips, focus: 0, selected: selected, appearance: appearance), at: origin)
                 }
             }
         }

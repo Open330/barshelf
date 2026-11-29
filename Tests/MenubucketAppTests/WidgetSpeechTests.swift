@@ -136,6 +136,32 @@ final class WidgetSpeechTests: XCTestCase {
         XCTAssertTrue(third.retitled.isEmpty)
     }
 
+    func testOpeningSwitchingAndClosingAChipReportOnlyChangedAXElements() {
+        let pool = ClusterChipElements()
+        let parent = NSView()
+        let chips = [chip("cpu", "CPU 23%"), chip("memory", "61%")]
+        let elements = update(pool, chips, parent: parent).elements
+
+        XCTAssertEqual(pool.setSelection("cpu").map(\.chipID), ["cpu"])
+        XCTAssertTrue(elements[0].isAccessibilitySelected())
+        XCTAssertTrue(elements[0].isAccessibilityExpanded())
+        XCTAssertFalse(elements[1].isAccessibilityExpanded())
+        XCTAssertTrue(pool.setSelection("cpu").isEmpty)
+
+        XCTAssertEqual(pool.setSelection("memory").map(\.chipID), ["cpu", "memory"])
+        let refreshed = update(pool, Array(chips.reversed()), parent: parent)
+        XCTAssertTrue(refreshed.revalued.isEmpty)
+        XCTAssertFalse(elements[0].isAccessibilityExpanded())
+        XCTAssertTrue(elements[1].isAccessibilityExpanded())
+
+        XCTAssertEqual(pool.setSelection(nil).map(\.chipID), ["memory"])
+        for element in elements {
+            XCTAssertFalse(element.isAccessibilitySelected())
+            XCTAssertFalse(element.isAccessibilityExpanded())
+        }
+        XCTAssertTrue(pool.setSelection(nil).isEmpty)
+    }
+
     func testAnOldReadingSaysSoAtOnce() {
         let pool = ClusterChipElements()
         let parent = NSView()
