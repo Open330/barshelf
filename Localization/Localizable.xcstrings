@@ -12429,6 +12429,17 @@
         }
       }
     },
+    "Search the Gallery for “%@”": {
+      "comment": "Popup search with no results: look among widgets not installed",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "갤러리에서 “%@” 찾기"
+          }
+        }
+      }
+    },
     "Search the popup": {
       "localizations": {
         "ko": {

@@ -80,10 +80,26 @@ struct SearchOverlay: View {
             .background(Capsule().fill(Fill.hover))
             .padding(Spacing.stack)
             if hits.isEmpty {
+                let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
                 EmptyStateView(
                     symbol: "magnifyingglass",
-                    title: query.isEmpty ? String(localized: "Type to search") : String(localized: "No matches")
-                )
+                    title: trimmed.isEmpty ? String(localized: "Type to search") : String(localized: "No matches")
+                ) {
+                    // Nothing installed matches: the next place to look is
+                    // the Gallery, already searching for the same words.
+                    if !trimmed.isEmpty {
+                        Button {
+                            Task { @MainActor in HubWindowController.shared.showGallery(search: trimmed) }
+                        } label: {
+                            Label(String(localized: "Search the Gallery for “\(trimmed)”",
+                                         comment: "Popup search with no results: look among widgets not installed"),
+                                  systemImage: "square.grid.2x2")
+                                .lineLimit(1)
+                        }
+                        .buttonStyle(.glass(.secondary))
+                        .controlSize(.small)
+                    }
+                }
                 .padding(.bottom, Spacing.xs)
             } else {
                 ScrollViewReader { proxy in
@@ -254,6 +270,13 @@ struct SearchOverlay: View {
     }
 
     private func execute(hits: [SearchHit]) {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        if hits.isEmpty, !trimmed.isEmpty {
+            // ⏎ with nothing found does what the one button offers.
+            Task { @MainActor in HubWindowController.shared.showGallery(search: trimmed) }
+            isPresented = false
+            return
+        }
         guard hits.indices.contains(selection) else { return }
         let hit = hits[selection]
         // Go through the runtime so RootView can both select the page and
