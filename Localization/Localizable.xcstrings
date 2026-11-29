@@ -51,6 +51,16 @@
         }
       }
     },
+    "%@\nDrag to Move": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@\n드래그하여 이동"
+          }
+        }
+      }
+    },
     "%@ %@": {
       "comment": "One part of a stacked meter for VoiceOver: its label, then its share",
       "localizations": {
@@ -5411,6 +5421,7 @@
       }
     },
     "Drag to Move": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {

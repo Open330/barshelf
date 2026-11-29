@@ -126,9 +126,11 @@ struct SearchOverlay: View {
                 }
             }
         }
-        // A HUD floating over the shelf: glass, not another opaque sheet.
+        // A modal sheet over the shelf, opaque: through glass the page title
+        // under it showed through its text at larger sizes, and the glass's
+        // adaptive ink turned "Type to search" dark on a dark popup.
         .clipShape(RoundedRectangle(cornerRadius: Radius.surface, style: .continuous))
-        .glassSurface(RoundedRectangle(cornerRadius: Radius.surface, style: .continuous))
+        .glassSurface(RoundedRectangle(cornerRadius: Radius.surface, style: .continuous), opaque: true)
         // RootView hides and disables the shelf under this overlay. Keeping the
         // search surface as one contained accessibility region prevents its
         // result rows from being interleaved with background controls.

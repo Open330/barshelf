@@ -144,7 +144,11 @@ enum HubScreenshotMode {
                     }
                 }
             }
-            // The card itself, as the popup draws it: Large, half width.
+            // The card itself, as the popup draws it: Large, half width
+            // (set to half width, so it lays out as a half-width card does).
+            let ownSize = runtime.prefs.override(for: weather.id)?.size
+            runtime.resizeWidget(id: weather.id, toSize: "S")
+            defer { runtime.resizeWidget(id: weather.id, toSize: ownSize) }
             let liveCard = WidgetCardView(widget: weather, runtime: runtime)
                 .environment(\.cardTextSize, .large)
                 .frame(width: halfCard)
@@ -781,6 +785,39 @@ enum HubScreenshotMode {
                 }
             }
             print("everyday: \(name) menu bar \"\(output.statusLabel ?? "")\"; tip \"\(output.statusTooltip ?? "")\"")
+        }
+        ok = renderRowFixtures(to: dir) && ok
+        return ok
+    }
+
+    /// Third-party row shapes in a half-width card at every text size: a
+    /// long label beside an action, a tappable label–value row (keeps its
+    /// line), and a plain label–value row (may wrap).
+    @MainActor
+    private static func renderRowFixtures(to dir: URL) -> Bool {
+        let json = #"""
+        {"type":"vstack","spacing":8,"children":[
+          {"type":"hstack","children":[{"type":"text","text":"Connected to the office network"},{"type":"spacer"},{"type":"button","title":"Reconnect now","action":{"type":"refresh"}}]},
+          {"type":"hstack","action":{"type":"refresh"},"children":[{"type":"image","source":{"kind":"sfSymbol","name":"doc"}},{"type":"text","text":"Quarterly report.pdf"},{"type":"spacer"},{"type":"text","text":"2.4 MB"}]},
+          {"type":"hstack","children":[{"type":"text","text":"Battery"},{"type":"spacer"},{"type":"text","text":"82% · 3 h 10 min left"}]}
+        ]}
+        """#
+        guard let node = try? JSONDecoder().decode(UINode.self, from: Data(json.utf8)) else {
+            print("everyday: the row fixture did not decode")
+            return false
+        }
+        let width = (CGFloat(360) - 3 * RootView.cardGap) / 2
+        var ok = true
+        for size in AppPreferences.CardTextSize.allCases {
+            let card = ViewTreeRenderer(node: node)
+                .padding(Spacing.cardInset)
+                .frame(width: width, alignment: .topLeading)
+                .background(Fill.card, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+                .environment(\.cardTextSize, size)
+                .padding(RootView.cardGap)
+            let height = NSHostingView(rootView: card).fittingSize.height
+            ok = render(card, size: NSSize(width: width + 2 * RootView.cardGap, height: max(height, 80)),
+                        name: "everyday-rows-\(size.rawValue)-half", to: dir) && ok
         }
         return ok
     }
