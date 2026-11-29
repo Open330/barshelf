@@ -2109,7 +2109,7 @@ final class WidgetRuntime: ObservableObject {
 
         switch outcome {
         case let .success(success):
-            snapshot.viewTree = success.viewTree
+            snapshot.setTree(success.viewTree)
             snapshot.updatedAt = completedAt
             snapshot.error = nil
             snapshot.statusLabel = success.statusLabel
@@ -2676,7 +2676,7 @@ extension WidgetRuntime: ScriptRuntimeBridgeHost {
         let widgetId = widget.id
         var snapshot = snapshots[widgetId] ?? WidgetSnapshot(widgetID: widgetId)
         snapshot.isLoading = false
-        snapshot.viewTree = params.root
+        snapshot.setTree(params.root)
         snapshot.updatedAt = Date()
         snapshot.error = nil
         snapshot.statusLabel = params.status?.label
@@ -2706,7 +2706,7 @@ extension WidgetRuntime: ScriptRuntimeBridgeHost {
                 // widget-supplied tree whose contract requires sensitive
                 // fields to be removed before host.render.
                 var cached = snapshot
-                cached.viewTree = cacheRoot
+                cached.setTree(cacheRoot)
                 cached.safeForSensitiveCache = true
                 persistSnapshot(cached)
             } else {

@@ -52,3 +52,33 @@ extension UINode {
         return out.contains(where: \.isNumber) ? out : nil
     }
 }
+
+extension UINode {
+    /// The tree as drawn in the card a menu bar item opens (`true`) or
+    /// everywhere else (`false`): nodes whose `menuBarCard` says `only` or
+    /// `hide` are dropped where they do not belong. Nil when the root itself
+    /// is dropped.
+    public func forMenuBarCard(_ inMenuBarCard: Bool) -> UINode? {
+        switch menuBarCard {
+        case "only" where !inMenuBarCard, "hide" where inMenuBarCard: return nil
+        default: break
+        }
+        guard usesMenuBarCardSplit else { return self }
+        var node = self
+        node.children = children?.compactMap { $0.forMenuBarCard(inMenuBarCard) }
+        node.items = items?.compactMap { $0.forMenuBarCard(inMenuBarCard) }
+        if let child {
+            node.child = child.node.forMenuBarCard(inMenuBarCard).map(UINodeBox.init)
+        }
+        return node
+    }
+
+    /// Whether any node in the tree is placed with `menuBarCard`, so a tree
+    /// that is not split is passed through untouched.
+    public var usesMenuBarCardSplit: Bool {
+        if let menuBarCard, !menuBarCard.isEmpty { return true }
+        if (children ?? []).contains(where: \.usesMenuBarCardSplit) { return true }
+        if (items ?? []).contains(where: \.usesMenuBarCardSplit) { return true }
+        return child?.node.usesMenuBarCardSplit ?? false
+    }
+}

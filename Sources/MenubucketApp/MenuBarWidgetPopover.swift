@@ -183,7 +183,7 @@ private struct MenuBarCardFrame: View {
     /// or its icon alone.
     @ViewBuilder
     private func primaryAction(named: Bool) -> some View {
-        if let action = snapshot.viewTree?.action, let title = PrimaryActionTitle.title(for: action) {
+        if let action = snapshot.treeForMenuBarCard?.action, let title = PrimaryActionTitle.title(for: action) {
             let perform = {
                 ActionRouter.perform(action, widgetID: widget.id, runtime: runtime, title: title, surface: .menuBarCard)
             }
@@ -279,7 +279,7 @@ struct MenuBarCardHero: View {
             // Without a trend to add, a number the widget already shows big
             // in its own view would only be said twice.
             if history.count <= 2,
-               snapshot.viewTree?.showsReading(value, minimumSize: Double(Typography.heroThreshold)) == true {
+               snapshot.treeForMenuBarCard?.showsReading(value, minimumSize: Double(Typography.heroThreshold)) == true {
                 return nil
             }
         }

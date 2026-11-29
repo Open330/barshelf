@@ -82,6 +82,15 @@
         "hidden": {
           "type": "boolean"
         },
+        "menuBarCard": {
+          "description": "BarShelf 0.7.46: 'only' draws the node only in the card its menu bar item opens, 'hide' everywhere but there; empty or absent, both.",
+          "type": "string",
+          "enum": [
+            "",
+            "only",
+            "hide"
+          ]
+        },
         "accessibility": {
           "$ref": "#/definitions/accessibility"
         },
