@@ -175,9 +175,18 @@ struct HubCreateView: View {
     private let runtime: WidgetRuntime
 
     var body: some View {
-        WidgetBuilderView(model: model)
+        WidgetBuilderView(model: model, appPrefs: runtime.appPrefs)
             .onAppear { [weak runtime] in
-                model.onCreated = { [weak runtime] in runtime?.loadWidgets() }
+                model.onCreated = { [weak runtime] widgetID, promote in
+                    guard let runtime,
+                          let outcome = runtime.loadCreatedWidget(widgetID, showInMenuBar: promote),
+                          let widget = runtime.widgets.first(where: { $0.id == widgetID }) else { return }
+                    ToastCenter.shared.show(
+                        outcome.message(for: widget.displayName), detail: outcome.detail,
+                        tone: outcome == .noRoom ? .failure : .neutral,
+                        on: .hub
+                    )
+                }
                 model.onClose = { onFinished() }
             }
     }

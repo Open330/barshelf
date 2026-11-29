@@ -1,26 +1,16 @@
 # Network
 
-Native upload and download activity for BarShelf, with your local address and
-an optional live speed readout in the menu bar. It reads the system's network
-counters directly: no subprocess and no external tools.
-
-## What it shows
-
-- The interface being measured, or "All interfaces".
-- Your local IP address.
-- Current download and upload rates, scaled to B/s, KB/s, MB/s, or GB/s.
-
-The first sample has nothing to compare against, so rates show "—" until the
-second refresh instead of a misleading zero.
+Live transfer rates from macOS network counters. The card leads with download
+speed, followed by upload speed and the copyable local IP address. The first
+sample shows “Measuring…” while the widget waits for a second counter reading.
+Rates use decimal B/s, KB/s, MB/s, and GB/s.
 
 ## Settings
 
 | Setting | Default | Effect |
 |---|---|---|
-| Menu bar shows | Activity | Two activity dots, or both speeds as text. |
-| Network interface | All interfaces | Measure every interface, or one of `en0`–`en5`. The address has a copy button. |
+| Menu bar shows | Speed | Download above upload in Text and Items, and download on the Cluster reading. Activity keeps the two-dot display in Text and Items. |
+| Network interface | All interfaces | Measure every interface, or one of `en0`–`en5`. |
 
-## Permissions and refresh
-
-The widget uses the built-in `network` system source. It refreshes every two
-seconds while visible. Clicking it opens Network settings.
+The widget uses the built-in `network` system source and refreshes every two
+seconds while visible. Clicking the card opens Network settings.

@@ -225,6 +225,10 @@ enum PrimaryActionTitle {
             guard let value = action.value ?? action.url else { return nil }
             return String(localized: "Open \(appName(value))", comment: "Button: open the app a widget belongs to")
         case "openURL":
+            if let target = action.url ?? action.value,
+               URL(string: target)?.scheme?.lowercased() == "x-apple.systempreferences" {
+                return String(localized: "Open System Settings")
+            }
             return String(localized: "Open in Browser")
         case "openFile":
             return String(localized: "Open", comment: "Button: open the file a widget shows")

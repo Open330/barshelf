@@ -1,4 +1,5 @@
 import AppKit
+import BarShelfBuilder
 import XCTest
 import MenubucketCore
 @testable import MenubucketApp
@@ -11,6 +12,85 @@ import MenubucketCore
 final class MenuBarSyncTests: XCTestCase {
     /// A fixed clock for the syncs under test; nothing here waits for time.
     private let t0 = Date(timeIntervalSinceReferenceDate: 1_000_000)
+
+    func testBuilderPromotesOnlyWhenRequestedAndKeepsItsReading() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let runtime = try fixture.makeRuntime()
+        for requested in [true, false] {
+            let builder = WidgetBuilderModel(existingGroups: ["Test"])
+            XCTAssertTrue(builder.showInMenuBar)
+            XCTAssertFalse(builder.canPublishMenuBarReading)
+            builder.sourceKind = .pastedJSON
+            builder.setPastedJSON(#"{"latency":"42 ms"}"#)
+            builder.displayKind = .value
+            builder.valuePath = "latency"
+            builder.setName("Test builder \(UUID().uuidString)")
+            XCTAssertTrue(builder.canPublishMenuBarReading)
+            guard case let .tree(_, reading) = builder.previewTree() else {
+                return XCTFail("The generated workflow should produce a preview")
+            }
+            XCTAssertEqual(reading, "42 ms")
+            builder.showInMenuBar = requested
+            var outcome: MenuBarShowOutcome?
+            builder.onCreated = { id, promote in
+                XCTAssertEqual(promote, requested)
+                outcome = runtime.loadCreatedWidget(id, showInMenuBar: promote)
+            }
+            builder.create()
+            let path = try XCTUnwrap(builder.createdPath)
+            let id = try XCTUnwrap(builder.createdWidgetID)
+            defer {
+                runtime.prefs.setMenuBarPlacement(nil, for: id)
+                try? FileManager.default.removeItem(at: path)
+                runtime.loadWidgets()
+            }
+            let widget = try XCTUnwrap(runtime.widgets.first { $0.id == id })
+            XCTAssertEqual(widget.manifest.statusItem?.mode, "dynamic")
+            XCTAssertEqual(outcome, requested ? .shown : nil)
+            XCTAssertEqual(runtime.prefs.menuBarPlacement(for: widget.manifest, widgetID: id).enabled, requested)
+        }
+    }
+
+    func testBuilderKeepsHTTPWidgetOffTheBarUntilApproval() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let runtime = try fixture.makeRuntime()
+        let builder = WidgetBuilderModel(existingGroups: ["Test"])
+        builder.sourceKind = .httpJSON
+        builder.httpURL = "https://example.invalid/reading.json"
+        builder.displayKind = .value
+        builder.valuePath = "reading"
+        builder.setName("Test builder \(UUID().uuidString)")
+        var outcome: MenuBarShowOutcome?
+        builder.onCreated = { id, promote in
+            outcome = runtime.loadCreatedWidget(id, showInMenuBar: promote)
+        }
+
+        builder.create()
+        let path = try XCTUnwrap(builder.createdPath)
+        let id = try XCTUnwrap(builder.createdWidgetID)
+        defer {
+            runtime.prefs.setMenuBarPlacement(nil, for: id)
+            try? FileManager.default.removeItem(at: path)
+        }
+        let widget = try XCTUnwrap(runtime.widgets.first { $0.id == id })
+        XCTAssertEqual(runtime.permissionStatus(for: widget.manifest), .pending)
+        XCTAssertEqual(outcome, .queuedForPermission)
+        XCTAssertFalse(runtime.menuBarWidgetIDs.contains(id))
+        let stored = WidgetPrefs().menuBarPlacement(for: widget.manifest, widgetID: id)
+        XCTAssertTrue(stored.enabled)
+        XCTAssertTrue(stored.separate)
+
+        // Stage a reading to exercise the real Allow path without an HTTP call.
+        runtime.stagePreview(widgets: [widget], renders: [
+            WidgetSnapshot(widgetID: id, updatedAt: Date(), statusLabel: "42 ms")
+        ])
+        runtime.approvePermissions(widgetID: id)
+        XCTAssertEqual(runtime.menuBar.entries.first(where: { $0.widgetID == id })?.label, "42 ms")
+        XCTAssertEqual(runtime.menuBar.entries.first(where: { $0.widgetID == id })?.symbol, builder.icon)
+        XCTAssertTrue(runtime.menuBarWidgetIDs.contains(id))
+    }
 
     // MARK: - Order and cap
 

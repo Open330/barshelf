@@ -413,6 +413,7 @@ BarShelf에는 그 함수가 없어 워크플로 평가가 "unknown function" �
 | `contains(hay, needle)` | 문자열 부분일치 또는 배열 포함 여부. |
 | `add`, `sub`, `mul`, `div` | 사칙연산(숫자 문자열도 자동 변환). |
 | `min`, `max`, `round(v, digits?)` | 최소·최대·반올림. |
+| `formatBytesPerSecond(v)` | 초당 바이트 수를 메뉴 막대와 같은 단위로 표시합니다. 예: `3.2 MB/s`. BarShelf 0.7.46 이상. |
 | `number(v)` | 숫자로 변환(불가하면 `null`). |
 
 ## 메뉴바 승격

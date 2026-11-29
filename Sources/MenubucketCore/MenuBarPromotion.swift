@@ -905,17 +905,18 @@ public enum MenuBarPolicy {
         let shown: String
         switch format {
         case "percent": shown = fixed(number, precision: precision) + "%"
-        case "bytes", "bytesPerSecond":
-            let units = ["B", "kB", "MB", "GB", "TB"]
-            var value = abs(number); var index = 0
-            while value >= 1000, index < units.count - 1 { value /= 1000; index += 1 }
-            let signed = number < 0 ? -value : value
-            shown = fixed(signed, precision: precision) + " " + units[index] + (format == "bytesPerSecond" ? "/s" : "")
+        case "bytesPerSecond":
+            shown = formattedByteRate(number, precision: precision,
+                                      fixedPrecision: presentation.precision != nil,
+                                      showUnits: presentation.showUnits != false)
+        case "bytes":
+            let (value, index) = absByteMagnitude(number)
+            shown = fixed(number < 0 ? -value : value, precision: precision) + " " + ["B", "kB", "MB", "GB", "TB"][index]
         default: shown = fixed(number, precision: precision)
         }
         guard presentation.showUnits != false else {
             if format == "percent" { return fixed(number, precision: precision) }
-            if format == "bytes" || format == "bytesPerSecond" { return fixed(number < 0 ? -absByteMagnitude(number).0 : absByteMagnitude(number).0, precision: precision) }
+            if format == "bytes" { return fixed(number < 0 ? -absByteMagnitude(number).0 : absByteMagnitude(number).0, precision: precision) }
             return shown
         }
         if let unit = normalizedLabel(metric.unit, limit: maxPrefixCharacters),
@@ -934,6 +935,36 @@ public enum MenuBarPolicy {
     /// stood 3 pt wider.
     static func attachesToNumber(_ unit: String) -> Bool {
         unit.hasPrefix("°") || unit.count <= 2
+    }
+
+    /// Shared by workflow card text and the menu bar's structured metrics.
+    /// Normal readings use whole bytes and trim trailing zeroes. An explicit
+    /// menu bar precision setting keeps the requested number of digits.
+    static func formattedByteRate(
+        _ number: Double, precision: Int = 1, fixedPrecision: Bool = false, showUnits: Bool = true
+    ) -> String {
+        guard number.isFinite else { return "—" }
+        let units = ["B/s", "KB/s", "MB/s", "GB/s", "TB/s"]
+        var (magnitude, index) = absByteMagnitude(number)
+        let factor = pow(10.0, Double(precision))
+        func rounded(_ value: Double) -> Double {
+            let digits = index == 0 && !fixedPrecision ? 1 : factor
+            let scaled = value * digits
+            return scaled.isFinite ? scaled.rounded() / digits : value
+        }
+        var value = rounded(magnitude)
+        if value >= 1000, index < units.count - 1 {
+            index += 1
+            magnitude /= 1000
+            value = rounded(magnitude)
+        }
+        let places = index == 0 && !fixedPrecision ? 0 : precision
+        var text = fixed(number < 0 && value != 0 ? -value : value, precision: places)
+        if !fixedPrecision, places > 0 {
+            while text.last == "0" { text.removeLast() }
+            if text.last == "." { text.removeLast() }
+        }
+        return showUnits ? text + " " + units[index] : text
     }
 
     private static func absByteMagnitude(_ number: Double) -> (Double, Int) {

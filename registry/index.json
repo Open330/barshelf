@@ -568,8 +568,8 @@
       "id": "dev.barshelf.network",
       "accent": "blue",
       "name": "Network",
-      "description": "Native upload and download activity with optional live speeds, local address, and an interface selector. No subprocess or external dependency.",
-      "version": "0.4.1",
+      "description": "Live download and upload speeds, with the local IP address and an interface selector. Reads macOS network counters directly.",
+      "version": "0.4.2",
       "author": "barshelf",
       "icon": "arrow.up.arrow.down.circle.fill",
       "kind": "workflow",
@@ -587,6 +587,7 @@
         "url": "https://github.com/Open330/barshelf/tree/main/widgets/network",
         "bundled": "network"
       },
+      "minHostVersion": "0.7.46",
       "permissions": {
         "exec": [],
         "keychain": false,

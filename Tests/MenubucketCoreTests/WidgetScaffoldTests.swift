@@ -372,6 +372,23 @@ final class WidgetScaffoldTests: XCTestCase {
         XCTAssertNil(with["headers"])
     }
 
+    func testMenuBarMeterUsesDeclaredPercentageAndRetainsSmallScalePrecision() throws {
+        for (max, percentage, value, expected) in [
+            (100.0, false, 4.24, "4"), (100, true, 4.24, "4%"), (5, false, 4.24, "4.2"), (5, false, 4, "4.0"),
+        ] {
+            let points: JSONValue = .object(["points": .number(value)])
+            let spec = WidgetBuilderScaffold.Spec(
+                name: "Points", source: .staticJSON(points),
+                display: .meters([.init(valuePath: "points", maxValue: max, showsPercent: percentage)]),
+                publishesMenuBarReading: true
+            )
+            let files = try WidgetBuilderScaffold.files(for: spec)
+            let workflow = try WorkflowDefinition.decode(from: Data(try XCTUnwrap(files["workflow.json"]).utf8))
+            let output = try WorkflowEngine.evaluate(workflow, sources: ["data": points], settings: .object([:]))
+            XCTAssertEqual(output.statusLabel, expected)
+        }
+    }
+
     func testMeterRendersProgressAndReadout() throws {
         let (_, workflow) = try generate(.init(
             name: "CPU",
