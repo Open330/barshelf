@@ -74,7 +74,9 @@ final class XbarPluginTests: XCTestCase {
     func testLongDepthPrefixIsCheap() {
         let start = Date()
         let line = XbarPlugin.parseLine(String(repeating: "--", count: 160_000) + "x")
-        XCTAssertLessThan(Date().timeIntervalSince(start), 0.5)
+        // Linear takes milliseconds and quadratic minutes; the wide margin
+        // keeps a busy machine (3.7 s under load average 90) from failing it.
+        XCTAssertLessThan(Date().timeIntervalSince(start), 10)
         XCTAssertEqual(line.text, "x")
         XCTAssertEqual(line.depth, XbarPlugin.maxDepth + 1)
     }
