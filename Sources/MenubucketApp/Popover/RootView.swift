@@ -105,6 +105,9 @@ struct RootView: View {
         // by part, not here: an `accessibilityHidden(false)` around the pager
         // overrides the `true` on its offscreen pages' scroll views, and every
         // page's cards come back into the tree (`pageIsAccessible`).
+        // The chrome (page title, search, banners, dots) follows the card
+        // text size too, a step gentler (`Typography.chromeScale`).
+        .environment(\.cardTextSize, appPrefs.preferences.cardTextSize)
         .disabled(searchPresented)
         .allowsHitTesting(!searchPresented)
         .frame(width: Self.defaultSize.width, height: popupHeight(pages: pages))
@@ -517,7 +520,8 @@ struct RootView: View {
                 // are more pages than dots fit.
                 if Self.showsPageCount(pageCount: pages.count) {
                     Text(verbatim: "\(index + 1)/\(pages.count)")
-                        .font(.caption.weight(.medium).monospacedDigit())
+                        .chromeFont(.caption, weight: .medium)
+                        .monospacedDigit()
                         .foregroundStyle(.tertiary)
                         .accessibilityLabel("Page \(index + 1) of \(pages.count)")
                 }
@@ -570,7 +574,7 @@ struct RootView: View {
                     }
                 }
             }
-            .frame(maxWidth: Self.pageDotsMaxWidth, maxHeight: Self.pageDotCell)
+            .frame(maxWidth: Self.pageDotsMaxWidth, maxHeight: Self.pageDotCell * chromeScale)
             .fixedSize(horizontal: true, vertical: false)
             .onChange(of: index) { _, newIndex in
                 guard pages.indices.contains(newIndex) else { return }
@@ -589,7 +593,7 @@ struct RootView: View {
     private func pageDot(page: WidgetPage, pageIndex: Int, index: Int, pageCount: Int) -> some View {
         let isCurrent = pageIndex == index
         let isDropTarget = dropTargetPageID == page.id
-        let diameter = Self.pageDotDiameter(isCurrent: isCurrent, isDropTarget: isDropTarget)
+        let diameter = Self.pageDotDiameter(isCurrent: isCurrent, isDropTarget: isDropTarget) * chromeScale
         // Size + fill cue (not hue alone) marks the current page.
         return Button {
             pager.jump(to: pageIndex, pageCount: pageCount)
@@ -606,7 +610,7 @@ struct RootView: View {
                     }
                 }
                 .frame(width: diameter, height: diameter)
-                .frame(width: Self.pageDotCell, height: Self.pageDotCell)
+                .frame(width: Self.pageDotCell * chromeScale, height: Self.pageDotCell * chromeScale)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -637,6 +641,9 @@ struct RootView: View {
     /// Each dot's hit area, and the widest the row of dots gets before it
     /// scrolls.
     static let pageDotCell: CGFloat = 24
+
+    /// The chrome's step for the chosen card text size.
+    private var chromeScale: CGFloat { Typography.chromeScale(appPrefs.preferences.cardTextSize) }
     static let pageDotsMaxWidth: CGFloat = 220
 
     /// "2/12" beside the page name only once the dots no longer all fit.

@@ -25,6 +25,22 @@ extension View {
     func cardSecondaryInk() -> some View {
         modifier(CardSecondaryInk())
     }
+
+    /// The popup's own chrome (page title, search, banners) in the card text
+    /// size, a step gentler than the cards (`Typography.chromeScale`).
+    func chromeFont(_ style: Font.TextStyle, weight: Font.Weight? = nil) -> some View {
+        modifier(ChromeFont(style: style, weight: weight))
+    }
+}
+
+private struct ChromeFont: ViewModifier {
+    let style: Font.TextStyle
+    let weight: Font.Weight?
+    @Environment(\.cardTextSize) private var size
+
+    func body(content: Content) -> some View {
+        content.font(Typography.chromeFont(style, size: size, weight: weight))
+    }
 }
 
 private struct CardFont: ViewModifier {
@@ -247,6 +263,42 @@ enum Typography {
 
     static func widgetScale(_ size: AppPreferences.CardTextSize?, compact: Bool) -> CGFloat {
         cardScale(size) * (compact ? compactScale : 1)
+    }
+
+    /// The popup chrome's step for a card text size: it grows with the cards
+    /// so the page title and search do not shrink beside large cards, but
+    /// less, so the header still fits one line at the popup's width.
+    static func chromeScale(_ size: AppPreferences.CardTextSize?) -> CGFloat {
+        switch size {
+        case .large: return 1.15
+        case .extraLarge: return 1.3
+        case .standard, nil: return 1
+        }
+    }
+
+    static func chromeFont(
+        _ style: Font.TextStyle, size: AppPreferences.CardTextSize?, weight: Font.Weight? = nil
+    ) -> Font {
+        let scale = chromeScale(size)
+        guard scale > 1 else {
+            let font = Font.system(style)
+            return weight.map { font.weight($0) } ?? font
+        }
+        return .system(size: chromePoints(style) * scale,
+                       weight: weight ?? (style == .headline ? .semibold : .regular))
+    }
+
+    /// macOS's default point size for a text style, which chrome scales from.
+    static func chromePoints(_ style: Font.TextStyle) -> CGFloat {
+        switch style {
+        case .caption2: return 10
+        case .caption: return 10
+        case .footnote: return 10
+        case .subheadline: return 11
+        case .callout: return 12
+        case .headline: return 13
+        default: return 13
+        }
     }
 
     static func allowsHalfWidthCards(_ size: AppPreferences.CardTextSize) -> Bool {

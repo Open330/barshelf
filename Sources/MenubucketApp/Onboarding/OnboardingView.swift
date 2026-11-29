@@ -288,7 +288,7 @@ struct OnboardingView: View {
         .cardSurface()
         weatherOffer
         HStack(alignment: .firstTextBaseline) {
-            Text("The Gallery has more, ready to add: weather, calendars, world clocks, battery and system sensors. A pack adds a few at once.")
+            Text("The Gallery has more, ready to add: calendars, world clocks, battery, air quality and system sensors. A pack adds a few at once.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -322,6 +322,7 @@ struct OnboardingView: View {
                     CityPromptView(
                         widgetName: weather.displayName,
                         defaultPlace: runtime.defaultPlaceName(for: weather),
+                        defaultIsLocal: runtime.defaultPlaceIsLocal(for: weather),
                         choose: { runtime.choosePlace($0, for: weather.id) },
                         keepDefault: { runtime.keepDefaultPlace(for: weather.id) },
                         openSettings: { HubWindowController.shared.showWidgetSettings(widgetID: weather.id) }
@@ -338,9 +339,9 @@ struct OnboardingView: View {
         } else {
             let installedButNotLoaded = WidgetInstallFlow.isInstalled(id: Self.weatherID)
             HStack(spacing: Spacing.xs) {
-                Image(systemName: "cloud.sun.fill")
-                    .foregroundStyle(.secondary)
-                    .frame(width: Self.tipIconWidth)
+                // The tile the widget wears in every list, as the rows
+                // above have theirs (Weather's icon and accent).
+                CardIconTile(symbol: "cloud.sun.fill", color: .blue, size: 20)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: Spacing.hair) {
                     Text("Weather")
