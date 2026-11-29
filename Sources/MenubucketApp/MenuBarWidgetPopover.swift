@@ -16,11 +16,16 @@ struct MenuBarWidgetPopover: View {
     @ObservedObject private var appPrefs: AppPrefs
     /// ← → move to the neighbouring chip (cluster layout only).
     var switchesWithArrows: Bool
+    let clusterIdentity: ClusterCardIdentity?
 
-    init(widget: LoadedWidget, runtime: WidgetRuntime, switchesWithArrows: Bool = false) {
+    init(
+        widget: LoadedWidget, runtime: WidgetRuntime, switchesWithArrows: Bool = false,
+        clusterIdentity: ClusterCardIdentity? = nil
+    ) {
         self.widget = widget
         self.runtime = runtime
         self.switchesWithArrows = switchesWithArrows
+        self.clusterIdentity = clusterIdentity
         self.appPrefs = runtime.appPrefs
     }
 
@@ -35,7 +40,8 @@ struct MenuBarWidgetPopover: View {
             runtime: runtime,
             model: runtime.cardModel(for: widget.id),
             history: runtime.readingHistory,
-            switchesWithArrows: switchesWithArrows
+            switchesWithArrows: switchesWithArrows,
+            clusterIdentity: clusterIdentity
         )
         .frame(width: Self.width)
         .frame(maxHeight: Self.maximumHeight)
@@ -51,7 +57,18 @@ private struct MenuBarCardFrame: View {
     @ObservedObject var model: WidgetCardModel
     @ObservedObject var history: ReadingHistory
     let switchesWithArrows: Bool
+    let clusterIdentity: ClusterCardIdentity?
     @Environment(\.cardTextSize) private var textSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.capturesStillFrame) private var capturesStillFrame
+    @State private var readingArrived = false
+
+    private var arrivalAnimation: Animation? {
+        guard clusterIdentity != nil else { return nil }
+        return Motion.chipArrival(reduceMotion: reduceMotion, stillFrame: capturesStillFrame)
+    }
+
+    private var readingStartsAtChip: Bool { !readingArrived && arrivalAnimation != nil }
 
     private var snapshot: WidgetSnapshot { model.snapshot }
 
@@ -64,12 +81,12 @@ private struct MenuBarCardFrame: View {
 
     var body: some View {
         let snapshot = model.snapshot
+        let hero = heroContent
         VStack(alignment: .leading, spacing: Spacing.s) {
-            header
-            if model.overlay == nil, snapshot.error == nil, let hero = MenuBarCardHero.Content(
-                widget: widget, snapshot: snapshot, history: history.values[widget.id] ?? []
-            ) ?? MenuBarCardHero.Content.placeholder(widget: widget, snapshot: snapshot) {
-                MenuBarCardHero(content: hero)
+            header(compactReading: hero == nil && model.overlay == nil && snapshot.error == nil
+                   ? clusterIdentity?.chip.value : nil)
+            if let hero {
+                MenuBarCardHero(content: hero, startsAtChip: readingStartsAtChip && !hero.isPlaceholder)
                     .opacity(isStale ? Fill.staleOpacity : 1)
             }
             // As tall as the content; a scroll view only when the content
@@ -82,6 +99,21 @@ private struct MenuBarCardFrame: View {
             footer
         }
         .padding(Spacing.s)
+        .task {
+            guard let animation = arrivalAnimation else { return }
+            // Let the new hosting view present its starting pose first.
+            try? await Task.sleep(for: Motion.chipArrivalSettle)
+            guard !Task.isCancelled else { return }
+            withAnimation(animation) { readingArrived = true }
+        }
+    }
+
+    private var heroContent: MenuBarCardHero.Content? {
+        guard model.overlay == nil, snapshot.error == nil else { return nil }
+        let hero = MenuBarCardHero.Content(
+            widget: widget, snapshot: snapshot, history: history.values[widget.id] ?? [], chip: clusterIdentity?.chip
+        )
+        return hero ?? MenuBarCardHero.Content.placeholder(widget: widget, snapshot: snapshot)
     }
 
     private func content(snapshot: WidgetSnapshot) -> some View {
@@ -93,15 +125,30 @@ private struct MenuBarCardFrame: View {
 
     /// The name and freshness belong to the card and scale. The mark and
     /// icon-only controls use their usual sizes.
-    private var header: some View {
+    private func header(compactReading: String?) -> some View {
         HStack(spacing: Spacing.xs) {
-            WidgetMark(widget: widget, runtime: runtime, size: 22)
+            if let clusterIdentity {
+                ClusterChipFace(
+                    chip: clusterIdentity.chip, color: Color(nsColor: clusterIdentity.color),
+                    emphasis: .active, showsRing: false, look: clusterIdentity.look
+                )
+                .accessibilityHidden(true)
+            } else {
+                WidgetMark(widget: widget, runtime: runtime, size: 22)
+            }
             VStack(alignment: .leading, spacing: 0) {
                 Text(widget.displayName)
                     .cardFont(.headline)
                     .lineLimit(Typography.cardScale(textSize) > 1 ? 2 : 1)
                     .accessibilityAddTraits(.isHeader)
-                if let updatedAt = snapshot.updatedAt, model.overlay == nil {
+                if let compactReading, !compactReading.isEmpty {
+                    Text(verbatim: compactReading)
+                        .cardFont(.caption, weight: .semibold)
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .opacity(isStale ? Fill.staleOpacity : 1)
+                        .modifier(ClusterReadingPose(startsAtChip: readingStartsAtChip))
+                } else if let updatedAt = snapshot.updatedAt, model.overlay == nil {
                     FreshnessText(updatedAt: updatedAt, staleAfter: MenuBarPolicy.stalenessThreshold(
                         interval: runtime.effectiveReadingInterval(for: widget)
                     ))
@@ -265,8 +312,18 @@ struct MenuBarCardHero: View {
         var isPlaceholder = false
 
         /// Nil when the widget has nothing for the menu bar, or opted out.
-        init?(widget: LoadedWidget, snapshot: WidgetSnapshot, history: [Double]) {
+        init?(widget: LoadedWidget, snapshot: WidgetSnapshot, history: [Double], chip: ClusterChip? = nil) {
             guard widget.manifest.statusItem?.popoverHero != false else { return nil }
+            if let chip, chip.id != chip.widgetID {
+                guard !chip.value.isEmpty else { return nil }
+                label = chip.name
+                value = chip.reading
+                tint = chip.tint?.rawValue
+                isPercent = chip.fraction != nil && chip.reading.hasSuffix("%")
+                // The runtime keeps a history for the widget, not for each profile.
+                self.history = []
+                return
+            }
             if let metric = snapshot.statusMetrics?.first(where: { !$0.value.isEmpty }) {
                 label = metric.label
                 value = metric.value
@@ -278,6 +335,9 @@ struct MenuBarCardHero: View {
                 tint = snapshot.statusTint
                 isPercent = text.hasSuffix("%")
             } else {
+                return nil
+            }
+            if let chip, !chip.value.isEmpty, MenuBarClusterPolicy.shortValue(value) != chip.value {
                 return nil
             }
             self.history = history
@@ -316,6 +376,7 @@ struct MenuBarCardHero: View {
     }
 
     let content: Content
+    var startsAtChip = false
 
     /// Colour only when the reading asks for attention; a reading in the
     /// normal range stays neutral, as everywhere else.
@@ -362,6 +423,7 @@ struct MenuBarCardHero: View {
                         // Digits roll to the new reading instead of jumping.
                         .contentTransition(still ? .identity : .numericText())
                         .animation(Motion.respecting(still, Motion.quick), value: content.value)
+                        .modifier(ClusterReadingPose(startsAtChip: startsAtChip))
                 }
                 if !content.label.isEmpty {
                     Text(content.label)
@@ -385,5 +447,18 @@ struct MenuBarCardHero: View {
             ? Text("\(content.label) no reading yet", comment: "VoiceOver: a card's big reading before it has one")
             : Text(verbatim: [content.label, content.value, tone?.spokenName].compactMap { $0 }
                 .filter { !$0.isEmpty }.joined(separator: ", ")))
+    }
+}
+
+/// The popover is already anchored below its chip. Bring just the reading
+/// down from that edge without changing the card's measured size.
+private struct ClusterReadingPose: ViewModifier {
+    let startsAtChip: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(startsAtChip ? Motion.chipArrivalScale : 1, anchor: .topLeading)
+            .offset(y: startsAtChip ? -Spacing.xs : 0)
+            .opacity(startsAtChip ? Motion.chipArrivalOpacity : 1)
     }
 }

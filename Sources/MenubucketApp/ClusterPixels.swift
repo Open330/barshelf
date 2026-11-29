@@ -22,6 +22,7 @@ struct ClusterPixels: Equatable {
 
     var faces: [Face]
     var focus: Int?
+    var selected: Bool
     var positions: [CGFloat]
     var pill: CGFloat
     var lead: CGFloat
@@ -37,7 +38,7 @@ struct ClusterPixels: Equatable {
     var scales: [CGFloat]
 
     init(
-        chips: [ClusterChip], focus: Int?, color: (ClusterChip) -> NSColor,
+        chips: [ClusterChip], focus: Int?, selected: Bool = false, color: (ClusterChip) -> NSColor,
         chipLook: ChipAppearance = ChipAppearance(), appearance: NSAppearance,
         positions: [CGFloat], pill: CGFloat, lead: CGFloat, markAlpha: CGFloat, lifts: [CGFloat],
         growth: CGFloat, mark: String, badged: Bool, height: CGFloat, scales: [CGFloat]
@@ -55,6 +56,7 @@ struct ClusterPixels: Equatable {
         }
         self.faces = faces
         self.focus = focus
+        self.selected = selected
         self.positions = positions
         self.pill = pill
         self.lead = lead

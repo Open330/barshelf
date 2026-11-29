@@ -232,6 +232,15 @@ enum Motion {
     /// How far a pressed control gives.
     static let pressScale: CGFloat = 0.96
 
+    /// The chip's reading settles into its card on the quick curve (150 ms).
+    static let chipArrivalSettle: Duration = .milliseconds(17)
+    static let chipArrivalScale: CGFloat = 0.72
+    static let chipArrivalOpacity = 0.55
+
+    static func chipArrival(reduceMotion: Bool, stillFrame: Bool) -> Animation? {
+        respecting(reduceMotion || stillFrame, quick)
+    }
+
     /// `animation` unless Reduce Motion is on, where a change just happens.
     static func respecting(_ reduceMotion: Bool, _ animation: Animation) -> Animation? {
         reduceMotion ? nil : animation

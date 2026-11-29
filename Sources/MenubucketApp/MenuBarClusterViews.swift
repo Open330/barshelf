@@ -164,8 +164,19 @@ struct ClusterPeekView: View {
 
 /// The card a chip opens: the widget's own card, swapped in place as the
 /// pointer slides to another chip, so the popover keeps one hosting view.
+struct ClusterCardIdentity: Equatable {
+    let chip: ClusterChip
+    let color: NSColor
+    let look: ChipAppearance
+}
+
 final class ClusterCardModel: ObservableObject {
-    @Published var widget: LoadedWidget?
+    struct Presentation {
+        let widget: LoadedWidget
+        let identity: ClusterCardIdentity
+    }
+
+    @Published var presentation: Presentation?
 }
 
 struct ClusterCardView: View {
@@ -173,9 +184,12 @@ struct ClusterCardView: View {
     let runtime: WidgetRuntime
 
     var body: some View {
-        if let widget = model.widget {
-            MenuBarWidgetPopover(widget: widget, runtime: runtime, switchesWithArrows: true)
-                .id(widget.id)
+        if let presentation = model.presentation {
+            MenuBarWidgetPopover(
+                widget: presentation.widget, runtime: runtime, switchesWithArrows: true,
+                clusterIdentity: presentation.identity
+            )
+            .id(presentation.identity.chip.id)
         } else {
             Color.clear.frame(width: MenuBarWidgetPopover.width, height: ControlMetrics.height)
         }

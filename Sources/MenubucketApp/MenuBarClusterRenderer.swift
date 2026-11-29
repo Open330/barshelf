@@ -276,6 +276,7 @@ extension MenuBarController {
         _ chips: [ClusterChip],
         positions: [CGFloat]? = nil,
         focus: Int? = nil,
+        selected: Bool = false,
         pill: CGFloat? = nil,
         lead: CGFloat = 0,
         markAlpha: CGFloat = 1,
@@ -349,7 +350,7 @@ extension MenuBarController {
                         let left = pillLeft(focused)
                         drawPill(
                             chip, left: left, width: width, midY: height / 2, color: color(chip), context: context,
-                            look: look, dark: dark
+                            selected: selected, look: look, dark: dark
                         )
                         if chip.alert {
                             // At the pill's trailing end, where a disc's dot sits.
@@ -362,7 +363,7 @@ extension MenuBarController {
                     } else {
                         drawChip(
                             chip, at: center(focused), color: color(chip),
-                            context: context, scale: ChipMetrics.focusScale, look: look, dark: dark
+                            context: context, scale: ChipMetrics.focusScale, selected: selected, look: look, dark: dark
                         )
                         if chip.alert {
                             drawBadge(at: center(focused), context: context, scale: ChipMetrics.focusScale)
@@ -412,7 +413,7 @@ extension MenuBarController {
 
     static func drawChip(
         _ chip: ClusterChip, at center: NSPoint, color: NSColor, context: NSGraphicsContext,
-        scale: CGFloat = 1, glow: CGFloat = 0, look: ChipAppearance = ChipAppearance(), dark: Bool = true
+        scale: CGFloat = 1, glow: CGFloat = 0, selected: Bool = false, look: ChipAppearance = ChipAppearance(), dark: Bool = true
     ) {
         let m = ChipMetrics.self
         let face = m.face * scale
@@ -433,6 +434,7 @@ extension MenuBarController {
         // The disc: the widget's colour, a little lighter at the top (Solid).
         let disc = circle(face)
         Self.paint(disc, rim: circle(face - m.rimWidth), in: disc.bounds, with: paint)
+        if selected { drawSelection(circle(face - m.ringGap * 2), ink: paint.text) }
 
         let size = scale
         guard size > 0 else { return }
@@ -447,7 +449,7 @@ extension MenuBarController {
     /// disc.
     static func drawPill(
         _ chip: ClusterChip, left: CGFloat, width: CGFloat, midY: CGFloat, color: NSColor, context: NSGraphicsContext,
-        look: ChipAppearance = ChipAppearance(), dark: Bool = true
+        selected: Bool = false, look: ChipAppearance = ChipAppearance(), dark: Bool = true
     ) {
         let m = ChipMetrics.self
         let height = m.face * m.focusScale
@@ -463,6 +465,7 @@ extension MenuBarController {
         let shape = capsule(rect)
         let paint = chipPaint(color, look: look, dark: dark, alpha: alpha)
         Self.paint(shape, rim: capsule(rect.insetBy(dx: m.rimWidth / 2, dy: m.rimWidth / 2)), in: rect, with: paint)
+        if selected { drawSelection(capsule(rect.insetBy(dx: m.ringGap, dy: m.ringGap)), ink: paint.text) }
         NSGraphicsContext.saveGraphicsState()
         shape.addClip()
         // The value, else the name when it fits whole; else the glyph alone
@@ -491,6 +494,12 @@ extension MenuBarController {
             }
         }
         NSGraphicsContext.restoreGraphicsState()
+    }
+
+    private static func drawSelection(_ outline: NSBezierPath, ink: NSColor) {
+        ink.setStroke()
+        outline.lineWidth = Spacing.hair
+        outline.stroke()
     }
 
     /// The red dot at the top-trailing edge of a chip drawn at `scale`, cut
