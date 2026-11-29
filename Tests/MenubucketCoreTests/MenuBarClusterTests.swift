@@ -185,6 +185,21 @@ final class MenuBarClusterProfileTests: XCTestCase {
         XCTAssertTrue(chips[2].alert)
         XCTAssertEqual(chips[2].reading, "6%")
         XCTAssertTrue(chips[0].spoken.hasPrefix("aas usage"))
+        // VoiceOver names a profile chip by its widget, its reading the rest.
+        XCTAssertEqual(chips[0].spokenName, "aas usage")
+        XCTAssertEqual(chips[0].spokenReading, String(chips[0].spoken.dropFirst("aas usage, ".count)))
+        XCTAssertEqual(chips[3].spokenName, "Battery")
+        XCTAssertEqual(chips[3].spokenReading, "80%")
+    }
+
+    func testASpokenReadingIsWhatFollowsTheName() {
+        XCTAssertEqual(ClusterChip(widgetID: "n", name: "Notes", initial: "N", spoken: "Notes").spokenReading, "")
+        XCTAssertEqual(
+            ClusterChip(widgetID: "c", name: "CPU", initial: "C", spoken: "CPU, 23%").spokenReading, "23%"
+        )
+        XCTAssertEqual(
+            ClusterChip(widgetID: "c", name: "CPU", initial: "C", spoken: "23 percent").spokenReading, "23 percent"
+        )
     }
 
     func testProfilesFlagIgnoredForASingleMetric() {

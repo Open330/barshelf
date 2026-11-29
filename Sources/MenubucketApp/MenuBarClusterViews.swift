@@ -14,6 +14,10 @@ struct ClusterChipFace: View {
         /// The share arc's diameter: around the disc, a gap away.
         static let arc = face + 2 * (MenuBarController.ChipMetrics.ringGap + ring / 2)
         static let badge = MenuBarController.ChipMetrics.badge
+        /// Off the menu bar there is room for a dot that holds a glyph:
+        /// the peek's chip draws it larger, with an exclamation mark.
+        static let alertBadge = badge + Spacing.hair
+        static let badgeGlyph = alertBadge * 0.7
         static let nearScale: CGFloat = 1.03
         static let hoverScale: CGFloat = 1.08
         static let activeDisc: CGFloat = 26
@@ -68,16 +72,24 @@ struct ClusterChipFace: View {
                 .frame(width: Metrics.face, height: Metrics.face)
             glyph(paint)
             if chip.alert {
+                // Not colour alone: the dot carries an exclamation mark, so
+                // it reads as "needs a look" without telling red apart.
                 Circle()
                     .fill(StatusTone.critical.color)
-                    .frame(width: Metrics.badge, height: Metrics.badge)
+                    .overlay(
+                        Image(systemName: "exclamationmark")
+                            .font(.system(size: Metrics.badgeGlyph, weight: .black))
+                            .foregroundStyle(.white)
+                    )
+                    .frame(width: Metrics.alertBadge, height: Metrics.alertBadge)
                     .offset(x: Metrics.face / 2 - Metrics.badge / 3, y: -(Metrics.face / 2 - Metrics.badge / 3))
             }
         }
         .opacity(chip.isStale ? MenuBarController.ChipMetrics.staleAlpha : 1)
         .scaleEffect(scale)
         .accessibilityElement()
-        .accessibilityLabel(chip.spoken)
+        .accessibilityLabel(WidgetSpeech.chipLabel(chip))
+        .accessibilityValue(WidgetSpeech.chipValue(chip))
     }
 
     @ViewBuilder private func glyph(_ paint: MenuBarController.ChipPaint) -> some View {
@@ -125,10 +137,18 @@ struct ClusterPeekView: View {
                     .font(.caption.weight(.semibold))
                     .lineLimit(1)
                 if !chip.reading.isEmpty {
-                    Text(chip.reading)
-                        .font(.callout.weight(.semibold).monospacedDigit())
-                        .foregroundStyle(chip.tint.map { Color(nsColor: MenuBarController.nsColor(for: $0)) } ?? .primary)
-                        .lineLimit(1)
+                    HStack(spacing: Spacing.xxs) {
+                        if chip.alert {
+                            // The tone's own symbol beside the reading, as a
+                            // status row shows it.
+                            Image(systemName: StatusTone.critical.symbol)
+                                .font(.caption.weight(.semibold))
+                        }
+                        Text(chip.reading)
+                            .font(.callout.weight(.semibold).monospacedDigit())
+                            .lineLimit(1)
+                    }
+                    .foregroundStyle(chip.tint.map { Color(nsColor: MenuBarController.nsColor(for: $0)) } ?? .primary)
                 }
             }
         }

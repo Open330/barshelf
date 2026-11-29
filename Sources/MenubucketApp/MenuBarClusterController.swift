@@ -170,6 +170,7 @@ final class MenuBarClusterController: NSObject {
         pointerWatcher = nil
         pointerInside = false
         statusItem?.button?.setAccessibilityChildren(nil)
+        chipElements.reset()
     }
 
     /// The status item's frame in the menu bar of the screen the pointer is
@@ -561,43 +562,129 @@ final class MenuBarClusterController: NSObject {
     // MARK: - Accessibility
 
     /// One element per chip on the status item, so VoiceOver can reach each
-    /// widget and open its card without a pointer.
+    /// widget and open its card without a pointer: VO-M M to the menu
+    /// extras, onto BarShelf, then interact (VO-Shift-↓) and VO-←/→ walk
+    /// the chips; VO-Space opens a chip's card, where ← → move between
+    /// chips as they do for the pointer. The elements outlive updates
+    /// (`ClusterChipElements`), so a refresh leaves VoiceOver on its chip.
     private func updateAccessibility() {
         guard isEnabled, let button = statusItem?.button else { return }
         let origin = menuBar.clusterOrigin(in: button)
         let geometry = ClusterGeometry(count: chips.count, spacing: menuBar.chipLook.spacing)
-        let elements: [ClusterChipElement] = chips.enumerated().map { index, chip in
-            let rect = NSRect(
+        let frames = chips.indices.map { index in
+            NSRect(
                 x: origin + CGFloat(geometry.collapsedX(index)), y: 0,
                 width: CGFloat(geometry.collapsedStep), height: button.bounds.height
             )
-            let element = ClusterChipElement(widgetID: chip.widgetID, label: chip.spoken, frameInParent: rect, parent: button)
-            element.onPress = { [weak self] id in
-                self?.pressedIndex = index
-                self?.onChipClick?(id)
+        }
+        let result = chipElements.update(chips, frames: frames, parent: button) { [weak self] element in
+            self?.pressedIndex = element.index
+            self?.onChipClick?(element.widgetID)
+        }
+        if result.childrenChanged {
+            button.setAccessibilityChildren(result.elements.isEmpty ? nil : result.elements)
+        }
+        for element in result.retitled {
+            NSAccessibility.post(element: element, notification: .titleChanged)
+        }
+        for element in result.revalued {
+            NSAccessibility.post(element: element, notification: .valueChanged)
+        }
+    }
+
+    private let chipElements = ClusterChipElements()
+}
+
+/// The chips' accessibility elements, kept by chip id from one update to
+/// the next. VoiceOver holds on to the element it is on: one made anew at
+/// each refresh (every couple of seconds for a CPU reading) threw it back
+/// to the start of the menu bar. An element is updated in place instead,
+/// and announced only when what it says changed.
+@MainActor
+final class ClusterChipElements {
+    struct Update {
+        /// The elements in chip order.
+        var elements: [ClusterChipElement]
+        /// Chips came, went or moved: the parent needs the new list.
+        var childrenChanged: Bool
+        /// Kept elements whose name or value now reads differently.
+        var retitled: [ClusterChipElement]
+        var revalued: [ClusterChipElement]
+    }
+
+    private(set) var byID: [String: ClusterChipElement] = [:]
+    private var order: [String] = []
+
+    func update(
+        _ chips: [ClusterChip], frames: [NSRect], parent: Any,
+        onPress: @escaping (ClusterChipElement) -> Void
+    ) -> Update {
+        var kept: [String: ClusterChipElement] = [:]
+        var retitled: [ClusterChipElement] = []
+        var revalued: [ClusterChipElement] = []
+        let elements = chips.enumerated().map { index, chip -> ClusterChipElement in
+            let label = WidgetSpeech.chipLabel(chip)
+            let value = WidgetSpeech.chipValue(chip)
+            let frame = frames.indices.contains(index) ? frames[index] : .zero
+            let element: ClusterChipElement
+            if let existing = byID[chip.id] {
+                element = existing
+                if existing.accessibilityLabel() != label { retitled.append(existing) }
+                if existing.spokenValue != value { revalued.append(existing) }
+            } else {
+                element = ClusterChipElement(chipID: chip.id, parent: parent)
             }
+            element.widgetID = chip.widgetID
+            element.index = index
+            element.onPress = onPress
+            element.apply(label: label, value: value, frame: frame)
+            kept[chip.id] = element
             return element
         }
-        button.setAccessibilityChildren(elements.isEmpty ? nil : elements)
+        let ids = chips.map(\.id)
+        let childrenChanged = ids != order
+        byID = kept
+        order = ids
+        return Update(elements: elements, childrenChanged: childrenChanged, retitled: retitled, revalued: revalued)
+    }
+
+    /// Forgets the elements: the parent dropped them (the cluster was
+    /// turned off), so the next update hands it a list again.
+    func reset() {
+        byID = [:]
+        order = []
     }
 }
 
-/// A chip as VoiceOver sees it on the status item.
-private final class ClusterChipElement: NSAccessibilityElement {
-    let widgetID: String
-    var onPress: ((String) -> Void)?
+/// A chip as VoiceOver sees it on the status item: titled by its widget,
+/// with its reading (and whether it needs a look) as its value.
+final class ClusterChipElement: NSAccessibilityElement {
+    let chipID: String
+    var widgetID: String
+    /// Where the chip is in the cluster now; a press opens the card there.
+    var index = 0
+    var onPress: ((ClusterChipElement) -> Void)?
 
-    init(widgetID: String, label: String, frameInParent: NSRect, parent: NSView) {
-        self.widgetID = widgetID
+    init(chipID: String, parent: Any) {
+        self.chipID = chipID
+        self.widgetID = chipID
         super.init()
         setAccessibilityRole(.button)
-        setAccessibilityLabel(label)
         setAccessibilityParent(parent)
-        setAccessibilityFrameInParentSpace(frameInParent)
+    }
+
+    /// The value as a string; none reads as empty.
+    var spokenValue: String { accessibilityValue() as? String ?? "" }
+
+    /// Sets only what changed: each set is a round trip VoiceOver may act on.
+    func apply(label: String, value: String, frame: NSRect) {
+        if accessibilityLabel() != label { setAccessibilityLabel(label) }
+        if spokenValue != value { setAccessibilityValue(value.isEmpty ? nil : value) }
+        if accessibilityFrameInParentSpace() != frame { setAccessibilityFrameInParentSpace(frame) }
     }
 
     override func accessibilityPerformPress() -> Bool {
-        onPress?(widgetID)
+        onPress?(self)
         return true
     }
 }
