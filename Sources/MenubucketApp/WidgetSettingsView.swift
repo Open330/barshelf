@@ -285,8 +285,17 @@ struct WidgetSettingsView: View {
                 .foregroundStyle(.secondary)
         } else {
             let coordinates = entries.filter { Self.isCoordinate($0) }
+            let searchesPlace = Self.searchesPlace(entries)
             ForEach(entries.filter { !Self.isCoordinate($0) }, id: \.key) { entry in
-                row(for: entry, key: entry.key ?? "")
+                if searchesPlace, entry.key == Self.placeKey {
+                    // A city to pick by name, not a label to type next to
+                    // coordinates found elsewhere.
+                    PlaceSearchField(current: values[Self.placeKey]?.stringValue ?? "") { place in
+                        values = Self.applying(place, to: values, coordinates: coordinates)
+                    }
+                } else {
+                    row(for: entry, key: entry.key ?? "")
+                }
             }
             // Raw latitude and longitude are rarely what anyone edits, and
             // two bare number fields read as a form to fill in. Kept, under
@@ -304,6 +313,35 @@ struct WidgetSettingsView: View {
                 .font(.callout)
             }
         }
+    }
+
+    static let placeKey = "place"
+
+    /// Whether the widget's location is a place to search for: a `place`
+    /// text setting alongside a latitude and a longitude.
+    static func searchesPlace(_ entries: [Manifest.Setting]) -> Bool {
+        let keys = Set(entries.filter(isCoordinate).compactMap { $0.key?.lowercased() })
+        let hasLatitude = !keys.isDisjoint(with: ["lat", "latitude"])
+        let hasLongitude = !keys.isDisjoint(with: ["lon", "lng", "longitude"])
+        let place = entries.first { $0.key == placeKey }
+        return hasLatitude && hasLongitude && (place?.type == nil || place?.type == "string")
+    }
+
+    /// `values` with a picked place written in: its name, and its
+    /// coordinates in whatever form each coordinate setting takes.
+    static func applying(
+        _ place: GeocodedPlace, to values: [String: JSONValue], coordinates: [Manifest.Setting]
+    ) -> [String: JSONValue] {
+        var values = values
+        values[placeKey] = .string(place.name)
+        for entry in coordinates {
+            guard let key = entry.key else { continue }
+            let isLatitude = ["lat", "latitude"].contains(key.lowercased())
+            let degrees = isLatitude ? place.latitude : place.longitude
+            let text = isLatitude ? place.latitudeText : place.longitudeText
+            values[key] = entry.type == "number" ? .number(Double(text) ?? degrees) : .string(text)
+        }
+        return values
     }
 
     /// A latitude or longitude setting, by its key.

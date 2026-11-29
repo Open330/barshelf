@@ -105,6 +105,22 @@ public struct WidgetLocalization: Equatable, Sendable {
         return Self.expressions(in: text) == Self.expressions(in: translated) ? translated : text
     }
 
+    /// The manifest's setting defaults, with a `string` setting's default
+    /// translated when the table has it: display text such as a place name
+    /// ("Seoul" → "서울"), shown on the card until the person picks their own.
+    /// Option values, paths, numbers and switches are data and stay as they
+    /// are; so does anything the person stored.
+    public func settingsDefaults(of manifest: Manifest) -> JSONValue {
+        var object = manifest.settingsDefaults().objectValue ?? [:]
+        for setting in manifest.settings ?? [] {
+            guard let key = setting.key, setting.type == nil || setting.type == "string",
+                  case .string(let value)? = setting.defaultValue, table[value] != nil
+            else { continue }
+            object[key] = .string(text(value))
+        }
+        return .object(object)
+    }
+
     // MARK: Manifest
 
     /// The manifest with its display text translated: the name, setting

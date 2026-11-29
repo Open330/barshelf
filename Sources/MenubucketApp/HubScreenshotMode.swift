@@ -64,6 +64,93 @@ enum HubScreenshotMode {
                      (cpuSeconds() - cpuStart) / wall * 100, wall, intervals))
     }
 
+    /// The G4 task on a fresh home, through the same calls the UI makes:
+    /// find Weather in the Gallery and add it, allow it, set the city by
+    /// name (a real lookup), put it in the menu bar from its card, move it
+    /// to another page. Prints each step's time and the clicks a person
+    /// makes for it, renders `g4-*`, and returns whether every step worked.
+    @MainActor
+    private static func runG4Task(runtime: WidgetRuntime, prefs: AppPrefs, city: String, dir: URL) -> Bool {
+        let started = Date()
+        var ok = true
+        func step(_ name: String, clicks: String, _ body: () -> Bool) {
+            let begin = Date()
+            let worked = body()
+            ok = ok && worked
+            print(String(format: "g4: %@ %@ in %.2f s; a person: %@", worked ? "ok" : "FAIL", name,
+                         Date().timeIntervalSince(begin), clicks))
+        }
+        func spin(until done: () -> Bool, seconds: TimeInterval = 15) -> Bool {
+            let deadline = Date().addingTimeInterval(seconds)
+            while !done(), Date() < deadline { RunLoop.main.run(until: Date().addingTimeInterval(0.1)) }
+            return done()
+        }
+        let id = "dev.barshelf.weather"
+
+        step("find and add Weather", clicks: "menu bar icon, ⋯, Add Widget…, type \"weather\", Add (4 clicks + typing)") {
+            let gallery = GalleryModel(widgetsDirectory: WidgetRuntime.userWidgetsRoot)
+            gallery.searchText = "weather"
+            _ = render(GalleryView(model: gallery, runtime: runtime),
+                       size: NSSize(width: 840, height: 720), name: "g4-1-gallery", to: dir)
+            guard let directory = WidgetInstallFlow.bundledWidgetDirectory(named: "weather"),
+                  let candidate = try? WidgetInstallFlow.discoverBundledWidget(at: directory).candidates.first,
+                  (try? WidgetInstallFlow.install(candidate: candidate)) != nil else { return false }
+            runtime.loadWidgets()
+            return runtime.widgets.contains { $0.id == id }
+        }
+        step("allow it", clicks: "Allow on its card (1 click)") {
+            _ = render(RootView(runtime: runtime, pager: PagerState()),
+                       size: NSSize(width: 360, height: 640), name: "g4-2-waiting", to: dir)
+            runtime.approvePermissions(widgetID: id)
+            runtime.refresh(widgetID: id, manual: true)
+            return spin { runtime.snapshots[id] != nil }
+        }
+        step("set the city by name", clicks: "⋯, Settings…, type the city, pick it (3 clicks + typing)") {
+            guard let widget = runtime.widgets.first(where: { $0.id == id }) else { return false }
+            let search = PlaceSearchModel()
+            search.query = city
+            var finished = false
+            Task { await search.run(); finished = true }
+            guard spin(until: { finished }), case .results(let places) = search.state, let place = places.first else {
+                print("g4: city search said \(search.state)")
+                return false
+            }
+            print("g4: \(city) → \(place.name), \(place.detail) (\(place.latitudeText), \(place.longitudeText)); \(places.count) matches")
+            let settings = widget.manifest.settings ?? []
+            let current = runtime.prefs.effectiveSettings(for: widget.manifest, widgetID: id).objectValue ?? [:]
+            let updated = WidgetSettingsView.applying(place, to: current, coordinates: settings.filter(WidgetSettingsView.isCoordinate))
+            for key in ["place", "lat", "lon"] { runtime.prefs.setSetting(widgetID: id, key: key, value: updated[key]) }
+            runtime.refresh(widgetID: id, manual: true)
+            let before = runtime.snapshots[id]?.updatedAt
+            _ = spin { runtime.snapshots[id]?.updatedAt != before }
+            _ = render(WidgetSettingsView(widget: widget, runtime: runtime, page: .general),
+                       size: NSSize(width: 640, height: 760), name: "g4-3-settings", to: dir)
+            return runtime.snapshots[id]?.error == nil
+        }
+        step("put it in the menu bar", clicks: "⋯, Show in Menu Bar (2 clicks)") {
+            let outcome = runtime.showInMenuBar(id)
+            print("g4: menu bar said \"\(outcome.message(for: "Weather"))\"")
+            RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+            _ = render(MenuBarPage(appPrefs: prefs, runtime: runtime),
+                       size: NSSize(width: 640, height: 900), name: "g4-4-menubar-settings-preview", to: dir)
+            return outcome == .shown
+        }
+        step("move it to another page", clicks: "⋯, Move to Page, New Page…, name it, Create (4 clicks + typing)") {
+            runtime.moveWidget(id: id, toGroup: "Outside")
+            RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+            let pager = PagerState()
+            if let index = runtime.pages.firstIndex(where: { $0.widgets.contains { $0.id == id } }) {
+                pager.jump(to: index, pageCount: runtime.pages.count)
+            }
+            _ = render(RootView(runtime: runtime, pager: pager),
+                       size: NSSize(width: 360, height: 640), name: "g4-5-popup", to: dir)
+            return runtime.effectiveGroup(for: id) == "Outside"
+        }
+        print(String(format: "g4: %@ in %.1f s of app time; 14 clicks and 3 bits of typing for a person",
+                     ok ? "done" : "FAILED", Date().timeIntervalSince(started)))
+        return ok
+    }
+
     /// Why the first run falls short, if it does: a starter that is missing
     /// or has no successful refresh, or a menu bar starter not in the menu
     /// bar or with an empty reading. Empty when a new person would see
@@ -145,6 +232,9 @@ enum HubScreenshotMode {
             for problem in problems { print("first-run: FAIL \(problem)") }
             firstRunFailed = !problems.isEmpty
             sampleIdleCost(runtime)
+            if let city = ProcessInfo.processInfo.environment["BARSHELF_G4_CITY"], !city.isEmpty {
+                firstRunFailed = !runG4Task(runtime: runtime, prefs: prefs, city: city, dir: dir) || firstRunFailed
+            }
         } else {
             RunLoop.main.run(until: Date().addingTimeInterval(1))
         }

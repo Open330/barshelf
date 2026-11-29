@@ -418,6 +418,25 @@ enum MenuBarShowOutcome: Equatable {
         return .shown
     }
 
+    /// What the card's "Show in Menu Bar" says came of it.
+    func message(for name: String) -> String {
+        switch self {
+        case .shown: return String(localized: "\(name) is in the menu bar")
+        case .waitingForCondition: return String(localized: "\(name) is in the menu bar, shown when its condition is met")
+        case .waitingForPermission: return String(localized: "\(name) can’t go in the menu bar yet")
+        case .noRoom: return String(localized: "The menu bar is full")
+        }
+    }
+
+    /// The next step, when there is one.
+    var detail: String? {
+        switch self {
+        case .shown, .waitingForCondition: return nil
+        case .waitingForPermission: return String(localized: "Allow it on its card first, then try again.")
+        case .noRoom: return String(localized: "Turn an item off in Settings ▸ Menu Bar to make room.")
+        }
+    }
+
     /// What VoiceOver says once the change is made.
     var announcement: String {
         switch self {

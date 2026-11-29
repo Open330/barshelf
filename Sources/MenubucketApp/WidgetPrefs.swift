@@ -407,7 +407,10 @@ final class WidgetPrefs: ObservableObject {
         for manifest: Manifest,
         widgetID: String? = nil
     ) -> JSONValue {
-        var merged = manifest.settingsDefaults().objectValue ?? [:]
+        // Display-text defaults in the app's language: a Weather card that
+        // was never set reads "서울", not "Seoul", in Korean.
+        let defaults = manifest.localization()?.settingsDefaults(of: manifest) ?? manifest.settingsDefaults()
+        var merged = defaults.objectValue ?? [:]
         for (key, value) in settings(for: widgetID ?? manifest.id) {
             merged[key] = value
         }

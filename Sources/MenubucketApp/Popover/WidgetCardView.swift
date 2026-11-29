@@ -388,6 +388,39 @@ struct WidgetCardView: View {
         AccessibilityAnnouncer.shared.announce(runtime.showInMenuBar(widget.id).announcement)
     }
 
+    /// Whether the widget is switched on for the menu bar.
+    private var isInMenuBar: Bool {
+        runtime.prefs.menuBarPlacement(for: widget.manifest, widgetID: widget.id).enabled
+    }
+
+    /// "Show in Menu Bar" with a checkmark, in the ⋯ and context menus of a
+    /// card in the popup: the same switch as Settings ▸ Menu Bar, and the
+    /// same policy as the VoiceOver action. What came of it is said in a
+    /// toast, which VoiceOver also reads.
+    @ViewBuilder
+    private var menuBarToggle: some View {
+        if placement == .shelf {
+            Toggle("Show in Menu Bar", isOn: Binding(
+                get: { isInMenuBar },
+                set: { setInMenuBar($0) }
+            ))
+        }
+    }
+
+    private func setInMenuBar(_ on: Bool) {
+        guard on else {
+            runtime.updateMenuBarPlacement(for: widget.id) { $0.enabled = false }
+            ToastCenter.shared.show(String(localized: "Removed from the menu bar"))
+            return
+        }
+        let outcome = runtime.showInMenuBar(widget.id)
+        ToastCenter.shared.show(
+            outcome.message(for: widget.displayName),
+            detail: outcome.detail,
+            tone: outcome == .shown || outcome == .waitingForCondition ? .neutral : .failure
+        )
+    }
+
     // MARK: - Actions
 
     fileprivate func retry() {
@@ -463,6 +496,7 @@ struct WidgetCardView: View {
             remove: onShelf ? { showRemoveConfirm = true } : nil
         ) {
             if onShelf {
+                menuBarToggle
                 moveWithinPanelButtons
                 moveToPageMenu
             }
@@ -694,6 +728,7 @@ struct WidgetCardView: View {
             Button("Settings…", action: openSettings)
             if placement == .shelf {
                 Divider()
+                menuBarToggle
                 moveWithinPanelButtons
                 moveToPageMenu
             }

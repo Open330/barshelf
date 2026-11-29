@@ -176,6 +176,16 @@
         }
       }
     },
+    "%@ can’t go in the menu bar yet": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 위젯은 아직 메뉴 막대에 넣을 수 없습니다"
+          }
+        }
+      }
+    },
     "%@ could not be read and was left as it is. BarShelf won't save over it; check that you can open the file, then quit and reopen BarShelf.": {
       "localizations": {
         "ko": {
@@ -253,6 +263,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@는 macOS 단축키 “%2$@”이기도 합니다. 누를 때마다 둘 다 실행돼서, 입력 소스 전환이라면 두 번 바뀌어 제자리로 돌아옵니다. 시스템 설정에서 그 단축키를 끄세요."
+          }
+        }
+      }
+    },
+    "%@ is in the menu bar": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 위젯을 메뉴 막대에 표시합니다"
+          }
+        }
+      }
+    },
+    "%@ is in the menu bar, shown when its condition is met": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 위젯을 메뉴 막대에 넣었습니다. 조건이 맞으면 표시됩니다"
           }
         }
       }
@@ -1829,6 +1859,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "손쉬운 사용에서 허용…"
+          }
+        }
+      }
+    },
+    "Allow it on its card first, then try again.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "먼저 카드에서 허용한 뒤 다시 시도하세요."
           }
         }
       }
@@ -3561,6 +3601,26 @@
         }
       }
     },
+    "City": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "도시"
+          }
+        }
+      }
+    },
+    "City set to %@": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "도시를 바꿨습니다: %@"
+          }
+        }
+      }
+    },
     "Classic": {
       "localizations": {
         "ko": {
@@ -4339,6 +4399,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "사본 “%1$@”을(를) 만들지 못했습니다. %2$@"
+          }
+        }
+      }
+    },
+    "Couldn’t reach the place search. Check your internet connection.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "장소 검색에 연결할 수 없습니다. 인터넷 연결을 확인하세요."
           }
         }
       }
@@ -8396,6 +8466,16 @@
         }
       }
     },
+    "Looks the name up at %@. Only what you type and your language are sent; BarShelf does not use your location.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "입력한 이름을 %@에서 찾습니다. 입력한 내용과 언어만 보내며, BarShelf는 내 위치를 사용하지 않습니다."
+          }
+        }
+      }
+    },
     "Lower is worse": {
       "localizations": {
         "ko": {
@@ -9458,6 +9538,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "일치 항목 없음"
+          }
+        }
+      }
+    },
+    "No place called “%@”. Try another spelling or a nearby city.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” 검색 결과가 없습니다. 다른 철자나 가까운 도시로 검색하세요."
           }
         }
       }
@@ -11796,6 +11886,16 @@
         }
       }
     },
+    "Removed from the menu bar": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "메뉴 막대에서 뺐습니다"
+          }
+        }
+      }
+    },
     "Remove…": {
       "localizations": {
         "ko": {
@@ -12665,6 +12765,16 @@
         }
       }
     },
+    "Search for a city": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "도시 검색"
+          }
+        }
+      }
+    },
     "Search the Gallery for “%@”": {
       "comment": "Popup search with no results: look among widgets not installed",
       "localizations": {
@@ -12732,6 +12842,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "위젯 이름과 표시 내용을 검색합니다"
+          }
+        }
+      }
+    },
+    "Searching…": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "검색 중…"
           }
         }
       }
@@ -13357,6 +13477,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Finder에서 보기"
+          }
+        }
+      }
+    },
+    "Show in Menu Bar": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "메뉴 막대에 표시"
           }
         }
       }
@@ -15000,6 +15130,16 @@
         }
       }
     },
+    "The menu bar is full": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "메뉴 막대가 가득 찼습니다"
+          }
+        }
+      }
+    },
     "The menu bar is full. Turn an item off to make room.": {
       "localizations": {
         "ko": {
@@ -15965,6 +16105,16 @@
         }
       }
     },
+    "Try Again": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다시 시도"
+          }
+        }
+      }
+    },
     "Try a different search, or show every type and category.": {
       "localizations": {
         "ko": {
@@ -16071,6 +16221,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "위젯 켜기"
+          }
+        }
+      }
+    },
+    "Turn an item off in Settings ▸ Menu Bar to make room.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "설정 ▸ 메뉴 막대에서 항목을 하나 끄면 자리가 생깁니다."
           }
         }
       }

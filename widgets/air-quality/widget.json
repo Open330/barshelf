@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "id": "dev.barshelf.air-quality",
   "name": "Air Quality",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "minHostVersion": "0.7.32",
   "icon": "aqi.medium",
   "bucket": {
@@ -73,6 +73,7 @@
   },
   "localizations": {
     "ko": {
+      "Seoul": "서울",
       "Air Quality": "미세먼지",
       "Place name": "장소 이름",
       "Notify when PM2.5 is high": "초미세먼지가 높으면 알림",
