@@ -83,4 +83,48 @@ final class ChromeTextSizeTests: XCTestCase {
         XCTAssertFalse(WidgetSettingsView.answersPlacePrompt(patch: ["lat": .some(.string("52.5"))], values: ["lat": .string("52.5")], settings: settings),
                        "half a pair is not a location")
     }
+
+    /// A card's title never breaks inside a word: one line, a little
+    /// smaller at larger sizes, then truncated.
+    func testCardTitlesStayOnOneLine() {
+        XCTAssertEqual(WidgetCardView.titleLineLimit, 1)
+        XCTAssertEqual(WidgetCardView.titleMinimumScale(.standard), 1)
+        XCTAssertLessThan(WidgetCardView.titleMinimumScale(.large), 1)
+        XCTAssertLessThan(WidgetCardView.titleMinimumScale(.extraLarge), 1)
+    }
+
+    /// The header's "2/12" and the page dots never show together.
+    func testPageCountAndDotsAreExclusive() {
+        for size in AppPreferences.CardTextSize.allCases {
+            let scale = Typography.chromeScale(size)
+            for pages in 1...14 {
+                let count = RootView.showsPageCount(pageCount: pages, scale: scale)
+                let dots = RootView.showsPageDots(pageCount: pages, scale: scale)
+                XCTAssertFalse(count && dots, "\(pages) pages at \(size)")
+                if pages > 1 { XCTAssertTrue(count || dots, "\(pages) pages at \(size) show where you are") }
+            }
+        }
+    }
+
+    private func node(_ json: String) throws -> UINode {
+        try JSONDecoder().decode(UINode.self, from: Data(json.utf8))
+    }
+
+    /// Rows with a label, a spacer and a value may wrap at a larger size;
+    /// a leading mark stays beside them. Columns and Default never wrap.
+    @MainActor
+    func testWhichRowsMayWrap() throws {
+        let row = try node(#"{"type":"hstack","children":[{"type":"image","source":{"kind":"sfSymbol","name":"circle"}},{"type":"text","text":"Pay rent"},{"type":"spacer"},{"type":"text","text":"Overdue · Nov 28"}]}"#)
+        XCTAssertNil(NodeView.rowSplit(row, textSize: .standard))
+        let split = try XCTUnwrap(NodeView.rowSplit(row, textSize: .extraLarge))
+        XCTAssertEqual(split.mark.map(\.type), ["image"])
+        XCTAssertEqual(split.leading.map(\.text), ["Pay rent"])
+        XCTAssertEqual(split.trailing.map(\.text), ["Overdue · Nov 28"])
+        let plain = try node(#"{"type":"hstack","children":[{"type":"text","text":"CPU"},{"type":"spacer"},{"type":"text","text":"42%"}]}"#)
+        XCTAssertEqual(NodeView.rowSplit(plain, textSize: .large)?.mark.count, 0)
+        let columns = try node(#"{"type":"hstack","children":[{"type":"vstack","children":[{"type":"text","text":"Tue"}]},{"type":"spacer"},{"type":"vstack","children":[{"type":"text","text":"Wed"}]}]}"#)
+        XCTAssertNil(NodeView.rowSplit(columns, textSize: .extraLarge))
+        XCTAssertTrue(NodeView.rowAlwaysStacks(.extraLarge))
+        XCTAssertFalse(NodeView.rowAlwaysStacks(.large))
+    }
 }

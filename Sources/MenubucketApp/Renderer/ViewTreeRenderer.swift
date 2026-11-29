@@ -211,6 +211,13 @@ struct NodeView: View {
     private var scale: CGFloat { compact ? Typography.compactScale : 1 }
 
     var body: some View {
+        // A button is offered its width before a spacer beside it takes the
+        // rest (on the node itself: the stack only sees its direct child).
+        nodeBody.layoutPriority(node.type == "button" ? 1 : 0)
+    }
+
+    @ViewBuilder
+    private var nodeBody: some View {
         // Explicit widget-author label (VoiceOver). When absent, keep the
         // default behavior of each leaf (decorative symbols, file-name
         // thumbnails, etc.).
@@ -251,6 +258,30 @@ struct NodeView: View {
         }
     }
 
+    /// A row that may wrap at a larger text size: an `hstack` with text on
+    /// both sides of a spacer (title … due date, name … value). Returns its
+    /// leading image (kept beside the text), the text before the spacer and
+    /// what follows it; nil at Default or for any other stack.
+    static func rowSplit(
+        _ node: UINode, textSize: AppPreferences.CardTextSize?
+    ) -> (mark: [UINode], leading: [UINode], trailing: [UINode])? {
+        guard Typography.cardScale(textSize) > 1, let children = node.children,
+              let spacer = children.firstIndex(where: { $0.type == "spacer" }) else { return nil }
+        var leading = Array(children[..<spacer])
+        let trailing = Array(children[(spacer + 1)...]).filter { $0.type != "spacer" }
+        guard leading.contains(where: { $0.type == "text" }), trailing.contains(where: { $0.type == "text" })
+        else { return nil }
+        var mark: [UINode] = []
+        if leading.first?.type == "image" { mark = [leading.removeFirst()] }
+        return (mark, leading, trailing)
+    }
+
+    /// At Extra Large a label–value row always puts the value under the
+    /// label: the line is too short for both without cutting one.
+    static func rowAlwaysStacks(_ textSize: AppPreferences.CardTextSize?) -> Bool {
+        textSize == .extraLarge
+    }
+
     /// `hstack` cross-axis alignment from the node's `alignment` hint.
     private var hstackAlignment: VerticalAlignment {
         switch node.alignment {
@@ -269,8 +300,32 @@ struct NodeView: View {
                 NodeChildrenView(nodes: node.children ?? [])
             }
         case .hstack:
-            HStack(alignment: hstackAlignment, spacing: (node.spacing ?? Spacing.stack) * scale) {
-                NodeChildrenView(nodes: node.children ?? [])
+            if let split = Self.rowSplit(node, textSize: textSize) {
+                // A label–spacer–value row at a larger text size: the value
+                // under the label (a leading mark kept beside them), never
+                // truncated. At Large, one line still when all of it fits.
+                let stacked = HStack(alignment: .firstTextBaseline, spacing: (node.spacing ?? Spacing.stack) * scale) {
+                    NodeChildrenView(nodes: split.mark)
+                    VStack(alignment: .leading, spacing: Spacing.hair * scale) {
+                        NodeChildrenView(nodes: split.leading)
+                        NodeChildrenView(nodes: split.trailing)
+                    }
+                }
+                if Self.rowAlwaysStacks(textSize) {
+                    stacked
+                } else {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: hstackAlignment, spacing: (node.spacing ?? Spacing.stack) * scale) {
+                            NodeChildrenView(nodes: node.children ?? [])
+                        }
+                        .fixedSize(horizontal: true, vertical: false)
+                        stacked
+                    }
+                }
+            } else {
+                HStack(alignment: hstackAlignment, spacing: (node.spacing ?? Spacing.stack) * scale) {
+                    NodeChildrenView(nodes: node.children ?? [])
+                }
             }
         case .zstack:
             ZStack {
@@ -490,6 +545,9 @@ struct NodeView: View {
                 .font(.system(size: CGFloat(node.size ?? Double(Typography.widgetSymbolSize))
                               * Typography.widgetScale(textSize, compact: compact)))
                 .foregroundColor(nodeColor(node.tint ?? node.foreground, accent: accentOverride) ?? .primary)
+                // A `height` gives every symbol in a row the same box, so
+                // a tall cloud and a round sun sit on one line.
+                .frame(height: node.height.map { CGFloat($0) * Typography.widgetScale(textSize, compact: compact) })
         } else if let source = node.source,
                   source.kind == "fileIcon" || source.kind == "fileThumbnail",
                   let path = source.path {
@@ -567,6 +625,17 @@ struct NodeView: View {
     }
 
     private var buttonView: some View {
+        // Its natural one-line width when that fits; only a button too wide
+        // for its card wraps (it used to wrap at any larger size, even with
+        // room: "Open / Reminders").
+        ViewThatFits(in: .horizontal) {
+            buttonCore(lineLimit: 1).fixedSize(horizontal: true, vertical: true)
+            buttonCore(lineLimit: Typography.cardScale(textSize) > 1 ? 2 : 1)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func buttonCore(lineLimit: Int) -> some View {
         Button {
             if let action = node.action {
                 actionContext.perform(action, node.title ?? node.text)
@@ -578,13 +647,10 @@ struct NodeView: View {
                 }
                 if let title = node.title ?? node.text {
                     Text(title)
-                        .lineLimit(Typography.cardScale(textSize) > 1 ? 2 : 1)
+                        .lineLimit(lineLimit)
                 }
             }
         }
-        // At Default keep the natural width. Larger labels can wrap rather
-        // than making a fixed-width card wider than its popup.
-        .fixedSize(horizontal: Typography.cardScale(textSize) == 1, vertical: true)
         // The app's capsule, so a widget's buttons match every other
         // button in BarShelf.
         .buttonStyle(.glass(.secondary))

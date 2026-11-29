@@ -91,6 +91,15 @@ struct WidgetCardView: View {
     /// rest is its header and the waiting line.
     static let waitingFillShare: CGFloat = 0.45
 
+    /// A card's title is one line at every text size.
+    static let titleLineLimit = 1
+
+    /// How far a title may shrink before it truncates: not at Default, a
+    /// little at larger sizes, where a half-width card is narrow for them.
+    static func titleMinimumScale(_ size: AppPreferences.CardTextSize?) -> CGFloat {
+        Typography.cardScale(size) > 1 ? 0.8 : 1
+    }
+
     private var displayedFixedHeight: CGFloat? {
         compactHeight ?? effectiveFixedHeight
     }
@@ -628,10 +637,13 @@ struct WidgetCardView: View {
             if let icon = widget.manifest.icon {
                 CardIconTile(symbol: icon, color: cardAccent)
             }
+            // One line: a second line split "Weath/er" mid-word in a half-
+            // width card. Larger text shrinks a little first, then truncates.
             Text(widget.displayName)
                 .cardFont(.subheadline, weight: .semibold)
                 .foregroundStyle(.primary)
-                .lineLimit(Typography.cardScale(textSize) > 1 ? 2 : 1)
+                .lineLimit(Self.titleLineLimit)
+                .minimumScaleFactor(Self.titleMinimumScale(textSize))
                 .truncationMode(.tail)
                 .accessibilityAddTraits(.isHeader)
         }

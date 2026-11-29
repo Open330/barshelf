@@ -144,7 +144,11 @@ enum HubScreenshotMode {
                     }
                 }
             }
-            // The card itself, as the popup draws it: Large, half width.
+            // The card itself, as the popup draws it: Large, half width
+            // (set to half width, so it lays out as a half-width card does).
+            let ownSize = runtime.prefs.override(for: weather.id)?.size
+            runtime.resizeWidget(id: weather.id, toSize: "S")
+            defer { runtime.resizeWidget(id: weather.id, toSize: ownSize) }
             let liveCard = WidgetCardView(widget: weather, runtime: runtime)
                 .environment(\.cardTextSize, .large)
                 .frame(width: halfCard)

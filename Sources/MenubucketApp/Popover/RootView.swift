@@ -99,7 +99,7 @@ struct RootView: View {
                 .zIndex(1)
                 .accessibilityHidden(searchPresented)
                 pagerStrip(pages: pages, index: index)
-                if pages.count > 1 {
+                if Self.showsPageDots(pageCount: pages.count, scale: chromeScale) {
                     footer(pages: pages, index: index)
                     .environment(\.chromeSizing, true)
                     .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { footerHeight = $0 }
@@ -655,6 +655,11 @@ struct RootView: View {
     static let pageDotsMaxWidth: CGFloat = 220
 
     /// "2/12" beside the page name only once the dots no longer all fit.
+    /// The dots, or the header's "2/12": one or the other, never both.
+    static func showsPageDots(pageCount: Int, scale: CGFloat = 1) -> Bool {
+        pageCount > 1 && !showsPageCount(pageCount: pageCount, scale: scale)
+    }
+
     /// - Parameter scale: the chrome's step, which the dots' cells grow by.
     static func showsPageCount(pageCount: Int, scale: CGFloat = 1) -> Bool {
         CGFloat(pageCount) * pageDotCell * scale > pageDotsMaxWidth
