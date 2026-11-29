@@ -184,10 +184,19 @@ private func identified(_ nodes: [UINode]) -> [IdentifiedNode] {
 
 struct NodeChildrenView: View {
     let nodes: [UINode]
+    /// A button among these is offered its width first (see
+    /// `NodeView.buttonTakesPriority`).
+    var buttonsFirst = false
+    /// Texts among these keep their full one-line width (a row already
+    /// chosen because all of it fits).
+    var textsWhole = false
 
     var body: some View {
         ForEach(identified(nodes)) { item in
             NodeView(node: item.node)
+                .fixedSize(horizontal: textsWhole && item.node.type == "text", vertical: false)
+                // Outermost: the stack only sees its direct child.
+                .layoutPriority(buttonsFirst && item.node.type == "button" ? 1 : 0)
         }
     }
 }
@@ -211,9 +220,25 @@ struct NodeView: View {
     private var scale: CGFloat { compact ? Typography.compactScale : 1 }
 
     var body: some View {
-        // A button is offered its width before a spacer beside it takes the
-        // rest (on the node itself: the stack only sees its direct child).
-        nodeBody.layoutPriority(node.type == "button" ? 1 : 0)
+        nodeBody
+    }
+
+    /// A row of only buttons and spacers (an action row), at a larger text
+    /// size: the buttons are offered their width before the spacers, so a
+    /// label stays on one line. A row with text beside a button shares the
+    /// line as at Default, so a long action never squeezes the text.
+    static func buttonTakesPriority(_ row: UINode, textSize: AppPreferences.CardTextSize?) -> Bool {
+        guard Typography.cardScale(textSize) > 1, let children = row.children else { return false }
+        return children.contains { $0.type == "spacer" } && children.contains { $0.type == "button" }
+            && children.allSatisfy { $0.type == "spacer" || $0.type == "button" }
+    }
+
+    /// An image's `height`: the box an SF Symbol is drawn in, in points,
+    /// before the text-size step. Anything not a positive, finite number
+    /// up to 200 pt is ignored.
+    static func symbolBoxHeight(_ height: Double?) -> CGFloat? {
+        guard let height, height.isFinite, height > 0, height <= 200 else { return nil }
+        return CGFloat(height)
     }
 
     @ViewBuilder
@@ -258,28 +283,23 @@ struct NodeView: View {
         }
     }
 
-    /// A row that may wrap at a larger text size: an `hstack` with text on
-    /// both sides of a spacer (title … due date, name … value). Returns its
-    /// leading image (kept beside the text), the text before the spacer and
-    /// what follows it; nil at Default or for any other stack.
+    /// A row that may wrap at a larger text size: a plain label–value
+    /// `hstack`, exactly a text, a spacer and a text (title … due date,
+    /// name … value), with an optional leading image kept beside them.
+    /// Returns those parts; nil at Default and for anything else: a row
+    /// with a button, a tap action or a drag, a second spacer, a hidden
+    /// part, or an author's own `alignment` keeps the layout it was given.
     static func rowSplit(
         _ node: UINode, textSize: AppPreferences.CardTextSize?
     ) -> (mark: [UINode], leading: [UINode], trailing: [UINode])? {
-        guard Typography.cardScale(textSize) > 1, let children = node.children,
-              let spacer = children.firstIndex(where: { $0.type == "spacer" }) else { return nil }
-        var leading = Array(children[..<spacer])
-        let trailing = Array(children[(spacer + 1)...]).filter { $0.type != "spacer" }
-        guard leading.contains(where: { $0.type == "text" }), trailing.contains(where: { $0.type == "text" })
+        guard Typography.cardScale(textSize) > 1, var children = node.children,
+              node.alignment == nil, node.action == nil, node.drag == nil, node.hidden != true,
+              children.allSatisfy({ $0.action == nil && $0.drag == nil && $0.hidden != true })
         else { return nil }
         var mark: [UINode] = []
-        if leading.first?.type == "image" { mark = [leading.removeFirst()] }
-        return (mark, leading, trailing)
-    }
-
-    /// At Extra Large a label–value row always puts the value under the
-    /// label: the line is too short for both without cutting one.
-    static func rowAlwaysStacks(_ textSize: AppPreferences.CardTextSize?) -> Bool {
-        textSize == .extraLarge
+        if children.first?.type == "image" { mark = [children.removeFirst()] }
+        guard children.map(\.type) == ["text", "spacer", "text"] else { return nil }
+        return (mark, [children[0]], [children[2]])
     }
 
     /// `hstack` cross-axis alignment from the node's `alignment` hint.
@@ -311,20 +331,21 @@ struct NodeView: View {
                         NodeChildrenView(nodes: split.trailing)
                     }
                 }
-                if Self.rowAlwaysStacks(textSize) {
-                    stacked
-                } else {
-                    ViewThatFits(in: .horizontal) {
-                        HStack(alignment: hstackAlignment, spacing: (node.spacing ?? Spacing.stack) * scale) {
-                            NodeChildrenView(nodes: node.children ?? [])
-                        }
-                        .fixedSize(horizontal: true, vertical: false)
-                        stacked
+                // One line when the whole row fits at its ideal width; the
+                // line then stays flexible, so the spacer still pushes the
+                // value to the trailing edge.
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: hstackAlignment, spacing: (node.spacing ?? Spacing.stack) * scale) {
+                        NodeChildrenView(nodes: node.children ?? [], textsWhole: true)
                     }
+                    stacked
                 }
             } else {
                 HStack(alignment: hstackAlignment, spacing: (node.spacing ?? Spacing.stack) * scale) {
-                    NodeChildrenView(nodes: node.children ?? [])
+                    NodeChildrenView(
+                        nodes: node.children ?? [],
+                        buttonsFirst: Self.buttonTakesPriority(node, textSize: textSize)
+                    )
                 }
             }
         case .zstack:
@@ -547,7 +568,7 @@ struct NodeView: View {
                 .foregroundColor(nodeColor(node.tint ?? node.foreground, accent: accentOverride) ?? .primary)
                 // A `height` gives every symbol in a row the same box, so
                 // a tall cloud and a round sun sit on one line.
-                .frame(height: node.height.map { CGFloat($0) * Typography.widgetScale(textSize, compact: compact) })
+                .frame(height: Self.symbolBoxHeight(node.height).map { $0 * Typography.widgetScale(textSize, compact: compact) })
         } else if let source = node.source,
                   source.kind == "fileIcon" || source.kind == "fileThumbnail",
                   let path = source.path {

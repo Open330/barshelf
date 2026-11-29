@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 import MenubucketCore
 @testable import MenubucketApp
@@ -91,6 +92,23 @@ final class ChromeTextSizeTests: XCTestCase {
         XCTAssertEqual(WidgetCardView.titleMinimumScale(.standard), 1)
         XCTAssertLessThan(WidgetCardView.titleMinimumScale(.large), 1)
         XCTAssertLessThan(WidgetCardView.titleMinimumScale(.extraLarge), 1)
+        // Shrunk, a title stays above the size below it.
+        XCTAssertGreaterThan(Typography.cardScale(.large) * WidgetCardView.titleMinimumScale(.large), Typography.cardScale(.standard))
+        XCTAssertGreaterThan(Typography.cardScale(.extraLarge) * WidgetCardView.titleMinimumScale(.extraLarge), Typography.cardScale(.large))
+    }
+
+    /// Two copies whose names differ only at the end, cut the same in a
+    /// narrow card: the tooltip tells them apart.
+    func testTruncatedTitlesNameThemselvesInTheTooltip() {
+        let first = "Weather at the office in Gangnam-gu, Seoul (copy 1)"
+        let second = "Weather at the office in Gangnam-gu, Seoul (copy 2)"
+        let a = WidgetCardView.titleHelp(first, draggable: true)
+        let b = WidgetCardView.titleHelp(second, draggable: true)
+        XCTAssertTrue(a.contains(first))
+        XCTAssertTrue(b.contains(second))
+        XCTAssertNotEqual(a, b)
+        XCTAssertGreaterThan(a.count, first.count, "and still says the title drags")
+        XCTAssertEqual(WidgetCardView.titleHelp(first, draggable: false), first)
     }
 
     /// The header's "2/12" and the page dots never show together.
@@ -104,6 +122,69 @@ final class ChromeTextSizeTests: XCTestCase {
                 if pages > 1 { XCTAssertTrue(count || dots, "\(pages) pages at \(size) show where you are") }
             }
         }
+    }
+
+    /// The footer counts toward the popup's height exactly when it is laid
+    /// out; with too many pages for dots, the dots come back over the cards
+    /// while a card can be moved, so every page stays a drop target.
+    func testEveryPageIsADropTargetWhileMoving() {
+        for size in AppPreferences.CardTextSize.allCases {
+            let scale = Typography.chromeScale(size)
+            for pages in 1...14 {
+                XCTAssertEqual(RootView.showsFooter(pageCount: pages, scale: scale),
+                               RootView.showsPageDots(pageCount: pages, scale: scale))
+                for (editing, dragging) in [(true, false), (false, true)] {
+                    let footer = RootView.showsFooter(pageCount: pages, scale: scale)
+                    let strip = RootView.showsDropStrip(pageCount: pages, scale: scale, isEditing: editing, isDragging: dragging)
+                    XCTAssertFalse(footer && strip, "\(pages) at \(size): one row of dots")
+                    if pages > 1 { XCTAssertTrue(footer || strip, "\(pages) at \(size): dots to drop on") }
+                }
+                XCTAssertFalse(RootView.showsDropStrip(pageCount: pages, scale: scale, isEditing: false, isDragging: false),
+                               "at rest the header's count is enough")
+            }
+        }
+    }
+
+    /// A drag ends on a drop, or once the button is found up (dropped
+    /// outside, or cancelled).
+    @MainActor
+    func testCardDragEndsWithTheMouseButton() {
+        let session = CardDragSession()
+        var down = true
+        session.buttonIsDown = { down }
+        session.begin()
+        XCTAssertTrue(session.isActive)
+        session.check()
+        XCTAssertTrue(session.isActive, "still held")
+        down = false
+        session.check()
+        XCTAssertFalse(session.isActive)
+        session.begin()
+        session.end()
+        XCTAssertFalse(session.isActive)
+    }
+
+    /// Buttons go first only in an action row at a larger size.
+    func testButtonsGoFirstOnlyBesideASpacerAtLargerSizes() throws {
+        let row = try node(#"{"type":"hstack","children":[{"type":"text","text":"Connected to the office network"},{"type":"spacer"},{"type":"button","title":"Reconnect now","action":{"type":"refresh"}}]}"#)
+        for size in AppPreferences.CardTextSize.allCases {
+            XCTAssertFalse(NodeView.buttonTakesPriority(row, textSize: size), "text beside an action is never squeezed: \(size)")
+        }
+        let actions = try node(#"{"type":"hstack","children":[{"type":"spacer"},{"type":"button","title":"Open Reminders","action":{"type":"refresh"}},{"type":"spacer"}]}"#)
+        XCTAssertFalse(NodeView.buttonTakesPriority(actions, textSize: .standard), "Default shares the line as before")
+        XCTAssertTrue(NodeView.buttonTakesPriority(actions, textSize: .large))
+        XCTAssertTrue(NodeView.buttonTakesPriority(actions, textSize: .extraLarge))
+        let noSpacer = try node(#"{"type":"hstack","children":[{"type":"text","text":"Long name"},{"type":"button","title":"Open","action":{"type":"refresh"}}]}"#)
+        XCTAssertFalse(NodeView.buttonTakesPriority(noSpacer, textSize: .extraLarge))
+    }
+
+    /// An image's `height` is a symbol box; nonsense is ignored.
+    func testSymbolBoxHeightIgnoresInvalidValues() {
+        XCTAssertEqual(NodeView.symbolBoxHeight(18), 18)
+        for bad in [0, -4, .nan, .infinity, 500] as [Double] {
+            XCTAssertNil(NodeView.symbolBoxHeight(bad), "\(bad)")
+        }
+        XCTAssertNil(NodeView.symbolBoxHeight(nil))
     }
 
     private func node(_ json: String) throws -> UINode {
@@ -124,7 +205,52 @@ final class ChromeTextSizeTests: XCTestCase {
         XCTAssertEqual(NodeView.rowSplit(plain, textSize: .large)?.mark.count, 0)
         let columns = try node(#"{"type":"hstack","children":[{"type":"vstack","children":[{"type":"text","text":"Tue"}]},{"type":"spacer"},{"type":"vstack","children":[{"type":"text","text":"Wed"}]}]}"#)
         XCTAssertNil(NodeView.rowSplit(columns, textSize: .extraLarge))
-        XCTAssertTrue(NodeView.rowAlwaysStacks(.extraLarge))
-        XCTAssertFalse(NodeView.rowAlwaysStacks(.large))
+    }
+
+    /// Third-party rows that do something, or were laid out on purpose,
+    /// keep their layout at every size.
+    @MainActor
+    func testInteractiveAndArrangedRowsKeepTheirLayout() throws {
+        let fixtures = [
+            // text … button
+            #"{"type":"hstack","children":[{"type":"text","text":"VPN"},{"type":"spacer"},{"type":"text","text":"On"},{"type":"button","title":"Off","action":{"type":"refresh"}}]}"#,
+            // a tappable row
+            #"{"type":"hstack","action":{"type":"refresh"},"children":[{"type":"text","text":"Report.pdf"},{"type":"spacer"},{"type":"text","text":"2 MB"}]}"#,
+            // a tappable part
+            #"{"type":"hstack","children":[{"type":"text","text":"Report.pdf"},{"type":"spacer"},{"type":"text","text":"Open","action":{"type":"refresh"}}]}"#,
+            // a draggable row
+            #"{"type":"hstack","drag":{"filePath":"/tmp/a"},"children":[{"type":"text","text":"a"},{"type":"spacer"},{"type":"text","text":"b"}]}"#,
+            // two spacers: centred, not label–value
+            #"{"type":"hstack","children":[{"type":"text","text":"a"},{"type":"spacer"},{"type":"text","text":"b"},{"type":"spacer"},{"type":"text","text":"c"}]}"#,
+            // a hidden part
+            #"{"type":"hstack","children":[{"type":"text","text":"a"},{"type":"spacer"},{"type":"text","text":"b","hidden":true}]}"#,
+            // the author's own alignment
+            #"{"type":"hstack","alignment":"top","children":[{"type":"text","text":"a"},{"type":"spacer"},{"type":"text","text":"b"}]}"#,
+            // a badge for the value
+            #"{"type":"hstack","children":[{"type":"text","text":"a"},{"type":"spacer"},{"type":"badge","text":"OK"}]}"#,
+            // a tappable leading image
+            #"{"type":"hstack","children":[{"type":"image","source":{"kind":"sfSymbol","name":"circle"},"action":{"type":"refresh"}},{"type":"text","text":"a"},{"type":"spacer"},{"type":"text","text":"b"}]}"#,
+        ]
+        for json in fixtures {
+            XCTAssertNil(NodeView.rowSplit(try node(json), textSize: .extraLarge), json)
+        }
+    }
+
+    /// At Extra Large a label–value row that fits stays on one line, the
+    /// value at the trailing edge; one that does not puts the value under.
+    @MainActor
+    func testRowsStackOnlyWhenNarrow() throws {
+        let row = try node(#"{"type":"vstack","children":[{"type":"hstack","children":[{"type":"text","text":"CPU"},{"type":"spacer"},{"type":"text","text":"42%"}]}]}"#)
+        let long = try node(#"{"type":"vstack","children":[{"type":"hstack","children":[{"type":"text","text":"Confirm the dentist appointment"},{"type":"spacer"},{"type":"text","text":"Tomorrow 6:00 PM"}]}]}"#)
+        func height(_ node: UINode, width: CGFloat) -> CGFloat {
+            let view = NSHostingView(rootView: ViewTreeRenderer(node: node)
+                .environment(\.cardTextSize, .extraLarge)
+                .frame(width: width))
+            return view.fittingSize.height
+        }
+        let oneLine = height(row, width: 320)
+        XCTAssertEqual(height(row, width: 140), oneLine, accuracy: 1, "a short row fits and stays one line")
+        XCTAssertGreaterThan(height(long, width: 140), oneLine * 1.5, "a long one stacks when narrow")
+        XCTAssertEqual(height(long, width: 900), oneLine, accuracy: 1, "and not when wide")
     }
 }

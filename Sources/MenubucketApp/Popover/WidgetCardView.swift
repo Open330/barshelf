@@ -95,9 +95,16 @@ struct WidgetCardView: View {
     static let titleLineLimit = 1
 
     /// How far a title may shrink before it truncates: not at Default, a
-    /// little at larger sizes, where a half-width card is narrow for them.
+    /// little at larger sizes, where a half-width card is narrow for them,
+    /// and never down to the size below (Large × 0.9 stays above Default).
     static func titleMinimumScale(_ size: AppPreferences.CardTextSize?) -> CGFloat {
-        Typography.cardScale(size) > 1 ? 0.8 : 1
+        Typography.cardScale(size) > 1 ? 0.9 : 1
+    }
+
+    /// The title's tooltip: the whole name, which a narrow card may cut,
+    /// and on the shelf what dragging it does.
+    static func titleHelp(_ name: String, draggable: Bool) -> String {
+        draggable ? String(localized: "\(name)\nDrag to Move") : name
     }
 
     private var displayedFixedHeight: CGFloat? {
@@ -651,9 +658,10 @@ struct WidgetCardView: View {
             title
                 .contentShape(Rectangle())
                 .onDrag { CardDrag.provider(for: widget.id) } preview: { dragPreview }
-                .help("Drag to Move")
+                .help(Self.titleHelp(widget.displayName, draggable: true))
         } else {
             title
+                .help(Self.titleHelp(widget.displayName, draggable: false))
         }
     }
 

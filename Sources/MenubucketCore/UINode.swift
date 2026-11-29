@@ -84,6 +84,10 @@ public struct UINode: Codable, Equatable {
     public var min: Double?
     public var max: Double?
     /// `sparkline` height in points (default 34, scaled by Compact density).
+    /// On an SF Symbol `image`: the box the symbol is drawn in, in points
+    /// before the text-size step, so a row of symbols of different shapes
+    /// (sun, cloud, snow) lines up. Not the glyph's size, which `size` sets.
+    /// Ignored unless a positive, finite number up to 200.
     public var height: Double?
 
     /// SF Symbol name (button / empty / banner leading icon).

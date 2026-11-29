@@ -37,6 +37,8 @@ struct RootView: View {
     @State private var footerHeight: CGFloat = 0
     /// The page dot a dragged card is hovering over.
     @State private var dropTargetPageID: String?
+    /// A card drag in flight, so the dots come back as drop targets.
+    @ObservedObject private var cardDrag = CardDragSession.shared
 
     nonisolated static let defaultSize = CGSize(width: 360, height: 480)
     /// Short enough for a single small card; tall enough that the empty
@@ -99,7 +101,23 @@ struct RootView: View {
                 .zIndex(1)
                 .accessibilityHidden(searchPresented)
                 pagerStrip(pages: pages, index: index)
-                if Self.showsPageDots(pageCount: pages.count, scale: chromeScale) {
+                    // Too many pages for dots at rest: they still come back,
+                    // over the cards' bottom edge, while a card can be moved,
+                    // so every page stays a drop target. Laid over rather
+                    // than added so the popup does not resize mid-drag.
+                    .overlay(alignment: .bottom) {
+                        if Self.showsDropStrip(
+                            pageCount: pages.count, scale: chromeScale,
+                            isEditing: pager.isEditing, isDragging: cardDrag.isActive
+                        ) {
+                            footer(pages: pages, index: index)
+                                .padding(.top, Spacing.xxs)
+                                .background(.bar)
+                                .environment(\.chromeSizing, true)
+                                .accessibilityHidden(searchPresented)
+                        }
+                    }
+                if Self.showsFooter(pageCount: pages.count, scale: chromeScale) {
                     footer(pages: pages, index: index)
                     .environment(\.chromeSizing, true)
                     .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { footerHeight = $0 }
@@ -198,7 +216,7 @@ struct RootView: View {
         guard !pages.isEmpty else { return min(Self.defaultSize.height, pager.maxHeight) }
         let measured = pages.compactMap { pageContentHeights[$0.id] }
         return Self.popupHeight(
-            chrome: topChromeHeight + (pages.count > 1 ? footerHeight : 0),
+            chrome: topChromeHeight + (Self.showsFooter(pageCount: pages.count, scale: chromeScale) ? footerHeight : 0),
             content: measured.max(),
             maxHeight: pager.maxHeight
         )
@@ -658,6 +676,20 @@ struct RootView: View {
     /// The dots, or the header's "2/12": one or the other, never both.
     static func showsPageDots(pageCount: Int, scale: CGFloat = 1) -> Bool {
         pageCount > 1 && !showsPageCount(pageCount: pageCount, scale: scale)
+    }
+
+    /// The dots' row below the cards, part of the layout. The popup's height
+    /// counts the footer by this same test, so a footer that is gone never
+    /// leaves its last measured height behind.
+    static func showsFooter(pageCount: Int, scale: CGFloat = 1) -> Bool {
+        showsPageDots(pageCount: pageCount, scale: scale)
+    }
+
+    /// The dots laid over the cards' bottom edge while editing or dragging
+    /// a card, when there are too many for the footer: a card can still be
+    /// dropped on any page (the row scrolls).
+    static func showsDropStrip(pageCount: Int, scale: CGFloat = 1, isEditing: Bool, isDragging: Bool) -> Bool {
+        pageCount > 1 && (isEditing || isDragging) && !showsFooter(pageCount: pageCount, scale: scale)
     }
 
     /// - Parameter scale: the chrome's step, which the dots' cells grow by.
