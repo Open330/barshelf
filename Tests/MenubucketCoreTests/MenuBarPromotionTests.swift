@@ -258,8 +258,10 @@ final class MenuBarPromotionTests: XCTestCase {
         XCTAssertNil(MenuBarPolicy.reorderedVisible(visible, in: owned, moving: "today", before: "no-reading"))
         XCTAssertNil(MenuBarPolicy.reorderedVisible(visible, in: owned, moving: "today", before: "system"))
 
+        let metricSymbols = MenuBarClusterPolicy.chips(from: [system]).map(\.symbol)
         system.iconOverride = "star.fill"
-        XCTAssertEqual(MenuBarClusterPolicy.chips(from: [system]).map(\.symbol), ["star.fill", "star.fill"])
+        XCTAssertNotNil(metricSymbols[1])
+        XCTAssertEqual(MenuBarClusterPolicy.chips(from: [system]).map(\.symbol), ["star.fill", metricSymbols[1]])
     }
 
     func testMovingAWidgetRewritesTheWholeRun() {

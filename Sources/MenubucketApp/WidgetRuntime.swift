@@ -1374,6 +1374,13 @@ final class WidgetRuntime: ObservableObject {
             visibleIDs, in: menuBarMoveOrder, moving: id, before: target
         ) else { return false }
         applyMenuBarOrder(Dictionary(uniqueKeysWithValues: reordered.enumerated().map { ($1, Double($0)) }))
+        let visible = Set(visibleIDs)
+        let visibleOrder = reordered.filter(visible.contains)
+        if let index = visibleOrder.firstIndex(of: id), let widget = widgets.first(where: { $0.id == id }) {
+            AccessibilityAnnouncer.shared.announce(AccessibilityMessages.menuBarMove(
+                widgetName: widget.displayName, position: index + 1, count: visibleOrder.count
+            ))
+        }
         return true
     }
 

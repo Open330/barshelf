@@ -123,9 +123,9 @@ public enum MenuBarClusterPolicy {
     /// One chip per metric of a widget whose metrics are profiles: named
     /// by the metric's label, ringed by its own share and tint.
     static func profileChips(_ entry: MenuBarEntry, isSymbol: (String) -> Bool = { _ in true }) -> [ClusterChip] {
-        let override = entry.iconOverride.flatMap { $0.isEmpty ? nil : $0 }
-        let glyph = override.flatMap { isSymbol($0) ? nil : String($0.prefix(2)) }
         return entry.profileReadings.enumerated().map { index, metric in
+            let override = index == 0 ? entry.iconOverride.flatMap { $0.isEmpty ? nil : $0 } : nil
+            let glyph = override.flatMap { isSymbol($0) ? nil : String($0.prefix(2)) }
             let name = metric.label.isEmpty ? entry.name : metric.label
             let tint = MenuBarTint.named(metric.tint)
             let value = metric.value.isEmpty ? metric.active.map { $0 ? "●" : "○" } ?? "" : metric.value

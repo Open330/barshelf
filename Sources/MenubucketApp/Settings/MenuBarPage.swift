@@ -179,14 +179,14 @@ struct MenuBarPage: View {
         }
         let look = appPrefs.preferences.menuBarChips
         let style: String = switch look.style {
-        case .solid: String(localized: "Solid", comment: "Chip style: a disc filled with the widget's colour")
-        case .soft: String(localized: "Soft", comment: "Chip style: a light wash of the widget's colour")
-        case .mono: String(localized: "Mono", comment: "Chip style: no colour, the menu bar's text colour")
+        case .solid: String(localized: "Solid", comment: "Chip style: a disc filled with the widget's color")
+        case .soft: String(localized: "Soft", comment: "Chip style: a light wash of the widget's color")
+        case .mono: String(localized: "Mono", comment: "Chip style: no color, the menu bar's text color")
         }
         let tone: String = switch look.tone {
-        case .vivid: String(localized: "Vivid", comment: "Chip colour strength")
-        case .balanced: String(localized: "Balanced", comment: "Chip colour strength")
-        case .muted: String(localized: "Muted", comment: "Chip colour strength")
+        case .vivid: String(localized: "Vivid", comment: "Chip color strength")
+        case .balanced: String(localized: "Balanced", comment: "Chip color strength")
+        case .muted: String(localized: "Muted", comment: "Chip color strength")
         }
         let spacing: String = switch look.spacing {
         case .stacked: String(localized: "Stacked", comment: "Chip spacing: overlapping")
@@ -202,20 +202,20 @@ struct MenuBarPage: View {
     private var chipControls: some View {
         let look = appPrefs.preferences.menuBarChips
         chipChoice("Style", caption: styleCaption(look.style), selection: chipBinding(\.style)) {
-            Text("Solid", comment: "Chip style: a disc filled with the widget's colour").tag(ChipAppearance.Style.solid)
-            Text("Soft", comment: "Chip style: a light wash of the widget's colour").tag(ChipAppearance.Style.soft)
-            Text("Mono", comment: "Chip style: no colour, the menu bar's text colour").tag(ChipAppearance.Style.mono)
+            Text("Solid", comment: "Chip style: a disc filled with the widget's color").tag(ChipAppearance.Style.solid)
+            Text("Soft", comment: "Chip style: a light wash of the widget's color").tag(ChipAppearance.Style.soft)
+            Text("Mono", comment: "Chip style: no color, the menu bar's text color").tag(ChipAppearance.Style.mono)
         }
         chipChoice(
-            "Colour strength",
+            "Color strength",
             caption: look.style == .mono
-                ? "Mono chips have no colour, so this changes nothing."
-                : "Every chip gets the same lightness and strength, whichever colour its widget has.",
+                ? "Mono chips have no color, so this changes nothing."
+                : "Every chip gets the same lightness and strength, whichever color its widget has.",
             selection: chipBinding(\.tone)
         ) {
-            Text("Vivid", comment: "Chip colour strength").tag(ChipAppearance.Tone.vivid)
-            Text("Balanced", comment: "Chip colour strength").tag(ChipAppearance.Tone.balanced)
-            Text("Muted", comment: "Chip colour strength").tag(ChipAppearance.Tone.muted)
+            Text("Vivid", comment: "Chip color strength").tag(ChipAppearance.Tone.vivid)
+            Text("Balanced", comment: "Chip color strength").tag(ChipAppearance.Tone.balanced)
+            Text("Muted", comment: "Chip color strength").tag(ChipAppearance.Tone.muted)
         }
         .disabled(look.style == .mono)
         chipChoice(
@@ -247,9 +247,9 @@ struct MenuBarPage: View {
 
     private func styleCaption(_ style: ChipAppearance.Style) -> LocalizedStringKey {
         switch style {
-        case .solid: return "A disc in the widget's colour, with a white icon."
-        case .soft: return "A light wash of the widget's colour, with the icon in that colour."
-        case .mono: return "No colour: chips take the menu bar's text colour, like the items around them."
+        case .solid: return "A disc in the widget's color, with a white icon."
+        case .soft: return "A light wash of the widget's color, with the icon in that color."
+        case .mono: return "No color: chips take the menu bar's text color, like the items around them."
         }
     }
 
@@ -295,7 +295,7 @@ struct MenuBarPage: View {
             } else {
                 ForEach(candidates) { widget in
                     MenuBarItemRow(
-                        runtime: runtime, widget: widget, isCluster: isCluster,
+                        runtime: runtime, store: store, widget: widget, isCluster: isCluster,
                         sharedOrder: isCluster ? [] : MenuBarPolicy.partition(store.entries).strip.map(\.widgetID)
                     )
                 }
@@ -315,7 +315,7 @@ struct MenuBarPage: View {
             }
         } footer: {
             Text(isCluster
-                ? "Chips appear left to right in this order. At most \(MenuBarPolicy.maxEntries) widgets are shown; colours come from each widget's accent."
+                ? "Chips appear left to right in this order. At most \(MenuBarPolicy.maxEntries) widgets are shown; colors come from each widget's accent."
                 : "Drag the handles to reorder shared items. To move a separate item, hold ⌘ and drag it in the menu bar.")
                 .formFooter()
         }
@@ -452,6 +452,7 @@ private struct MenuBarRowDrag: Codable, Transferable {
 /// One widget that can show a value in the menu bar.
 private struct MenuBarItemRow: View {
     @ObservedObject var runtime: WidgetRuntime
+    @ObservedObject var store: MenuBarStatusStore
     let widget: LoadedWidget
     let isCluster: Bool
     let sharedOrder: [String]
@@ -462,14 +463,21 @@ private struct MenuBarItemRow: View {
         let isShown = runtime.menuBarWidgetIDs.contains(widget.id)
         let isOn = isShown || placement.enabled
         HStack(spacing: Spacing.xs) {
-            if sharedOrder.contains(widget.id) {
-                Image(systemName: "line.3.horizontal")
-                    .foregroundStyle(.secondary)
-                    .frame(width: ControlMetrics.smallHeight, height: ControlMetrics.smallHeight)
-                    .contentShape(Rectangle())
-                    .draggable(MenuBarRowDrag(widgetID: widget.id))
-                    .help("Drag to reorder")
-                    .accessibilityHidden(true)
+            if !isCluster {
+                Group {
+                    if sharedOrder.contains(widget.id) {
+                        Image(systemName: "line.3.horizontal")
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .contentShape(Rectangle())
+                            .draggable(MenuBarRowDrag(widgetID: widget.id))
+                            .help("Drag to reorder")
+                    } else {
+                        Color.clear
+                    }
+                }
+                .frame(width: ControlMetrics.smallHeight, height: ControlMetrics.smallHeight)
+                .accessibilityHidden(true)
             }
             Toggle(isOn: Binding(
                 get: { isOn },
@@ -554,7 +562,7 @@ private struct MenuBarItemRow: View {
         if runtime.dormantMenuBarWidgetIDs.contains(widget.id) {
             return String(localized: "Hidden until its reading reaches the level you set")
         }
-        return runtime.menuBar.entries.first { $0.widgetID == widget.id }?.label
+        return store.entries.first { $0.widgetID == widget.id }?.label
     }
 }
 
@@ -586,12 +594,12 @@ private struct ClusterChipInspector: View {
             } label: {
                 Text("Icon", comment: "Menu bar chip appearance field")
             }
-            Text("An emoji, or a symbol name from SF Symbols, such as star.fill. Leave it empty for the widget’s icon.")
+            Text("Use an emoji or an SF Symbol name, such as star.fill. For widgets with several chips, this changes the first chip’s icon.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
-            LabeledContent("Chip colour") { colourMenu }
+            LabeledContent("Chip color") { colorMenu }
 
             Divider()
             Button("Widget Settings…") {
@@ -603,9 +611,9 @@ private struct ClusterChipInspector: View {
         .frame(width: SettingsMetrics.contentWidth / 2)
     }
 
-    private var colourMenu: some View {
+    private var colorMenu: some View {
         let current = runtime.prefs.effectiveAppearance(for: widget.manifest, widgetID: widget.id).accent
-        let colour = WidgetAppearance(accent: current).accentColor ?? .accentColor
+        let color = WidgetAppearance(accent: current).accentColor ?? .accentColor
         return Menu {
             ForEach(AccentPalette.swatches) { swatch in
                 Toggle(swatch.name, isOn: Binding(
@@ -614,15 +622,15 @@ private struct ClusterChipInspector: View {
                 ))
             }
         } label: {
-            Image(nsImage: ColorSwatchImage.make(NSColor(colour)))
+            Image(nsImage: ColorSwatchImage.make(NSColor(color)))
         }
         .fixedSize()
-        .accessibilityLabel("Chip colour for \(widget.displayName)")
+        .accessibilityLabel("Chip color for \(widget.displayName)")
     }
 }
 
-/// A filled circle in one colour with a hairline rim, as an image a menu
-/// button or menu item shows in colour.
+/// A filled circle in one color with a hairline rim, as an image a menu
+/// button or menu item shows in color.
 enum ColorSwatchImage {
     static func make(_ color: NSColor, diameter: CGFloat = 12) -> NSImage {
         let image = NSImage(size: NSSize(width: diameter, height: diameter), flipped: false) { rect in

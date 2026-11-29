@@ -359,6 +359,17 @@
         }
       }
     },
+    "%@ moved to position %lld of %lld": {
+      "comment": "VoiceOver: a widget moved within the shared menu bar items",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 위젯을 %3$lld개 중 %2$lld번째로 옮겼습니다."
+          }
+        }
+      }
+    },
     "%@ needs a newer BarShelf": {
       "localizations": {
         "ko": {
@@ -1157,7 +1168,7 @@
         }
       }
     },
-    "A disc in the widget's colour, with a white icon.": {
+    "A disc in the widget's color, with a white icon.": {
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -1218,7 +1229,7 @@
         }
       }
     },
-    "A light wash of the widget's colour, with the icon in that colour.": {
+    "A light wash of the widget's color, with the icon in that color.": {
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -1989,6 +2000,7 @@
       }
     },
     "An emoji, or a symbol name from SF Symbols, such as star.fill. Leave it empty for the widget’s icon.": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -2344,7 +2356,7 @@
       }
     },
     "Balanced": {
-      "comment": "Chip colour strength",
+      "comment": "Chip color strength",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -3450,7 +3462,7 @@
         }
       }
     },
-    "Chip colour": {
+    "Chip color": {
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -3460,7 +3472,7 @@
         }
       }
     },
-    "Chip colour for %@": {
+    "Chip color for %@": {
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -3491,7 +3503,7 @@
         }
       }
     },
-    "Chips appear left to right in this order. At most %lld widgets are shown; colours come from each widget's accent.": {
+    "Chips appear left to right in this order. At most %lld widgets are shown; colors come from each widget's accent.": {
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -3855,7 +3867,7 @@
         }
       }
     },
-    "Colour strength": {
+    "Color strength": {
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -5832,7 +5844,7 @@
         }
       }
     },
-    "Every chip gets the same lightness and strength, whichever colour its widget has.": {
+    "Every chip gets the same lightness and strength, whichever color its widget has.": {
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -8952,7 +8964,7 @@
       }
     },
     "Mono": {
-      "comment": "Chip style: no colour, the menu bar's text colour",
+      "comment": "Chip style: no color, the menu bar's text color",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -8962,7 +8974,7 @@
         }
       }
     },
-    "Mono chips have no colour, so this changes nothing.": {
+    "Mono chips have no color, so this changes nothing.": {
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -9368,7 +9380,7 @@
       }
     },
     "Muted": {
-      "comment": "Chip colour strength",
+      "comment": "Chip color strength",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -9582,7 +9594,7 @@
         }
       }
     },
-    "No colour: chips take the menu bar's text colour, like the items around them.": {
+    "No color: chips take the menu bar's text color, like the items around them.": {
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -14230,7 +14242,7 @@
       }
     },
     "Soft": {
-      "comment": "Chip style: a light wash of the widget's colour",
+      "comment": "Chip style: a light wash of the widget's color",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -14241,7 +14253,7 @@
       }
     },
     "Solid": {
-      "comment": "Chip style: a disc filled with the widget's colour",
+      "comment": "Chip style: a disc filled with the widget's color",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -16918,6 +16930,16 @@
         }
       }
     },
+    "Use an emoji or an SF Symbol name, such as star.fill. For widgets with several chips, this changes the first chip’s icon.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이모지나 SF Symbols의 기호 이름(예: star.fill)을 입력하세요. 칩이 여러 개인 위젯은 첫 번째 칩의 아이콘이 바뀝니다."
+          }
+        }
+      }
+    },
     "Use an https:// link to the widget.": {
       "localizations": {
         "ko": {
@@ -17082,7 +17104,7 @@
       }
     },
     "Vivid": {
-      "comment": "Chip colour strength",
+      "comment": "Chip color strength",
       "localizations": {
         "ko": {
           "stringUnit": {
