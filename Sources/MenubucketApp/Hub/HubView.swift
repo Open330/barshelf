@@ -87,6 +87,12 @@ struct HubView: View {
         )
     }
 
+    private func takeGallerySearch() {
+        guard let search = model.gallerySearch else { return }
+        galleryModel.searchText = search
+        model.gallerySearch = nil
+    }
+
     @ViewBuilder
     private var detail: some View {
         switch model.tab {
@@ -98,7 +104,11 @@ struct HubView: View {
             DockSettingsPage(store: DockStore.shared, runtime: runtime)
         case .gallery:
             GalleryView(model: galleryModel, runtime: runtime)
-                .onAppear { galleryModel.onWindowShown() }
+                .onAppear {
+                    galleryModel.onWindowShown()
+                    takeGallerySearch()
+                }
+                .onChange(of: model.gallerySearch) { takeGallerySearch() }
         case .create:
             HubCreateView(runtime: runtime) { model.tab = .shelf }
         case .automation:

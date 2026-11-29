@@ -106,6 +106,9 @@ final class HubModel: ObservableObject {
     @Published var settingsWidgetID: String?
     /// Which part of those settings to open on.
     var settingsPage: WidgetSettingsView.InspectorTab = .general
+    /// Text to search the Gallery for, set by `showGallery(search:)`. The
+    /// Gallery page takes it into its search field and clears it.
+    @Published var gallerySearch: String?
     init(tab: HubTab) { self.tab = tab }
 }
 
@@ -155,6 +158,13 @@ final class HubWindowController: NSObject, NSWindowDelegate {
         show(tab: .widgets)
         model?.settingsPage = page
         model?.settingsWidgetID = widgetID
+    }
+
+    /// Opens the Gallery searching for `search`: where a popup search that
+    /// found nothing among installed widgets carries on.
+    func showGallery(search: String) {
+        show(tab: .gallery)
+        model?.gallerySearch = search
     }
 
     /// Opens the hub at `tab`, or brings the existing window forward and
