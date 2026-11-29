@@ -157,6 +157,8 @@ struct OnboardingView: View {
     @State private var loginError: String?
     /// Why adding System for the menu bar step failed, if it did.
     @State private var addError: String?
+    /// Why adding Weather failed, if it did.
+    @State private var weatherError: String?
     /// Bumped on each Allow: the permission store is not observable.
     @State private var approvals = 0
     /// The step's content and the space it has, to fade the bottom edge
@@ -281,6 +283,7 @@ struct OnboardingView: View {
         }
         .padding(.horizontal, Spacing.s)
         .cardSurface()
+        weatherOffer
         HStack(alignment: .firstTextBaseline) {
             Text("The Gallery has more, ready to add: weather, calendars, world clocks, battery and system sensors. A pack adds a few at once.")
                 .font(.callout)
@@ -292,6 +295,77 @@ struct OnboardingView: View {
             }
             .buttonStyle(.glass(.secondary))
             .controlSize(.small)
+        }
+    }
+
+    static let weatherID = "dev.barshelf.weather"
+
+    /// Weather in one step: added here, its city asked right below, its
+    /// permission in the list above with its own Allow. Not added, nothing
+    /// is half set up; added and left, its card asks for the city instead.
+    @ViewBuilder
+    private var weatherOffer: some View {
+        if let weather = runtime.widgets.first(where: { $0.id == Self.weatherID }) {
+            CityPromptSlot(prefs: runtime.prefs, widgetID: weather.id) {
+                CityPromptView(
+                    widgetName: weather.displayName,
+                    defaultPlace: runtime.defaultPlaceName(for: weather),
+                    choose: { runtime.choosePlace($0, for: weather.id) },
+                    keepDefault: { runtime.keepDefaultPlace(for: weather.id) },
+                    setByHand: { HubWindowController.shared.showWidgetSettings(widgetID: weather.id) }
+                )
+            }
+        } else {
+            HStack(spacing: Spacing.xs) {
+                Image(systemName: "cloud.sun.fill")
+                    .foregroundStyle(.secondary)
+                    .frame(width: Self.tipIconWidth)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: Spacing.hair) {
+                    Text("Weather")
+                    Text("For your city. It asks before it reaches the weather service.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: Spacing.xs)
+                Button("Add Weather") { addWeather() }
+                    .buttonStyle(.glass(.secondary))
+                    .controlSize(.small)
+            }
+            .padding(.vertical, Spacing.xs)
+            .padding(.horizontal, Spacing.s)
+            .cardSurface()
+            if let weatherError {
+                StatusBanner(tone: .critical, message: weatherError)
+            }
+        }
+    }
+
+    /// Installs the bundled Weather onto the starters' page, after them. Its
+    /// card and this step then ask for the city.
+    private func addWeather() {
+        weatherError = nil
+        do {
+            guard let directory = WidgetInstallFlow.bundledWidgetDirectory(named: "weather"),
+                  let candidate = try WidgetInstallFlow.discoverBundledWidget(at: directory).candidates.first
+            else {
+                weatherError = String(localized: "Weather isn't in this copy of BarShelf. Add it from the Gallery instead.")
+                return
+            }
+            if !WidgetInstallFlow.isInstalled(id: candidate.manifest.id) {
+                try WidgetInstallFlow.install(candidate: candidate)
+            }
+            runtime.loadWidgets()
+            guard let widget = runtime.widgets.first(where: { $0.manifest.id == candidate.manifest.id }) else {
+                weatherError = String(localized: "Weather was added but hasn't loaded yet. It will appear in the popup.")
+                return
+            }
+            if runtime.prefs.override(for: widget.id)?.group == nil {
+                runtime.prefs.setOverride(group: WidgetRuntime.starterPage, order: 50, size: nil, for: widget.id)
+            }
+        } catch {
+            weatherError = WidgetInstallFlow.userFacingDescription(of: error)
         }
     }
 

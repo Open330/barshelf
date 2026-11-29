@@ -165,6 +165,46 @@ extension WidgetRuntime {
         for widget in page.widgets { setWidgetDisabled(widget.id, !enabled) }
     }
 
+    // MARK: - Choose your city
+
+    /// Widgets just added that take a place (Weather, Air Quality) and have
+    /// none of their own yet ask for it on their card.
+    func armPlacePrompts(_ appeared: [LoadedWidget]) {
+        for widget in appeared {
+            guard let key = WidgetSettingsView.placeSearchEntry(widget.manifest.settings ?? [])?.key else { continue }
+            prefs.armPlacePrompt(widget.id, key: key)
+        }
+    }
+
+    /// The default place's name as the card shows it ("서울").
+    func defaultPlaceName(for widget: LoadedWidget) -> String? {
+        guard let key = WidgetSettingsView.placeSearchEntry(widget.manifest.settings ?? [])?.key else { return nil }
+        return prefs.displaySettings(for: widget.manifest, widgetID: widget.id).objectValue?[key]?.stringValue
+    }
+
+    /// Writes a picked place, its name and coordinates, as one change, the
+    /// same patch the settings pane makes, and refreshes the card.
+    func choosePlace(_ place: GeocodedPlace, for widgetID: String) {
+        guard let widget = widgets.first(where: { $0.id == widgetID }) else { return }
+        let settings = widget.manifest.settings ?? []
+        guard let key = WidgetSettingsView.placeSearchEntry(settings)?.key else { return }
+        let before = prefs.effectiveSettings(for: widget.manifest, widgetID: widgetID).objectValue ?? [:]
+        let after = WidgetSettingsView.applying(
+            place, to: before, placeKey: key, coordinates: settings.filter(WidgetSettingsView.isCoordinate)
+        )
+        var patch = WidgetSettingsView.settingsPatch(from: before, to: after, settings: settings)
+        // Picking the default city again is still an answer.
+        if patch[key] == nil { patch[key] = .some(nil) }
+        prefs.setSettings(widgetID: widgetID, patch)
+        refresh(widgetID: widgetID, manual: true)
+    }
+
+    /// Keeps the default place: the card stops asking, nothing is stored.
+    func keepDefaultPlace(for widgetID: String) {
+        prefs.settlePlacePrompt(widgetID)
+        objectWillChange.send()
+    }
+
     // MARK: - Menu bar
 
     /// Puts a widget in the menu bar from its card (VoiceOver's "Show in

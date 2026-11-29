@@ -208,6 +208,14 @@ struct WidgetSettingsView: View {
             settingsHint(String(localized: "Turned off: it doesn't refresh and isn't in the popup."))
         }
 
+        // A place widget's city is the one thing everyone sets: first, above
+        // the page, size and timing every widget shares. Setting it by hand
+        // stays below, with the widget's other options.
+        if let placeEntry = Self.placeSearchEntry(entries) {
+            placeSearch(placeEntry, coordinates: entries.filter { Self.isCoordinate($0) })
+            Divider()
+        }
+
         LabeledContent("Page") {
             Picker("Page", selection: Binding(
                 get: { runtime.effectiveGroup(for: widget.id) },
@@ -286,9 +294,6 @@ struct WidgetSettingsView: View {
         } else {
             let coordinates = entries.filter { Self.isCoordinate($0) }
             let placeEntry = Self.placeSearchEntry(entries)
-            if let placeEntry {
-                placeSearch(placeEntry, coordinates: coordinates)
-            }
             ForEach(entries.filter { !Self.isCoordinate($0) && $0.key != placeEntry?.key }, id: \.key) { entry in
                 row(for: entry, key: entry.key ?? "")
             }

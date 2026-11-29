@@ -94,6 +94,9 @@ struct PlaceSearchField: View {
 
     /// The place the widget shows now.
     let current: String
+    /// The "City" row with the current place; off where the place is said
+    /// already (the card's prompt).
+    var showsCurrent = true
     let choose: (GeocodedPlace) -> Void
 
     @StateObject private var model = PlaceSearchModel()
@@ -101,9 +104,11 @@ struct PlaceSearchField: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.xs) {
-            LabeledContent("City") {
-                Text(verbatim: current.isEmpty ? "—" : current)
-                    .foregroundStyle(.secondary)
+            if showsCurrent {
+                LabeledContent("City") {
+                    Text(verbatim: current.isEmpty ? "—" : current)
+                        .foregroundStyle(.secondary)
+                }
             }
             // Said before anything can be sent.
             Text(Self.disclosure)
@@ -179,5 +184,54 @@ struct PlaceSearchField: View {
             .padding(.horizontal, Spacing.xs)
             .cardSurface(radius: Radius.control)
         }
+    }
+}
+
+/// A new Weather or Air Quality card asking for the city, above its reading
+/// (and above its permission request, which stays its own explicit step):
+/// search by name, keep the default, or set it by hand in Settings.
+struct CityPromptView: View {
+    let widgetName: String
+    /// The default place as the card shows it ("서울").
+    let defaultPlace: String?
+    let choose: (GeocodedPlace) -> Void
+    let keepDefault: () -> Void
+    let setByHand: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.xs) {
+            Label("Choose your city", systemImage: "mappin.and.ellipse")
+                .cardFont(.callout, weight: .medium)
+                .accessibilityAddTraits(.isHeader)
+            PlaceSearchField(current: defaultPlace ?? "", showsCurrent: false, choose: choose)
+            HStack(spacing: Spacing.xs) {
+                if let defaultPlace, !defaultPlace.isEmpty {
+                    Button("Keep \(defaultPlace)", action: keepDefault)
+                        .buttonStyle(.glass(.secondary))
+                }
+                Button("Set by Hand…", action: setByHand)
+                    .buttonStyle(.glass(.plain))
+                Spacer(minLength: 0)
+            }
+            .controlSize(.small)
+        }
+        .padding(Spacing.xs)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .cardSurface(dimmed: true)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Choose the city for \(widgetName)")
+    }
+}
+
+/// Shows its content while a widget still asks for its city, watching the
+/// flag itself: a city chosen in Settings, or the default kept, takes the
+/// prompt off the card at once.
+struct CityPromptSlot<Content: View>: View {
+    @ObservedObject var prefs: WidgetPrefs
+    let widgetID: String
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        if prefs.needsPlace(widgetID) { content() }
     }
 }

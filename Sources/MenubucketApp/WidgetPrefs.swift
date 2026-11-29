@@ -69,14 +69,17 @@ final class WidgetPrefs: ObservableObject {
         /// Optional for backward compatibility with pre-menu-bar prefs files.
         var menuBarPlacements: [String: MenuBarPlacement]?
         var refreshIntervals: [String: Double]?
+        /// Widgets still asking for their city, by the setting it goes in.
+        var placePrompts: [String: String]?
 
         init(
             pinned: [String], settings: [String: [String: JSONValue]], welcomePending: Bool?,
             disabled: [String]?, bucketOverrides: [String: BucketOverride]?,
             appearanceOverrides: [String: WidgetAppearance]?, groupOrder: [String: Double]?,
             keptPages: [String]?, menuBarPlacements: [String: MenuBarPlacement]?,
-            refreshIntervals: [String: Double]?
+            refreshIntervals: [String: Double]?, placePrompts: [String: String]? = nil
         ) {
+            self.placePrompts = placePrompts
             self.pinned = pinned
             self.settings = settings
             self.welcomePending = welcomePending
@@ -91,7 +94,7 @@ final class WidgetPrefs: ObservableObject {
 
         private enum CodingKeys: String, CodingKey {
             case pinned, settings, welcomePending, disabled, bucketOverrides
-            case appearanceOverrides, groupOrder, keptPages, menuBarPlacements, refreshIntervals
+            case appearanceOverrides, groupOrder, keptPages, menuBarPlacements, refreshIntervals, placePrompts
         }
 
         /// Field by field and entry by entry: a value this build cannot read
@@ -110,6 +113,7 @@ final class WidgetPrefs: ObservableObject {
             keptPages = c.lenientArray(String.self, forKey: .keptPages)
             menuBarPlacements = c.lenientDictionary(MenuBarPlacement.self, forKey: .menuBarPlacements)
             refreshIntervals = c.lenientDictionary(Double.self, forKey: .refreshIntervals)
+            placePrompts = c.lenientDictionary(String.self, forKey: .placePrompts)
         }
     }
 
@@ -394,6 +398,27 @@ final class WidgetPrefs: ObservableObject {
         settings[widgetID] ?? [:]
     }
 
+    // MARK: - Choose your city
+
+    /// Widgets just added that still show their default place, keyed to the
+    /// setting a chosen place goes in: their card asks for the city until
+    /// one is picked or the default is kept.
+    @Published private(set) var placePrompts: [String: String] = [:]
+
+    func needsPlace(_ widgetID: String) -> Bool { placePrompts[widgetID] != nil }
+
+    func armPlacePrompt(_ widgetID: String, key: String) {
+        guard placePrompts[widgetID] != key, settings[widgetID]?[key] == nil else { return }
+        placePrompts[widgetID] = key
+        save()
+    }
+
+    /// The city was chosen, or the default kept: the card stops asking.
+    func settlePlacePrompt(_ widgetID: String) {
+        guard placePrompts.removeValue(forKey: widgetID) != nil else { return }
+        save()
+    }
+
     func setSetting(widgetID: String, key: String, value: JSONValue?) {
         setSettings(widgetID: widgetID, [key: value])
     }
@@ -409,7 +434,11 @@ final class WidgetPrefs: ObservableObject {
             if let value { overrides[key] = value } else { overrides.removeValue(forKey: key) }
         }
         let updated = overrides.isEmpty ? nil : overrides
-        guard updated != settings[widgetID] else { return }
+        // A place written by any route (the card, Settings, set by hand)
+        // answers the card's question.
+        let answered = placePrompts[widgetID].map { patch.keys.contains($0) } ?? false
+        if answered { placePrompts.removeValue(forKey: widgetID) }
+        guard updated != settings[widgetID] || answered else { return }
         settings[widgetID] = updated
         save()
     }
@@ -459,6 +488,7 @@ final class WidgetPrefs: ObservableObject {
         keptPages = persisted.keptPages ?? []
         menuBarPlacements = persisted.menuBarPlacements ?? [:]
         refreshIntervals = (persisted.refreshIntervals ?? [:]).filter { $0.value.isFinite && $0.value > 0 }
+        placePrompts = persisted.placePrompts ?? [:]
     }
 
     private func save() {
@@ -470,7 +500,8 @@ final class WidgetPrefs: ObservableObject {
             groupOrder: groupOrder.isEmpty ? nil : groupOrder,
             keptPages: keptPages.isEmpty ? nil : keptPages,
             menuBarPlacements: menuBarPlacements.isEmpty ? nil : menuBarPlacements,
-            refreshIntervals: refreshIntervals.isEmpty ? nil : refreshIntervals
+            refreshIntervals: refreshIntervals.isEmpty ? nil : refreshIntervals,
+            placePrompts: placePrompts.isEmpty ? nil : placePrompts
         )
         JSONFile.save(persisted, to: fileURL)
     }

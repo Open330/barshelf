@@ -1537,6 +1537,16 @@
         }
       }
     },
+    "Add Weather": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "날씨 추가"
+          }
+        }
+      }
+    },
     "Add Widget": {
       "localizations": {
         "ko": {
@@ -3592,12 +3602,32 @@
         }
       }
     },
+    "Choose the city for %@": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 위젯의 도시 선택"
+          }
+        }
+      }
+    },
     "Choose what shows in the menu bar and how it looks.": {
       "localizations": {
         "ko": {
           "stringUnit": {
             "state": "translated",
             "value": "메뉴 막대에 표시할 항목과 모양을 선택합니다."
+          }
+        }
+      }
+    },
+    "Choose your city": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "도시를 고르세요"
           }
         }
       }
@@ -6324,6 +6354,16 @@
         }
       }
     },
+    "For your city. It asks before it reaches the weather service.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "내 도시의 날씨입니다. 날씨 서비스에 연결하기 전에 먼저 묻습니다."
+          }
+        }
+      }
+    },
     "Forget": {
       "localizations": {
         "ko": {
@@ -7943,6 +7983,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Karabiner-Elements"
+          }
+        }
+      }
+    },
+    "Keep %@": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 유지"
           }
         }
       }
@@ -13095,6 +13145,16 @@
         }
       }
     },
+    "Set by Hand…": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "직접 입력…"
+          }
+        }
+      }
+    },
     "Set by hand (name, latitude and longitude)": {
       "localizations": {
         "ko": {
@@ -17222,12 +17282,31 @@
       }
     },
     "Weather": {
-      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
             "state": "translated",
             "value": "날씨"
+          }
+        }
+      }
+    },
+    "Weather isn't in this copy of BarShelf. Add it from the Gallery instead.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 BarShelf에는 날씨 위젯이 없습니다. 갤러리에서 추가하세요."
+          }
+        }
+      }
+    },
+    "Weather was added but hasn't loaded yet. It will appear in the popup.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "날씨를 추가했지만 아직 불러오지 못했습니다. 곧 팝업에 나타납니다."
           }
         }
       }

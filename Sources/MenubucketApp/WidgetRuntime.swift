@@ -779,7 +779,9 @@ final class WidgetRuntime: ObservableObject {
         widgets = loaded
         prefs.migrateRenamedPages(inUse: Set(loaded.map { effectiveGroup(for: $0.id) }))
         if !previous.isEmpty {
-            landNewWidgets(loaded.filter { previous[$0.id] == nil }.map(\.id))
+            let appeared = loaded.filter { previous[$0.id] == nil }
+            landNewWidgets(appeared.map(\.id))
+            armPlacePrompts(appeared)
         }
         // Remove per-widget state of widgets that disappeared (hot reload).
         removeWidgetState(notIn: seenIDs)

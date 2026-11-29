@@ -223,6 +223,21 @@ struct WidgetCardView: View {
             if showsHeader {
                 cardHeader(snapshot: snapshot)
             }
+            if placement == .shelf, !isEditing {
+                CityPromptSlot(prefs: runtime.prefs, widgetID: widget.id) {
+                CityPromptView(
+                    widgetName: widget.displayName,
+                    defaultPlace: runtime.defaultPlaceName(for: widget),
+                    choose: { place in
+                        runtime.choosePlace(place, for: widget.id)
+                        let detail = place.detail.isEmpty ? place.name : "\(place.name), \(place.detail)"
+                        ToastCenter.shared.show(String(localized: "City set to \(detail)"), on: toastSurface)
+                    },
+                    keepDefault: { runtime.keepDefaultPlace(for: widget.id) },
+                    setByHand: openSettings
+                )
+                }
+            }
             Group {
                 if scrollFixedContent {
                     // Fixed footprint: content taller than the card scrolls inside.
