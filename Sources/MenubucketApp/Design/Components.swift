@@ -123,14 +123,16 @@ struct ControlCapsule: ViewModifier {
 struct GlassSurface<S: InsettableShape>: ViewModifier {
     let shape: S
     var elevation: Elevation = .float
+    var opaque = false
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
 
     func body(content: Content) -> some View {
-        if reduceTransparency {
+        if opaque || reduceTransparency {
             content
                 .background(shape.fill(Color(nsColor: .windowBackgroundColor)).elevation(elevation))
-                .overlay(shape.strokeBorder(Fill.hairline, lineWidth: contrast == .increased ? 1 : 0.5))
+                .overlay(shape.strokeBorder(Fill.hairline, lineWidth: contrast == .increased ? 1 : 0.5)
+                    .allowsHitTesting(false))
         } else if #available(macOS 26.0, *) {
             content
                 .glassEffect(.regular, in: shape)
@@ -175,8 +177,10 @@ struct GlassSurface<S: InsettableShape>: ViewModifier {
 }
 
 extension View {
-    func glassSurface<S: InsettableShape>(_ shape: S, elevation: Elevation = .float) -> some View {
-        modifier(GlassSurface(shape: shape, elevation: elevation))
+    func glassSurface<S: InsettableShape>(
+        _ shape: S, elevation: Elevation = .float, opaque: Bool = false
+    ) -> some View {
+        modifier(GlassSurface(shape: shape, elevation: elevation, opaque: opaque))
     }
 }
 

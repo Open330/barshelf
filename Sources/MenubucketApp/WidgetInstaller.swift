@@ -401,9 +401,16 @@ final class WidgetInstaller {
     /// (main thread).
     var onOpenPopup: (() -> Void)?
 
-    /// Opens the popup and jumps to / highlights the freshly installed widget
-    /// after a single-widget install success (main thread).
+    /// Reveals a widget in the popup or Shelf board (main thread).
     var onReveal: ((String) -> Void)?
+
+    func reveal(widgetID: String) {
+        if let onReveal {
+            onReveal(widgetID)
+        } else {
+            HubWindowController.shared.showShelfWidget(widgetID: widgetID)
+        }
+    }
 
     /// `barshelf://refresh?widget=<id>` routing hook (main thread). The
     /// integrator wires this to `WidgetRuntime.handleURLRefreshTrigger`. The
@@ -438,7 +445,7 @@ final class WidgetInstaller {
         if route == "show" {
             let widgetID = components?.queryItems?.first { $0.name == "widget" }?.value
             if let widgetID, !widgetID.isEmpty {
-                onReveal?(widgetID)
+                reveal(widgetID: widgetID)
             } else {
                 onOpenPopup?()
             }
@@ -518,6 +525,7 @@ final class WidgetInstaller {
         panel.show()
         let task = Task { @MainActor in
             var installed: [String] = []
+            var firstInstalledID: String?
             var failed: [String] = []
             var done: Set<String> = []
             for entry in entries {
@@ -551,6 +559,7 @@ final class WidgetInstaller {
                         continue
                     }
                     try WidgetInstallFlow.install(candidate: candidate)
+                    if firstInstalledID == nil { firstInstalledID = entry.id }
                     done.insert(entry.id)
                     installed.append(String(localized: "Installed \(WidgetInstallFlow.describe(candidate))", comment: "A widget install finished; the argument names the widget."))
                 } catch is CancellationError {
@@ -572,8 +581,7 @@ final class WidgetInstaller {
                 self.onInstalled?()
                 completion?()
             }
-            self.showSummary(installed: installed, failed: failed)
-            if !installed.isEmpty { self.onOpenPopup?() }
+            self.showSummary(installed: installed, failed: failed, revealWidgetID: firstInstalledID)
         }
         panel.onCancel = { task.cancel() }
     }
@@ -693,7 +701,7 @@ final class WidgetInstaller {
             if let onInstalledOne {
                 onInstalledOne(installedIDs[0])
             } else {
-                onReveal?(installedIDs[0])
+                reveal(widgetID: installedIDs[0])
             }
         } else {
             showSummary(installed: installed, failed: failed)
@@ -739,7 +747,7 @@ final class WidgetInstaller {
         return alert.runModal() == .alertFirstButtonReturn
     }
 
-    private func showSummary(installed: [String], failed: [String]) {
+    private func showSummary(installed: [String], failed: [String], revealWidgetID: String? = nil) {
         guard !installed.isEmpty || !failed.isEmpty else { return }
         let alert = NSAlert()
         alert.alertStyle = failed.isEmpty ? .informational : .warning
@@ -754,8 +762,22 @@ final class WidgetInstaller {
             lines.append(contentsOf: failed.map { "• \($0)" })
         }
         alert.informativeText = lines.joined(separator: "\n")
-        alert.addButton(withTitle: String(localized: "OK"))
-        alert.runModal()
+        if let revealWidgetID {
+            alert.addButton(withTitle: String(localized: "Show in Popup"))
+            alert.addButton(withTitle: String(localized: "Settings…"))
+            alert.addButton(withTitle: String(localized: "OK")).keyEquivalent = "\u{1b}"
+            switch alert.runModal() {
+            case .alertFirstButtonReturn:
+                reveal(widgetID: revealWidgetID)
+            case .alertSecondButtonReturn:
+                HubWindowController.shared.showWidgetSettings(widgetID: revealWidgetID)
+            default:
+                break
+            }
+        } else {
+            alert.addButton(withTitle: String(localized: "OK"))
+            alert.runModal()
+        }
     }
 
     private func showError(_ error: Error) {

@@ -13308,16 +13308,6 @@
         }
       }
     },
-    "Show in Shelf": {
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "선반에서 보기"
-          }
-        }
-      }
-    },
     "Show in full-screen apps": {
       "localizations": {
         "ko": {
