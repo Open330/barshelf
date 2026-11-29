@@ -7,10 +7,10 @@ xcrun swiftc scripts/ax-acceptance.swift -o /tmp/barshelf-ax
 /tmp/barshelf-ax dump
 ```
 
-Run the helper in the authorized GUI session. For SSH automation, use the signed-in test user's GUI session and run as that user. The helper targets the single running `com.barshelf.app`. To target another BarShelf build with a `com.barshelf.` bundle identifier prefix, pass `--pid PID` before the command. Output can contain values and labels from the test widgets.
+Run the helper in the authorized GUI session. For SSH automation, use the signed-in test user's GUI session and run as that user. The helper targets the single running `com.barshelf.app`, skipping the automation helper process (`barshelf-app automation-helper`) that shares its bundle identifier. To target another BarShelf build with a `com.barshelf.` bundle identifier prefix, pass `--pid PID` before the command. Output can contain values and labels from the test widgets.
 
 - In the dump, find the BarShelf status item under `status/` and the visible popup or card under `window/`. Verify that each cluster chip has its own label, current value and press action. Check again after two live System refreshes.
-- To open the shelf, press the main status item. To open a promoted card, press its chip. To exercise a card action, dump again and press the visible Refresh button. For each command use the path and exact label, title or description from the current dump. A chip or window can move between dumps.
+- To open the shelf, press the main status item. Its label carries live readings and changes on every refresh, so match it by prefix: `press --prefix status/0 'BarShelf'`. To open a promoted card, press its chip. To exercise a card action, dump again and press the visible Refresh button. For each command use the path and exact label, title or description from the current dump. A chip or window can move between dumps.
 
 ```sh
 # Examples only. Substitute the paths and labels from your dump.
@@ -18,6 +18,8 @@ Run the helper in the authorized GUI session. For SSH automation, use the signed
 /tmp/barshelf-ax dump
 /tmp/barshelf-ax press window/0/0/1 'Refresh System' AXPress
 ```
+
+While a menu is open (the popup's ⋯ menu, the **⌘L** reading picker), `dump` lists it under `menu/`, and its items can be pressed by path like any other element.
 
 The helper supports action names exported by the public AX client API. Use VoiceOver's Actions menu to verify custom actions that are absent from the AX action list.
 
