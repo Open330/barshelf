@@ -229,6 +229,17 @@ public enum WidgetValidator {
                                          workflowFile: joinPath(prefix, workflowFileName ?? "workflow.json"))
         }
 
+        if let workflow, Self.usesMenuBarCard(workflow.view) || workflow.empty.map(Self.usesMenuBarCard) == true {
+            let required = manifest.minHostVersion?.trimmingCharacters(in: .whitespaces) ?? ""
+            if required.isEmpty || SemanticVersionOrder.isNewer(menuBarCardMinHostVersion, than: required) {
+                report.issues.append(Issue(
+                    file: manifestFile, field: "minHostVersion",
+                    message: "menuBarCard needs minHostVersion \(menuBarCardMinHostVersion) or later;"
+                        + " older BarShelf ignores it and draws both versions of the card"
+                ))
+            }
+        }
+
         if let vault = manifest.permissions?.vault,
            !Manifest.VaultPermission.providers.contains(vault.provider) {
             report.issues.append(Issue(file: manifestFile, field: "permissions.vault.provider",
@@ -288,6 +299,24 @@ public enum WidgetValidator {
                         + " after packing (expected \(expected), got \(actual))"
                 ))
             }
+        }
+    }
+
+    /// The first BarShelf that reads a node's `menuBarCard`; older ones
+    /// ignore it and draw both the page's and the menu bar card's nodes.
+    public static let menuBarCardMinHostVersion = "0.7.46"
+
+    /// Whether any node template in a workflow view sets `menuBarCard`
+    /// (switch cases and forEach templates included).
+    static func usesMenuBarCard(_ value: JSONValue) -> Bool {
+        switch value {
+        case let .object(object):
+            if object["menuBarCard"] != nil { return true }
+            return object.values.contains(where: usesMenuBarCard)
+        case let .array(items):
+            return items.contains(where: usesMenuBarCard)
+        default:
+            return false
         }
     }
 

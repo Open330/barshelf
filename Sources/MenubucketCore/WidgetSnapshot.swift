@@ -10,6 +10,10 @@ public struct WidgetSnapshot: Codable, Equatable, Sendable {
     public var widgetID: String
     /// Last successful view tree ("UI never blanks").
     public var viewTree: UINode?
+    /// The tree the card a menu bar item opens draws, when the widget placed
+    /// nodes with `menuBarCard` and it differs from `viewTree`; nil
+    /// otherwise. Set both with `setTree(_:)`.
+    public var menuBarCardTree: UINode?
     /// When `viewTree` was last successfully produced.
     public var updatedAt: Date?
     /// Latest failure message, if the most recent refresh failed.
@@ -41,7 +45,7 @@ public struct WidgetSnapshot: Codable, Equatable, Sendable {
     public var isLoading: Bool = false
 
     private enum CodingKeys: String, CodingKey {
-        case widgetID, viewTree, updatedAt, error, safeForSensitiveCache
+        case widgetID, viewTree, menuBarCardTree, updatedAt, error, safeForSensitiveCache
         case statusLabel, statusMetrics, statusTooltip, statusPrefix, statusIcon, statusTint, statusPresentation
         case statusProblem
     }
@@ -75,6 +79,24 @@ public struct WidgetSnapshot: Codable, Equatable, Sendable {
         self.safeForSensitiveCache = safeForSensitiveCache
         self.isLoading = isLoading
     }
+
+    /// Stores a freshly rendered tree (the root is never dropped, whatever
+    /// its own `menuBarCard` says): `viewTree` gets what the page, search
+    /// and desktop widgets show, `menuBarCardTree` what the menu bar card
+    /// shows when that is different.
+    public mutating func setTree(_ tree: UINode?) {
+        guard let tree, tree.usesMenuBarCardSplit else {
+            viewTree = tree
+            menuBarCardTree = nil
+            return
+        }
+        viewTree = tree.forMenuBarCard(false)
+        let card = tree.forMenuBarCard(true)
+        menuBarCardTree = card == viewTree ? nil : card
+    }
+
+    /// What the card a menu bar item opens draws.
+    public var treeForMenuBarCard: UINode? { menuBarCardTree ?? viewTree }
 
     /// True when a refresh should run given the widget's staleness policy.
     /// `nil` staleAfterSec means "always stale" (refresh every trigger).

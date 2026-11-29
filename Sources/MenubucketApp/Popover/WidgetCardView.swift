@@ -252,7 +252,7 @@ struct WidgetCardView: View {
             // Host-owned state (permission decision / crash stop) replaces the
             // widget content until resolved.
             overlayView(overlay)
-        } else if let tree = snapshot.viewTree {
+        } else if let tree = placement == .menuBar ? snapshot.treeForMenuBarCard : snapshot.viewTree {
             if let error = snapshot.error, !showsHeader {
                 // No header to carry the badge: keep it above the content.
                 CachedBadge(error: error, onRetry: retry)

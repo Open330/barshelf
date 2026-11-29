@@ -698,7 +698,13 @@ Shared/common fields: `id` (stable identity, needed for lists & action routing),
 `padding` (points), `widthFill` (bool), `tint`/`tone`/`foreground`
 (`primary`|`secondary`|`tertiary`|`accent`|`good`|`warning`|`danger`|`neutral`),
 `accessibilityLabel`, `desktopRole` (desktop widgets only, see §8B), `help` (hover
-text, BarShelf 0.7.32; the place for detail such as a failure's raw message).
+text, BarShelf 0.7.32; the place for detail such as a failure's raw message),
+`menuBarCard` (BarShelf 0.7.46: `"only"` draws the node only in the card its
+menu bar item opens, `"hide"` everywhere but there; empty or absent, both. A
+short card on the page with every reading one click away in the menu bar, as
+System's "CPU and memory" card does. Search and desktop widgets see the page's
+nodes. A tag on the view's root is ignored: the root is always drawn. Needs
+`minHostVersion` 0.7.46; `barshelf validate` says so).
 
 ### Containers
 

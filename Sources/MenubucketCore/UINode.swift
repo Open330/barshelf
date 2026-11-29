@@ -121,6 +121,13 @@ public struct UINode: Codable, Equatable {
     /// `item` (one choosable item), `title`, `subtitle`, `value`, `detail`,
     /// `status`, or `hide` (left out of desktop widgets). The popup ignores it.
     public var desktopRole: String?
+    /// The card a menu bar item opens, for a node that belongs only there
+    /// (`only`) or everywhere but there (`hide`); absent or empty, both
+    /// (BarShelf 0.7.46). Lets a widget keep a short card on its page and its
+    /// full readings one click away in the menu bar (System's Simple card).
+    /// The host splits the tree with `forMenuBarCard(_:)` before anything
+    /// reads it, so search and desktop widgets see the page's tree.
+    public var menuBarCard: String? = nil
 
     public struct Accessibility: Codable, Equatable, Sendable {
         public var label: String?
