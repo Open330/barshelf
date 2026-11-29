@@ -12,13 +12,23 @@ import Foundation
 /// one-time event: users who delete the starters on purpose are not re-seeded
 /// on the next launch.
 public enum StarterWidgetSeeder {
-    /// Bundled widgets that run without external CLIs or the Deno runtime.
-    /// `aas-usage`, `otpeek` and `clock-script` are deliberately *not* seeded
-    /// (they need the aas/otpeek CLIs or Deno) — users discover them in the
-    /// gallery, where their requirements are shown.
+    /// Bundled widgets a new person gets, in page order. Each one runs with
+    /// no approval, no network and no external CLI, so the first popup shows
+    /// real readings instead of permission prompts and empty states: System
+    /// (CPU, memory, disk), Today (date and time), and the shelf they drop
+    /// files on. Clock is left out: Today already shows the time, and two
+    /// cards with the same reading is one too many.
+    /// Widgets that run a command (Battery, World Clock), read a folder
+    /// (Recent Files) or reach the network (Weather) are found in the
+    /// gallery, where what they ask for is shown before they are added.
     public static let starterWidgetNames = [
-        "today", "recent-files-grid", "quick-shelf",
+        "system", "today", "quick-shelf",
     ]
+
+    /// Starters whose reading goes in the menu bar on a fresh install, so the
+    /// menu bar shows something live in the first minute. Only applied when
+    /// this run seeded them; existing installs keep their menu bar.
+    public static let menuBarStarterNames: Set<String> = ["system"]
 
     /// Written next to the user widget directory, e.g.
     /// `~/Library/Application Support/barshelf/.seeded-v1`.

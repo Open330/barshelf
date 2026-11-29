@@ -15,7 +15,12 @@ import SwiftUI
 /// `--dark` renders in the dark appearance; `--only <prefix>` renders only
 /// the shots whose name starts with it (`--only hub-privacy`). `--live`
 /// approves every widget in the scratch home and refreshes it first, so the
-/// cards show real readings instead of their empty state.
+/// cards show real readings instead of their empty state. `--first-run`
+/// approves nothing: it opens the popup as a new person would and waits for
+/// the readings that need no permission, then renders the menu bar as it
+/// stands before anything else is put in it (`first-run-menubar`) and prints
+/// what each starter shows — the G1 check, used with a home the app seeded
+/// itself (`scripts/screenshot-hub.sh --first-run`).
 /// `scripts/screenshot-hub.sh` wraps all of this, English and Korean, light
 /// and dark.
 ///
@@ -23,8 +28,43 @@ import SwiftUI
 /// under the home folder, so it refuses to run unless `CFFIXED_USER_HOME`
 /// points somewhere disposable.
 enum HubScreenshotMode {
+    /// With `BARSHELF_IDLE_SAMPLE_SEC` set, closes the popup and prints the
+    /// process's CPU share over that many seconds: what the starters cost
+    /// while nobody looks, menu bar included. `BARSHELF_IDLE_SAMPLE_INTERVAL`
+    /// sets the menu bar items' cadence first, to compare two of them.
     @MainActor
-    static func run(outputDir: String, dark: Bool = false, only: String? = nil, live: Bool = false) -> Int32 {
+    private static func sampleIdleCost(_ runtime: WidgetRuntime) {
+        let environment = ProcessInfo.processInfo.environment
+        guard let seconds = environment["BARSHELF_IDLE_SAMPLE_SEC"].flatMap(Double.init), seconds > 0 else { return }
+        if let interval = environment["BARSHELF_IDLE_SAMPLE_INTERVAL"].flatMap(Double.init) {
+            for id in runtime.menuBarWidgetIDs {
+                runtime.updateMenuBarPlacement(for: id) { $0.interval = interval }
+            }
+        }
+        runtime.popupClosed()
+        runtime.setVisibleWidgetIDs([])
+        RunLoop.main.run(until: Date().addingTimeInterval(2))
+        func cpuSeconds() -> Double {
+            var usage = rusage()
+            getrusage(RUSAGE_SELF, &usage)
+            func value(_ time: timeval) -> Double { Double(time.tv_sec) + Double(time.tv_usec) / 1_000_000 }
+            return value(usage.ru_utime) + value(usage.ru_stime)
+        }
+        let cpuStart = cpuSeconds()
+        let start = Date()
+        RunLoop.main.run(until: start.addingTimeInterval(seconds))
+        let wall = Date().timeIntervalSince(start)
+        let intervals = runtime.menuBarWidgetIDs.sorted().map { id in
+            "\(id)=\(runtime.prefs.menuBarPlacements[id]?.interval.map { "\($0)" } ?? "own")"
+        }.joined(separator: ",")
+        print(String(format: "first-run: idle cpu %.3f%% over %.0f s (menu bar: %@)",
+                     (cpuSeconds() - cpuStart) / wall * 100, wall, intervals))
+    }
+
+    @MainActor
+    static func run(
+        outputDir: String, dark: Bool = false, only: String? = nil, live: Bool = false, firstRun: Bool = false
+    ) -> Int32 {
         guard let home = ProcessInfo.processInfo.environment["CFFIXED_USER_HOME"], !home.isEmpty else {
             FileHandle.standardError.write(Data(
                 "screenshot-hub writes widget state; set CFFIXED_USER_HOME to a scratch folder\n".utf8
@@ -42,6 +82,26 @@ enum HubScreenshotMode {
         let runtime = WidgetRuntime(appPrefs: prefs)
         runtime.loadWidgets()
         RunLoop.main.run(until: Date().addingTimeInterval(1))
+        if firstRun {
+            // What a new person sees: the popup opened, nothing approved.
+            let started = Date()
+            runtime.setVisibleWidgetIDs(Set(runtime.widgets.map(\.id)))
+            runtime.popupOpened()
+            let deadline = started.addingTimeInterval(20)
+            while Date() < deadline,
+                  runtime.widgets.contains(where: { runtime.snapshots[$0.id] == nil && $0.manifest.refresh?.interval != nil }) {
+                RunLoop.main.run(until: Date().addingTimeInterval(0.25))
+            }
+            print(String(format: "first-run: readings after %.1f s", Date().timeIntervalSince(started)))
+            for widget in runtime.widgets {
+                let snapshot = runtime.snapshots[widget.id]
+                let reading = snapshot.flatMap(OnboardingView.menuBarReading) ?? "-"
+                let state = snapshot == nil ? "no snapshot" : (snapshot?.error.map { "error: \($0)" } ?? "ok")
+                print("first-run: \(widget.id) approved=\(runtime.permissionStore.status(for: widget.manifest) == .approved) "
+                    + "menubar=\(runtime.menuBarWidgetIDs.contains(widget.id)) reading=\(reading) \(state)")
+            }
+            sampleIdleCost(runtime)
+        }
         if live {
             // The scratch home's own widgets, approved there only.
             for widget in runtime.widgets {
@@ -104,6 +164,11 @@ enum HubScreenshotMode {
             ok = render(MenuBarWidgetPopover(widget: widget, runtime: runtime),
                         size: NSSize(width: MenuBarWidgetPopover.width, height: min(fitted.height, MenuBarWidgetPopover.maximumHeight)),
                         name: "menubar-card-\(widget.id)", to: dir) && ok
+        }
+        if firstRun {
+            // Before the shots below put more widgets in the menu bar.
+            ok = render(MenuBarPage(appPrefs: prefs, runtime: runtime),
+                        size: NSSize(width: 640, height: 900), name: "first-run-menubar", to: dir) && ok
         }
         // Settings ▸ Menu Bar in both layouts, and a widget's own Menu Bar
         // page as a chip, with a few widgets that need no approval in the bar.

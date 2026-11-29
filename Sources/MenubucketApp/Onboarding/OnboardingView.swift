@@ -90,6 +90,12 @@ struct OnboardingView: View {
     /// only when there is more below.
     @State private var contentHeight: CGFloat = 0
     @State private var viewportHeight: CGFloat = 0
+    /// The menu bar step's rows, ordered once when it first appears, so a
+    /// reading arriving later does not move a row under the pointer.
+    @State private var menuBarRowOrder: [String]?
+    /// How many of those rows show before "Show All".
+    @State private var menuBarShownCount = 0
+    @State private var showsAllMenuBarRows = false
 
     init(runtime: WidgetRuntime, appPrefs: AppPrefs, startAt step: Step = .welcome, finish: @escaping (Bool) -> Void) {
         self.runtime = runtime
@@ -339,9 +345,11 @@ struct OnboardingView: View {
                 .foregroundStyle(.secondary)
         } else {
             let _ = approvals
-            let ordered = Self.menuBarOrder(candidates) { canRun($0) }
+            let ordered = Self.applying(order: menuBarRowOrder, to: candidates)
+            let shown = showsAllMenuBarRows ? ordered : Array(ordered.prefix(max(menuBarShownCount, 1)))
+            let hidden = ordered.count - shown.count
             VStack(spacing: 0) {
-                ForEach(ordered) { widget in
+                ForEach(shown) { widget in
                     switchRow(isOn: Binding(
                         get: { runtime.menuBarWidgetIDs.contains(widget.id) },
                         set: { value in runtime.updateMenuBarPlacement(for: widget.id) { $0.enabled = value } }
@@ -356,11 +364,23 @@ struct OnboardingView: View {
                             )
                         }
                     }
-                    if widget.id != ordered.last?.id { Divider() }
+                    if widget.id != shown.last?.id || hidden > 0 { Divider() }
+                }
+                if hidden > 0 {
+                    // The words Privacy uses to open a long list.
+                    Button { showsAllMenuBarRows = true } label: {
+                        Text("Show All \(ordered.count)")
+                            .frame(maxWidth: .infinity, minHeight: ControlMetrics.height, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(Color.accentColor)
+                    .padding(.vertical, Spacing.hair)
                 }
             }
             .padding(.horizontal, Spacing.s)
             .cardSurface()
+            .onAppear { orderMenuBarRows(candidates) }
             Text("Change this any time in BarShelf ▸ Menu Bar.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
@@ -413,10 +433,60 @@ struct OnboardingView: View {
         runtime.permissionStore.status(for: widget.manifest) == .approved
     }
 
-    /// Widgets that can show a reading today first, then those waiting for
-    /// permission; each group keeps its own order.
-    static func menuBarOrder(_ widgets: [LoadedWidget], canRun: (LoadedWidget) -> Bool) -> [LoadedWidget] {
-        widgets.filter(canRun) + widgets.filter { !canRun($0) }
+    /// Freezes the menu bar step's row order the first time it shows: what
+    /// is already in the menu bar, then what can show a reading right now.
+    /// Those are the recommendations; the rest wait under "Show All".
+    private func orderMenuBarRows(_ candidates: [LoadedWidget]) {
+        guard menuBarRowOrder == nil else { return }
+        let isOn = { (widget: LoadedWidget) in runtime.menuBarWidgetIDs.contains(widget.id) }
+        let hasReading = { (widget: LoadedWidget) in
+            Self.menuBarReading(runtime.cardModel(for: widget.id).snapshot) != nil
+        }
+        let ordered = Self.menuBarOrder(candidates, isOn: isOn, hasReading: hasReading, canRun: canRun)
+        menuBarRowOrder = ordered.map(\.id)
+        menuBarShownCount = Self.menuBarRecommendedCount(
+            ordered, isRecommended: { isOn($0) || (canRun($0) && hasReading($0)) }
+        )
+    }
+
+    /// Widgets already in the menu bar first, then those that can show a
+    /// reading now, then those that can run but have none yet, then those
+    /// waiting for permission; each group keeps its own order.
+    static func menuBarOrder(
+        _ widgets: [LoadedWidget],
+        isOn: (LoadedWidget) -> Bool,
+        hasReading: (LoadedWidget) -> Bool,
+        canRun: (LoadedWidget) -> Bool
+    ) -> [LoadedWidget] {
+        func rank(_ widget: LoadedWidget) -> Int {
+            if isOn(widget) { return 0 }
+            guard canRun(widget) else { return 3 }
+            return hasReading(widget) ? 1 : 2
+        }
+        return widgets.enumerated()
+            .sorted { (rank($0.element), $0.offset) < (rank($1.element), $1.offset) }
+            .map(\.element)
+    }
+
+    /// Rows shown before "Show All": every recommended one, and never fewer
+    /// than three while there are that many — a list of one when readings
+    /// have not arrived yet would hide the choice.
+    static let menuBarMinimumRows = 3
+
+    static func menuBarRecommendedCount(
+        _ ordered: [LoadedWidget], isRecommended: (LoadedWidget) -> Bool
+    ) -> Int {
+        max(ordered.filter(isRecommended).count, min(menuBarMinimumRows, ordered.count))
+    }
+
+    /// `widgets` in the frozen order; any that arrived since go last, in
+    /// their own order. No frozen order yet: as they are.
+    static func applying(order: [String]?, to widgets: [LoadedWidget]) -> [LoadedWidget] {
+        guard let order else { return widgets }
+        let position = Dictionary(order.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
+        return widgets.enumerated()
+            .sorted { (position[$0.element.id] ?? Int.max, $0.offset) < (position[$1.element.id] ?? Int.max, $1.offset) }
+            .map(\.element)
     }
 
     /// The widget's current menu bar text, e.g. "CPU 23%".
@@ -522,7 +592,9 @@ struct OnboardingView: View {
                     .keyboardShortcut(.defaultAction)
                     .buttonStyle(.glass(.primary))
             } else {
-                Button { finish(false) } label: {
+                // Skipping the rest of setup still ends on the product: the
+                // popup opens, as "Show BarShelf" does on the last step.
+                Button { finish(true) } label: {
                     Text("Skip Setup")
                         .font(.callout)
                         .foregroundStyle(.secondary)

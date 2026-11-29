@@ -30,7 +30,7 @@ final class StarterWidgetSeederTests: XCTestCase {
     /// Bundled resources: the permission-free starters plus a CLI-dependent widget that
     /// must never be seeded.
     private func makeBundledWidgets(
-        names: [String] = ["today", "recent-files-grid", "quick-shelf", "otpeek"]
+        names: [String] = ["system", "today", "clock", "quick-shelf", "recent-files-grid", "otpeek"]
     ) throws {
         let fm = FileManager.default
         for name in names {
@@ -58,7 +58,7 @@ final class StarterWidgetSeederTests: XCTestCase {
 
         let outcome = seed()
 
-        XCTAssertEqual(outcome.seededNames, ["today", "recent-files-grid", "quick-shelf"])
+        XCTAssertEqual(outcome.seededNames, ["system", "today", "quick-shelf"])
         XCTAssertTrue(outcome.didSeed)
         let fm = FileManager.default
         for name in StarterWidgetSeeder.starterWidgetNames {
@@ -67,10 +67,13 @@ final class StarterWidgetSeederTests: XCTestCase {
                 .appendingPathComponent("widget.json")
             XCTAssertTrue(fm.fileExists(atPath: manifest.path), name)
         }
-        // Non-starter bundled widgets (CLI/deno dependent) are not copied.
-        XCTAssertFalse(fm.fileExists(
-            atPath: userWidgetsDir.appendingPathComponent("otpeek").path
-        ))
+        // Non-starter bundled widgets (CLI dependent, or asking for a
+        // folder) are not copied.
+        for name in ["otpeek", "recent-files-grid", "clock"] {
+            XCTAssertFalse(fm.fileExists(
+                atPath: userWidgetsDir.appendingPathComponent(name).path
+            ), name)
+        }
         // Marker written so the next launch skips seeding.
         XCTAssertTrue(fm.fileExists(atPath: markerURL.path))
     }
@@ -154,5 +157,50 @@ final class StarterWidgetSeederTests: XCTestCase {
         XCTAssertEqual(
             try String(contentsOf: script, encoding: .utf8), "#!/bin/sh\n"
         )
+    }
+
+    // MARK: What a new person starts with (G1: readings in the first minute)
+
+    private var checkoutWidgets: URL {
+        URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("widgets", isDirectory: true)
+    }
+
+    private func starterManifest(_ name: String) throws -> Manifest {
+        try Manifest.decode(from: Data(contentsOf: checkoutWidgets
+            .appendingPathComponent(name).appendingPathComponent("widget.json")))
+    }
+
+    /// Every starter runs the moment it is seeded: no approval, no network,
+    /// no command — so the first popup shows readings, not prompts.
+    func testEveryStarterRunsWithoutApprovalOrNetwork() throws {
+        for name in StarterWidgetSeeder.starterWidgetNames {
+            let manifest = try starterManifest(name)
+            XCTAssertFalse(PermissionStore.requiresApproval(for: manifest), name)
+            XCTAssertTrue((manifest.permissions?.network ?? []).isEmpty, name)
+            XCTAssertTrue((manifest.permissions?.exec ?? []).isEmpty, name)
+            XCTAssertEqual(manifest.entry.kind, "workflow", "no Deno or CLI on day one: \(name)")
+        }
+    }
+
+    /// At least two starters show a reading on their own (not a drop zone).
+    func testAtLeastTwoStartersRefreshOnTheirOwn() throws {
+        let refreshing = try StarterWidgetSeeder.starterWidgetNames.filter {
+            try starterManifest($0).refresh?.interval != nil
+        }
+        XCTAssertGreaterThanOrEqual(refreshing.count, 2, "\(refreshing)")
+    }
+
+    /// The menu bar starter is a starter, can sit in the menu bar, and needs
+    /// no approval — otherwise the menu bar would open on a waiting item.
+    func testMenuBarStarterIsAPromotableStarter() throws {
+        XCTAssertFalse(StarterWidgetSeeder.menuBarStarterNames.isEmpty)
+        for name in StarterWidgetSeeder.menuBarStarterNames {
+            XCTAssertTrue(StarterWidgetSeeder.starterWidgetNames.contains(name), name)
+            let manifest = try starterManifest(name)
+            XCTAssertEqual(manifest.statusItem?.isPromotable, true, name)
+            XCTAssertFalse(PermissionStore.requiresApproval(for: manifest), name)
+        }
     }
 }
