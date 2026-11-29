@@ -226,6 +226,9 @@ enum HubScreenshotMode {
         }
         ok = render(RootView(runtime: runtime, pager: PagerState()),
                     size: NSSize(width: 360, height: 640), name: "popup", to: dir) && ok
+        if filter == "card-text-size" {
+            ok = renderPermissionTextSizeSamples(runtime: runtime, to: dir) && ok
+        }
         if filter == "card-text-size",
            let pinned = runtime.enabledWidgetIDs.contains("dev.barshelf.clock")
                 ? "dev.barshelf.clock" : runtime.enabledWidgetIDs.sorted().first {
@@ -313,6 +316,51 @@ enum HubScreenshotMode {
         probe.layoutSubtreeIfNeeded()
         RunLoop.main.run(until: Date().addingTimeInterval(0.3))
         return fitted
+    }
+
+    @MainActor
+    private static func renderPermissionTextSizeSamples(runtime: WidgetRuntime, to dir: URL) -> Bool {
+        let reminders: LoadedWidget
+        if let installed = runtime.widgets.first(where: { $0.id == "dev.barshelf.reminders" }) {
+            reminders = installed
+        } else if let directory = WidgetInstallFlow.bundledWidgetDirectory(named: "reminders"),
+                  let data = try? Data(contentsOf: directory.appendingPathComponent("widget.json")),
+                  let manifest = try? Manifest.decode(from: data) {
+            reminders = LoadedWidget(manifest: manifest, directory: directory)
+        } else {
+            print("card-text-size: could not load the Reminders fixture")
+            return false
+        }
+
+        let popupWidth: CGFloat = 360
+        let gap = RootView.cardGap
+        let halfCardWidth = (popupWidth - 3 * gap) / 2
+        let requests = WidgetRuntime.permissionRequests(for: reminders)
+        let samples: [(AppPreferences.CardTextSize, Bool, CGFloat, String)] = [
+            (.large, true, halfCardWidth + 2 * gap, "popup-permission-large-half"),
+            (.extraLarge, false, popupWidth, "popup-permission-xl-expanded"),
+        ]
+        var ok = true
+        for (textSize, startsCollapsed, width, name) in samples {
+            let sample = VStack(alignment: .leading, spacing: Spacing.xs) {
+                Text(reminders.displayName)
+                    .cardFont(.subheadline, weight: .semibold)
+                PermissionApprovalView(
+                    widgetName: reminders.displayName,
+                    summary: WidgetRuntime.permissionPurpose(for: reminders),
+                    requests: requests,
+                    startsCollapsed: startsCollapsed,
+                    onAllow: {}, onDeny: {}
+                )
+            }
+            .padding(Spacing.cardInset)
+            .cardSurface()
+            .padding(gap)
+            .environment(\.cardTextSize, textSize)
+            let fitted = NSHostingView(rootView: sample.frame(width: width)).fittingSize
+            ok = render(sample, size: NSSize(width: width, height: ceil(fitted.height)), name: name, to: dir) && ok
+        }
+        return ok
     }
 
     @MainActor

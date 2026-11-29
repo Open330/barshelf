@@ -554,7 +554,7 @@ struct OnboardingView: View {
         VStack(alignment: .leading, spacing: Spacing.xs) {
             tip("rectangle.on.rectangle", "Swipe with two fingers, press ← →, or click the page name to switch pages.")
             tip("ellipsis.circle", "Use ⋯ at the top of the popup to add widgets, rearrange them (Edit Shelf, ⌘E), or open Settings.")
-            tip("textformat.size", "Change card text size in Settings → General → Text Size.")
+            tip("textformat.size", "Change the text size in BarShelf ▸ General ▸ Text Size.")
             tip("hand.raised", "A widget that needs to run a command or reach the network asks first, on its card.")
         }
         .font(.callout)

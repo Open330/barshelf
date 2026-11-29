@@ -129,6 +129,15 @@ final class MenuBarControllerTests: XCTestCase {
         XCTAssertEqual(MenuBarController.attributedStrip(store.entries).string, "")
     }
 
+    func testReadingMenuKeepsOrderAndTargetsWidgetCopiesByID() {
+        let items = StatusItemController.readingMenuItems([
+            MenuBarEntry(widgetID: "clock--home", name: "Clock · Home", label: "9:41"),
+            MenuBarEntry(widgetID: "shelf", name: "Quick Shelf", symbol: "square.grid.2x2"),
+            MenuBarEntry(widgetID: "clock--work", name: "Clock · Work", label: "17:41"),
+        ])
+        XCTAssertEqual(items.map(\.title), ["Clock · Home — 9:41", "Quick Shelf", "Clock · Work — 17:41"])
+        XCTAssertEqual(items.map(\.widgetID), ["clock--home", "shelf", "clock--work"])
+    }
 }
 
 /// A tooltip that moves while the drawn reading does not must not redraw the

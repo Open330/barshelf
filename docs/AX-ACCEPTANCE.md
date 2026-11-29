@@ -7,7 +7,7 @@ xcrun swiftc scripts/ax-acceptance.swift -o /tmp/barshelf-ax
 /tmp/barshelf-ax dump
 ```
 
-Run the helper in the authorized GUI session. For SSH automation, use the signed-in test user's GUI session and run as that user. The helper targets the single running `com.barshelf.app` or accepts `--pid PID` before the command. Output can contain values and labels from the test widgets.
+Run the helper in the authorized GUI session. For SSH automation, use the signed-in test user's GUI session and run as that user. The helper targets the single running `com.barshelf.app`. To target another BarShelf build with a `com.barshelf.` bundle identifier prefix, pass `--pid PID` before the command. Output can contain values and labels from the test widgets.
 
 - In the dump, find the BarShelf status item under `status/` and the visible popup or card under `window/`. Verify that each cluster chip has its own label, current value and press action. Check again after two live System refreshes.
 - To open the shelf, press the main status item. To open a promoted card, press its chip. To exercise a card action, dump again and press the visible Refresh button. For each command use the path and exact label, title or description from the current dump. A chip or window can move between dumps.
@@ -23,7 +23,7 @@ The helper supports action names exported by the public AX client API. Use Voice
 
 ## Attended pass
 
-1. With VoiceOver off, open the shelf from the configured global shortcut. Press **⌘L** and check that **Menu Bar Readings…** is also available in the popup's ⋯ menu. Use arrows and Return to open a reading, and Escape to close it. In Cluster, use ← and → between cards. Try Escape in the picker itself and repeat the shortcut in Text and Items with a shared reading and a separate item.
+1. With VoiceOver off, open the shelf from the configured global shortcut. Press **⌘L** and check that **⋯ ▸ Menu Bar ▸ Menu Bar Readings…** opens the same picker. Use arrows and Return to open a reading, and Escape to close it. In Cluster, use ← and → between cards. Try Escape in the picker itself and repeat the shortcut in Text and Items with a shared reading and a separate item.
 2. With VoiceOver on, enter the real status item and focus a System chip across two refreshes. Check that focus stays on the chip, that readings are understandable, and that speech does not interrupt navigation. Open its card, read the summary and children, invoke Refresh, and check where focus lands on Escape.
 3. At **Extra Large** and minimum popup width, open a temporary permission-requiring widget in English and Korean. In the collapsed and expanded states, read the reason before either decision button. Deny, then choose Review Permissions and confirm that the reason and actions remain reachable. Use only the fixture's permissions.
 

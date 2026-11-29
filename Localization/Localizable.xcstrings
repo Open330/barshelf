@@ -3118,11 +3118,22 @@
       }
     },
     "Change card text size in Settings → General → Text Size.": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
             "state": "translated",
             "value": "설정 → 일반 → 텍스트 크기에서 카드의 글자 크기를 바꿀 수 있습니다."
+          }
+        }
+      }
+    },
+    "Change the text size in BarShelf ▸ General ▸ Text Size.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BarShelf ▸ 일반 ▸ 텍스트 크기에서 카드의 텍스트 크기를 바꿀 수 있습니다."
           }
         }
       }

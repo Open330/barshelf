@@ -306,7 +306,16 @@ struct PermissionApprovalView: View {
     private var stackedBrief: some View {
         let brief = Self.briefParts(requests)
         return VStack(alignment: .leading, spacing: Spacing.xs) {
-            heading(subtitle: brief.first, more: brief.more)
+            if usesLargerText {
+                ViewThatFits(in: .horizontal) {
+                    heading(subtitle: brief.first, more: brief.more)
+                    // At half width the decorative badge competes with the
+                    // permission text and the disclosure control.
+                    heading(subtitle: brief.first, more: brief.more, showsBadge: false)
+                }
+            } else {
+                heading(subtitle: brief.first, more: brief.more)
+            }
             decisions
         }
     }
@@ -330,9 +339,11 @@ struct PermissionApprovalView: View {
 
     /// - Parameter truncates: the folded row's brief gives way to the
     ///   buttons beside it instead of pushing them under the heading.
-    private func heading(subtitle: String?, more: Int = 0, truncates: Bool = false) -> some View {
+    private func heading(
+        subtitle: String?, more: Int = 0, truncates: Bool = false, showsBadge: Bool = true
+    ) -> some View {
         HStack(alignment: .center, spacing: Spacing.xs) {
-            PermissionWaitingBadge()
+            if showsBadge { PermissionWaitingBadge() }
             VStack(alignment: .leading, spacing: Spacing.hair) {
                 // Folded, the row shares its width with the decision: a
                 // shorter title keeps it on one line at the popup's width.

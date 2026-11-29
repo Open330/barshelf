@@ -121,12 +121,15 @@ private func run() {
     guard isDump || (arguments.first == "press" && (3...4).contains(arguments.count)) else {
         fail(usage, code: 2)
     }
-    guard AXIsProcessTrusted() else {
-        fail("Accessibility access is required for this tool. Run it in the authorized test GUI session.")
-    }
     let applications = NSRunningApplication.runningApplications(withBundleIdentifier: "com.barshelf.app")
     guard let target = pid ?? (applications.count == 1 ? applications.first?.processIdentifier : nil) else {
         fail("Expected one running com.barshelf.app. Pass --pid for the signed RC if needed.")
+    }
+    guard NSRunningApplication(processIdentifier: target)?.bundleIdentifier?.hasPrefix("com.barshelf.") == true else {
+        fail("PID \(target) must be a running app with a com.barshelf.* bundle identifier.")
+    }
+    guard AXIsProcessTrusted() else {
+        fail("Accessibility access is required for this tool. Run it in the authorized test GUI session.")
     }
     let app = AXUIElementCreateApplication(target)
     AXUIElementSetMessagingTimeout(app, 2)

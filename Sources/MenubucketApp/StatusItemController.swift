@@ -711,16 +711,21 @@ final class StatusItemController: NSObject {
         DispatchQueue.main.async { [weak self] in self?.presentMenuBarReadings() }
     }
 
+    static func readingMenuItems(_ entries: [MenuBarEntry]) -> [(widgetID: String, title: String)] {
+        entries.map { entry in
+            let reading = MenuBarPolicy.accessibilityText(entry)
+            return (entry.widgetID, reading.isEmpty ? entry.name : "\(entry.name) — \(reading)")
+        }
+    }
+
     private func presentMenuBarReadings() {
         guard popup.isShown, !pager.searchIsPresented, !choosingMenuBarReading,
               let view = popup.eventWindow?.contentView else { return }
         let menu = NSMenu()
-        for entry in runtime.menuBar.drawableEntries {
-            let reading = MenuBarPolicy.accessibilityText(entry)
-            let title = reading.isEmpty ? entry.name : "\(entry.name) — \(reading)"
-            let item = NSMenuItem(title: title, action: #selector(showPromotedCard(_:)), keyEquivalent: "")
+        for reading in Self.readingMenuItems(runtime.menuBar.drawableEntries) {
+            let item = NSMenuItem(title: reading.title, action: #selector(showPromotedCard(_:)), keyEquivalent: "")
             item.target = self
-            item.representedObject = entry.widgetID
+            item.representedObject = reading.widgetID
             menu.addItem(item)
         }
         guard let first = menu.items.first else { return }

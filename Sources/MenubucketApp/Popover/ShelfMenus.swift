@@ -13,8 +13,6 @@ struct ShelfMoreMenu: View {
 
     var body: some View {
         Menu {
-            item(for: .menuBarReadings)
-            Divider()
             ForEach(Array(AppMenu.sections.enumerated()), id: \.offset) { index, section in
                 if index > 0 { Divider() }
                 ForEach(section, id: \.self) { command in
@@ -35,8 +33,15 @@ struct ShelfMoreMenu: View {
     private func item(for command: AppMenuCommand) -> some View {
         if command == .menuBar {
             let toggles = AppMenu.menuBarToggles(runtime: runtime)
-            if !toggles.isEmpty {
+            let hasReadings = !runtime.menuBar.drawableEntries.isEmpty
+            if hasReadings || !toggles.isEmpty {
                 Menu {
+                    Button { onCommand(.menuBarReadings) } label: {
+                        Label(AppMenuCommand.menuBarReadings.title, systemImage: AppMenuCommand.menuBarReadings.symbol)
+                    }
+                    .modifier(ShortcutHint(key: AppMenuCommand.menuBarReadings.keyEquivalent))
+                    .disabled(!hasReadings)
+                    if !toggles.isEmpty { Divider() }
                     ForEach(toggles) { toggle in
                         Toggle(toggle.title, isOn: Binding(
                             get: { toggle.isOn },
@@ -71,7 +76,6 @@ struct ShelfMoreMenu: View {
                 Label(command.title, systemImage: command.symbol)
             }
             .modifier(ShortcutHint(key: command.keyEquivalent))
-            .disabled(command == .menuBarReadings && runtime.menuBar.drawableEntries.isEmpty)
         }
     }
 }
