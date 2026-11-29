@@ -104,11 +104,17 @@ final class HubModel: ObservableObject {
     /// `HubWindowController.showWidgetSettings(widgetID:)`. The Widgets page
     /// opens that widget's settings and clears it.
     @Published var settingsWidgetID: String?
+    /// A widget to select on the Shelf board without opening the inspector.
+    @Published var shelfWidgetID: String?
     /// Which part of those settings to open on.
     var settingsPage: WidgetSettingsView.InspectorTab = .general
     /// Text to search the Gallery for, set by `showGallery(search:)`. The
     /// Gallery page takes it into its search field and clears it.
     @Published var gallerySearch: String?
+    /// A widget whose permission row the Privacy page should scroll to, set
+    /// by `HubWindowController.showPrivacy(widgetID:)`. The page jumps there
+    /// and clears it.
+    @Published var privacyWidgetID: String?
     init(tab: HubTab) { self.tab = tab }
 }
 
@@ -156,8 +162,23 @@ final class HubWindowController: NSObject, NSWindowDelegate {
     /// so they all land in the same place.
     func showWidgetSettings(widgetID: String, page: WidgetSettingsView.InspectorTab = .general) {
         show(tab: .widgets)
+        model?.shelfWidgetID = nil
         model?.settingsPage = page
         model?.settingsWidgetID = widgetID
+    }
+
+    /// Opens the Privacy page on one widget's permission row: where a
+    /// failing widget's Allow… shows what it may do before you allow it.
+    func showPrivacy(widgetID: String) {
+        show(tab: .privacy)
+        model?.privacyWidgetID = widgetID
+    }
+
+    /// Selects a widget on the board when the popup cannot show its card.
+    func showShelfWidget(widgetID: String) {
+        show(tab: .shelf)
+        model?.settingsWidgetID = nil
+        model?.shelfWidgetID = widgetID
     }
 
     /// Opens the Gallery searching for `search`: where a popup search that

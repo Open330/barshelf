@@ -827,7 +827,7 @@ struct WidgetBuilderView: View {
                     .foregroundStyle(StatusTone.success.color).font(.callout)
                 HStack(spacing: Spacing.xs) {
                     if let id = model.createdWidgetID {
-                        Button("Show in Popup") { WidgetInstaller.shared.onReveal?(id) }
+                        Button("Show in Popup") { WidgetInstaller.shared.reveal(widgetID: id) }
                             .buttonStyle(.glass(.secondary))
                             .controlSize(.small)
                     }
