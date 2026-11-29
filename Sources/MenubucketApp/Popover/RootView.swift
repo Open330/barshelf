@@ -654,26 +654,32 @@ struct RootView: View {
                     // The one way most people start; the rest are alternatives.
                     .buttonStyle(.glass(.primary))
                     .keyboardShortcut(.defaultAction)
-                    Button {
-                        Task { @MainActor in HubWindowController.shared.show(tab: .create) }
+                    // The other ways in, one quiet control instead of three
+                    // buttons competing with the one most people want.
+                    Menu {
+                        Button {
+                            Task { @MainActor in HubWindowController.shared.show(tab: .create) }
+                        } label: {
+                            Label("Create Widget…", systemImage: "wand.and.stars")
+                        }
+                        Button {
+                            WidgetInstaller.shared.promptForURL()
+                        } label: {
+                            Label("Install Widget from URL…", systemImage: "link")
+                        }
+                        Divider()
+                        Button {
+                            NSWorkspace.shared.open(Self.gettingStartedURL)
+                        } label: {
+                            Label("Getting Started", systemImage: "book")
+                        }
                     } label: {
-                        Label("Create Widget…", systemImage: "wand.and.stars")
-                            .frame(maxWidth: .infinity)
+                        Text("More Ways to Add", comment: "Empty popup: menu with Create, Install from URL, Getting Started")
                     }
-                    Button {
-                        WidgetInstaller.shared.promptForURL()
-                    } label: {
-                        Label("Install Widget from URL…", systemImage: "link")
-                            .frame(maxWidth: .infinity)
-                    }
-                    Button {
-                        NSWorkspace.shared.open(Self.gettingStartedURL)
-                    } label: {
-                        Label("Getting Started", systemImage: "book")
-                            .frame(maxWidth: .infinity)
-                    }
+                    .menuStyle(.borderlessButton)
+                    .fixedSize()
+                    .foregroundStyle(.secondary)
                 }
-                .buttonStyle(.glass(.secondary))
                 .padding(.horizontal, Spacing.l)
             }
         }

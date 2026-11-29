@@ -168,6 +168,19 @@ final class FeedbackChannelTests: XCTestCase {
         XCTAssertEqual(toasts.current?.surface, .hub)
     }
 
+    func testPointerOverAToastKeepsItUp() throws {
+        let sink = AnnouncementSink()
+        let toasts = ToastCenter(announcer: sink)
+        toasts.show("Removed Safari from the Dock", on: .dock, action: Toast.Action(title: "Undo") {})
+        let id = try XCTUnwrap(toasts.current?.id)
+        toasts.hold(UUID(), true)
+        XCTAssertFalse(toasts.isHeld, "another toast's hover changes nothing")
+        toasts.hold(id, true)
+        XCTAssertTrue(toasts.isHeld)
+        toasts.show("Copied", on: .dock)
+        XCTAssertFalse(toasts.isHeld, "a new toast starts its own timer")
+    }
+
     func testToastUndoRunsOnceAndClears() {
         let toasts = ToastCenter(announcer: AnnouncementSink())
         var undone = 0

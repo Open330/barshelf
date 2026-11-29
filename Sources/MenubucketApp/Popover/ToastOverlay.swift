@@ -24,6 +24,7 @@ struct ToastOverlay: View {
         ZStack(alignment: alignment) {
             if let toast {
                 ToastCapsule(toast: toast) { toasts.performAction(of: toast.id) }
+                    .onHover { toasts.hold(toast.id, $0) }
                     .padding(.bottom, alignment == .bottom ? bottomInset : 0)
                     .padding(.horizontal, Spacing.s)
                     .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: Motion.pressScale)).combined(with: .move(edge: .bottom)))

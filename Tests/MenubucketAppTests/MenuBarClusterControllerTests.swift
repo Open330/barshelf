@@ -108,6 +108,15 @@ final class MenuBarClusterControllerTests: XCTestCase {
         XCTAssertEqual(MenuBarClusterController.arrowKey(124, active: 2, count: 4), .move(to: 3))
     }
 
+    func testAControlThatUsesArrowsKeepsThem() {
+        XCTAssertFalse(MenuBarClusterController.responderTakesArrows(nil))
+        XCTAssertFalse(MenuBarClusterController.responderTakesArrows(NSView()))
+        XCTAssertFalse(MenuBarClusterController.responderTakesArrows(NSButton()))
+        XCTAssertTrue(MenuBarClusterController.responderTakesArrows(NSTextView()), "a quick note being typed")
+        XCTAssertTrue(MenuBarClusterController.responderTakesArrows(NSSlider()))
+        XCTAssertTrue(MenuBarClusterController.responderTakesArrows(NSSegmentedControl()))
+    }
+
     func testTheCardStopsAtTheEndsInsteadOfWrapping() {
         XCTAssertEqual(MenuBarClusterController.arrowKey(123, active: 0, count: 4), .edge)
         XCTAssertEqual(MenuBarClusterController.arrowKey(124, active: 3, count: 4), .edge)
