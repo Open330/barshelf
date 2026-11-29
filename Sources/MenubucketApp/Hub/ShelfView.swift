@@ -213,7 +213,7 @@ struct ShelfView: View {
                 VStack(alignment: .leading, spacing: Spacing.s) {
                     CompactPageHeader(tab: .shelf, summary: shelfSummary)
                     // Not lazy: every chip must exist for `scrollTo` to reach
-                    // it — Show in Shelf, ⌥⌘ moves, the inspector opening.
+                    // it for a widget reveal, an ⌥⌘ move, or the inspector opening.
                     ShelfLanesLayout(columnWidth: columnWidth, spacing: Spacing.m) {
                         let pages = shelfPages
                         ForEach(Array(pages.enumerated()), id: \.element.name) { index, page in
@@ -241,8 +241,8 @@ struct ShelfView: View {
                 if selection != id {
                     selectionWithoutInspector = id
                     selection = id
+                    inspectorShown = false
                 }
-                inspectorShown = false
                 boardFocused = true
                 // Also scroll on a repeat reveal and after the inspector closes.
                 Task { @MainActor in

@@ -92,12 +92,7 @@ struct GalleryView: View {
             .padding(.leading, Spacing.s)
             .padding(.trailing, Spacing.xxs)
             .frame(height: ControlMetrics.height + Spacing.xs)
-            .background {
-                Capsule()
-                    .fill(Color(nsColor: .windowBackgroundColor))
-                    .overlay(Capsule().strokeBorder(Fill.hairline))
-                    .elevation(.float)
-            }
+            .glassSurface(Capsule(), opaque: true)
             .padding(.bottom, Spacing.m)
             .transition(.opacity.combined(with: .move(edge: .bottom)))
             .accessibilityElement(children: .contain)

@@ -10,45 +10,69 @@ final class WidgetRevealRoutingTests: XCTestCase {
             WidgetPage(group: "Everyday", widgets: []),
             WidgetPage(group: "Weather", widgets: [widget]),
         ]
-        var actions: [String] = []
-
-        WidgetRevealRouting.reveal(
-            widgetID: widget.id, pages: pages,
-            openPopup: {
-                actions.append("open page \($0)")
-                return true
-            },
-            revealInPopup: { actions.append("reveal \($0)") },
-            revealInShelf: { _ in XCTFail("The widget can be revealed in the popup") }
+        XCTAssertEqual(
+            WidgetRevealRouting.destination(
+                widgetID: widget.id, isInstalled: true, pages: pages, popupIsShown: false,
+                statusItemIsVisible: true, menuBarIsVisible: true, anchorIsVisible: true
+            ),
+            .openPopupOnPage(1)
         )
-
-        XCTAssertEqual(actions, ["open page 1", "reveal \(widget.id)"])
     }
 
-    func testOpeningFailureSelectsTheWidgetOnTheShelfBoard() throws {
-        let widget = try waitingWidget()
-        var selected: String?
-        WidgetRevealRouting.reveal(
-            widgetID: widget.id, pages: [WidgetPage(group: "Weather", widgets: [widget])],
-            openPopup: { _ in false },
-            revealInPopup: { _ in XCTFail("A closed popup cannot reveal a card") },
-            revealInShelf: { selected = $0 }
+    func testOpeningResultConsumesStartPageOnSuccessAndRestoresPagerOnFailure() {
+        XCTAssertEqual(
+            WidgetRevealRouting.finishOpening(didOpen: true, previousPage: 2), .revealAndConsumeStartPage
         )
-        XCTAssertEqual(selected, widget.id)
+        XCTAssertEqual(
+            WidgetRevealRouting.finishOpening(didOpen: false, previousPage: 2), .restorePageAndRevealOnShelf(2)
+        )
     }
 
     func testWidgetOutsideThePopupPagesRoutesDirectlyToTheBoard() {
-        var selected: String?
-        WidgetRevealRouting.reveal(
-            widgetID: "test.disabled", pages: [WidgetPage(group: "Weather", widgets: [])],
-            openPopup: { _ in
-                XCTFail("No popup page contains the card")
-                return false
-            },
-            revealInPopup: { _ in XCTFail("There is no card to reveal") },
-            revealInShelf: { selected = $0 }
+        XCTAssertEqual(
+            WidgetRevealRouting.destination(
+                widgetID: "test.disabled", isInstalled: true, pages: [], popupIsShown: true,
+                statusItemIsVisible: true, menuBarIsVisible: true, anchorIsVisible: true
+            ),
+            .revealOnShelf
         )
-        XCTAssertEqual(selected, "test.disabled")
+    }
+
+    func testUnknownWidgetOpensThePopupWithoutAReveal() {
+        XCTAssertEqual(
+            WidgetRevealRouting.destination(
+                widgetID: "test.missing", isInstalled: false, pages: [], popupIsShown: false,
+                statusItemIsVisible: true, menuBarIsVisible: true, anchorIsVisible: true
+            ),
+            .openPopup
+        )
+    }
+
+    func testAlreadyOpenPopupCanRevealWithoutAVisibleAnchor() throws {
+        let widget = try waitingWidget()
+        XCTAssertEqual(
+            WidgetRevealRouting.destination(
+                widgetID: widget.id, isInstalled: true,
+                pages: [WidgetPage(group: "Weather", widgets: [widget])], popupIsShown: true,
+                statusItemIsVisible: false, menuBarIsVisible: false, anchorIsVisible: false
+            ),
+            .revealInPopup
+        )
+    }
+
+    func testClosedPopupRequiresTheStatusItemMenuBarAndAnchorToAllBeVisible() throws {
+        let widget = try waitingWidget()
+        let pages = [WidgetPage(group: "Weather", widgets: [widget])]
+        for (statusItem, menuBar, anchor) in [(false, true, true), (true, false, true), (true, true, false)] {
+            XCTAssertEqual(
+                WidgetRevealRouting.destination(
+                    widgetID: widget.id, isInstalled: true, pages: pages, popupIsShown: false,
+                    statusItemIsVisible: statusItem, menuBarIsVisible: menuBar, anchorIsVisible: anchor
+                ),
+                .revealOnShelf,
+                "Status item: \(statusItem), menu bar: \(menuBar), anchor: \(anchor)"
+            )
+        }
     }
 
     private func waitingWidget() throws -> LoadedWidget {

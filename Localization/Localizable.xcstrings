@@ -13246,17 +13246,6 @@
         }
       }
     },
-    "Show in Shelf": {
-      "extractionState": "stale",
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "선반에서 보기"
-          }
-        }
-      }
-    },
     "Show in full-screen apps": {
       "localizations": {
         "ko": {

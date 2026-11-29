@@ -32,19 +32,38 @@ enum PopupEventRouting {
 /// Permission-waiting cards are still part of the popup's pages. A widget
 /// without a popup card, or without a usable anchor, can be found in the Hub.
 enum WidgetRevealRouting {
-    static func reveal(
+    enum Destination: Equatable {
+        case openPopup
+        case revealInPopup
+        case openPopupOnPage(Int)
+        case revealOnShelf
+    }
+
+    enum OpeningResult: Equatable {
+        case revealAndConsumeStartPage
+        case restorePageAndRevealOnShelf(Int)
+    }
+
+    static func destination(
         widgetID: String,
+        isInstalled: Bool,
         pages: [WidgetPage],
-        openPopup: (Int) -> Bool,
-        revealInPopup: (String) -> Void,
-        revealInShelf: (String) -> Void
-    ) {
-        if let page = pages.firstIndex(where: { $0.widgets.contains { $0.id == widgetID } }),
-           openPopup(page) {
-            revealInPopup(widgetID)
-        } else {
-            revealInShelf(widgetID)
+        popupIsShown: Bool,
+        statusItemIsVisible: Bool,
+        menuBarIsVisible: Bool,
+        anchorIsVisible: Bool
+    ) -> Destination {
+        guard isInstalled else { return .openPopup }
+        guard let page = pages.firstIndex(where: { $0.widgets.contains { $0.id == widgetID } }) else {
+            return .revealOnShelf
         }
+        if popupIsShown { return .revealInPopup }
+        guard statusItemIsVisible, menuBarIsVisible, anchorIsVisible else { return .revealOnShelf }
+        return .openPopupOnPage(page)
+    }
+
+    static func finishOpening(didOpen: Bool, previousPage: Int) -> OpeningResult {
+        didOpen ? .revealAndConsumeStartPage : .restorePageAndRevealOnShelf(previousPage)
     }
 }
 

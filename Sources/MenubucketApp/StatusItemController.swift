@@ -285,7 +285,7 @@ final class StatusItemController: NSObject {
     /// Opens the shelf, first telling it how tall it may grow on the screen
     /// the status item is on.
     private func showPopup() {
-        guard let button = statusItem.button else { return }
+        guard let button = statusItem?.button else { return }
         if let screen = button.window?.screen ?? NSScreen.main {
             pager.maxHeight = RootView.maximumHeight(
                 screenVisibleHeight: screen.visibleFrame.height,
@@ -458,31 +458,40 @@ final class StatusItemController: NSObject {
 
     private func revealWidget(_ id: String) {
         let pages = runtime.pages
-        WidgetRevealRouting.reveal(
+        let anchorFrame = statusItem?.button?.window?.frame
+        let anchorIsVisible = anchorFrame.map {
+            MenuBarVisibility.isVisible(itemFrame: $0, screens: MenuBarVisibility.currentScreens())
+        } ?? false
+        let destination = WidgetRevealRouting.destination(
             widgetID: id,
+            isInstalled: runtime.widgets.contains { $0.id == id },
             pages: pages,
-            openPopup: { index in
-                if popup.isShown { return true }
-                guard let statusItem, statusItem.isVisible, NSMenu.menuBarVisible(),
-                      let frame = statusItem.button?.window?.frame,
-                      MenuBarVisibility.isVisible(itemFrame: frame, screens: MenuBarVisibility.currentScreens())
-                else { return false }
-
-                let previous = pager.index
-                pager.jump(to: index, pageCount: pages.count)
-                showPopup()
-                if popup.isShown {
-                    pageToRestore = nil
-                    savePopupPage(index: index)
-                    return true
-                }
-
-                pager.jump(to: previous, pageCount: pages.count)
-                return false
-            },
-            revealInPopup: { runtime.reveal(widgetID: $0) },
-            revealInShelf: { HubWindowController.shared.showShelfWidget(widgetID: $0) }
+            popupIsShown: popup.isShown,
+            statusItemIsVisible: statusItem?.isVisible == true,
+            menuBarIsVisible: NSMenu.menuBarVisible(),
+            anchorIsVisible: anchorIsVisible
         )
+        switch destination {
+        case .openPopup:
+            openPopupIfNeeded()
+        case .revealInPopup:
+            runtime.reveal(widgetID: id)
+        case .revealOnShelf:
+            HubWindowController.shared.showShelfWidget(widgetID: id)
+        case .openPopupOnPage(let index):
+            let previous = pager.index
+            pager.jump(to: index, pageCount: pages.count)
+            showPopup()
+            switch WidgetRevealRouting.finishOpening(didOpen: popup.isShown, previousPage: previous) {
+            case .revealAndConsumeStartPage:
+                pageToRestore = nil
+                savePopupPage(index: index)
+                runtime.reveal(widgetID: id)
+            case .restorePageAndRevealOnShelf(let previousPage):
+                pager.jump(to: previousPage, pageCount: pages.count)
+                HubWindowController.shared.showShelfWidget(widgetID: id)
+            }
+        }
     }
 
     private func showStatusItemMenu(with event: NSEvent) {

@@ -765,6 +765,7 @@ final class WidgetInstaller {
         if let revealWidgetID {
             alert.addButton(withTitle: String(localized: "Show in Popup"))
             alert.addButton(withTitle: String(localized: "Settings…"))
+            alert.addButton(withTitle: String(localized: "OK")).keyEquivalent = "\u{1b}"
             switch alert.runModal() {
             case .alertFirstButtonReturn:
                 reveal(widgetID: revealWidgetID)
