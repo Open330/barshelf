@@ -996,6 +996,9 @@ public enum WorkflowEngine {
                 if digits <= 0 { return .number(value.rounded()) }
                 let factor = pow(10.0, Double(digits))
                 return .number((value * factor).rounded() / factor)
+            case "formatBytesPerSecond":
+                guard let rate = Self.asNumber(args.first) else { return .null }
+                return .string(MenuBarPolicy.formattedByteRate(rate))
             case "number":
                 return Self.asNumber(args.first).map { JSONValue.number($0) } ?? .null
 

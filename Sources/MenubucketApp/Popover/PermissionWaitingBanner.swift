@@ -16,17 +16,18 @@ struct PermissionWaitingBanner: View {
         if ShelfAttention.showsWaitingBanner(waitingIDs: waiting, currentPageIDs: currentPageIDs) {
             HStack(spacing: Spacing.xs) {
                 Image(systemName: PermissionWaiting.symbol)
-                    .font(.caption.weight(.semibold))
+                    .chromeFont(.caption, weight: .semibold)
                     .foregroundStyle(PermissionWaiting.tone.color)
                     .accessibilityHidden(true)
                 Text(Self.message(count: waiting.count))
-                    .font(.callout)
+                    .chromeFont(.callout)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: Spacing.xxs)
                 Button(AppMenuCommand.reviewPermissions.title, action: onReview)
                     .buttonStyle(.glass(.secondary))
                     .controlSize(.small)
+                    .chromeFont(.callout)
                     .help("Open Privacy to see what each widget asks for")
             }
             .padding(.horizontal, Spacing.s)

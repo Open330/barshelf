@@ -47,12 +47,6 @@ struct GalleryCard: View {
                                 .font(.caption2)
                                 .foregroundStyle(.secondary)
                         }
-                        if let version = entry.version {
-                            Text("v\(version)")
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
-                                .monospacedDigit()
-                        }
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

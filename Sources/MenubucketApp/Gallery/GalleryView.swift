@@ -382,19 +382,13 @@ struct GalleryView: View {
         }
     }
 
-    /// One shelf: title + count, a one-line subtitle, and an adaptive grid of
+    /// One shelf: title, a one-line subtitle, and an adaptive grid of
     /// cards (two columns at hub width, one when narrow).
     private func sectionView(_ section: GalleryModel.GallerySection) -> some View {
         VStack(alignment: .leading, spacing: Spacing.xs) {
-            HStack(alignment: .firstTextBaseline, spacing: Spacing.xs) {
-                Text(section.title)
-                    .font(.headline)
-                    .accessibilityAddTraits(.isHeader)
-                Text("^[\(section.entries.count) widget](inflect: true)")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
-            }
+            Text(section.title)
+                .font(.headline)
+                .accessibilityAddTraits(.isHeader)
             Text(section.subtitle)
                 .font(.caption)
                 .foregroundStyle(.secondary)

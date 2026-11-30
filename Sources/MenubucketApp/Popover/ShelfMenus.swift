@@ -33,8 +33,15 @@ struct ShelfMoreMenu: View {
     private func item(for command: AppMenuCommand) -> some View {
         if command == .menuBar {
             let toggles = AppMenu.menuBarToggles(runtime: runtime)
-            if !toggles.isEmpty {
+            let hasReadings = !runtime.menuBar.drawableEntries.isEmpty
+            if hasReadings || !toggles.isEmpty {
                 Menu {
+                    Button { onCommand(.menuBarReadings) } label: {
+                        Label(AppMenuCommand.menuBarReadings.title, systemImage: AppMenuCommand.menuBarReadings.symbol)
+                    }
+                    .modifier(ShortcutHint(key: AppMenuCommand.menuBarReadings.keyEquivalent))
+                    .disabled(!hasReadings)
+                    if !toggles.isEmpty { Divider() }
                     ForEach(toggles) { toggle in
                         Toggle(toggle.title, isOn: Binding(
                             get: { toggle.isOn },
@@ -114,19 +121,27 @@ struct PageMenu: View {
         } label: {
             HStack(spacing: Spacing.xxs) {
                 Text(PageName.label(current.group))
-                    .font(.headline)
+                    .chromeFont(.headline)
                     .lineLimit(1)
                     .truncationMode(.tail)
                 Image(systemName: "chevron.down")
-                    .font(.caption2.weight(.semibold))
+                    .chromeFont(.caption2, weight: .semibold)
                     .foregroundStyle(.secondary)
             }
             .contentShape(Rectangle())
+            // One element: a styled menu exposes each child of its label as
+            // a menu button of its own, so this label read as two
+            // "Page: …" buttons.
+            .accessibilityElement(children: .combine)
         }
         .menuStyle(.button)
         .buttonStyle(.plain)
         .menuIndicator(.hidden)
-        .fixedSize()
+        // As wide as its name, but never wider than the header leaves it:
+        // a long name (or larger text) truncates instead of pushing the
+        // buttons and the popup's edges out.
+        .fixedSize(horizontal: false, vertical: true)
+        .layoutPriority(-1)
         .help("Go to a page")
         .accessibilityLabel("Page: \(PageName.label(current.group))")
         .accessibilityHint("Choose a page to show")

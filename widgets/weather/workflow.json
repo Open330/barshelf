@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
   "kind": "workflow",
-  "_comment": "Weather over open-meteo (no key). WMO weather codes map to a condition: 0 clear, 1-2 partly cloudy, 3 cloudy, 45/48 fog, 51-67 rain (drizzle, freezing rain), 71-77 snow, 80-82 showers, 85/86 snow showers, 95+ thunderstorm. The source is optional: offline, a timeout or a bad latitude/longitude (HTTP 400) gets its own state instead of the host's error card.",
+  "_comment": "Weather over open-meteo (no key). WMO weather codes map to a condition: 0 clear, 1-2 partly cloudy, 3 cloudy, 45/48 fog, 51-67 rain (drizzle, freezing rain), 71-77 snow, 80-82 showers, 85/86 snow showers, 95+ thunderstorm. The source is optional: offline, a timeout or a bad latitude/longitude (HTTP 400) gets its own state instead of the host's error card. Today's high and low and the next three days (by weekday, short so three fit) come from the same forecast call (daily, forecast_days=4, the place's own time zone). Temperatures come in °C and are converted when the unit is °F. Automatic units follow CLDR's weather preference: °F in US, BS, BZ, KY, PR and PW (the one list, in transforms.fahrenheit), °C elsewhere. Each forecast day shows only when its own readings arrived.",
   "sources": {
     "data": {
       "use": "http",
       "optional": true,
       "with": {
-        "url": "https://api.open-meteo.com/v1/forecast?latitude=${settings.lat}&longitude=${settings.lon}&current=temperature_2m,weather_code,is_day&temperature_unit=${if(eq(settings.unit, 'fahrenheit'), 'fahrenheit', 'celsius')}"
+        "url": "https://api.open-meteo.com/v1/forecast?latitude=${settings.lat}&longitude=${settings.lon}&current=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min,weather_code&forecast_days=4&timezone=auto"
       }
     }
   },
@@ -15,6 +15,10 @@
     "ko": {
       "use": "assign",
       "from": "or(eq(coalesce(widget.locale, ''), 'ko'), or(eq(text.truncate(coalesce(widget.locale, ''), 3), 'ko-…'), eq(text.truncate(coalesce(widget.locale, ''), 3), 'ko_…')))"
+    },
+    "fahrenheit": {
+      "use": "assign",
+      "from": "or(eq(settings.unit, 'fahrenheit'), and(ne(settings.unit, 'celsius'), switch(coalesce(widget.region, ''), 'US', true, 'BS', true, 'BZ', true, 'KY', true, 'PR', true, 'PW', true, false)))"
     },
     "code": {
       "use": "assign",
@@ -34,11 +38,11 @@
     },
     "temp": {
       "use": "assign",
-      "from": "if(eq(number(sources.data.current.temperature_2m), null), null, round(number(sources.data.current.temperature_2m)))"
+      "from": "if(eq(number(sources.data.current.temperature_2m), null), null, round(if(transforms.fahrenheit, add(mul(number(sources.data.current.temperature_2m), 1.8), 32), number(sources.data.current.temperature_2m))))"
     },
     "unit": {
       "use": "assign",
-      "from": "if(eq(settings.unit, 'fahrenheit'), '°F', '°C')"
+      "from": "if(transforms.fahrenheit, '°F', '°C')"
     },
     "condWord": {
       "use": "assign",
@@ -46,7 +50,111 @@
     },
     "tip": {
       "use": "assign",
-      "from": "if(eq(transforms.temp, null), if(transforms.ko, concat(settings.place, ': 날씨 정보 없음'), concat(settings.place, ': no weather data')), concat(settings.place, ': ', string(sources.data.current.temperature_2m), transforms.unit, ' · ', transforms.condWord))"
+      "from": "if(eq(transforms.temp, null), if(transforms.ko, concat(settings.place, ': 날씨 정보 없음'), concat(settings.place, ': no weather data')), concat(settings.place, ': ', string(transforms.temp), transforms.unit, ' · ', transforms.condWord))"
+    },
+    "hi": {
+      "use": "assign",
+      "from": "if(eq(number(get(sources.data.daily.temperature_2m_max, 0)), null), null, round(if(transforms.fahrenheit, add(mul(number(get(sources.data.daily.temperature_2m_max, 0)), 1.8), 32), number(get(sources.data.daily.temperature_2m_max, 0)))))"
+    },
+    "lo": {
+      "use": "assign",
+      "from": "if(eq(number(get(sources.data.daily.temperature_2m_min, 0)), null), null, round(if(transforms.fahrenheit, add(mul(number(get(sources.data.daily.temperature_2m_min, 0)), 1.8), 32), number(get(sources.data.daily.temperature_2m_min, 0)))))"
+    },
+    "hasDaily": {
+      "use": "assign",
+      "from": "and(ne(transforms.hi, null), ne(transforms.lo, null))"
+    },
+    "hiLo": {
+      "use": "assign",
+      "from": "if(transforms.ko, concat('최고 ', string(transforms.hi), '° · 최저 ', string(transforms.lo), '°'), concat('H ', string(transforms.hi), '° · L ', string(transforms.lo), '°'))"
+    },
+    "d1Weekday": {
+      "use": "assign",
+      "from": "sub(add(div(date.ms(concat(get(sources.data.daily.time, 1), 'T00:00:00Z')), 86400000), 4), mul(7, round(sub(div(add(div(date.ms(concat(get(sources.data.daily.time, 1), 'T00:00:00Z')), 86400000), 4), 7), 0.5))))"
+    },
+    "d1Label": {
+      "use": "assign",
+      "from": "if(eq(get(sources.data.daily.time, 1), null), '', if(transforms.ko, switch(transforms.d1Weekday, 0, '일', 1, '월', 2, '화', 3, '수', 4, '목', 5, '금', 6, '토', ''), switch(transforms.d1Weekday, 0, 'Sun', 1, 'Mon', 2, 'Tue', 3, 'Wed', 4, 'Thu', 5, 'Fri', 6, 'Sat', '')))"
+    },
+    "d1Icon": {
+      "use": "assign",
+      "from": "switch(if(eq(number(get(sources.data.daily.weather_code, 1)), null), 'none', if(eq(number(get(sources.data.daily.weather_code, 1)), 0), 'clear', if(lte(number(get(sources.data.daily.weather_code, 1)), 2), 'partly', if(eq(number(get(sources.data.daily.weather_code, 1)), 3), 'cloudy', if(or(eq(number(get(sources.data.daily.weather_code, 1)), 45), eq(number(get(sources.data.daily.weather_code, 1)), 48)), 'fog', if(and(gte(number(get(sources.data.daily.weather_code, 1)), 51), lte(number(get(sources.data.daily.weather_code, 1)), 67)), 'rain', if(and(gte(number(get(sources.data.daily.weather_code, 1)), 71), lte(number(get(sources.data.daily.weather_code, 1)), 77)), 'snow', if(and(gte(number(get(sources.data.daily.weather_code, 1)), 80), lte(number(get(sources.data.daily.weather_code, 1)), 82)), 'showers', if(or(eq(number(get(sources.data.daily.weather_code, 1)), 85), eq(number(get(sources.data.daily.weather_code, 1)), 86)), 'snowShowers', if(gte(number(get(sources.data.daily.weather_code, 1)), 95), 'storm', 'cloudy')))))))))), 'clear', 'sun.max.fill', 'partly', 'cloud.sun.fill', 'fog', 'cloud.fog.fill', 'rain', 'cloud.rain.fill', 'snow', 'cloud.snow.fill', 'showers', 'cloud.heavyrain.fill', 'snowShowers', 'cloud.snow.fill', 'storm', 'cloud.bolt.rain.fill', 'cloud.fill')"
+    },
+    "d1Range": {
+      "use": "assign",
+      "from": "concat(string(transforms.d1Hi), '° ', string(transforms.d1Lo), '°')"
+    },
+    "d2Weekday": {
+      "use": "assign",
+      "from": "sub(add(div(date.ms(concat(get(sources.data.daily.time, 2), 'T00:00:00Z')), 86400000), 4), mul(7, round(sub(div(add(div(date.ms(concat(get(sources.data.daily.time, 2), 'T00:00:00Z')), 86400000), 4), 7), 0.5))))"
+    },
+    "d2Label": {
+      "use": "assign",
+      "from": "if(eq(get(sources.data.daily.time, 2), null), '', if(transforms.ko, switch(transforms.d2Weekday, 0, '일', 1, '월', 2, '화', 3, '수', 4, '목', 5, '금', 6, '토', ''), switch(transforms.d2Weekday, 0, 'Sun', 1, 'Mon', 2, 'Tue', 3, 'Wed', 4, 'Thu', 5, 'Fri', 6, 'Sat', '')))"
+    },
+    "d2Icon": {
+      "use": "assign",
+      "from": "switch(if(eq(number(get(sources.data.daily.weather_code, 2)), null), 'none', if(eq(number(get(sources.data.daily.weather_code, 2)), 0), 'clear', if(lte(number(get(sources.data.daily.weather_code, 2)), 2), 'partly', if(eq(number(get(sources.data.daily.weather_code, 2)), 3), 'cloudy', if(or(eq(number(get(sources.data.daily.weather_code, 2)), 45), eq(number(get(sources.data.daily.weather_code, 2)), 48)), 'fog', if(and(gte(number(get(sources.data.daily.weather_code, 2)), 51), lte(number(get(sources.data.daily.weather_code, 2)), 67)), 'rain', if(and(gte(number(get(sources.data.daily.weather_code, 2)), 71), lte(number(get(sources.data.daily.weather_code, 2)), 77)), 'snow', if(and(gte(number(get(sources.data.daily.weather_code, 2)), 80), lte(number(get(sources.data.daily.weather_code, 2)), 82)), 'showers', if(or(eq(number(get(sources.data.daily.weather_code, 2)), 85), eq(number(get(sources.data.daily.weather_code, 2)), 86)), 'snowShowers', if(gte(number(get(sources.data.daily.weather_code, 2)), 95), 'storm', 'cloudy')))))))))), 'clear', 'sun.max.fill', 'partly', 'cloud.sun.fill', 'fog', 'cloud.fog.fill', 'rain', 'cloud.rain.fill', 'snow', 'cloud.snow.fill', 'showers', 'cloud.heavyrain.fill', 'snowShowers', 'cloud.snow.fill', 'storm', 'cloud.bolt.rain.fill', 'cloud.fill')"
+    },
+    "d2Range": {
+      "use": "assign",
+      "from": "concat(string(transforms.d2Hi), '° ', string(transforms.d2Lo), '°')"
+    },
+    "d3Weekday": {
+      "use": "assign",
+      "from": "sub(add(div(date.ms(concat(get(sources.data.daily.time, 3), 'T00:00:00Z')), 86400000), 4), mul(7, round(sub(div(add(div(date.ms(concat(get(sources.data.daily.time, 3), 'T00:00:00Z')), 86400000), 4), 7), 0.5))))"
+    },
+    "d3Label": {
+      "use": "assign",
+      "from": "if(eq(get(sources.data.daily.time, 3), null), '', if(transforms.ko, switch(transforms.d3Weekday, 0, '일', 1, '월', 2, '화', 3, '수', 4, '목', 5, '금', 6, '토', ''), switch(transforms.d3Weekday, 0, 'Sun', 1, 'Mon', 2, 'Tue', 3, 'Wed', 4, 'Thu', 5, 'Fri', 6, 'Sat', '')))"
+    },
+    "d3Icon": {
+      "use": "assign",
+      "from": "switch(if(eq(number(get(sources.data.daily.weather_code, 3)), null), 'none', if(eq(number(get(sources.data.daily.weather_code, 3)), 0), 'clear', if(lte(number(get(sources.data.daily.weather_code, 3)), 2), 'partly', if(eq(number(get(sources.data.daily.weather_code, 3)), 3), 'cloudy', if(or(eq(number(get(sources.data.daily.weather_code, 3)), 45), eq(number(get(sources.data.daily.weather_code, 3)), 48)), 'fog', if(and(gte(number(get(sources.data.daily.weather_code, 3)), 51), lte(number(get(sources.data.daily.weather_code, 3)), 67)), 'rain', if(and(gte(number(get(sources.data.daily.weather_code, 3)), 71), lte(number(get(sources.data.daily.weather_code, 3)), 77)), 'snow', if(and(gte(number(get(sources.data.daily.weather_code, 3)), 80), lte(number(get(sources.data.daily.weather_code, 3)), 82)), 'showers', if(or(eq(number(get(sources.data.daily.weather_code, 3)), 85), eq(number(get(sources.data.daily.weather_code, 3)), 86)), 'snowShowers', if(gte(number(get(sources.data.daily.weather_code, 3)), 95), 'storm', 'cloudy')))))))))), 'clear', 'sun.max.fill', 'partly', 'cloud.sun.fill', 'fog', 'cloud.fog.fill', 'rain', 'cloud.rain.fill', 'snow', 'cloud.snow.fill', 'showers', 'cloud.heavyrain.fill', 'snowShowers', 'cloud.snow.fill', 'storm', 'cloud.bolt.rain.fill', 'cloud.fill')"
+    },
+    "d3Range": {
+      "use": "assign",
+      "from": "concat(string(transforms.d3Hi), '° ', string(transforms.d3Lo), '°')"
+    },
+    "hasDays": {
+      "use": "assign",
+      "from": "and(ne(coalesce(widget.size, 'M'), 'S'), or(transforms.d1Has, or(transforms.d2Has, transforms.d3Has)))"
+    },
+    "d1Hi": {
+      "use": "assign",
+      "from": "if(eq(number(get(sources.data.daily.temperature_2m_max, 1)), null), null, round(if(transforms.fahrenheit, add(mul(number(get(sources.data.daily.temperature_2m_max, 1)), 1.8), 32), number(get(sources.data.daily.temperature_2m_max, 1)))))"
+    },
+    "d1Lo": {
+      "use": "assign",
+      "from": "if(eq(number(get(sources.data.daily.temperature_2m_min, 1)), null), null, round(if(transforms.fahrenheit, add(mul(number(get(sources.data.daily.temperature_2m_min, 1)), 1.8), 32), number(get(sources.data.daily.temperature_2m_min, 1)))))"
+    },
+    "d1Has": {
+      "use": "assign",
+      "from": "and(ne(get(sources.data.daily.time, 1), null), and(ne(transforms.d1Hi, null), ne(transforms.d1Lo, null)))"
+    },
+    "d2Hi": {
+      "use": "assign",
+      "from": "if(eq(number(get(sources.data.daily.temperature_2m_max, 2)), null), null, round(if(transforms.fahrenheit, add(mul(number(get(sources.data.daily.temperature_2m_max, 2)), 1.8), 32), number(get(sources.data.daily.temperature_2m_max, 2)))))"
+    },
+    "d2Lo": {
+      "use": "assign",
+      "from": "if(eq(number(get(sources.data.daily.temperature_2m_min, 2)), null), null, round(if(transforms.fahrenheit, add(mul(number(get(sources.data.daily.temperature_2m_min, 2)), 1.8), 32), number(get(sources.data.daily.temperature_2m_min, 2)))))"
+    },
+    "d2Has": {
+      "use": "assign",
+      "from": "and(ne(get(sources.data.daily.time, 2), null), and(ne(transforms.d2Hi, null), ne(transforms.d2Lo, null)))"
+    },
+    "d3Hi": {
+      "use": "assign",
+      "from": "if(eq(number(get(sources.data.daily.temperature_2m_max, 3)), null), null, round(if(transforms.fahrenheit, add(mul(number(get(sources.data.daily.temperature_2m_max, 3)), 1.8), 32), number(get(sources.data.daily.temperature_2m_max, 3)))))"
+    },
+    "d3Lo": {
+      "use": "assign",
+      "from": "if(eq(number(get(sources.data.daily.temperature_2m_min, 3)), null), null, round(if(transforms.fahrenheit, add(mul(number(get(sources.data.daily.temperature_2m_min, 3)), 1.8), 32), number(get(sources.data.daily.temperature_2m_min, 3)))))"
+    },
+    "d3Has": {
+      "use": "assign",
+      "from": "and(ne(get(sources.data.daily.time, 3), null), and(ne(transforms.d3Hi, null), ne(transforms.d3Lo, null)))"
     }
   },
   "view": {
@@ -84,7 +192,7 @@
           },
           {
             "type": "text",
-            "text": "${string(transforms.temp)}°",
+            "text": "${string(transforms.temp)}${transforms.unit}",
             "size": 44,
             "role": "title",
             "monospacedDigit": true
@@ -152,6 +260,154 @@
               "text": "Cloudy",
               "role": "caption",
               "foreground": "secondary"
+            }
+          },
+          {
+            "switch": "${if(transforms.hasDaily, 'today', 'none')}",
+            "cases": {
+              "today": {
+                "type": "text",
+                "text": "${transforms.hiLo}",
+                "role": "caption",
+                "monospacedDigit": true
+              }
+            },
+            "default": {
+              "type": "spacer"
+            }
+          },
+          {
+            "switch": "${if(transforms.hasDays, 'days', 'none')}",
+            "cases": {
+              "days": {
+                "type": "hstack",
+                "spacing": 12,
+                "children": [
+                  {
+                    "switch": "${if(transforms.d1Has, 'day', 'none')}",
+                    "cases": {
+                      "day": {
+                        "type": "vstack",
+                        "spacing": 2,
+                        "children": [
+                          {
+                            "type": "text",
+                            "text": "${transforms.d1Label}",
+                            "role": "caption",
+                            "foreground": "secondary",
+                            "lineLimit": 1
+                          },
+                          {
+                            "type": "image",
+                            "source": {
+                              "kind": "sfSymbol",
+                              "name": "${transforms.d1Icon}"
+                            },
+                            "size": 14,
+                            "tint": "accent",
+                            "accessibilityLabel": ""
+                          },
+                          {
+                            "type": "text",
+                            "text": "${transforms.d1Range}",
+                            "role": "caption",
+                            "monospacedDigit": true,
+                            "lineLimit": 1
+                          }
+                        ]
+                      }
+                    },
+                    "default": {
+                      "type": "spacer"
+                    }
+                  },
+                  {
+                    "type": "spacer"
+                  },
+                  {
+                    "switch": "${if(transforms.d2Has, 'day', 'none')}",
+                    "cases": {
+                      "day": {
+                        "type": "vstack",
+                        "spacing": 2,
+                        "children": [
+                          {
+                            "type": "text",
+                            "text": "${transforms.d2Label}",
+                            "role": "caption",
+                            "foreground": "secondary",
+                            "lineLimit": 1
+                          },
+                          {
+                            "type": "image",
+                            "source": {
+                              "kind": "sfSymbol",
+                              "name": "${transforms.d2Icon}"
+                            },
+                            "size": 14,
+                            "tint": "accent",
+                            "accessibilityLabel": ""
+                          },
+                          {
+                            "type": "text",
+                            "text": "${transforms.d2Range}",
+                            "role": "caption",
+                            "monospacedDigit": true,
+                            "lineLimit": 1
+                          }
+                        ]
+                      }
+                    },
+                    "default": {
+                      "type": "spacer"
+                    }
+                  },
+                  {
+                    "type": "spacer"
+                  },
+                  {
+                    "switch": "${if(transforms.d3Has, 'day', 'none')}",
+                    "cases": {
+                      "day": {
+                        "type": "vstack",
+                        "spacing": 2,
+                        "children": [
+                          {
+                            "type": "text",
+                            "text": "${transforms.d3Label}",
+                            "role": "caption",
+                            "foreground": "secondary",
+                            "lineLimit": 1
+                          },
+                          {
+                            "type": "image",
+                            "source": {
+                              "kind": "sfSymbol",
+                              "name": "${transforms.d3Icon}"
+                            },
+                            "size": 14,
+                            "tint": "accent",
+                            "accessibilityLabel": ""
+                          },
+                          {
+                            "type": "text",
+                            "text": "${transforms.d3Range}",
+                            "role": "caption",
+                            "monospacedDigit": true,
+                            "lineLimit": 1
+                          }
+                        ]
+                      }
+                    },
+                    "default": {
+                      "type": "spacer"
+                    }
+                  }
+                ]
+              }
+            },
+            "default": {
+              "type": "spacer"
             }
           }
         ]

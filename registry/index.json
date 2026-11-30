@@ -398,8 +398,8 @@
       "accent": "purple",
       "name": "System",
       "description": "Native system monitor — CPU, memory and disk as health-colored meters, read straight from Mach with no subprocess. Choose what the menu bar shows — CPU total, user, system or busiest core; memory, pressure or swap; disk used, free, or read and write speed — and optionally a second reading beside it.",
-      "version": "0.6.0",
-      "minHostVersion": "0.7.13",
+      "version": "0.7.1",
+      "minHostVersion": "0.7.46",
       "author": "barshelf",
       "icon": "cpu.fill",
       "kind": "workflow",
@@ -472,8 +472,8 @@
       "id": "dev.barshelf.weather",
       "accent": "blue",
       "name": "Weather",
-      "description": "Native weather widget over a free HTTPS API (open-meteo, no key) — a big temperature and a condition icon for any latitude/longitude. Demonstrates the HTTP source.",
-      "version": "0.2.0",
+      "description": "Native weather widget over a free HTTPS API (open-meteo, no key) — a big temperature, today’s high and low and the next three days for the city you pick. Demonstrates the HTTP source.",
+      "version": "0.3.0",
       "author": "barshelf",
       "icon": "cloud.sun.fill",
       "kind": "workflow",
@@ -498,7 +498,7 @@
         ]
       },
       "homepage": "https://open-meteo.com/",
-      "minHostVersion": "0.7.32"
+      "minHostVersion": "0.7.46"
     },
     {
       "id": "dev.barshelf.calendar",
@@ -568,8 +568,8 @@
       "id": "dev.barshelf.network",
       "accent": "blue",
       "name": "Network",
-      "description": "Native upload and download activity with optional live speeds, local address, and an interface selector. No subprocess or external dependency.",
-      "version": "0.4.1",
+      "description": "Live download and upload speeds, with the local IP address and an interface selector. Reads macOS network counters directly.",
+      "version": "0.4.2",
       "author": "barshelf",
       "icon": "arrow.up.arrow.down.circle.fill",
       "kind": "workflow",
@@ -587,6 +587,7 @@
         "url": "https://github.com/Open330/barshelf/tree/main/widgets/network",
         "bundled": "network"
       },
+      "minHostVersion": "0.7.46",
       "permissions": {
         "exec": [],
         "keychain": false,
@@ -666,8 +667,8 @@
       "id": "dev.barshelf.reminders",
       "accent": "orange",
       "name": "Reminders",
-      "description": "How many open (incomplete) reminders you have. Requires macOS Automation permission for the Reminders app — approve the one-time prompt.",
-      "version": "0.2.1",
+      "description": "How many open (incomplete) reminders you have, and the next three with their due dates. Requires macOS Automation permission for the Reminders app — approve the one-time prompt.",
+      "version": "0.3.0",
       "author": "barshelf",
       "icon": "checklist",
       "kind": "workflow",
@@ -685,7 +686,7 @@
       },
       "permissions": {
         "exec": [
-          "/bin/sh"
+          "/usr/bin/osascript"
         ],
         "keychain": false,
         "notifications": false
@@ -1340,7 +1341,7 @@
       "accent": "green",
       "name": "Air Quality",
       "description": "PM2.5 and PM10 for any latitude/longitude from Open-Meteo (no key), graded on the Korean scale, with US/EU AQI and a notification when PM2.5 gets bad.",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "author": "barshelf",
       "icon": "aqi.medium",
       "kind": "workflow",

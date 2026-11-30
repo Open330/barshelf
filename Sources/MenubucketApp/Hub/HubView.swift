@@ -21,6 +21,11 @@ struct HubView: View {
             List(selection: selection) {
                 Section {
                     ForEach(HubTab.workspace) { sidebarRow($0) }
+                    DisclosureGroup(isExpanded: moreToolsExpanded) {
+                        ForEach(HubTab.moreTools) { sidebarRow($0) }
+                    } label: {
+                        Text("More Tools", comment: "Hub sidebar disclosure for Dock, Create, and Automation")
+                    }
                 }
                 Section("Settings") {
                     ForEach(HubTab.settingsPages) { sidebarRow($0) }
@@ -83,7 +88,18 @@ struct HubView: View {
     private var selection: Binding<HubTab?> {
         Binding(
             get: { model.tab },
-            set: { if let value = $0 { model.tab = value } }
+            set: { if let value = $0, value != model.tab { model.tab = value } }
+        )
+    }
+
+    private var moreToolsExpanded: Binding<Bool> {
+        Binding(
+            get: { appPrefs.preferences.hubMoreToolsExpanded || model.revealsMoreTools },
+            set: { expanded in
+                model.revealsMoreTools = false
+                guard appPrefs.preferences.hubMoreToolsExpanded != expanded else { return }
+                appPrefs.update { $0.hubMoreToolsExpanded = expanded }
+            }
         )
     }
 
@@ -159,9 +175,18 @@ struct HubCreateView: View {
     private let runtime: WidgetRuntime
 
     var body: some View {
-        WidgetBuilderView(model: model)
+        WidgetBuilderView(model: model, appPrefs: runtime.appPrefs)
             .onAppear { [weak runtime] in
-                model.onCreated = { [weak runtime] in runtime?.loadWidgets() }
+                model.onCreated = { [weak runtime] widgetID, promote in
+                    guard let runtime,
+                          let outcome = runtime.loadCreatedWidget(widgetID, showInMenuBar: promote),
+                          let widget = runtime.widgets.first(where: { $0.id == widgetID }) else { return }
+                    ToastCenter.shared.show(
+                        outcome.message(for: widget.displayName), detail: outcome.detail,
+                        tone: outcome == .noRoom ? .failure : .neutral,
+                        on: .hub
+                    )
+                }
                 model.onClose = { onFinished() }
             }
     }

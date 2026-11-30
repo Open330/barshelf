@@ -318,6 +318,8 @@ Workflow DSL 상세 계약은 [`docs/WORKFLOW.md`](WORKFLOW.md)를 따른다.
 
 반복 row/tile에는 안정적인 `id`를 권장한다. 호스트는 identity와 액션 routing에 이 값을 사용할 수 있다.
 
+`menuBarCard`(0.7.46)는 메뉴 막대 항목이 여는 카드에서의 표시를 정한다. `"only"`면 그 카드에만, `"hide"`면 그 카드를 뺀 모든 곳(팝업 페이지, 고정 영역, Dock)에 그린다. 비어 있거나 없으면 양쪽 모두에 그린다. 페이지에는 짧은 카드를 두고 모든 값은 메뉴 막대 카드에서 보여 줄 때 쓴다(System 위젯의 "CPU와 메모리" 카드). 검색과 데스크톱 위젯은 페이지 쪽 트리를 본다. 뷰의 루트 노드에 붙인 `menuBarCard`는 무시된다(루트는 늘 그린다). 이 필드를 쓰는 위젯은 `minHostVersion`을 `0.7.46` 이상으로 선언해야 한다.
+
 `desktopRole`(0.6.1)은 데스크톱 위젯에서 이 노드가 무엇인지 알려 준다. 팝업은 무시한다.
 
 - `item`: 사용자가 고를 수 있는 항목 하나. 하나라도 있으면 표시한 노드만 항목이 된다.
@@ -353,6 +355,20 @@ VoiceOver에서 숨겨지고, 파일 썸네일은 파일명으로 읽힌다.
 
 라벨은 사람이 화면을 보지 않고도 이해할 수 있는 짧은 명사구가 좋다("Delete download",
 "72% used"). 장식용 요소에는 굳이 붙이지 않는다.
+
+`image` 노드는 VoiceOver에 이미지(AXImage)로 읽힌다. 라벨이 없으면 보이는 것이 이름이
+된다 — SF Symbol은 심볼 이름, `brand`는 브랜드 이름(Claude, Codex), `monogram`과 `url`은
+모노그램 글자. 바로 옆 텍스트가 이미 같은 것을 말하는 아이콘(섹션 제목이 "Claude"인 행마다
+붙은 Claude 마크 등)에는 빈 라벨 `"accessibilityLabel": ""`을 붙여 장식으로 표시한다.
+VoiceOver가 같은 이름을 두 번 읽지 않도록 그 이미지는 접근성 트리에서 빠진다.
+
+```json
+{
+  "type": "image",
+  "source": { "kind": "brand", "name": "claude" },
+  "accessibilityLabel": ""
+}
+```
 
 ## UINode 노드 예제
 

@@ -434,6 +434,11 @@ final class WidgetRuntime: ObservableObject {
             if prefs.override(for: manifest.id)?.group == nil {
                 prefs.setOverride(group: Self.starterPage, order: Double(index), size: nil, for: manifest.id)
             }
+            let stored = prefs.settings(for: manifest.id)
+            for (key, value) in StarterWidgetSeeder.starterSettingOverrides(name: name, stored: stored)
+                .sorted(by: { $0.key < $1.key }) {
+                prefs.setSetting(widgetID: manifest.id, key: key, value: value)
+            }
             if let placement = Self.starterMenuBarPlacement(
                 name: name, manifest: manifest, stored: prefs.menuBarPlacements[manifest.id]
             ) {
@@ -707,6 +712,10 @@ final class WidgetRuntime: ObservableObject {
         return (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
     }
 
+    /// Whether `loadWidgets` has run: the first load discovers the widgets
+    /// already installed; later ones also see new installs.
+    private var hasLoadedWidgets = false
+
     func loadWidgets() {
         let loaded = Self.discoverWidgets(in: Self.widgetSearchDirectories)
         let seenIDs = Set(loaded.map(\.id))
@@ -773,9 +782,14 @@ final class WidgetRuntime: ObservableObject {
 
         widgets = loaded
         prefs.migrateRenamedPages(inUse: Set(loaded.map { effectiveGroup(for: $0.id) }))
+        let appeared = loaded.filter { previous[$0.id] == nil }
         if !previous.isEmpty {
-            landNewWidgets(loaded.filter { previous[$0.id] == nil }.map(\.id))
+            landNewWidgets(appeared.map(\.id))
         }
+        // Every load after the first finds only what was just installed,
+        // even into an empty shelf; the first finds what was already there.
+        if hasLoadedWidgets { armPlacePrompts(appeared) }
+        hasLoadedWidgets = true
         // Remove per-widget state of widgets that disappeared (hot reload).
         removeWidgetState(notIn: seenIDs)
         refreshLedger.retain(widgetIDs: seenIDs)
@@ -1360,12 +1374,34 @@ final class WidgetRuntime: ObservableObject {
     func moveInMenuBar(_ id: String, by offset: Int) {
         let ids = menuBarMoveOrder
         guard MenuBarPolicy.canMove(id, by: offset, within: ids) else { return }
-        for (widgetID, order) in MenuBarPolicy.reordered(ids, moving: id, by: offset) {
+        applyMenuBarOrder(MenuBarPolicy.reordered(ids, moving: id, by: offset))
+    }
+
+    @discardableResult
+    func moveVisibleMenuBarWidget(_ id: String, before target: String?, visibleIDs: [String]) -> Bool {
+        guard let reordered = MenuBarPolicy.reorderedVisible(
+            visibleIDs, in: menuBarMoveOrder, moving: id, before: target
+        ) else { return false }
+        applyMenuBarOrder(Dictionary(uniqueKeysWithValues: reordered.enumerated().map { ($1, Double($0)) }))
+        let visible = Set(visibleIDs)
+        let visibleOrder = reordered.filter(visible.contains)
+        if let index = visibleOrder.firstIndex(of: id), let widget = widgets.first(where: { $0.id == id }) {
+            AccessibilityAnnouncer.shared.announce(AccessibilityMessages.menuBarMove(
+                widgetName: widget.displayName, position: index + 1, count: visibleOrder.count
+            ))
+        }
+        return true
+    }
+
+    private func applyMenuBarOrder(_ orders: [String: Double]) {
+        var changes: [String: MenuBarPlacement?] = [:]
+        for (widgetID, order) in orders {
             guard let widget = widgets.first(where: { $0.id == widgetID }) else { continue }
             var placement = prefs.menuBarPlacement(for: widget.manifest, widgetID: widgetID)
             placement.order = order
-            prefs.setMenuBarPlacement(placement, for: widgetID)
+            changes[widgetID] = placement
         }
+        prefs.setMenuBarPlacements(changes)
         syncMenuBar()
         objectWillChange.send()
     }
@@ -1863,7 +1899,11 @@ final class WidgetRuntime: ObservableObject {
             recordRefreshFailure(widgetID: id, error: error.localizedDescription)
             return
         }
-        let settings = prefs.effectiveSettings(for: widget.manifest, widgetID: widget.id)
+        // A workflow's settings feed its display; a place left at its
+        // default is named in the app's language there.
+        let settings = widget.manifest.entry.kind == "workflow"
+            ? prefs.displaySettings(for: widget.manifest, widgetID: widget.id)
+            : prefs.effectiveSettings(for: widget.manifest, widgetID: widget.id)
         // Read here, on the main actor, where visibility and size live. The
         // refresh itself runs off the main actor, and three promoted widgets
         // refresh at nearly the same moment — reading this state there, and
@@ -1872,6 +1912,9 @@ final class WidgetRuntime: ObservableObject {
         let requested = userRequestedRefreshIDs.remove(id) != nil
         let widgetContext: JSONValue = .object([
             "locale": .string(WidgetLocalization.appLanguage),
+            // The Mac's region ("US", "KR"; empty when unknown): what a
+            // workflow picks defaults by, such as °F or °C.
+            "region": .string(Locale.current.region?.identifier ?? ""),
             // `size` lets a workflow switch layout per bucket size; `visible`
             // lets it do less while nothing is on screen (the sensors widget
             // reads 46 SMC keys instead of 129 with its card closed).
@@ -2109,7 +2152,7 @@ final class WidgetRuntime: ObservableObject {
 
         switch outcome {
         case let .success(success):
-            snapshot.viewTree = success.viewTree
+            snapshot.setTree(success.viewTree)
             snapshot.updatedAt = completedAt
             snapshot.error = nil
             snapshot.statusLabel = success.statusLabel
@@ -2676,7 +2719,7 @@ extension WidgetRuntime: ScriptRuntimeBridgeHost {
         let widgetId = widget.id
         var snapshot = snapshots[widgetId] ?? WidgetSnapshot(widgetID: widgetId)
         snapshot.isLoading = false
-        snapshot.viewTree = params.root
+        snapshot.setTree(params.root)
         snapshot.updatedAt = Date()
         snapshot.error = nil
         snapshot.statusLabel = params.status?.label
@@ -2706,7 +2749,7 @@ extension WidgetRuntime: ScriptRuntimeBridgeHost {
                 // widget-supplied tree whose contract requires sensitive
                 // fields to be removed before host.render.
                 var cached = snapshot
-                cached.viewTree = cacheRoot
+                cached.setTree(cacheRoot)
                 cached.safeForSensitiveCache = true
                 persistSnapshot(cached)
             } else {

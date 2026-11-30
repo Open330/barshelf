@@ -176,7 +176,7 @@ final class MenuBarClusterProfileTests: XCTestCase {
         entry.profileMetrics = MenuBarPolicy.normalizedMetrics(readings, limit: 8)
         XCTAssertEqual(entry.metrics.count, MenuBarPolicy.maxMetrics, "the item itself still draws two")
         let chips = MenuBarClusterPolicy.chips(from: [entry, MenuBarEntry(widgetID: "b", name: "Battery", label: "80%")])
-        XCTAssertEqual(chips.map(\.id), ["aas#work", "aas#personal", "aas#2", "b"])
+        XCTAssertEqual(chips.map(\.id), ["aas#metric:work", "aas#metric:personal", "aas#metric[2]", "b"])
         XCTAssertEqual(Set(chips.prefix(3).map(\.widgetID)), ["aas"])
         XCTAssertEqual(chips[0].name, "work-01")
         XCTAssertEqual(chips[0].initial, "W")
@@ -185,6 +185,40 @@ final class MenuBarClusterProfileTests: XCTestCase {
         XCTAssertTrue(chips[2].alert)
         XCTAssertEqual(chips[2].reading, "6%")
         XCTAssertTrue(chips[0].spoken.hasPrefix("aas usage"))
+        // VoiceOver names a profile chip by its widget, its reading the rest.
+        XCTAssertEqual(chips[0].spokenName, "aas usage")
+        XCTAssertEqual(chips[0].spokenReading, String(chips[0].spoken.dropFirst("aas usage, ".count)))
+        XCTAssertEqual(chips[3].spokenName, "Battery")
+        XCTAssertEqual(chips[3].spokenReading, "80%")
+    }
+
+    /// Readings sharing an id, an id that looks like another reading's
+    /// index, and a widget copy whose id looks like a profile's: every
+    /// chip still has an id of its own.
+    func testChipIDsAreUniqueAndApart() {
+        let readings = [
+            StatusMetric(id: "a", label: "one", value: "1"),
+            StatusMetric(id: "a", label: "two", value: "2"),
+            StatusMetric(label: "three", value: "3"),
+            StatusMetric(id: "2", label: "four", value: "4"),
+        ]
+        var entry = MenuBarEntry(widgetID: "w", name: "W", style: .metrics, metrics: readings)
+        entry.profiles = true
+        entry.profileMetrics = readings
+        let copy = MenuBarEntry(widgetID: "w#2", name: "W copy", label: "5")
+        let ids = MenuBarClusterPolicy.chips(from: [entry, copy]).map(\.id)
+        XCTAssertEqual(ids, ["w#metric:a", "w#metric:a~2", "w#metric[2]", "w#metric:2", "w#2"])
+        XCTAssertEqual(Set(ids).count, ids.count)
+    }
+
+    func testASpokenReadingIsWhatFollowsTheName() {
+        XCTAssertEqual(ClusterChip(widgetID: "n", name: "Notes", initial: "N", spoken: "Notes").spokenReading, "")
+        XCTAssertEqual(
+            ClusterChip(widgetID: "c", name: "CPU", initial: "C", spoken: "CPU, 23%").spokenReading, "23%"
+        )
+        XCTAssertEqual(
+            ClusterChip(widgetID: "c", name: "CPU", initial: "C", spoken: "23 percent").spokenReading, "23 percent"
+        )
     }
 
     func testProfilesFlagIgnoredForASingleMetric() {

@@ -79,16 +79,19 @@ final class WidgetFailureStateTests: XCTestCase {
         XCTAssertNotEqual(shown.first, "http source failed (HTTP 400)", "the raw message is never the headline")
     }
 
-    func testWeatherAsksForFahrenheitWhenChosen() throws {
+    /// The forecast always comes in °C; °F is a conversion, so one request
+    /// serves every unit and the card says which it shows.
+    func testWeatherConvertsToFahrenheitWhenChosen() throws {
         let workflow = try WorkflowDefinition.decode(from: Data(contentsOf: Self.root.appendingPathComponent("widgets/weather/workflow.json")))
         let params = try WorkflowEngine.resolvedSourceParams(workflow, settings: .object([
             "lat": .string("1"), "lon": .string("2"), "unit": .string("fahrenheit"),
         ]))
-        XCTAssertTrue(params["data"]?.objectValue?["url"]?.stringValue?.contains("temperature_unit=fahrenheit") == true)
+        XCTAssertFalse(params["data"]?.objectValue?["url"]?.stringValue?.contains("temperature_unit") ?? true)
         let output = try evaluate("weather", sources: ["data": .object([
-            "current": .object(["temperature_2m": .number(46.9), "weather_code": .number(1), "is_day": .number(1)]),
+            "current": .object(["temperature_2m": .number(8.3), "weather_code": .number(1), "is_day": .number(1)]),
         ])], settings: ["unit": .string("fahrenheit")])
-        XCTAssertTrue(output.statusTooltip?.contains("46.9°F") == true, output.statusTooltip ?? "")
+        XCTAssertTrue(output.statusTooltip?.contains("47°F") == true, output.statusTooltip ?? "")
+        XCTAssertTrue(texts(output.viewTree).contains("47°F"))
     }
 
     // MARK: Stock

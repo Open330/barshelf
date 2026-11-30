@@ -105,6 +105,21 @@ public struct WidgetLocalization: Equatable, Sendable {
         return Self.expressions(in: text) == Self.expressions(in: translated) ? translated : text
     }
 
+    /// The display form of a place setting's default (`lookup: "place"`),
+    /// keyed by setting: "Seoul" → "서울", shown on the card until the person
+    /// picks a place. Only those settings: every other default is data
+    /// (option values, paths, numbers) and is never translated. Callers lay
+    /// these over the canonical defaults for display only, never store them.
+    public func placeDisplayDefaults(of manifest: Manifest) -> [String: JSONValue] {
+        var object: [String: JSONValue] = [:]
+        for setting in manifest.settings ?? [] where setting.looksUpPlace {
+            guard let key = setting.key, case .string(let value)? = setting.defaultValue,
+                  table[value] != nil else { continue }
+            object[key] = .string(text(value))
+        }
+        return object
+    }
+
     // MARK: Manifest
 
     /// The manifest with its display text translated: the name, setting

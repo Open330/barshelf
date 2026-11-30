@@ -54,6 +54,19 @@
     <string>A widget you allowed reads files on a network volume to show them on your shelf.</string>
     <key>NSRemovableVolumesUsageDescription</key>
     <string>A widget you allowed reads files on a removable drive to show them on your shelf.</string>
+    <key>UTExportedTypeDeclarations</key>
+    <array>
+        <dict>
+            <key>UTTypeIdentifier</key>
+            <string>com.barshelf.menu-bar-row</string>
+            <key>UTTypeDescription</key>
+            <string>BarShelf Menu Bar Row</string>
+            <key>UTTypeConformsTo</key>
+            <array>
+                <string>public.data</string>
+            </array>
+        </dict>
+    </array>
     <key>CFBundleURLTypes</key>
     <array>
         <dict>

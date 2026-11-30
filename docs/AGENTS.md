@@ -494,6 +494,10 @@ sharing) the BarShelf mark.
   `enum` and the host appends every sensor this Mac can read as `key:<KEY>`;
   pass that value straight into the `system` source's `sensors` param and the
   reading comes back as `sources.<id>.sensors.picked` (`{key,name,kind,value,unit}`).
+  For a location, give the place-name `string` setting `"lookup": "place"`
+  beside `lat` and `lon` settings: the settings pane then offers a city search
+  that fills all three (the name in the app's language), and a default place
+  name with a `localizations` entry is shown translated on the card.
   Settings are per widget *instance*, so a user
   can duplicate a widget and have each copy show a different reading.
 - `status.prefix` is the short word drawn **before** the value — `CPU` in
@@ -694,7 +698,13 @@ Shared/common fields: `id` (stable identity, needed for lists & action routing),
 `padding` (points), `widthFill` (bool), `tint`/`tone`/`foreground`
 (`primary`|`secondary`|`tertiary`|`accent`|`good`|`warning`|`danger`|`neutral`),
 `accessibilityLabel`, `desktopRole` (desktop widgets only, see §8B), `help` (hover
-text, BarShelf 0.7.32; the place for detail such as a failure's raw message).
+text, BarShelf 0.7.32; the place for detail such as a failure's raw message),
+`menuBarCard` (BarShelf 0.7.46: `"only"` draws the node only in the card its
+menu bar item opens, `"hide"` everywhere but there; empty or absent, both. A
+short card on the page with every reading one click away in the menu bar, as
+System's "CPU and memory" card does. Search and desktop widgets see the page's
+nodes. A tag on the view's root is ignored: the root is always drawn. Needs
+`minHostVersion` 0.7.46; `barshelf validate` says so).
 
 ### Containers
 

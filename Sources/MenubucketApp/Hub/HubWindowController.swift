@@ -16,7 +16,8 @@ enum HubTab: String, CaseIterable, Identifiable {
     static let widgets = HubTab.shelf
     static let settings = HubTab.general
 
-    static let workspace: [HubTab] = [.shelf, .menuBar, .dock, .gallery, .create, .automation]
+    static let workspace: [HubTab] = [.shelf, .menuBar, .gallery]
+    static let moreTools: [HubTab] = [.dock, .create, .automation]
     static let settingsPages: [HubTab] = [.general, .shortcuts, .updates, .privacy, .advanced]
 
     var id: String { rawValue }
@@ -85,7 +86,7 @@ enum HubTab: String, CaseIterable, Identifiable {
         case .gallery: return String(localized: "Find and install widgets.")
         case .create: return String(localized: "Build a widget from a command, a URL, a folder, or text.")
         case .automation: return String(localized: "Keyboard shortcuts and window control, imported from Hammerspoon or Karabiner.")
-        case .general: return String(localized: "Icon, login, and sounds.")
+        case .general: return String(localized: "Icon, text size, login, and sounds.")
         case .shortcuts: return String(localized: "Keyboard shortcuts for BarShelf.")
         case .updates: return String(localized: "How BarShelf keeps itself up to date.")
         case .privacy: return String(localized: "What each widget is allowed to do.")
@@ -99,7 +100,13 @@ enum HubTab: String, CaseIterable, Identifiable {
 /// instead of spawning a second window.
 @MainActor
 final class HubModel: ObservableObject {
-    @Published var tab: HubTab
+    @Published var tab: HubTab {
+        didSet {
+            if HubTab.moreTools.contains(tab) { revealsMoreTools = true }
+        }
+    }
+    /// A direct navigation request reveals its row without storing a preference.
+    @Published var revealsMoreTools: Bool
     /// A widget whose settings should be shown, set by
     /// `HubWindowController.showWidgetSettings(widgetID:)`. The Widgets page
     /// opens that widget's settings and clears it.
@@ -115,7 +122,10 @@ final class HubModel: ObservableObject {
     /// by `HubWindowController.showPrivacy(widgetID:)`. The page jumps there
     /// and clears it.
     @Published var privacyWidgetID: String?
-    init(tab: HubTab) { self.tab = tab }
+    init(tab: HubTab) {
+        self.tab = tab
+        self.revealsMoreTools = HubTab.moreTools.contains(tab)
+    }
 }
 
 /// Owns the single standalone "BarShelf" hub window (settings / create /

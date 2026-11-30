@@ -50,6 +50,8 @@ Revoking or denying permission stops running script instances of that package an
 
 BarShelf checks the official GitHub Releases feed for updates and, when you ask it to install one, downloads that release's archive from GitHub. It may also connect to the project widget registry or widget install URLs that you choose. Network requests made through BarShelf's host APIs require the widget to declare the destination and receive approval. Approved external commands can also make their own network requests as described above.
 
+When you press Search (or Return) for a city in a widget's settings (Weather, Air Quality), BarShelf sends the name you typed and your interface language to Open-Meteo's geocoding service (`geocoding-api.open-meteo.com`) and stores the place you pick (its name and coordinates) in that widget's settings. It does not use Location Services or send your location; nothing is sent while you type, only when you search.
+
 BarShelf does not send analytics or a persistent advertising identifier with update or registry requests.
 
 ## Contact

@@ -165,7 +165,117 @@ extension WidgetRuntime {
         for widget in page.widgets { setWidgetDisabled(widget.id, !enabled) }
     }
 
+    // MARK: - Choose your city
+
+    /// Widgets just added that take a place (Weather, Air Quality) and have
+    /// none of their own yet ask for it on their card.
+    func armPlacePrompts(_ appeared: [LoadedWidget]) {
+        for widget in appeared {
+            let settings = widget.manifest.settings ?? []
+            guard let key = WidgetSettingsView.placeSearchEntry(settings)?.key else { continue }
+            prefs.armPlacePrompt(
+                widget.id, key: key,
+                locationKeys: settings.filter(WidgetSettingsView.isCoordinate).compactMap(\.key)
+            )
+        }
+    }
+
+    /// The default place's name as the card shows it ("서울"), to offer
+    /// keeping it. Nil when stored coordinates point somewhere else: keeping
+    /// "서울" there would name the wrong place.
+    func defaultPlaceName(for widget: LoadedWidget) -> String? {
+        let settings = widget.manifest.settings ?? []
+        guard let key = WidgetSettingsView.placeSearchEntry(settings)?.key else { return nil }
+        let stored = prefs.settings(for: widget.id)
+        guard !settings.filter(WidgetSettingsView.isCoordinate).contains(where: { $0.key.map { stored[$0] != nil } ?? false })
+        else { return nil }
+        return prefs.displaySettings(for: widget.manifest, widgetID: widget.id).objectValue?[key]?.stringValue
+    }
+
+    /// Whether the default place has a name of its own in the app's
+    /// language ("서울" for "Seoul"), so keeping it reads as a local choice.
+    func defaultPlaceHasLocalName(for widget: LoadedWidget) -> Bool {
+        Self.placeHasLocalName(widget.manifest, localization: widget.manifest.localization())
+    }
+
+    /// For the setting the place search fills: a translated default that is
+    /// non-empty and not the default itself.
+    static func placeHasLocalName(_ manifest: Manifest, localization: WidgetLocalization?) -> Bool {
+        let settings = manifest.settings ?? []
+        guard let entry = WidgetSettingsView.placeSearchEntry(settings), let key = entry.key,
+              case .string(let canonical)? = entry.defaultValue,
+              case .string(let local)? = localization?.placeDisplayDefaults(of: manifest)[key]
+        else { return false }
+        let name = local.trimmingCharacters(in: .whitespacesAndNewlines)
+        return !name.isEmpty && name != canonical
+    }
+
+    /// Writes a picked place, its name and coordinates, as one change, the
+    /// same patch the settings pane makes, and refreshes the card.
+    func choosePlace(_ place: GeocodedPlace, for widgetID: String) {
+        guard let widget = widgets.first(where: { $0.id == widgetID }) else { return }
+        let settings = widget.manifest.settings ?? []
+        guard let key = WidgetSettingsView.placeSearchEntry(settings)?.key else { return }
+        let before = prefs.effectiveSettings(for: widget.manifest, widgetID: widgetID).objectValue ?? [:]
+        let after = WidgetSettingsView.applying(
+            place, to: before, placeKey: key, coordinates: settings.filter(WidgetSettingsView.isCoordinate)
+        )
+        var patch = WidgetSettingsView.settingsPatch(from: before, to: after, settings: settings)
+        // Picking the default city again is still an answer.
+        if patch[key] == nil { patch[key] = .some(nil) }
+        prefs.setSettings(widgetID: widgetID, patch)
+        refresh(widgetID: widgetID, manual: true)
+    }
+
+    /// Keeps the default place: the card stops asking, nothing is stored.
+    func keepDefaultPlace(for widgetID: String) {
+        prefs.settlePlacePrompt(widgetID)
+        objectWillChange.send()
+    }
+
     // MARK: - Menu bar
+
+    /// Puts a widget in the menu bar from its card (VoiceOver's "Show in
+    /// the menu bar") and says what came of it, from what the bar draws
+    /// once it has synced. A widget that ends up nowhere to be seen for
+    /// lack of room is taken out again, so it is not left on in secret.
+    @discardableResult
+    func showInMenuBar(_ widgetID: String, separate: Bool? = nil) -> MenuBarShowOutcome {
+        guard let widget = widgets.first(where: { $0.id == widgetID }) else { return .noRoom }
+        guard permissionStatus(for: widget.manifest) == .approved else { return .waitingForPermission }
+        updateMenuBarPlacement(for: widgetID) {
+            $0.enabled = true
+            if let separate { $0.separate = separate }
+        }
+        let outcome = MenuBarShowOutcome.of(
+            widgetID, owned: ownedMenuBarEntries, dormant: dormantMenuBarWidgetIDs,
+            layout: appPrefs.preferences.menuBarLayout
+        )
+        if outcome == .noRoom {
+            updateMenuBarPlacement(for: widgetID) { $0.enabled = false }
+        }
+        return outcome
+    }
+
+    /// The builder has committed its files. Discover them before applying the
+    /// same permission and capacity rules used by the card's menu-bar action.
+    func loadCreatedWidget(_ id: String, showInMenuBar: Bool) -> MenuBarShowOutcome? {
+        loadWidgets()
+        guard let widget = widgets.first(where: { $0.id == id }) else { return showInMenuBar ? .noRoom : nil }
+        let hasIcon = widget.manifest.statusItem?.showsIcon == true
+        if showInMenuBar, permissionStatus(for: widget.manifest) == .approved {
+            return self.showInMenuBar(id, separate: hasIcon)
+        }
+        if showInMenuBar || hasIcon {
+            // The promoter leaves unapproved widgets out, then includes them
+            // on the sync that follows Allow. Remember the choice meanwhile.
+            updateMenuBarPlacement(for: id) {
+                $0.enabled = showInMenuBar
+                $0.separate = hasIcon
+            }
+        }
+        return showInMenuBar ? .queuedForPermission : nil
+    }
 
     /// Widgets on the shelf that are not in the Menu Bar page's list — their
     /// author offered no menu bar reading — but can still be put there.
@@ -368,5 +478,69 @@ enum ShelfPageEdit {
             placements: placements,
             pageOrder: merging ? order.filter { $0 != name } : order.map { $0 == name ? target : $0 }
         )
+    }
+}
+
+/// What became of a widget put in the menu bar.
+enum MenuBarShowOutcome: Equatable {
+    /// Drawn there now.
+    case shown
+    /// On, but hidden until its "show only when" threshold is met.
+    case waitingForCondition
+    /// Not allowed to run yet, so the menu bar leaves it out.
+    case waitingForPermission
+    /// A saved builder choice that will take effect after approval.
+    case queuedForPermission
+    /// The bar (or the cluster's chips) is full.
+    case noRoom
+
+    /// From what the bar holds after a sync: `owned` in order and capped,
+    /// `dormant` among them hidden for now; a cluster shows at most
+    /// `MenuBarClusterPolicy.maxChips` chips of the rest.
+    static func of(
+        _ widgetID: String, owned: [MenuBarEntry], dormant: Set<String>, layout: MenuBarLayout
+    ) -> MenuBarShowOutcome {
+        guard owned.contains(where: { $0.widgetID == widgetID }) else { return .noRoom }
+        if dormant.contains(widgetID) { return .waitingForCondition }
+        if layout == .cluster {
+            let drawn = owned.filter { !dormant.contains($0.widgetID) }
+            guard MenuBarClusterPolicy.chips(from: drawn).contains(where: { $0.widgetID == widgetID }) else {
+                return .noRoom
+            }
+        }
+        return .shown
+    }
+
+    /// What the card's "Show in Menu Bar" says came of it.
+    func message(for name: String) -> String {
+        switch self {
+        case .shown: return String(localized: "\(name) is in the menu bar")
+        case .waitingForCondition: return String(localized: "\(name) is in the menu bar, shown when its condition is met")
+        case .waitingForPermission: return String(localized: "\(name) can’t go in the menu bar yet")
+        case .queuedForPermission: return String(localized: "Shows in the menu bar once you allow it")
+        case .noRoom: return String(localized: "The menu bar is full")
+        }
+    }
+
+    /// The next step, when there is one.
+    var detail: String? {
+        switch self {
+        case .shown, .waitingForCondition, .queuedForPermission: return nil
+        case .waitingForPermission: return String(localized: "Allow it on its card first, then try again.")
+        case .noRoom: return String(localized: "Turn an item off in Settings ▸ Menu Bar to make room.")
+        }
+    }
+
+    /// What VoiceOver says once the change is made.
+    var announcement: String {
+        switch self {
+        case .shown: return String(localized: "In the menu bar")
+        case .waitingForCondition:
+            return String(localized: "In the menu bar. It shows there when its condition is met.",
+                          comment: "VoiceOver: a widget was put in the menu bar but stays hidden until its 'show only when' threshold")
+        case .waitingForPermission: return PermissionWaiting.title
+        case .queuedForPermission: return message(for: "")
+        case .noRoom: return String(localized: "The menu bar is full. Turn an item off to make room.")
+        }
     }
 }

@@ -16,6 +16,7 @@ struct RootView: View {
     @Environment(\.colorSchemeContrast) private var contrast
     @ObservedObject var runtime: WidgetRuntime
     @ObservedObject var pager: PagerState
+    @ObservedObject private var appPrefs: AppPrefs
     /// Runs an app-menu command (⋯ menu, edit mode's Add Widget).
     let onCommand: (AppMenuCommand) -> Void
     @State private var searchPresented = false
@@ -44,14 +45,18 @@ struct RootView: View {
     /// Room kept free below the popup on the status item's screen.
     static let screenMargin: CGFloat = 40
 
+    /// - Parameter searchPresented: open with search showing (renders).
     init(
         runtime: WidgetRuntime,
         pager: PagerState,
+        searchPresented: Bool = false,
         onCommand: @escaping (AppMenuCommand) -> Void = { _ in }
     ) {
         self.runtime = runtime
         self.pager = pager
+        self.appPrefs = runtime.appPrefs
         self.onCommand = onCommand
+        _searchPresented = State(initialValue: searchPresented)
     }
 
     var body: some View {
@@ -59,6 +64,7 @@ struct RootView: View {
         VStack(spacing: 0) {
             if pages.isEmpty {
                 emptyState
+                    .accessibilityHidden(searchPresented)
             } else {
                 let index = min(max(pager.index, 0), pages.count - 1)
 
@@ -67,11 +73,13 @@ struct RootView: View {
                 // on it are what is separated.
                 VStack(spacing: 0) {
                     header(pages: pages, index: index)
+                        .environment(\.chromeSizing, true)
                     if !pager.isEditing {
                         PermissionWaitingBanner(
                             attention: runtime.attention,
                             currentPageIDs: Set(pages[index].widgets.map(\.id))
                         ) { onCommand(.reviewPermissions) }
+                        .environment(\.chromeSizing, true)
                         WidgetProblemBanner(
                             attention: runtime.attention,
                             currentPageIDs: Set(pages[index].widgets.map(\.id))
@@ -79,22 +87,34 @@ struct RootView: View {
                             guard let target = pages.firstIndex(where: { $0.widgets.contains { $0.id == widgetID } }) else { return }
                             pager.jump(to: target, pageCount: pages.count)
                         }
+                        .environment(\.chromeSizing, true)
                         pinnedRow
                     }
                 }
+                // Let the pager take the remaining height. Compressing this
+                // stack lets a fixed-height pin overlap the search capsule.
+                .fixedSize(horizontal: false, vertical: true)
                 .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { topChromeHeight = $0 }
                 // Hover hints hang below the header, over the first card.
                 .zIndex(1)
+                .accessibilityHidden(searchPresented)
                 pagerStrip(pages: pages, index: index)
                 if pages.count > 1 {
                     footer(pages: pages, index: index)
+                    .environment(\.chromeSizing, true)
                     .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { footerHeight = $0 }
+                    .accessibilityHidden(searchPresented)
                 }
             }
         }
         // The overlay is a real modal surface: keep the shelf behind it out of
-        // both VoiceOver traversal and the keyboard focus chain.
-        .accessibilityHidden(searchPresented)
+        // both VoiceOver traversal and the keyboard focus chain. Hidden part
+        // by part, not here: an `accessibilityHidden(false)` around the pager
+        // overrides the `true` on its offscreen pages' scroll views, and every
+        // page's cards come back into the tree (`pageIsAccessible`).
+        // The chrome (page title, search, banners, dots) follows the card
+        // text size too, a step gentler (`Typography.chromeScale`).
+        .environment(\.cardTextSize, appPrefs.preferences.cardTextSize)
         .disabled(searchPresented)
         .allowsHitTesting(!searchPresented)
         .frame(width: Self.defaultSize.width, height: popupHeight(pages: pages))
@@ -113,6 +133,7 @@ struct RootView: View {
                         .contentShape(Rectangle())
                         .onTapGesture { searchPresented = false }
                     SearchOverlay(runtime: runtime, pager: pager, isPresented: $searchPresented)
+                        .environment(\.chromeSizing, true)
                         .padding(Spacing.xs)
                         .transition(.opacity.combined(with: .scale(scale: Motion.pressScale, anchor: .top)))
                 }
@@ -152,6 +173,13 @@ struct RootView: View {
         // every runtime publication (often several per widget refresh).
         .onChange(of: pages.map(\.id)) {
             pager.clamp(to: pages.count)
+        }
+        // The page VoiceOver was reading has just left the tree (only the
+        // page on screen is in it); say where the swipe, arrow key or jump
+        // landed instead of leaving the cursor on nothing.
+        .onChange(of: pager.index) { _, newIndex in
+            guard let message = Self.pageChangeAnnouncement(pages: runtime.pages, index: newIndex) else { return }
+            AccessibilityAnnouncer.shared.announce(message)
         }
         .onChange(of: Self.visibleWidgetIDs(
             pages: pages, index: pager.index, pinnedIDs: runtime.prefs.pinned
@@ -226,6 +254,22 @@ struct RootView: View {
         pageID == selectedPageID
     }
 
+    /// Whether VoiceOver may reach a page: only the one on screen, and none
+    /// while the search overlay covers the shelf. The pager's ancestors must
+    /// never say `accessibilityHidden(false)`; for a SwiftUI `ScrollView`
+    /// (an AppKit scroll view) that outer `false` wins over the page's own
+    /// `true`, which put every page's cards in the tree at once.
+    static func pageIsAccessible(isCurrent: Bool, searchPresented: Bool) -> Bool {
+        isCurrent && !searchPresented
+    }
+
+    /// "Page 2 of 3, Beta": what VoiceOver hears when the page changes.
+    static func pageChangeAnnouncement(pages: [WidgetPage], index: Int) -> String? {
+        guard pages.indices.contains(index) else { return nil }
+        let position = String(localized: "Page \(index + 1) of \(pages.count)")
+        return "\(position), \(PageName.label(pages[index].group))"
+    }
+
     static func shouldMaterializePage(
         at index: Int, selectedIndex: Int, pageID: String, visited: Set<String>
     ) -> Bool {
@@ -261,10 +305,14 @@ struct RootView: View {
         let overflow = PinnedShelf.overflowIDs(pinned: runtime.prefs.pinned, enabledIDs: enabledIDs)
         let pinnedWidgets = shown.compactMap { id in runtime.widgets.first { $0.id == id } }
         if !pinnedWidgets.isEmpty {
+            let cardHeight = Self.pinnedCardHeight(
+                textSize: appPrefs.preferences.cardTextSize, count: pinnedWidgets.count, popupHeight: pager.maxHeight
+            )
             VStack(spacing: Self.cardGap) {
                 ForEach(pinnedWidgets) { widget in
-                    WidgetCardView(widget: widget, runtime: runtime, compactHeight: Self.pinnedCardHeight)
+                    WidgetCardView(widget: widget, runtime: runtime, compactHeight: cardHeight)
                 }
+                .environment(\.cardTextSize, appPrefs.preferences.cardTextSize)
                 if !overflow.isEmpty {
                     pinnedOverflow(overflowIDs: overflow)
                         .padding(.horizontal, Spacing.xxs)
@@ -300,26 +348,29 @@ struct RootView: View {
         var id: String { widgets.map(\.id).joined(separator: "|") }
     }
 
-    private func cardRows(_ widgets: [LoadedWidget]) -> [CardRow] {
-        var rows: [CardRow] = []
-        var pendingSmall: LoadedWidget?
+    nonisolated static func cardRows<Item>(
+        _ widgets: [Item], textSize: AppPreferences.CardTextSize, isHalfWidth: (Item) -> Bool
+    ) -> [[Item]] {
+        guard Typography.allowsHalfWidthCards(textSize) else { return widgets.map { [$0] } }
+        var rows: [[Item]] = []
+        var pendingSmall: Item?
         for widget in widgets {
-            if runtime.effectiveSize(for: widget.id).uppercased() == "S" {
+            if isHalfWidth(widget) {
                 if let pending = pendingSmall {
-                    rows.append(CardRow(widgets: [pending, widget]))
+                    rows.append([pending, widget])
                     pendingSmall = nil
                 } else {
                     pendingSmall = widget
                 }
             } else {
                 if let pending = pendingSmall {
-                    rows.append(CardRow(widgets: [pending]))
+                    rows.append([pending])
                     pendingSmall = nil
                 }
-                rows.append(CardRow(widgets: [widget]))
+                rows.append([widget])
             }
         }
-        if let pending = pendingSmall { rows.append(CardRow(widgets: [pending])) }
+        if let pending = pendingSmall { rows.append([pending]) }
         return rows
     }
 
@@ -333,6 +384,8 @@ struct RootView: View {
 
             HStack(spacing: 0) {
                 ForEach(Array(pages.enumerated()), id: \.element.id) { pageIndex, page in
+                    let isCurrent = Self.pageContentIsActive(pageID: page.id, selectedPageID: pages[index].id)
+                    let isAccessible = Self.pageIsAccessible(isCurrent: isCurrent, searchPresented: searchPresented)
                     Group {
                         if Self.shouldMaterializePage(
                             at: pageIndex, selectedIndex: index,
@@ -351,6 +404,10 @@ struct RootView: View {
                                         // to the end it clears the fade.
                                         .padding(.bottom, overflows ? Self.scrollFadeHeight : 0)
                                 }
+                                // On the scroll view itself too: hidden only
+                                // around it, the page's AppKit scroll area
+                                // stays behind in the tree, empty.
+                                .accessibilityHidden(!isAccessible)
                                 // A page taller than the popup fades out at
                                 // the bottom instead of ending on a flat cut.
                                 .mask { ScrollFadeMask(fades: overflows, height: Self.scrollFadeHeight) }
@@ -375,16 +432,10 @@ struct RootView: View {
                     // Pages remain laid out for the horizontal swipe, but an
                     // offscreen page must not be reachable by VoiceOver, Tab,
                     // or controls embedded in a widget tree.
-                    .accessibilityHidden(page.id != pages[index].id)
-                    .disabled(page.id != pages[index].id)
-                    .allowsHitTesting(page.id == pages[index].id)
-                    .environment(
-                        \.widgetContentIsActive,
-                        Self.pageContentIsActive(
-                            pageID: page.id,
-                            selectedPageID: pages[index].id
-                        )
-                    )
+                    .accessibilityHidden(!isAccessible)
+                    .disabled(!isCurrent)
+                    .allowsHitTesting(isCurrent)
+                    .environment(\.widgetContentIsActive, isCurrent)
                 }
             }
             .offset(x: offset)
@@ -411,8 +462,11 @@ struct RootView: View {
             if page.widgets.isEmpty {
                 EmptyPageCard(runtime: runtime, page: page.group) { onCommand(.addWidget) }
             }
-            let rows = cardRows(page.widgets)
-            ForEach(Array(rows.enumerated()), id: \.element.id) { _, row in
+            let textSize = appPrefs.preferences.cardTextSize
+            let rows = Self.cardRows(page.widgets, textSize: textSize) {
+                runtime.effectiveSize(for: $0.id).uppercased() == "S"
+            }.map { CardRow(widgets: $0) }
+            ForEach(rows) { row in
                 HStack(alignment: .top, spacing: Self.cardGap) {
                     ForEach(row.widgets, id: \.id) { widget in
                         WidgetCardView(
@@ -424,6 +478,7 @@ struct RootView: View {
                         .id(widget.id)
                     }
                 }
+                .environment(\.cardTextSize, textSize)
             }
             if pager.isEditing, !page.widgets.isEmpty {
                 Button {
@@ -442,8 +497,16 @@ struct RootView: View {
         .padding(.vertical, Self.cardGap)
     }
 
-    /// A pinned card's fixed height: a header and about three rows.
-    static let pinnedCardHeight: CGFloat = 130
+    /// Allow taller pins at larger text sizes, while keeping part of the
+    /// popup available to the header and scrollable page underneath.
+    nonisolated static func pinnedCardHeight(
+        textSize: AppPreferences.CardTextSize, count: Int, popupHeight: CGFloat
+    ) -> CGFloat {
+        let baseHeight: CGFloat = 130
+        guard textSize != .standard, count > 0 else { return baseHeight }
+        let budget = popupHeight * 2 / 3 - CGFloat(count) * Spacing.cardGap
+        return min(baseHeight * Typography.cardScale(textSize), max(Spacing.xl, budget / CGFloat(count)))
+    }
 
     /// Space between widget cards, and around them: cards are separated by
     /// air, not hairlines.
@@ -463,9 +526,10 @@ struct RootView: View {
                 )
                 // The dots show where you are; the count only when there
                 // are more pages than dots fit.
-                if Self.showsPageCount(pageCount: pages.count) {
+                if Self.showsPageCount(pageCount: pages.count, scale: chromeScale) {
                     Text(verbatim: "\(index + 1)/\(pages.count)")
-                        .font(.caption.weight(.medium).monospacedDigit())
+                        .chromeFont(.caption, weight: .medium)
+                        .monospacedDigit()
                         .foregroundStyle(.tertiary)
                         .accessibilityLabel("Page \(index + 1) of \(pages.count)")
                 }
@@ -518,7 +582,7 @@ struct RootView: View {
                     }
                 }
             }
-            .frame(maxWidth: Self.pageDotsMaxWidth, maxHeight: Self.pageDotCell)
+            .frame(maxWidth: Self.pageDotsMaxWidth, maxHeight: Self.pageDotCell * chromeScale)
             .fixedSize(horizontal: true, vertical: false)
             .onChange(of: index) { _, newIndex in
                 guard pages.indices.contains(newIndex) else { return }
@@ -537,7 +601,7 @@ struct RootView: View {
     private func pageDot(page: WidgetPage, pageIndex: Int, index: Int, pageCount: Int) -> some View {
         let isCurrent = pageIndex == index
         let isDropTarget = dropTargetPageID == page.id
-        let diameter = Self.pageDotDiameter(isCurrent: isCurrent, isDropTarget: isDropTarget)
+        let diameter = Self.pageDotDiameter(isCurrent: isCurrent, isDropTarget: isDropTarget) * chromeScale
         // Size + fill cue (not hue alone) marks the current page.
         return Button {
             pager.jump(to: pageIndex, pageCount: pageCount)
@@ -554,7 +618,7 @@ struct RootView: View {
                     }
                 }
                 .frame(width: diameter, height: diameter)
-                .frame(width: Self.pageDotCell, height: Self.pageDotCell)
+                .frame(width: Self.pageDotCell * chromeScale, height: Self.pageDotCell * chromeScale)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -585,11 +649,15 @@ struct RootView: View {
     /// Each dot's hit area, and the widest the row of dots gets before it
     /// scrolls.
     static let pageDotCell: CGFloat = 24
+
+    /// The chrome's step for the chosen card text size.
+    private var chromeScale: CGFloat { Typography.chromeScale(appPrefs.preferences.cardTextSize) }
     static let pageDotsMaxWidth: CGFloat = 220
 
     /// "2/12" beside the page name only once the dots no longer all fit.
-    static func showsPageCount(pageCount: Int) -> Bool {
-        CGFloat(pageCount) * pageDotCell > pageDotsMaxWidth
+    /// - Parameter scale: the chrome's step, which the dots' cells grow by.
+    static func showsPageCount(pageCount: Int, scale: CGFloat = 1) -> Bool {
+        CGFloat(pageCount) * pageDotCell * scale > pageDotsMaxWidth
     }
 
     /// How tall the fade at the bottom of an overflowing page is.

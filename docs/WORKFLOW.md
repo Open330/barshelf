@@ -357,7 +357,7 @@ Arbitrary JavaScript는 금지한다. 표현식은 문자열 안의 `${...}` 보
 | sources | `${sources.files.items}` |
 | transforms | `${count(transforms.visible)}` |
 | storage | `${storage.count}` (이전 스냅샷; [영속성](#영속성-storage) 참조) |
-| widget | `${widget.size}` (현재 카드 크기 `XS`/`S`/`M`/`L` — 크기별 뷰 분기용), `${widget.visible}` (아래) |
+| widget | `${widget.size}` (현재 카드 크기 `XS`/`S`/`M`/`L` — 크기별 뷰 분기용), `${widget.visible}` (아래), `${widget.locale}` (앱 언어), `${widget.region}` (Mac의 지역 코드 `US`·`KR`, 모르면 빈 문자열 — 단위 같은 기본값을 고를 때. **BarShelf 0.7.46+**) |
 | forEach 변수 | `${file.path}`, `${file.name}` |
 
 표현식의 리터럴은 숫자(`42`, `-1`), 문자열(`'ok'` 또는 `"ok"`), `true`/`false`/`null`을 지원한다.
@@ -413,6 +413,7 @@ BarShelf에는 그 함수가 없어 워크플로 평가가 "unknown function" �
 | `contains(hay, needle)` | 문자열 부분일치 또는 배열 포함 여부. |
 | `add`, `sub`, `mul`, `div` | 사칙연산(숫자 문자열도 자동 변환). |
 | `min`, `max`, `round(v, digits?)` | 최소·최대·반올림. |
+| `formatBytesPerSecond(v)` | 초당 바이트 수를 메뉴 막대와 같은 단위로 표시합니다. 예: `3.2 MB/s`. BarShelf 0.7.46 이상. |
 | `number(v)` | 숫자로 변환(불가하면 `null`). |
 
 ## 메뉴바 승격
@@ -462,6 +463,11 @@ BarShelf에는 그 함수가 없어 워크플로 평가가 "unknown function" �
   수 있는 센서 전부를 `options` 뒤에 붙인다. 저장되는 값은 `key:<KEY>`이고,
   이 값을 그대로 `system` 소스의 `sensors`에 넘기면 그 센서 하나만 읽는다.
   다른 Mac에서 고른 센서가 이 Mac에 없으면 피커가 "(not on this Mac)"로 보여준다.
+
+  위치가 필요한 위젯은 장소 이름 `string` 설정에 `"lookup": "place"`를 주고
+  `lat`, `lon` 설정을 함께 둔다. 설정 창이 도시 검색을 보여 주고, 고른 곳의
+  이름(앱 언어)과 좌표를 한 번에 채운다. 기본 장소 이름에 `localizations`
+  항목이 있으면 카드에는 번역된 이름이 보인다.
   이 이름을 모르는 호스트는 `options`만 보여준다.
 
   번들 위젯 `system`(어느 지표를 보일지 + 라벨 포함 여부)과 `sensors`(어느 센서 +

@@ -37,7 +37,7 @@ final class NetworkWidgetTests: XCTestCase {
         (node.text ?? "") + ((node.children ?? []) + (node.items ?? [])).map(text).joined(separator: "\n")
     }
 
-    func testActivityDefaultsToDotsWithAccessibleRates() throws {
+    func testSavedActivityPreferenceKeepsDotsWithAccessibleRates() throws {
         let output = try render(download: .number(1_250_000), upload: .number(500), display: "activity")
         XCTAssertEqual((output.statusMetrics ?? []).map(\.label), ["", ""])
         XCTAssertEqual((output.statusMetrics ?? []).map(\.value), ["", ""])
@@ -53,11 +53,44 @@ final class NetworkWidgetTests: XCTestCase {
         XCTAssertTrue(output.statusTooltip?.contains("2.5 GB/s") == true)
     }
 
-    func testFirstRateIsShownAsUnavailableInsteadOfZero() throws {
+    func testFirstSampleShowsMeasuringWithoutArrowsOrZeroRates() throws {
         let output = try render(download: .null, upload: .null, display: "speed")
-        XCTAssertEqual((output.statusMetrics ?? []).map(\.value), ["—", "—"])
-        XCTAssertEqual((output.statusMetrics ?? []).map(\.active), [false, false])
-        XCTAssertTrue(text(output.viewTree).contains("—"))
+        let metrics = MenuBarPolicy.normalizedMetrics(output.statusMetrics ?? [])
+        XCTAssertEqual(metrics.map(\.value), ["Measuring…"])
+        XCTAssertEqual(metrics.map(\.label), [""])
+        XCTAssertEqual(output.viewTree.children?.first?.text, "Measuring…")
+        XCTAssertFalse(text(output.viewTree).contains("↑"))
+        XCTAssertFalse(text(output.viewTree).contains("↓"))
+    }
+
+    func testDefaultFormatLeadsWithDownloadAndUsesDecimalUnits() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let manifest = try Manifest.decode(from: Data(contentsOf: root.appendingPathComponent("widgets/network/widget.json")))
+        let mode = try XCTUnwrap(manifest.settingsDefaults().objectValue?["menuBarDisplay"]?.stringValue)
+        XCTAssertEqual(mode, "speed")
+
+        for (bytes, expected) in [(0.0, "0 B/s"), (999, "999 B/s"), (1_200, "1.2 KB/s"),
+                                  (999_960, "1 MB/s"), (3_200_000, "3.2 MB/s"), (999_960_000, "1 GB/s"),
+                                  (2_500_000_000, "2.5 GB/s")] {
+            let output = try render(download: .number(bytes), upload: .number(830_000), display: mode)
+            let metrics = try XCTUnwrap(output.statusMetrics)
+            XCTAssertEqual(output.viewTree.children?.first?.text, "↓ \(expected)")
+            XCTAssertEqual(metrics.first?.value, expected)
+            XCTAssertEqual(output.viewTree.children?[1].text, "↑ 830 KB/s")
+            let snapshot = WidgetSnapshot(widgetID: manifest.id, statusMetrics: metrics,
+                                          statusPresentation: output.statusPresentation)
+            let entry = MenuBarPolicy.buildEntry(MenuBarEntryInputs(
+                widgetID: manifest.id, name: manifest.name, manifestIcon: manifest.icon,
+                statusItem: manifest.statusItem, placement: MenuBarPlacement(enabled: true),
+                snapshot: snapshot, isSymbolName: { _ in true }
+            )).entry
+            // Digit padding stabilizes the item's width without changing its reading.
+            XCTAssertEqual(entry.metrics.first.map { MenuBarPolicy.spoken($0.value) }, expected)
+            XCTAssertEqual(entry.metrics.first?.label, "↓")
+            let chip = try XCTUnwrap(MenuBarClusterPolicy.chips(from: [entry]).first)
+            XCTAssertEqual(chip.value, expected)
+        }
     }
 
     func testOfflineKeepsTheCardAndAccessibleStateUseful() throws {

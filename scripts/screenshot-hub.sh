@@ -16,6 +16,10 @@
 #              first-run-menubar-settings-preview (Settings' preview of the
 #              menu bar, not the live status item); fails when a starter has
 #              no reading. Not with --live or --real-data
+# BARSHELF_SHOT_CARD_TEXT_SIZE=standard|large|extraLarge sets popup/card type.
+# BARSHELF_SHOT_INCREASE_CONTRAST=1 selects the high-contrast ink swatch.
+# --only card-contrast renders card fill and before/after secondary ink swatches.
+# --only card-text-size also captures Large half-width and expanded Extra Large permission cards.
 #
 # Output: <out-dir>/{en,ko}-{light,dark}/*.png
 set -euo pipefail
@@ -115,7 +119,7 @@ for lang in en ko; do
       log=$(cd "$home" && CFFIXED_USER_HOME="$home" "$app" screenshot-hub "$out/$lang-$look" \
         "${flags[@]}" -AppleLanguages "($lang)") || status=$?
       mkdir -p "$out/$lang-$look"
-      printf '%s\n' "$log" | grep '^first-run:' > "$out/$lang-$look/first-run.txt" || true
+      printf '%s\n' "$log" | grep -E '^(first-run|g4|wx):' > "$out/$lang-$look/first-run.txt" || true
       if [[ $status != 0 ]]; then
         echo "first run failed ($lang-$look, exit $status); see $out/$lang-$look/first-run.txt" >&2
         exit "$status"

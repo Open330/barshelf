@@ -161,38 +161,146 @@ struct MenuBarItemsStrip: View {
     }
 }
 
-/// The cluster in the stage's menu bar, live: pointing at a chip opens it as
-/// the bar does, found by the bar's own hit test. The item keeps the room a
-/// pill needs on its left at rest too, so the chips stay put under the
-/// pointer.
-struct ClusterStageItems: View {
+/// An editable cluster, drawn with the live renderer. Hit regions divide
+/// the folded stack where one disc comes out from under the next.
+struct ClusterStageItems<Inspector: View>: View {
     let chips: [ClusterChip]
     let color: (ClusterChip) -> NSColor
-    var markSymbol: String
-    var look: ChipAppearance
+    let markSymbol: String
+    let look: ChipAppearance
+    let previewSelection: String?
+    let move: (String, String?) -> Bool
+    @ViewBuilder let inspector: (ClusterChip) -> Inspector
 
     @Environment(\.colorScheme) private var colorScheme
-    @State private var focus: Int?
+    @FocusState private var focusedChip: String?
+    @State private var inspectedChip: String?
+    @GestureState private var dropGap: Int?
+
+    private static var coordinateSpace: String { "menuBarClusterStage" }
+    private var zoom: CGFloat { SettingsMetrics.menuBarStageZoom }
+    private var geometry: ClusterGeometry { ClusterGeometry(count: chips.count, spacing: look.spacing) }
 
     var body: some View {
-        let lead = MenuBarController.clusterLead(for: chips, look: look)
-        let shown = focus.flatMap { chips.indices.contains($0) ? $0 : nil }
-        Image(nsImage: MenuBarStage<EmptyView>.magnified(ClusterSettingsPreview.image(
-            chips: chips, color: color, markSymbol: markSymbol, focus: shown, look: look,
-            lead: lead, dark: colorScheme == .dark
-        )))
-        .onContinuousHover { phase in
-            switch phase {
-            case .active(let point):
-                let pill = shown == nil ? ClusterGeometry.disc : Double(MenuBarController.pillWidth(chips))
-                focus = ClusterGeometry(count: chips.count, spacing: look.spacing)
-                    .pillIndex(at: Double(point.x / SettingsMetrics.menuBarStageZoom - lead), focus: shown, pill: pill)
-            case .ended:
-                focus = nil
+        let image = MenuBarStage<EmptyView>.magnified(ClusterSettingsPreview.image(
+            chips: chips, color: color, markSymbol: markSymbol, focus: nil, look: look,
+            lead: 0, dark: colorScheme == .dark
+        ))
+        ZStack(alignment: .leading) {
+            Image(nsImage: image).accessibilityHidden(true)
+            HStack(spacing: 0) {
+                ForEach(Array(chips.enumerated()), id: \.element.id) { index, chip in
+                    hitRegion(chip, width: boundary(index + 1) - boundary(index), height: image.size.height)
+                }
+            }
+            if let dropGap {
+                Capsule()
+                    .fill(Color.accentColor)
+                    .frame(width: Spacing.hair, height: ControlMetrics.height)
+                    .offset(x: boundary(dropGap) - Spacing.hair / 2)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
             }
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text("Preview: \(chips.map(\.spoken).joined(separator: ", "))"))
+        .coordinateSpace(name: Self.coordinateSpace)
+    }
+
+    private func hitRegion(_ chip: ClusterChip, width: CGFloat, height: CGFloat) -> some View {
+        let shape = RoundedRectangle(cornerRadius: Radius.control)
+        return Color.clear
+            .frame(width: width, height: height)
+            .contentShape(Rectangle())
+            .overlay {
+                if focusedChip == chip.id || inspectedChip == chip.id || previewSelection == chip.id {
+                    shape.strokeBorder(Color.accentColor, lineWidth: ControlMetrics.selectionRing)
+                        .padding(.vertical, Spacing.xxs)
+                        .allowsHitTesting(false)
+                }
+            }
+            .focusable()
+            .focused($focusedChip, equals: chip.id)
+            .focusEffectDisabled()
+            .onTapGesture { inspect(chip) }
+            .gesture(DragGesture(minimumDistance: Spacing.xxs, coordinateSpace: .named(Self.coordinateSpace))
+                .updating($dropGap) { event, gap, _ in
+                    gap = isReorderDrag(event, height: height) ? closestGap(to: event.location.x) : nil
+                }
+                .onEnded { event in
+                    guard isReorderDrag(event, height: height),
+                          let gap = closestGap(to: event.location.x) else { return }
+                    let target = chips.indices.contains(gap) ? chips[gap].widgetID : nil
+                    if move(chip.widgetID, target) { focusedChip = chip.id }
+                }
+            )
+            .onKeyPress(keys: [.return, .space, .leftArrow, .rightArrow]) { event in
+                let modifiers = event.modifiers.intersection([.command, .option, .control, .shift])
+                if modifiers.isEmpty, event.key == .return || event.key == .space {
+                    inspect(chip)
+                    return .handled
+                }
+                guard modifiers == [.option, .command], event.key == .leftArrow || event.key == .rightArrow else {
+                    return .ignored
+                }
+                step(chip, by: event.key == .leftArrow ? -1 : 1)
+                return .handled
+            }
+            .help(Text(verbatim: chip.spoken))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: chip.spoken))
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { inspect(chip) }
+            .accessibilityActions {
+                if canStep(chip, by: -1) {
+                    Button("Move Left") { step(chip, by: -1) }
+                }
+                if canStep(chip, by: 1) {
+                    Button("Move Right") { step(chip, by: 1) }
+                }
+            }
+            .popover(isPresented: Binding(
+                get: { inspectedChip == chip.id },
+                set: { if !$0, inspectedChip == chip.id { inspectedChip = nil } }
+            ), arrowEdge: .top) {
+                inspector(chip)
+            }
+    }
+
+    private func inspect(_ chip: ClusterChip) {
+        focusedChip = chip.id
+        inspectedChip = chip.id
+    }
+
+    private var widgetOrder: [String] {
+        var seen = Set<String>()
+        return chips.map(\.widgetID).filter { seen.insert($0).inserted }
+    }
+
+    private func canStep(_ chip: ClusterChip, by offset: Int) -> Bool {
+        MenuBarPolicy.canMove(chip.widgetID, by: offset, within: widgetOrder)
+    }
+
+    private func step(_ chip: ClusterChip, by offset: Int) {
+        let order = widgetOrder
+        guard let index = order.firstIndex(of: chip.widgetID), order.indices.contains(index + offset) else { return }
+        let insertion = offset < 0 ? index - 1 : index + 2
+        let target = order.indices.contains(insertion) ? order[insertion] : nil
+        if move(chip.widgetID, target) { focusedChip = chip.id }
+    }
+
+    private func boundary(_ index: Int) -> CGFloat {
+        if index == 0 { return 0 }
+        if index == chips.count { return geometry.collapsedWidth * zoom }
+        return (geometry.collapsedX(index - 1) + ClusterGeometry.slot - ClusterGeometry.slotInset) * zoom
+    }
+
+    private func closestGap(to x: CGFloat) -> Int? {
+        let gaps = chips.indices.filter { $0 == 0 || chips[$0].widgetID != chips[$0 - 1].widgetID } + [chips.count]
+        return gaps.min { abs(boundary($0) - x) < abs(boundary($1) - x) }
+    }
+
+    private func isReorderDrag(_ event: DragGesture.Value, height: CGFloat) -> Bool {
+        abs(event.translation.width) > abs(event.translation.height)
+            && (-Spacing.xs...(height + Spacing.xs)).contains(event.location.y)
     }
 }
 

@@ -36,6 +36,7 @@ struct WidgetCardView: View {
     /// load that changed nothing (stopped, cancelled) announces nothing.
     @State private var pendingRefreshOutcome: RefreshBaseline?
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.cardTextSize) private var textSize
     @Environment(\.shelfIsEditing) private var shelfIsEditing
     /// Where this card is drawn, so its confirmations and failures show there.
     @Environment(\.toastSurface) private var toastSurface
@@ -59,6 +60,7 @@ struct WidgetCardView: View {
         guard showsHeader else { return false }
         let isHalfOnPage = placement == .shelf && compactHeight == nil
             && runtime.effectiveSize(for: widget.id) == "S"
+            && Typography.allowsHalfWidthCards(textSize ?? .standard)
         return !isHalfOnPage
     }
 
@@ -85,6 +87,10 @@ struct WidgetCardView: View {
         appearance.fixedHeight.map { CGFloat($0) }
     }
 
+    /// The share of a pinned card's height its waiting outline fills; the
+    /// rest is its header and the waiting line.
+    static let waitingFillShare: CGFloat = 0.45
+
     private var displayedFixedHeight: CGFloat? {
         compactHeight ?? effectiveFixedHeight
     }
@@ -94,18 +100,23 @@ struct WidgetCardView: View {
         runtime: WidgetRuntime,
         isHighlighted: Bool = false,
         compactHeight: CGFloat? = nil,
-        placement: CardPlacement = .shelf
+        placement: CardPlacement = .shelf,
+        menuBarSnapshot: WidgetSnapshot? = nil
     ) {
         self.widget = widget
         self.runtime = runtime
         self.isHighlighted = isHighlighted
         self.compactHeight = compactHeight
         self.placement = placement
+        self.menuBarSnapshot = menuBarSnapshot
         _model = ObservedObject(wrappedValue: runtime.cardModel(for: widget.id))
     }
 
+    /// The standalone card frames its hero and body from the same render.
+    private let menuBarSnapshot: WidgetSnapshot?
+
     var body: some View {
-        let snapshot = model.snapshot
+        let snapshot = menuBarSnapshot ?? model.snapshot
         cardStack(snapshot: snapshot)
             .padding(contentInset)
             .frame(maxWidth: .infinity, alignment: .topLeading)
@@ -141,6 +152,11 @@ struct WidgetCardView: View {
         .onHover { hovering in
             withAnimation(Motion.quick) { isHovering = hovering }
         }
+        // One element per card, its rows inside: VoiceOver hears the card's
+        // summary and moves on to the next card, or interacts to read the
+        // rows. Without it every text node of a long card came first.
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text(accessibilitySummary(snapshot: snapshot)))
         .modifier(CardAccessibilityActions(card: self))
         .onChange(of: model.snapshot.isLoading) { _, loading in
             guard !loading, let before = pendingRefreshOutcome else { return }
@@ -211,9 +227,27 @@ struct WidgetCardView: View {
         VStack(alignment: .leading, spacing: Spacing.stack) {
             if isEditing {
                 editBar
+                    .environment(\.cardTextSize, nil)
             }
             if showsHeader {
                 cardHeader(snapshot: snapshot)
+            }
+            if placement == .shelf, !isEditing {
+                CityPromptSlot(prefs: runtime.prefs, widgetID: widget.id) {
+                CityPromptView(
+                    widgetName: widget.displayName,
+                    defaultPlace: runtime.defaultPlaceName(for: widget),
+                    defaultIsLocal: runtime.defaultPlaceHasLocalName(for: widget),
+                    choose: { place in
+                        runtime.choosePlace(place, for: widget.id)
+                        let detail = place.detail.isEmpty ? place.name : "\(place.name), \(place.detail)"
+                        ToastCenter.shared.show(String(localized: "City set to \(detail)"), on: toastSurface)
+                    },
+                    keepDefault: { runtime.keepDefaultPlace(for: widget.id) },
+                    continueAnyway: { runtime.keepDefaultPlace(for: widget.id) },
+                    openSettings: openSettings
+                )
+                }
             }
             Group {
                 if scrollFixedContent {
@@ -231,7 +265,8 @@ struct WidgetCardView: View {
             }
             // While editing, a drag must never press one of the widget's buttons.
             .allowsHitTesting(!isEditing)
-            if !showsHeader, placement != .menuBar, model.overlay == nil, let updatedAt = snapshot.updatedAt {
+            if (!showsHeader || Typography.cardScale(textSize) > 1),
+               placement != .menuBar, model.overlay == nil, let updatedAt = snapshot.updatedAt {
                 FreshnessText(updatedAt: updatedAt, staleAfter: staleAfter)
             }
         }
@@ -241,9 +276,14 @@ struct WidgetCardView: View {
     private func cardContent(snapshot: WidgetSnapshot) -> some View {
         if let overlay = model.overlay {
             // Host-owned state (permission decision / crash stop) replaces the
-            // widget content until resolved.
-            overlayView(overlay)
-        } else if let tree = snapshot.viewTree {
+            // widget content until resolved. A new place widget asks its city
+            // first, then this.
+            if case .approvalNeeded = overlay, placement == .shelf {
+                PlaceFirstGate(prefs: runtime.prefs, widgetID: widget.id) { overlayView(overlay) }
+            } else {
+                overlayView(overlay)
+            }
+        } else if let tree = placement == .menuBar ? snapshot.treeForMenuBarCard : snapshot.viewTree {
             if let error = snapshot.error, !showsHeader {
                 // No header to carry the badge: keep it above the content.
                 CachedBadge(error: error, onRetry: retry)
@@ -254,6 +294,12 @@ struct WidgetCardView: View {
             CardErrorView(error: error, onRetry: retry, onSettings: openSettings)
         } else if snapshot.isLoading {
             CardSkeleton()
+        } else if let compactHeight, snapshot.updatedAt == nil,
+                  widget.manifest.localizedEmptyHint() == nil {
+            // A pinned card keeps its height for the reading to come; until
+            // then the room is the reading's outline, not an empty block.
+            CardEmptyView(message: CardEmptyView.message(hint: nil, hasRefreshed: false))
+            CardSkeleton(lines: CardSkeleton.lines(filling: compactHeight * Self.waitingFillShare))
         } else {
             let hint = widget.manifest.localizedEmptyHint()
             CardEmptyView(
@@ -299,6 +345,117 @@ struct WidgetCardView: View {
                 onOpenLogs: { CrashDisabledView.openLogs(widgetID: widget.id) }
             )
         }
+    }
+
+    // MARK: - Accessibility
+
+    /// The card as VoiceOver names it: the widget, then the reading its
+    /// menu bar entry speaks (whether or not it is in the menu bar) and that
+    /// reading's tone, or the state standing in for the content.
+    private func accessibilitySummary(snapshot: WidgetSnapshot) -> String {
+        let entry = MenuBarPolicy.buildEntry(MenuBarEntryInputs(
+            widgetID: widget.id,
+            name: widget.displayName,
+            manifestIcon: widget.manifest.icon,
+            statusItem: widget.manifest.statusItem,
+            placement: runtime.prefs.menuBarPlacement(for: widget.manifest, widgetID: widget.id),
+            globalPresentation: runtime.globalMenuBarPresentation,
+            snapshot: snapshot,
+            // As the menu bar asks, so the entry is laid out as it is there.
+            isSymbolName: { NSImage(systemSymbolName: $0, accessibilityDescription: nil) != nil }
+        )).entry
+        return Self.accessibilitySummary(
+            name: widget.displayName, entry: entry, snapshot: snapshot, overlay: model.overlay
+        )
+    }
+
+    static func accessibilitySummary(
+        name: String, entry: MenuBarEntry, snapshot: WidgetSnapshot, overlay: CardOverlay?
+    ) -> String {
+        let reading = WidgetSpeech.cardReading(entry, fullLabel: snapshot.statusLabel)
+        return WidgetSpeech.cardSummary(
+            name: name, reading: reading?.text, tone: reading?.tone,
+            state: spokenState(overlay: overlay, snapshot: snapshot)
+        )
+    }
+
+    /// What the card shows in place of a reading, if anything: the same
+    /// words its state views use.
+    static func spokenState(overlay: CardOverlay?, snapshot: WidgetSnapshot) -> String? {
+        switch overlay {
+        case .approvalNeeded: return PermissionWaiting.title
+        case .denied: return String(localized: "Permission denied")
+        case .disabled: return String(localized: "Stopped after it kept failing")
+        case nil: break
+        }
+        // A cached tree with a failed refresh still shows its reading.
+        guard snapshot.viewTree == nil else { return nil }
+        if let error = snapshot.error, !error.isEmpty { return String(localized: "Couldn’t refresh") }
+        return snapshot.isLoading ? String(localized: "Loading") : nil
+    }
+
+    /// The card's own tap action when it opens something: the card-level
+    /// "Open" VoiceOver offers.
+    fileprivate var openAction: NodeAction? {
+        Self.openAction(of: model.snapshot.viewTree, overlay: model.overlay)
+    }
+
+    static func openAction(of tree: UINode?, overlay: CardOverlay?) -> NodeAction? {
+        guard overlay == nil, let action = tree?.action,
+              ["openURL", "openApp", "openFile"].contains(action.type) else { return nil }
+        return action
+    }
+
+    fileprivate func open(_ action: NodeAction) {
+        actionContext.perform(action, nil)
+    }
+
+    /// Whether a card in the popup can offer to put its widget in the
+    /// menu bar: allowed to run (the bar leaves out a widget waiting for
+    /// permission), not already there, and the bar has room. Not in the
+    /// Dock or a menu bar item's own card.
+    fileprivate var canShowInMenuBar: Bool {
+        placement == .shelf
+            && runtime.permissionStatus(for: widget.manifest) == .approved
+            && !runtime.prefs.menuBarPlacement(for: widget.manifest, widgetID: widget.id).enabled
+            && runtime.menuBarWidgetIDs.count < MenuBarPolicy.maxEntries
+    }
+
+    fileprivate func showInMenuBar() {
+        AccessibilityAnnouncer.shared.announce(runtime.showInMenuBar(widget.id).announcement)
+    }
+
+    /// Whether the widget is switched on for the menu bar.
+    private var isInMenuBar: Bool {
+        runtime.prefs.menuBarPlacement(for: widget.manifest, widgetID: widget.id).enabled
+    }
+
+    /// "Show in Menu Bar" with a checkmark, in the ⋯ and context menus of a
+    /// card in the popup: the same switch as Settings ▸ Menu Bar, and the
+    /// same policy as the VoiceOver action. What came of it is said in a
+    /// toast, which VoiceOver also reads.
+    @ViewBuilder
+    private var menuBarToggle: some View {
+        if placement == .shelf {
+            Toggle("Show in Menu Bar", isOn: Binding(
+                get: { isInMenuBar },
+                set: { setInMenuBar($0) }
+            ))
+        }
+    }
+
+    private func setInMenuBar(_ on: Bool) {
+        guard on else {
+            runtime.updateMenuBarPlacement(for: widget.id) { $0.enabled = false }
+            ToastCenter.shared.show(String(localized: "Removed from the menu bar"))
+            return
+        }
+        let outcome = runtime.showInMenuBar(widget.id)
+        ToastCenter.shared.show(
+            outcome.message(for: widget.displayName),
+            detail: outcome.detail,
+            tone: outcome == .shown || outcome == .waitingForCondition ? .neutral : .failure
+        )
     }
 
     // MARK: - Actions
@@ -376,6 +533,7 @@ struct WidgetCardView: View {
             remove: onShelf ? { showRemoveConfirm = true } : nil
         ) {
             if onShelf {
+                menuBarToggle
                 moveWithinPanelButtons
                 moveToPageMenu
             }
@@ -471,10 +629,9 @@ struct WidgetCardView: View {
                 CardIconTile(symbol: icon, color: cardAccent)
             }
             Text(widget.displayName)
-                .font(.subheadline)
-                .fontWeight(.semibold)
+                .cardFont(.subheadline, weight: .semibold)
                 .foregroundStyle(.primary)
-                .lineLimit(1)
+                .lineLimit(Typography.cardScale(textSize) > 1 ? 2 : 1)
                 .truncationMode(.tail)
                 .accessibilityAddTraits(.isHeader)
         }
@@ -498,7 +655,7 @@ struct WidgetCardView: View {
     /// the title never shifts.
     @ViewBuilder
     private func headerTrailingSlot(snapshot: WidgetSnapshot) -> some View {
-        let freshness = model.overlay == nil ? snapshot.updatedAt : nil
+        let freshness = model.overlay == nil && Typography.cardScale(textSize) == 1 ? snapshot.updatedAt : nil
         if usesHeaderControls {
             ZStack(alignment: .trailing) {
                 if let freshness {
@@ -531,7 +688,7 @@ struct WidgetCardView: View {
                 .accessibilityHidden(true)
             if !showsHeader {
                 Text(widget.displayName)
-                    .font(.caption)
+                    .cardFont(.caption)
                     .fontWeight(.semibold)
                     .lineLimit(1)
             }
@@ -544,7 +701,7 @@ struct WidgetCardView: View {
                 moveToPageMenu
             } label: {
                 Image(systemName: "arrow.up.arrow.down")
-                    .font(.callout)
+                    .cardFont(.callout)
             }
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
@@ -566,7 +723,7 @@ struct WidgetCardView: View {
             .accessibilityHint(isHalf ? "Switches to Full Width" : "Switches to Half Width")
             Button { showRemoveConfirm = true } label: {
                 Image(systemName: "minus.circle.fill")
-                    .font(.callout)
+                    .cardFont(.callout)
                     .symbolRenderingMode(.palette)
                     .foregroundStyle(.white, StatusTone.critical.color)
             }
@@ -593,6 +750,19 @@ struct WidgetCardView: View {
                 .focused($controlsFocused)
                 .hoverHint("Settings…", alignment: .trailing)
                 .accessibilityLabel("Settings for \(widget.displayName)")
+            // The rest of the card's actions (Show in Menu Bar, moves), as
+            // the corner ⋯ offers them on cards without this header row, so
+            // a full-width card is never down to a right-click.
+            Menu { moreMenuItems } label: {
+                HeaderControlLabel(symbol: "ellipsis")
+            }
+            .menuStyle(.button)
+            .buttonStyle(.plain)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .focused($controlsFocused)
+            .hoverHint("More Actions", alignment: .trailing)
+            .accessibilityLabel("More actions for \(widget.displayName)")
         }
         // Keep the controls in the focus order even while visually quiet; a
         // keyboard focus immediately reveals them.
@@ -603,15 +773,7 @@ struct WidgetCardView: View {
     /// One small `⋯` in the corner for cards with no room in a header: it
     /// covers far less of the content than a row of buttons would.
     private var moreMenu: some View {
-        Menu {
-            Button("Refresh", action: retry)
-            Button("Settings…", action: openSettings)
-            if placement == .shelf {
-                Divider()
-                moveWithinPanelButtons
-                moveToPageMenu
-            }
-        } label: {
+        Menu { moreMenuItems } label: {
             Image(systemName: "ellipsis")
                 .font(.caption2.weight(.bold))
                 .foregroundStyle(.secondary)
@@ -631,13 +793,26 @@ struct WidgetCardView: View {
         .accessibilityHidden(!controlsVisible)
     }
 
+    /// What both ⋯ menus hold.
+    @ViewBuilder
+    private var moreMenuItems: some View {
+        Button("Refresh", action: retry)
+        Button("Settings…", action: openSettings)
+        if placement == .shelf {
+            Divider()
+            menuBarToggle
+            moveWithinPanelButtons
+            moveToPageMenu
+        }
+    }
+
     /// The card's drag proxy — a labeled chip so you can see what you're moving.
     private var dragPreview: some View {
         HStack(spacing: Spacing.stack) {
             Image(systemName: widget.manifest.icon ?? "square.grid.2x2")
                 .foregroundStyle(cardAccent)
             Text(widget.displayName)
-                .font(.callout)
+                .cardFont(.callout)
                 .fontWeight(.semibold)
                 .lineLimit(1)
         }
@@ -701,22 +876,32 @@ struct WidgetCardView: View {
 private struct HeaderControlButton: View {
     let symbol: String
     let action: () -> Void
-    @State private var hovering = false
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: symbol)
-                .font(.caption2.weight(.semibold))
-                .foregroundStyle(hovering ? .primary : .secondary)
-                .frame(width: 20, height: 18)
-                .background(
-                    RoundedRectangle(cornerRadius: Radius.key, style: .continuous)
-                        .fill(hovering ? Fill.hover : .clear)
-                )
-                .contentShape(Rectangle())
+            HeaderControlLabel(symbol: symbol)
         }
         .buttonStyle(.plain)
-        .onHover { hovering = $0 }
+    }
+}
+
+/// A header control's face: the symbol, with a faint fill under the
+/// pointer. Shared by the buttons and the ⋯ menu beside them.
+private struct HeaderControlLabel: View {
+    let symbol: String
+    @State private var hovering = false
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(hovering ? .primary : .secondary)
+            .frame(width: 20, height: 18)
+            .background(
+                RoundedRectangle(cornerRadius: Radius.key, style: .continuous)
+                    .fill(hovering ? Fill.hover : .clear)
+            )
+            .contentShape(Rectangle())
+            .onHover { hovering = $0 }
     }
 }
 
@@ -756,19 +941,23 @@ private struct CardAccessibilityActions: ViewModifier {
     let card: WidgetCardView
 
     func body(content: Content) -> some View {
-        let base = content
-            .accessibilityAction(named: Text("Refresh")) { card.retry() }
-            .accessibilityAction(named: Text("Open settings")) { card.openSettings() }
-        if card.placement == .shelf {
-            base
-                .accessibilityAction(named: Text("Move up")) { card.moveWithinPanel(by: -1) }
-                .accessibilityAction(named: Text("Move down")) { card.moveWithinPanel(by: 1) }
-                .accessibilityAction(named: Text(card.pinTitle)) {
+        content.accessibilityActions {
+            Button("Refresh") { card.retry() }
+            Button("Open settings") { card.openSettings() }
+            if let action = card.openAction {
+                Button("Open") { card.open(action) }
+            }
+            if card.canShowInMenuBar {
+                Button("Show in the menu bar") { card.showInMenuBar() }
+            }
+            if card.placement == .shelf {
+                Button("Move up") { card.moveWithinPanel(by: -1) }
+                Button("Move down") { card.moveWithinPanel(by: 1) }
+                Button(card.pinTitle) {
                     guard card.runtime.canPin(card.widget.id) else { return }
                     card.togglePin()
                 }
-        } else {
-            base
+            }
         }
     }
 }

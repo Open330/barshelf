@@ -591,6 +591,11 @@
             "type": "string"
           }
         },
+        "lookup": {
+          "description": "A lookup the host offers for this setting. `place` on the place-name string setting beside `lat`/`lon` settings: a city search that fills all three.",
+          "type": "string",
+          "enum": ["place"]
+        },
         "optionsSource": {
           "description": "Options the host appends to an enum's own, read from this Mac. `system.sensors` lists every readable hardware sensor as `key:<KEY>`, which a `system` source's `sensors` param reads on its own.",
           "type": "string",

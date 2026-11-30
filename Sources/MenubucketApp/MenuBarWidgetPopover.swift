@@ -13,8 +13,16 @@ import SwiftUI
 struct MenuBarWidgetPopover: View {
     let widget: LoadedWidget
     let runtime: WidgetRuntime
+    @ObservedObject private var appPrefs: AppPrefs
     /// ← → move to the neighbouring chip (cluster layout only).
-    var switchesWithArrows = false
+    var switchesWithArrows: Bool
+
+    init(widget: LoadedWidget, runtime: WidgetRuntime, switchesWithArrows: Bool = false) {
+        self.widget = widget
+        self.runtime = runtime
+        self.switchesWithArrows = switchesWithArrows
+        self.appPrefs = runtime.appPrefs
+    }
 
     /// Room for two-column rows without reading as a window.
     static let width: CGFloat = 330
@@ -33,6 +41,7 @@ struct MenuBarWidgetPopover: View {
         .frame(maxHeight: Self.maximumHeight)
         .overlay { ToastOverlay(surface: .menuBarCard) }
         .environment(\.toastSurface, .menuBarCard)
+        .environment(\.cardTextSize, appPrefs.preferences.cardTextSize)
     }
 }
 
@@ -42,19 +51,19 @@ private struct MenuBarCardFrame: View {
     @ObservedObject var model: WidgetCardModel
     @ObservedObject var history: ReadingHistory
     let switchesWithArrows: Bool
+    @Environment(\.cardTextSize) private var textSize
 
     private var snapshot: WidgetSnapshot { model.snapshot }
 
-    /// Past the same threshold that dims the menu bar item it opened from
-    /// (`WidgetRuntime.readingIsStale`): the reading is shown, dimmed, with
-    /// its age, instead of passing for current. A card with nothing loaded
-    /// yet, or showing a permission card, has no reading to dim.
+    /// Past the same threshold that dims the menu bar item it opened from.
+    /// Keep the dimmed reading in sync with the chip and explain it in the footer.
     private var isStale: Bool {
         guard snapshot.updatedAt != nil, model.overlay == nil else { return false }
         return runtime.readingIsStale(widget, updatedAt: snapshot.updatedAt)
     }
 
     var body: some View {
+        let snapshot = model.snapshot
         VStack(alignment: .leading, spacing: Spacing.s) {
             header
             if model.overlay == nil, snapshot.error == nil, let hero = MenuBarCardHero.Content(
@@ -67,28 +76,30 @@ private struct MenuBarCardFrame: View {
             // does not fit, since a scroll view always takes all the height
             // it is offered and would hold the card at its maximum.
             ViewThatFits(in: .vertical) {
-                content
-                ScrollView(.vertical) { content }
+                content(snapshot: snapshot)
+                ScrollView(.vertical) { content(snapshot: snapshot) }
             }
             footer
         }
         .padding(Spacing.s)
     }
 
-    private var content: some View {
-        WidgetCardView(widget: widget, runtime: runtime, placement: .menuBar)
+    private func content(snapshot: WidgetSnapshot) -> some View {
+        WidgetCardView(widget: widget, runtime: runtime, placement: .menuBar, menuBarSnapshot: snapshot)
             .opacity(isStale ? Fill.staleOpacity : 1)
     }
 
     // MARK: Header
 
+    /// The name and freshness belong to the card and scale. The mark and
+    /// icon-only controls use their usual sizes.
     private var header: some View {
         HStack(spacing: Spacing.xs) {
             WidgetMark(widget: widget, runtime: runtime, size: 22)
             VStack(alignment: .leading, spacing: 0) {
                 Text(widget.displayName)
-                    .font(.headline)
-                    .lineLimit(1)
+                    .cardFont(.headline)
+                    .lineLimit(Typography.cardScale(textSize) > 1 ? 2 : 1)
                     .accessibilityAddTraits(.isHeader)
                 if let updatedAt = snapshot.updatedAt, model.overlay == nil {
                     FreshnessText(updatedAt: updatedAt, staleAfter: MenuBarPolicy.stalenessThreshold(
@@ -128,6 +139,11 @@ private struct MenuBarCardFrame: View {
         ViewThatFits(in: .horizontal) {
             footerRow(namesAction: true)
             footerRow(namesAction: false)
+            VStack(alignment: .leading, spacing: Spacing.xxs) {
+                primaryAction(named: true)
+                if isStale { staleLabel }
+                keyHints
+            }
         }
     }
 
@@ -135,29 +151,40 @@ private struct MenuBarCardFrame: View {
         HStack(spacing: Spacing.xs) {
             // A button of its own, outside the combined hint element below.
             primaryAction(named: namesAction)
-            HStack(spacing: Spacing.xs) {
-                if isStale {
-                    Label("Not updated recently", systemImage: "clock.badge.exclamationmark")
-                        .foregroundStyle(StatusTone.warning.color)
-                }
-                Spacer(minLength: 0)
-                // Key hints, not buttons: a key cap, then what it does.
-                if switchesWithArrows {
-                    keyHint("Other widgets", key: "← →")
-                }
-                keyHint("Close", key: "esc")
-            }
-            .font(.caption2)
-            .foregroundStyle(.secondary)
-            .accessibilityElement(children: .combine)
+            if isStale { staleLabel }
+            Spacer(minLength: 0)
+            keyHints
         }
+    }
+
+    private var keyHints: some View {
+        HStack(spacing: Spacing.xs) {
+            if switchesWithArrows {
+                keyHint("Other widgets", key: "← →")
+            }
+            keyHint("Close", key: "esc")
+        }
+        .cardFont(.caption2)
+        .cardSecondaryInk()
+        .accessibilityElement(children: .combine)
+    }
+
+    private var staleLabel: some View {
+        Label {
+            Text("Not updated recently")
+        } icon: {
+            Image(systemName: "clock.badge.exclamationmark")
+                .foregroundStyle(StatusTone.warning.color)
+        }
+        .cardFont(.caption2)
+        .cardSecondaryInk()
     }
 
     /// The widget's whole-card action, by name — "Open Activity Monitor" —
     /// or its icon alone.
     @ViewBuilder
     private func primaryAction(named: Bool) -> some View {
-        if let action = snapshot.viewTree?.action, let title = PrimaryActionTitle.title(for: action) {
+        if let action = snapshot.treeForMenuBarCard?.action, let title = PrimaryActionTitle.title(for: action) {
             let perform = {
                 ActionRouter.perform(action, widgetID: widget.id, runtime: runtime, title: title, surface: .menuBarCard)
             }
@@ -198,6 +225,10 @@ enum PrimaryActionTitle {
             guard let value = action.value ?? action.url else { return nil }
             return String(localized: "Open \(appName(value))", comment: "Button: open the app a widget belongs to")
         case "openURL":
+            if let target = action.url ?? action.value,
+               URL(string: target)?.scheme?.lowercased() == "x-apple.systempreferences" {
+                return String(localized: "Open System Settings")
+            }
             return String(localized: "Open in Browser")
         case "openFile":
             return String(localized: "Open", comment: "Button: open the file a widget shows")
@@ -253,7 +284,7 @@ struct MenuBarCardHero: View {
             // Without a trend to add, a number the widget already shows big
             // in its own view would only be said twice.
             if history.count <= 2,
-               snapshot.viewTree?.showsReading(value, minimumSize: Double(Typography.heroThreshold)) == true {
+               snapshot.treeForMenuBarCard?.showsReading(value, minimumSize: Double(Typography.heroThreshold)) == true {
                 return nil
             }
         }
@@ -309,31 +340,34 @@ struct MenuBarCardHero: View {
     }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.capturesStillFrame) private var capturesStillFrame
+    @Environment(\.cardTextSize) private var textSize
 
     var body: some View {
+        let still = reduceMotion || capturesStillFrame
         HStack(alignment: .bottom, spacing: Spacing.s) {
             VStack(alignment: .leading, spacing: Spacing.hair) {
                 HStack(alignment: .firstTextBaseline, spacing: Spacing.xxs) {
                     if let tone {
                         Image(systemName: tone.symbol)
-                            .font(.title3.weight(.semibold))
+                            .cardFont(.title3, weight: .semibold)
                             .foregroundStyle(tone.color)
                             .accessibilityHidden(true)
                     }
                     Text(content.value)
-                        .font(Typography.metric(.regular))
+                        .font(Typography.metric(.regular, scale: Typography.cardScale(textSize)))
                         .foregroundStyle(color)
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
                         // Digits roll to the new reading instead of jumping.
-                        .contentTransition(reduceMotion ? .identity : .numericText())
-                        .animation(Motion.respecting(reduceMotion, Motion.quick), value: content.value)
+                        .contentTransition(still ? .identity : .numericText())
+                        .animation(Motion.respecting(still, Motion.quick), value: content.value)
                 }
                 if !content.label.isEmpty {
                     Text(content.label)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                        .cardFont(.caption)
+                        .cardSecondaryInk()
+                        .lineLimit(Typography.cardScale(textSize) > 1 ? 2 : 1)
                 }
             }
             .layoutPriority(1)

@@ -157,6 +157,8 @@ struct OnboardingView: View {
     @State private var loginError: String?
     /// Why adding System for the menu bar step failed, if it did.
     @State private var addError: String?
+    /// Why adding Weather failed, if it did.
+    @State private var weatherError: String?
     /// Bumped on each Allow: the permission store is not observable.
     @State private var approvals = 0
     /// The step's content and the space it has, to fade the bottom edge
@@ -249,7 +251,10 @@ struct OnboardingView: View {
 
     @ViewBuilder
     private var widgetsStep: some View {
-        let widgets = Self.pageOrder(runtime.widgets) { runtime.prefs.override(for: $0.id) }
+        // Weather has a block of its own below, in the order it is set up.
+        let widgets = Self.pageOrder(runtime.widgets.filter { $0.id != Self.weatherID }) {
+            runtime.prefs.override(for: $0.id)
+        }
         if widgets.contains(where: { PermissionStore.requiresApproval(for: $0.manifest) }) {
             // Setup reopened after something that asks was added.
             title(
@@ -260,7 +265,7 @@ struct OnboardingView: View {
             // The starters: none asks for anything.
             title(
                 "Choose your widgets",
-                "These widgets work right away, with nothing to allow. Turn off the ones you don't need."
+                "The starter widgets below work right away, with nothing to allow. Turn off the ones you don't need."
             )
         }
         VStack(spacing: 0) {
@@ -281,8 +286,9 @@ struct OnboardingView: View {
         }
         .padding(.horizontal, Spacing.s)
         .cardSurface()
+        weatherOffer
         HStack(alignment: .firstTextBaseline) {
-            Text("The Gallery has more, ready to add: weather, calendars, world clocks, battery and system sensors. A pack adds a few at once.")
+            Text("The Gallery has more, ready to add: calendars, world clocks, battery, air quality and system sensors. A pack adds a few at once.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -292,6 +298,114 @@ struct OnboardingView: View {
             }
             .buttonStyle(.glass(.secondary))
             .controlSize(.small)
+        }
+    }
+
+    static let weatherID = "dev.barshelf.weather"
+
+    /// Weather in one block, in the order it is set up: switched on, its
+    /// city (search, or keep the default), then its permission with its own
+    /// Allow. Both are optional: left undecided, the card asks for the city
+    /// and the permission instead. Not added, nothing is half set up.
+    @ViewBuilder
+    private var weatherOffer: some View {
+        if let weather = runtime.widgets.first(where: { $0.id == Self.weatherID }) {
+            let isOn = !runtime.prefs.isDisabled(weather.id)
+            VStack(alignment: .leading, spacing: 0) {
+                switchRow(isOn: Binding(
+                    get: { isOn },
+                    set: { runtime.setWidgetDisabled(weather.id, !$0) }
+                )) {
+                    widgetLabel(weather)
+                }
+                CityPromptSlot(prefs: runtime.prefs, widgetID: weather.id) {
+                    CityPromptView(
+                        widgetName: weather.displayName,
+                        defaultPlace: runtime.defaultPlaceName(for: weather),
+                        defaultIsLocal: runtime.defaultPlaceHasLocalName(for: weather),
+                        choose: { runtime.choosePlace($0, for: weather.id) },
+                        keepDefault: { runtime.keepDefaultPlace(for: weather.id) },
+                        continueAnyway: { runtime.keepDefaultPlace(for: weather.id) },
+                        openSettings: { HubWindowController.shared.showWidgetSettings(widgetID: weather.id) }
+                    )
+                    .padding(.bottom, Spacing.xs)
+                }
+                if PermissionStore.requiresApproval(for: weather.manifest) {
+                    // As on its card: undecided, its Allow waits for the
+                    // city; a decision already made stays in view.
+                    let _ = approvals
+                    if runtime.permissionStore.status(for: weather.manifest) == .pending {
+                        PlaceFirstGate(prefs: runtime.prefs, widgetID: weather.id) {
+                            permissionRow(for: weather, isOn: isOn)
+                        }
+                        .padding(.bottom, Spacing.xs)
+                    } else {
+                        permissionRow(for: weather, isOn: isOn)
+                            .padding(.bottom, Spacing.xs)
+                    }
+                }
+            }
+            .padding(.horizontal, Spacing.s)
+            .cardSurface()
+        } else {
+            let installedButNotLoaded = WidgetInstallFlow.isInstalled(id: Self.weatherID)
+            HStack(spacing: Spacing.xs) {
+                // The tile the widget wears in every list, as the rows
+                // above have theirs (Weather's icon and accent).
+                CardIconTile(symbol: "cloud.sun.fill", color: .blue, size: 20)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: Spacing.hair) {
+                    Text("Weather")
+                    Text(installedButNotLoaded
+                         ? String(localized: "Weather is installed but didn't load. Reinstalling puts back the copy that comes with BarShelf.")
+                         : String(localized: "For your city. It asks before it reaches the weather service."))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: Spacing.xs)
+                Button(installedButNotLoaded ? String(localized: "Reinstall Weather") : String(localized: "Add Weather")) {
+                    addWeather(reinstall: installedButNotLoaded)
+                }
+                .buttonStyle(.glass(.secondary))
+                .controlSize(.small)
+            }
+            .padding(.vertical, Spacing.xs)
+            .padding(.horizontal, Spacing.s)
+            .cardSurface()
+            if let weatherError {
+                StatusBanner(tone: .critical, message: weatherError)
+            }
+        }
+    }
+
+    /// Adds Weather. One already installed is loaded where it is, its page
+    /// and place untouched; `reinstall` replaces an installed copy that
+    /// would not load with the bundled one. A new one goes on the starters'
+    /// page, after them. Its block above then asks for the city.
+    private func addWeather(reinstall: Bool = false) {
+        weatherError = nil
+        do {
+            let installed = WidgetInstallFlow.isInstalled(id: Self.weatherID)
+            if !installed || reinstall {
+                guard let directory = WidgetInstallFlow.bundledWidgetDirectory(named: "weather"),
+                      let candidate = try WidgetInstallFlow.discoverBundledWidget(at: directory).candidates.first
+                else {
+                    weatherError = String(localized: "Weather isn't in this copy of BarShelf. Add it from the Gallery instead.")
+                    return
+                }
+                try WidgetInstallFlow.install(candidate: candidate)
+            }
+            runtime.loadWidgets()
+            guard let widget = runtime.widgets.first(where: { $0.id == Self.weatherID }) else {
+                weatherError = String(localized: "Weather is installed but didn't load. Try Reinstall Weather, or add it from the Gallery.")
+                return
+            }
+            if !installed, runtime.prefs.override(for: widget.id)?.group == nil {
+                runtime.prefs.setOverride(group: WidgetRuntime.starterPage, order: 50, size: nil, for: widget.id)
+            }
+        } catch {
+            weatherError = WidgetInstallFlow.userFacingDescription(of: error)
         }
     }
 
@@ -554,6 +668,7 @@ struct OnboardingView: View {
         VStack(alignment: .leading, spacing: Spacing.xs) {
             tip("rectangle.on.rectangle", "Swipe with two fingers, press ← →, or click the page name to switch pages.")
             tip("ellipsis.circle", "Use ⋯ at the top of the popup to add widgets, rearrange them (Edit Shelf, ⌘E), or open Settings.")
+            tip("textformat.size", "Change the text size in BarShelf ▸ General ▸ Text Size.")
             tip("hand.raised", "A widget that needs to run a command or reach the network asks first, on its card.")
         }
         .font(.callout)

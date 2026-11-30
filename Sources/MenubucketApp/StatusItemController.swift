@@ -33,6 +33,7 @@ final class StatusItemController: NSObject {
     private var dockHotkeys: DockHotkeys!
     private var keyboardMonitor: EventMonitor?
     private var scrollMonitor: EventMonitor?
+    private var choosingMenuBarReading = false
     private var cancellables: Set<AnyCancellable> = []
 
     /// Carbon global hotkey (toggles the popup; no accessibility permission).
@@ -515,6 +516,8 @@ final class StatusItemController: NSObject {
             Task { @MainActor in HubWindowController.shared.show(tab: .gallery) }
         case .menuBar:
             break // a submenu, not an action
+        case .menuBarReadings:
+            showMenuBarReadings(nil)
         case .dock:
             // The submenu's "Dock Settings…" row.
             popup.hide()
@@ -593,6 +596,9 @@ final class StatusItemController: NSObject {
         menuBar.onChipsChanged = { [weak self] chips in self?.cluster.update(chips) }
         menuBar.mayPulse = { [weak self] in self?.cluster.isCardShown != true }
         cluster.onChipClick = { [weak self] id in self?.chipClicked(id) }
+        cluster.onWillOpenCard = { [weak self] in
+            if self?.popup.isShown == true { self?.popup.hide() }
+        }
         cluster.onChipContextMenu = { [weak self] id, event, view in
             self?.showWidgetMenu(for: id, with: event, in: view)
         }
@@ -684,15 +690,49 @@ final class StatusItemController: NSObject {
     }
 
     @objc private func showPromotedCard(_ sender: NSMenuItem) {
-        guard let widgetID = sender.representedObject as? String else { return }
+        guard let widgetID = sender.representedObject as? String,
+              runtime.menuBar.drawableEntries.contains(where: { $0.widgetID == widgetID }) else { return }
         if appPrefs.preferences.menuBarLayout == .cluster {
             cluster.openCard(widgetID: widgetID)
             return
         }
-        guard let button = menuBar.separateStatusItems[widgetID]?.button else { return }
+        guard let button = menuBar.separateStatusItems[widgetID]?.button ?? statusItem.button else { return }
         // Show, not toggle: the menu item says "Show".
         if let current = widgetPopover, current.widgetID == widgetID, current.surface.isShown { return }
         toggleWidgetPopover(for: widgetID, anchoredTo: button)
+    }
+
+    var hasMenuBarReadings: Bool {
+        !runtime.menuBar.drawableEntries.isEmpty
+    }
+
+    @objc func showMenuBarReadings(_ sender: Any?) {
+        // A selection from the popup's ⋯ menu must finish tracking first.
+        DispatchQueue.main.async { [weak self] in self?.presentMenuBarReadings() }
+    }
+
+    static func readingMenuItems(_ entries: [MenuBarEntry]) -> [(widgetID: String, title: String)] {
+        entries.map { entry in
+            let reading = MenuBarPolicy.accessibilityText(entry)
+            return (entry.widgetID, reading.isEmpty ? entry.name : "\(entry.name) — \(reading)")
+        }
+    }
+
+    private func presentMenuBarReadings() {
+        guard popup.isShown, !pager.searchIsPresented, !choosingMenuBarReading,
+              let view = popup.eventWindow?.contentView else { return }
+        let menu = NSMenu()
+        for reading in Self.readingMenuItems(runtime.menuBar.drawableEntries) {
+            let item = NSMenuItem(title: reading.title, action: #selector(showPromotedCard(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = reading.widgetID
+            menu.addItem(item)
+        }
+        guard let first = menu.items.first else { return }
+        let y = view.isFlipped ? Spacing.l : view.bounds.maxY - Spacing.l
+        choosingMenuBarReading = true
+        defer { choosingMenuBarReading = false }
+        menu.popUp(positioning: first, at: NSPoint(x: Spacing.l, y: y), in: view)
     }
 
     @objc private func refreshPromotedWidget(_ sender: NSMenuItem) {
@@ -867,7 +907,7 @@ final class StatusItemController: NSObject {
                   PopupEventRouting.belongsToPopup(
                     eventWindow: event.window, popupWindow: self.popup.eventWindow
                   ),
-                  !self.pager.searchIsPresented else { return event }
+                  !self.pager.searchIsPresented, !self.choosingMenuBarReading else { return event }
             // Search fields and settings editors own arrows, Escape, and
             // Command-number shortcuts while they are being edited.
             if Self.isTextEditing(event.window?.firstResponder) { return event }

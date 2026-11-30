@@ -3,12 +3,12 @@
   "schemaVersion": 1,
   "id": "dev.barshelf.weather",
   "name": "Weather",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "icon": "cloud.sun.fill",
   "bucket": {
     "group": "Everyday",
     "order": 12,
-    "size": "S"
+    "size": "M"
   },
   "entry": {
     "kind": "workflow",
@@ -32,6 +32,7 @@
       "key": "place",
       "title": "Place name",
       "type": "string",
+      "lookup": "place",
       "default": "Seoul"
     },
     {
@@ -50,12 +51,14 @@
       "key": "unit",
       "title": "Temperature unit",
       "type": "enum",
-      "default": "celsius",
+      "default": "auto",
       "options": [
+        "auto",
         "celsius",
         "fahrenheit"
       ],
       "optionTitles": [
+        "Automatic (by region)",
         "Celsius (°C)",
         "Fahrenheit (°F)"
       ]
@@ -66,6 +69,7 @@
   },
   "localizations": {
     "ko": {
+      "Seoul": "서울",
       "Weather": "날씨",
       "Place name": "장소 이름",
       "Latitude (−90 to 90, e.g. 37.57)": "위도 (−90~90, 예: 37.57)",
@@ -92,10 +96,11 @@
       "Try again in a moment.": "잠시 후 다시 시도하세요.",
       "Try Again": "다시 시도",
       "Check the location": "위치를 확인하세요",
-      "Latitude must be −90…90 and longitude −180…180. Fix them in this widget’s settings (⋯ ▸ Settings).": "위도는 −90…90, 경도는 −180…180이어야 합니다. 이 위젯 설정(⋯ ▸ 설정)에서 고치세요."
+      "Latitude must be −90…90 and longitude −180…180. Fix them in this widget’s settings (⋯ ▸ Settings).": "위도는 −90…90, 경도는 −180…180이어야 합니다. 이 위젯 설정(⋯ ▸ 설정)에서 고치세요.",
+      "Automatic (by region)": "자동(지역에 따라)"
     }
   },
-  "minHostVersion": "0.7.32",
+  "minHostVersion": "0.7.46",
   "statusItem": {
     "mode": "dynamic",
     "icon": "cloud.sun.fill"

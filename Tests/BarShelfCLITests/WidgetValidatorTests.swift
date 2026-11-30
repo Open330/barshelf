@@ -332,6 +332,24 @@ final class WidgetValidatorTests: XCTestCase {
         XCTAssertEqual(Set(fields), ["alerts.low.when", "alerts.low.title"])
     }
 
+    // MARK: - menuBarCard
+
+    func testMenuBarCardNeedsItsHostVersion() throws {
+        let workflow = #"{"schemaVersion":1,"sources":{},"view":{"type":"vstack","children":[{"switch":"${true}","cases":{"true":{"type":"text","text":"x","menuBarCard":"hide"}}}]}}"#
+        let old = try writeWidget("""
+        { "schemaVersion": 1, "id": "a", "name": "A", "minHostVersion": "0.7.45", "entry": { "kind": "workflow" } }
+        """, extra: ["workflow.json": workflow])
+        XCTAssertEqual(WidgetValidator.validate(directory: old).issues.map(\.field), ["minHostVersion"])
+        let unset = try writeWidget("""
+        { "schemaVersion": 1, "id": "b", "name": "B", "entry": { "kind": "workflow" } }
+        """, extra: ["workflow.json": workflow])
+        XCTAssertEqual(WidgetValidator.validate(directory: unset).issues.map(\.field), ["minHostVersion"])
+        let current = try writeWidget("""
+        { "schemaVersion": 1, "id": "c", "name": "C", "minHostVersion": "0.7.46", "entry": { "kind": "workflow" } }
+        """, extra: ["workflow.json": workflow])
+        XCTAssertTrue(WidgetValidator.validate(directory: current).isValid)
+    }
+
     func testVaultNeedsAKnownProviderAndThePermission() throws {
         let unknown = try writeWidget("""
         { "schemaVersion": 1, "id": "v", "name": "V", "entry": { "kind": "workflow" },

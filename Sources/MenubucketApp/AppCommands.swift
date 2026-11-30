@@ -10,6 +10,8 @@ enum AppMenuCommand: Hashable {
     case focusDock
     /// The popup's "widgets are waiting" banner: Settings ▸ Privacy.
     case reviewPermissions
+    /// The popup's keyboard-accessible list of currently promoted readings.
+    case menuBarReadings
 
     var title: String {
         switch self {
@@ -28,6 +30,7 @@ enum AppMenuCommand: Hashable {
         case .quit: return String(localized: "Quit BarShelf")
         case .focusDock: return String(localized: "Focus Dock", comment: "App menu: move keyboard focus to the BarShelf Dock")
         case .reviewPermissions: return String(localized: "Review…", comment: "Popup banner: open Privacy to decide on widgets waiting for permission")
+        case .menuBarReadings: return MainMenuCommand.menuBarReadings.title
         }
     }
 
@@ -39,6 +42,7 @@ enum AppMenuCommand: Hashable {
         case .editShelf: return "e"
         case .settings: return ","
         case .quit: return "q"
+        case .menuBarReadings: return MainMenuCommand.menuBarReadings.key
         case .addWidget, .menuBar, .dock, .openBarShelf, .checkForUpdates, .focusDock, .reviewPermissions: return ""
         }
     }
@@ -55,6 +59,7 @@ enum AppMenuCommand: Hashable {
         case .quit: return "power"
         case .focusDock: return "keyboard"
         case .reviewPermissions: return PermissionWaiting.symbol
+        case .menuBarReadings: return "menubar.rectangle"
         }
     }
 }
@@ -143,7 +148,7 @@ enum AppMenu {
 /// The app's main-menu commands: one list for the menu that makes their
 /// keys work and for Settings ▸ Shortcuts, which lists them.
 enum MainMenuCommand: CaseIterable {
-    case settings, checkForUpdates, quit, refreshAll, editShelf, createWidget, find
+    case settings, checkForUpdates, quit, refreshAll, editShelf, createWidget, find, menuBarReadings
 
     var title: String {
         switch self {
@@ -154,6 +159,7 @@ enum MainMenuCommand: CaseIterable {
         case .editShelf: return String(localized: "Edit Shelf")
         case .createWidget: return String(localized: "Create Widget…")
         case .find: return String(localized: "Find…")
+        case .menuBarReadings: return String(localized: "Menu Bar Readings…")
         }
     }
 
@@ -167,6 +173,7 @@ enum MainMenuCommand: CaseIterable {
         case .editShelf: return "e"
         case .createWidget: return "n"
         case .find: return "f"
+        case .menuBarReadings: return "l"
         }
     }
 
@@ -180,11 +187,12 @@ enum MainMenuCommand: CaseIterable {
         case .editShelf: return String(localized: "Edit the popup's pages", comment: "Shortcuts list: ⌘E in the popup")
         case .createWidget: return String(localized: "Create a widget")
         case .find: return String(localized: "Search the popup")
+        case .menuBarReadings: return title
         }
     }
 
     /// Answers only while the popup is the key window.
-    var isPopupOnly: Bool { self == .find || self == .editShelf }
+    var isPopupOnly: Bool { self == .find || self == .editShelf || self == .menuBarReadings }
 }
 
 /// The app's commands as real main-menu items, so their shortcuts work in
@@ -213,6 +221,7 @@ extension StatusItemController: NSMenuItemValidation {
         widgets.addItem(command(.refreshAll))
         widgets.addItem(command(.editShelf))
         widgets.addItem(command(.createWidget))
+        widgets.addItem(command(.menuBarReadings))
         mainMenu.addItem(widgetsItem)
 
         if let edit = mainMenu.items.first(where: { $0.submenu?.title == AppDelegate.editMenuTitle })?.submenu {
@@ -236,6 +245,7 @@ extension StatusItemController: NSMenuItemValidation {
         case .editShelf: return #selector(toggleEditShelf(_:))
         case .createWidget: return #selector(openWidgetBuilder(_:))
         case .find: return #selector(findInPopup(_:))
+        case .menuBarReadings: return #selector(showMenuBarReadings(_:))
         }
     }
 
@@ -253,6 +263,9 @@ extension StatusItemController: NSMenuItemValidation {
     }
 
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        if menuItem.action == #selector(showMenuBarReadings(_:)) {
+            return popupIsKey && !pager.searchIsPresented && hasMenuBarReadings
+        }
         if menuItem.action == #selector(findInPopup(_:))
             || menuItem.action == #selector(toggleEditShelf(_:)) {
             return popupIsKey

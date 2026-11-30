@@ -527,11 +527,23 @@ public struct Manifest: Codable, Equatable {
         /// One line under the control (BarShelf 0.7.32): an example or the
         /// allowed form ("e.g. 37.57"), so the title can stay short.
         public var hint: String?
+        /// A lookup the host offers for this setting. `"place"` (BarShelf
+        /// 0.7.46) on a text setting: the person may search for a city by
+        /// name, which also fills the widget's latitude and longitude
+        /// settings; its default is display text, shown in the app's language.
+        /// A host that does not know it shows a plain text field.
+        public var lookup: String?
 
         public static let sensorOptionsSource = "system.sensors"
+        public static let placeLookup = "place"
+
+        /// Whether this is the text setting a place search fills.
+        public var looksUpPlace: Bool {
+            lookup == Self.placeLookup && (type == nil || type == "string")
+        }
 
         private enum CodingKeys: String, CodingKey {
-            case key, type, label, title, options, optionTitles, min, max, optionsSource, hint
+            case key, type, label, title, options, optionTitles, min, max, optionsSource, hint, lookup
             case defaultValue = "default"
         }
 
@@ -546,10 +558,12 @@ public struct Manifest: Codable, Equatable {
             max: Double? = nil,
             defaultValue: JSONValue? = nil,
             optionsSource: String? = nil,
-            hint: String? = nil
+            hint: String? = nil,
+            lookup: String? = nil
         ) {
             self.optionsSource = optionsSource
             self.hint = hint
+            self.lookup = lookup
             self.key = key
             self.type = type
             self.label = label

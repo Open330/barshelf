@@ -176,12 +176,7 @@ struct WidgetSettingsView: View {
     private var header: some View {
         HStack(spacing: Spacing.xs) {
             WidgetMark(widget: widget, runtime: runtime, size: 28)
-            VStack(alignment: .leading, spacing: Spacing.hair / 2) {
-                Text(widget.displayName).font(.headline)
-                Text("Version \(widget.packageInfo.version ?? "–")")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
+            Text(widget.displayName).font(.headline)
         }
         .padding(Spacing.m)
         .accessibilityElement(children: .combine)
@@ -206,6 +201,14 @@ struct WidgetSettingsView: View {
         }
         if !isEnabled {
             settingsHint(String(localized: "Turned off: it doesn't refresh and isn't in the popup."))
+        }
+
+        // A place widget's city is the one thing everyone sets: first, above
+        // the page, size and timing every widget shares. Setting it by hand
+        // stays below, with the widget's other options.
+        if let placeEntry = Self.placeSearchEntry(entries) {
+            placeSearch(placeEntry, coordinates: entries.filter { Self.isCoordinate($0) })
+            Divider()
         }
 
         LabeledContent("Page") {
@@ -268,7 +271,11 @@ struct WidgetSettingsView: View {
             columnHint(String(localized: "Slower updates use less battery. Background and energy-saving rules still apply. A menu bar interval overrides this choice while promoted."))
         }
 
-        if !widget.isSensitive, widget.manifest.desktop?.offer != false {
+        if widget.isSensitive {
+            // Said, so a widget that used to be on the desktop is not
+            // simply missing from the list.
+            settingsHint(String(localized: "Not offered as a desktop widget: what it shows is private (reminder titles, vault items), and the desktop is visible to anyone at this Mac. Its readings are not kept on disk either."))
+        } else if widget.manifest.desktop?.offer != false {
             DisclosureGroup("Desktop widget updates") {
                 Text("Desktop widgets show BarShelf’s last result. Placing one on the desktop does not keep its source running. Open its page in the popup or use Refresh to update it. To keep updating while the popup is closed, show the source in the menu bar or Dock while BarShelf runs.")
                     .font(.caption)
@@ -285,15 +292,20 @@ struct WidgetSettingsView: View {
                 .foregroundStyle(.secondary)
         } else {
             let coordinates = entries.filter { Self.isCoordinate($0) }
-            ForEach(entries.filter { !Self.isCoordinate($0) }, id: \.key) { entry in
+            let placeEntry = Self.placeSearchEntry(entries)
+            ForEach(entries.filter { !Self.isCoordinate($0) && $0.key != placeEntry?.key }, id: \.key) { entry in
                 row(for: entry, key: entry.key ?? "")
             }
             // Raw latitude and longitude are rarely what anyone edits, and
             // two bare number fields read as a form to fill in. Kept, under
-            // a disclosure that says what they are.
+            // a disclosure that says what they are; with a place search, the
+            // place's name too, so it can all be set by hand offline.
             if !coordinates.isEmpty {
-                DisclosureGroup("Exact location (latitude and longitude)") {
+                DisclosureGroup(placeEntry == nil ? "Exact location (latitude and longitude)" : "Set by hand (name, latitude and longitude)") {
                     VStack(alignment: .leading, spacing: Spacing.xs) {
+                        if let placeEntry, let key = placeEntry.key {
+                            row(for: placeEntry, key: key)
+                        }
                         ForEach(coordinates, id: \.key) { entry in
                             row(for: entry, key: entry.key ?? "")
                         }
@@ -304,6 +316,67 @@ struct WidgetSettingsView: View {
                 .font(.callout)
             }
         }
+    }
+
+    /// The City row: search by name, which fills the name and coordinates.
+    private func placeSearch(_ entry: Manifest.Setting, coordinates: [Manifest.Setting]) -> some View {
+        let key = entry.key ?? Self.placeKey
+        // Shown as the card shows it: a default place in the app's language.
+        let shown = runtime.prefs.displaySettings(for: widget.manifest, widgetID: widget.id).objectValue?[key]
+        let current = values[key] == entry.defaultValue ? shown?.stringValue : values[key]?.stringValue
+        return PlaceSearchField(current: current ?? "") { place in
+            values = Self.applying(place, to: values, placeKey: key, coordinates: coordinates)
+        }
+    }
+
+    static let placeKey = "place"
+
+    /// Whether a save gives a place widget its location: it changed a
+    /// coordinate, and latitude and longitude now form a valid pair.
+    static func answersPlacePrompt(
+        patch: [String: JSONValue?], values: [String: JSONValue], settings: [Manifest.Setting]
+    ) -> Bool {
+        let coordinates = settings.filter(isCoordinate).compactMap(\.key)
+        guard placeSearchEntry(settings) != nil, coordinates.contains(where: { patch.keys.contains($0) }) else { return false }
+        func degrees(_ keys: Set<String>) -> Double? {
+            guard let key = coordinates.first(where: { keys.contains($0.lowercased()) }) else { return nil }
+            switch values[key] {
+            case .number(let number)?: return number
+            case .string(let text)?: return Double(text.trimmingCharacters(in: .whitespaces))
+            default: return nil
+            }
+        }
+        guard let latitude = degrees(["lat", "latitude"]), let longitude = degrees(["lon", "lng", "longitude"]) else {
+            return false
+        }
+        return (-90...90).contains(latitude) && (-180...180).contains(longitude)
+    }
+
+    /// The setting a place search fills: one that opts in with
+    /// `lookup: "place"`, beside a latitude and a longitude to fill too.
+    static func placeSearchEntry(_ entries: [Manifest.Setting]) -> Manifest.Setting? {
+        let keys = Set(entries.filter(isCoordinate).compactMap { $0.key?.lowercased() })
+        guard !keys.isDisjoint(with: ["lat", "latitude"]),
+              !keys.isDisjoint(with: ["lon", "lng", "longitude"]) else { return nil }
+        return entries.first { $0.looksUpPlace && $0.key != nil }
+    }
+
+    /// `values` with a picked place written in: its name, and its
+    /// coordinates in whatever form each coordinate setting takes.
+    static func applying(
+        _ place: GeocodedPlace, to values: [String: JSONValue], placeKey: String = placeKey,
+        coordinates: [Manifest.Setting]
+    ) -> [String: JSONValue] {
+        var values = values
+        values[placeKey] = .string(place.name)
+        for entry in coordinates {
+            guard let key = entry.key else { continue }
+            let isLatitude = ["lat", "latitude"].contains(key.lowercased())
+            let degrees = isLatitude ? place.latitude : place.longitude
+            let text = isLatitude ? place.latitudeText : place.longitudeText
+            values[key] = entry.type == "number" ? .number(Double(text) ?? degrees) : .string(text)
+        }
+        return values
     }
 
     /// A latitude or longitude setting, by its key.
@@ -490,15 +563,14 @@ struct WidgetSettingsView: View {
         _ current: Snapshot, over previous: Snapshot, widget: LoadedWidget, runtime: WidgetRuntime
     ) {
         if current.values != previous.values {
-            for entry in (widget.manifest.settings ?? []) {
-                guard let key = entry.key, current.values[key] != previous.values[key] else { continue }
-                // Integer min/max are enforced on what is stored, not on the
-                // field, so typing "1" on the way to "15" is not rewritten.
-                var value = current.values[key]
-                if entry.type == "integer", let number = value?.numberValue {
-                    value = .number(clampedInteger(number, entry: entry))
-                }
-                runtime.prefs.setSetting(widgetID: widget.id, key: key, value: value)
+            let settings = widget.manifest.settings ?? []
+            let patch = settingsPatch(from: previous.values, to: current.values, settings: settings)
+            runtime.prefs.setSettings(widgetID: widget.id, patch)
+            // Coordinates typed by hand answer the card's city question too,
+            // once they make a valid pair: its permission step comes next.
+            if runtime.prefs.needsPlace(widget.id),
+               answersPlacePrompt(patch: patch, values: current.values, settings: settings) {
+                runtime.prefs.settlePlacePrompt(widget.id)
             }
         }
         if current.appearance != previous.appearance {
@@ -522,6 +594,26 @@ struct WidgetSettingsView: View {
             runtime.setMenuBarPlacement(placement == menuBarBase ? nil : placement, for: widget.id)
         }
         runtime.refresh(widgetID: widget.id)
+    }
+
+    /// What changed between two drafts, as one write: integer min/max
+    /// enforced on what is stored (not on the field, so typing "1" on the
+    /// way to "15" is not rewritten), and a value equal to the manifest's
+    /// default stored as no override, so undoing back to a default leaves
+    /// nothing behind.
+    static func settingsPatch(
+        from previous: [String: JSONValue], to current: [String: JSONValue], settings: [Manifest.Setting]
+    ) -> [String: JSONValue?] {
+        var patch: [String: JSONValue?] = [:]
+        for entry in settings {
+            guard let key = entry.key, current[key] != previous[key] else { continue }
+            var value = current[key]
+            if entry.type == "integer", let number = value?.numberValue {
+                value = .number(clampedInteger(number, entry: entry))
+            }
+            patch[key] = .some(value == entry.defaultValue ? nil : value)
+        }
+        return patch
     }
 
     // MARK: - Menu bar section

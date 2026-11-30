@@ -62,14 +62,16 @@ public enum WidgetBuilderScaffold {
         public var maxValue: Double
         public var label: String?
         public var style: MeterStyle
+        public var showsPercent: Bool?
         public init(
             valuePath: String, maxValue: Double = 100,
-            label: String? = nil, style: MeterStyle = .bar
+            label: String? = nil, style: MeterStyle = .bar, showsPercent: Bool? = nil
         ) {
             self.valuePath = valuePath
             self.maxValue = maxValue
             self.label = label
             self.style = style
+            self.showsPercent = showsPercent
         }
     }
 
@@ -149,6 +151,7 @@ public enum WidgetBuilderScaffold {
         /// the card chrome header stays off for builder widgets).
         public var showHeader: Bool
         public var appearance: WidgetAppearance?
+        public var publishesMenuBarReading: Bool
         /// Override the derived id (defaults to `dev.barshelf.user.<slug>`).
         public var id: String?
 
@@ -167,6 +170,7 @@ public enum WidgetBuilderScaffold {
             listTrailing: String? = nil,
             showHeader: Bool = true,
             appearance: WidgetAppearance? = nil,
+            publishesMenuBarReading: Bool = false,
             id: String? = nil
         ) {
             self.name = name
@@ -183,6 +187,7 @@ public enum WidgetBuilderScaffold {
             self.listTrailing = listTrailing
             self.showHeader = showHeader
             self.appearance = appearance
+            self.publishesMenuBarReading = publishesMenuBarReading
             self.id = id
         }
 
@@ -269,6 +274,10 @@ public enum WidgetBuilderScaffold {
         if let appearance = spec.appearance,
            let object = appearanceObject(appearance) {
             manifest["appearance"] = object
+        }
+
+        if menuBarLabel(for: spec) != nil {
+            manifest["statusItem"] = ["mode": "dynamic"]
         }
 
         // Permissions mirror the selected source. These are what the first-run
@@ -394,6 +403,9 @@ public enum WidgetBuilderScaffold {
             bodyNode = ["type": "text", "role": "body", "text": content]
         }
 
+        if let label = menuBarLabel(for: spec) {
+            workflow["status"] = ["label": label]
+        }
         workflow["sources"] = sources
         if !transforms.isEmpty {
             workflow["transforms"] = transforms
@@ -410,6 +422,22 @@ public enum WidgetBuilderScaffold {
             "children": children,
         ]
         return workflow
+    }
+
+    private static func menuBarLabel(for spec: Spec) -> String? {
+        guard spec.publishesMenuBarReading else { return nil }
+        switch spec.source {
+        case .folder, .staticText: return nil
+        default: break
+        }
+        switch spec.display {
+        case let .value(path, _) where !path.isEmpty:
+            return "${string(coalesce(sources.data.\(path), ''))}"
+        case let .meters(meters):
+            guard let meter = meters.first, !meter.valuePath.isEmpty else { return nil }
+            return meterValue(meter, objectPath: "sources.data")
+        default: return nil
+        }
     }
 
     private static func headerNode(_ title: String, icon: String) -> [String: Any] {
@@ -519,14 +547,25 @@ public enum WidgetBuilderScaffold {
         }
     }
 
+    private static func meterValue(_ meter: Meter, objectPath: String) -> String {
+        let path = "\(objectPath).\(meter.valuePath)"
+        let maxValue = meter.maxValue <= 0 ? 100 : meter.maxValue
+        let suffix = maxValue == 100 && (meter.showsPercent ?? true) ? "%" : ""
+        let places = maxValue <= 10 ? 1 : 0
+        let rounded = "round(number(\(path)), \(places))"
+        let value = places == 1
+            ? "concat(string(\(rounded)), if(eq(\(rounded), round(\(rounded), 0)), '.0', ''))"
+            : "string(\(rounded))"
+        return "${if(eq(\(path), null), '', concat(\(value), '\(suffix)'))}"
+    }
+
     /// A single meter node. `bar` is a label/value row above a linear fill;
     /// `ring` is a circular gauge with the value and label beside it.
     private static func meterNode(_ meter: Meter, objectPath: String) -> [String: Any] {
         let path = "\(objectPath).\(meter.valuePath)"
         let maxValue = meter.maxValue <= 0 ? 100 : meter.maxValue
         let maxLiteral = numberLiteral(maxValue)
-        let suffix = maxValue == 100 ? "%" : ""
-        let valueText = "${string(round(number(\(path)), 0))}\(suffix)"
+        let valueText = meterValue(meter, objectPath: objectPath)
         let fraction = "${div(number(\(path)), \(maxLiteral))}"
         let label = meter.label ?? meter.valuePath
 

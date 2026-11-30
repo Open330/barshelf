@@ -10,10 +10,12 @@ Korean forms marked "not".
 |---|---|---|---|
 | Refresh | 새로고침 | 갱신, 새로 고침 | Run a widget again to get new data. |
 | window | 창 | 윈도우 | Any macOS window, the BarShelf window included. |
+| menu bar | 메뉴 막대 | 메뉴바 | macOS's own term. The one exception is the approved Korean tagline, "메뉴바 전체를 아이콘 하나에. 메뉴바가 없던 도구까지." |
 | popup | 팝업 | popover, 팝오버 | What opens from the menu bar icon. |
 | Shelf | 선반 | | Only the arrangement of widgets and pages, and its page in the BarShelf window. Not the popup: "while the popup is closed", not "while the shelf is closed". |
 | copy (of a widget) | 사본 | instance, 복사본, 인스턴스 | A second widget made with Duplicate. |
 | Gallery | 갤러리 | "Gallery" inside Korean | The page for finding and installing widgets. |
+| More Tools | 추가 도구 | | The Hub sidebar group for Dock, Create, and Automation. |
 | online widget list | 온라인 위젯 목록 | registry, 레지스트리 | Where the Gallery's widgets come from. |
 | allow | 허용 | 허락 | Granting a widget a permission. |
 | item | 항목 | 아이템 | A menu bar item, a Dock item, a vault item. |

@@ -12,6 +12,10 @@ import MenubucketCore
 final class MenuBarStatusStore: ObservableObject {
     @Published private(set) var entries: [MenuBarEntry] = []
 
+    var drawableEntries: [MenuBarEntry] {
+        MenuBarPolicy.promoted(entries).filter { !$0.isEmpty }
+    }
+
     /// Widget ids actually promoted — the set the scheduler keeps polling
     /// while the popup is closed.
     ///
@@ -398,12 +402,16 @@ final class MenuBarController {
 
     // MARK: - Cluster
 
+    /// The drawable chips, in the same order for the status item and editor.
+    static func clusterChips(for entries: [MenuBarEntry]) -> [ClusterChip] {
+        MenuBarClusterPolicy.chips(from: MenuBarPolicy.promoted(entries).filter { !$0.isEmpty }) {
+            NSImage(systemSymbolName: $0, accessibilityDescription: nil) != nil
+        }
+    }
+
     private func applyCluster() {
         guard let button = mainItem.button else { return }
-        let drawable = MenuBarPolicy.promoted(currentEntries).filter { !$0.isEmpty }
-        let chips = MenuBarClusterPolicy.chips(from: drawable) { name in
-            NSImage(systemSymbolName: name, accessibilityDescription: nil) != nil
-        }
+        let chips = Self.clusterChips(for: currentEntries)
         guard !chips.isEmpty else {
             // Nothing promoted: the plain icon, drawn the usual way.
             if appliedChips != [] {
@@ -644,6 +652,7 @@ final class MenuBarController {
             clusterPill = pillTarget
             clusterLead = leadTarget
             drawCluster(chips, on: button)
+            onClusterSettled?()
             return
         }
         let began = Date()
@@ -666,9 +675,16 @@ final class MenuBarController {
                 self.drawCluster(chips, on: button)
                 return t >= 1
             }
-            if finished { timer.invalidate() }
+            if finished {
+                timer.invalidate()
+                MainActor.assumeIsolated { self?.onClusterSettled?() }
+            }
         }
     }
+
+    /// The chips have come to rest after folding or fanning out: where
+    /// each one is now is where `clusterChipRect` says.
+    var onClusterSettled: (() -> Void)?
 
     nonisolated static let focusDuration: TimeInterval = 0.16
     nonisolated static let foldDuration: TimeInterval = 0.26

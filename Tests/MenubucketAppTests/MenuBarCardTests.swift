@@ -105,7 +105,12 @@ final class MenuBarCardTests: XCTestCase {
     }
 
     func testTheCardsHiddenActionGetsANamedButtonOnlyWhenItsNameIsClear() {
-        XCTAssertNotNil(PrimaryActionTitle.title(for: NodeAction(type: "openURL", url: "https://example.com")))
+        let browser = PrimaryActionTitle.title(for: NodeAction(type: "openURL", url: "https://example.com"))
+        let settings = PrimaryActionTitle.title(for: NodeAction(
+            type: "openURL", url: "x-apple.systempreferences:com.apple.Network-Settings.extension"
+        ))
+        XCTAssertEqual(browser, String(localized: "Open in Browser"))
+        XCTAssertEqual(settings, String(localized: "Open System Settings"))
         XCTAssertNotNil(PrimaryActionTitle.title(for: NodeAction(type: "revealFile", path: "/tmp")))
         XCTAssertNil(PrimaryActionTitle.title(for: NodeAction(type: "copyText", value: "x")))
         XCTAssertNil(PrimaryActionTitle.title(for: NodeAction(type: "run")))

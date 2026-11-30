@@ -176,6 +176,16 @@
         }
       }
     },
+    "%@ can’t go in the menu bar yet": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 위젯은 아직 메뉴 막대에 넣을 수 없습니다"
+          }
+        }
+      }
+    },
     "%@ could not be read and was left as it is. BarShelf won't save over it; check that you can open the file, then quit and reopen BarShelf.": {
       "localizations": {
         "ko": {
@@ -257,6 +267,26 @@
         }
       }
     },
+    "%@ is in the menu bar": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 위젯을 메뉴 막대에 표시합니다"
+          }
+        }
+      }
+    },
+    "%@ is in the menu bar, shown when its condition is met": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 위젯을 메뉴 막대에 넣었습니다. 조건이 맞으면 표시됩니다"
+          }
+        }
+      }
+    },
     "%@ is included more than once.": {
       "localizations": {
         "ko": {
@@ -325,6 +355,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ 위젯이 권한 허용을 기다리고 있습니다. 새로고침하려면 먼저 허용하세요."
+          }
+        }
+      }
+    },
+    "%@ moved to position %lld of %lld": {
+      "comment": "VoiceOver: a widget moved within the shared menu bar items",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 위젯을 %3$lld개 중 %2$lld번째로 옮겼습니다."
           }
         }
       }
@@ -1127,7 +1168,7 @@
         }
       }
     },
-    "A disc in the widget's colour, with a white icon.": {
+    "A disc in the widget's color, with a white icon.": {
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -1188,7 +1229,7 @@
         }
       }
     },
-    "A light wash of the widget's colour, with the icon in that colour.": {
+    "A light wash of the widget's color, with the icon in that color.": {
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -1507,6 +1548,16 @@
         }
       }
     },
+    "Add Weather": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "날씨 추가"
+          }
+        }
+      }
+    },
     "Add Widget": {
       "localizations": {
         "ko": {
@@ -1653,6 +1704,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "고급"
+          }
+        }
+      }
+    },
+    "After the city, it asks for permission to fetch its readings.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "도시를 고른 뒤에 값을 가져올 권한을 묻습니다."
           }
         }
       }
@@ -1833,6 +1894,16 @@
         }
       }
     },
+    "Allow it on its card first, then try again.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "먼저 카드에서 허용한 뒤 다시 시도하세요."
+          }
+        }
+      }
+    },
     "Allow it on its card or in Privacy settings, then refresh.": {
       "localizations": {
         "ko": {
@@ -1949,6 +2020,7 @@
       }
     },
     "An emoji, or a symbol name from SF Symbols, such as star.fill. Leave it empty for the widget’s icon.": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -2304,7 +2376,7 @@
       }
     },
     "Balanced": {
-      "comment": "Chip colour strength",
+      "comment": "Chip color strength",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -3117,12 +3189,43 @@
         }
       }
     },
+    "Change card text size in Settings → General → Text Size.": {
+      "extractionState": "stale",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "설정 → 일반 → 텍스트 크기에서 카드의 글자 크기를 바꿀 수 있습니다."
+          }
+        }
+      }
+    },
+    "Change the text size in BarShelf ▸ General ▸ Text Size.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BarShelf ▸ 일반 ▸ 텍스트 크기에서 카드의 텍스트 크기를 바꿀 수 있습니다."
+          }
+        }
+      }
+    },
     "Change this any time in BarShelf ▸ Menu Bar.": {
       "localizations": {
         "ko": {
           "stringUnit": {
             "state": "translated",
             "value": "언제든지 BarShelf ▸ 메뉴 막대에서 변경할 수 있습니다."
+          }
+        }
+      }
+    },
+    "Changes text in the popup and menu bar cards.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "팝업과 메뉴 막대 카드의 텍스트 크기를 변경합니다."
           }
         }
       }
@@ -3379,7 +3482,7 @@
         }
       }
     },
-    "Chip colour": {
+    "Chip color": {
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -3389,7 +3492,7 @@
         }
       }
     },
-    "Chip colour for %@": {
+    "Chip color for %@": {
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -3420,7 +3523,7 @@
         }
       }
     },
-    "Chips appear left to right in this order. At most %lld widgets are shown; colours come from each widget's accent.": {
+    "Chips appear left to right in this order. At most %lld widgets are shown; colors come from each widget's accent.": {
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -3490,6 +3593,16 @@
         }
       }
     },
+    "Choose a field with a value to preview it in the menu bar.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "메뉴 막대에서 미리 보려면 값이 있는 필드를 선택하세요."
+          }
+        }
+      }
+    },
     "Choose a page to show": {
       "localizations": {
         "ko": {
@@ -3521,12 +3634,32 @@
         }
       }
     },
+    "Choose the city for %@": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 위젯의 도시 선택"
+          }
+        }
+      }
+    },
     "Choose what shows in the menu bar and how it looks.": {
       "localizations": {
         "ko": {
           "stringUnit": {
             "state": "translated",
             "value": "메뉴 막대에 표시할 항목과 모양을 선택합니다."
+          }
+        }
+      }
+    },
+    "Choose your city": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "도시를 고르세요"
           }
         }
       }
@@ -3547,6 +3680,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "선택…"
+          }
+        }
+      }
+    },
+    "City": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "도시"
+          }
+        }
+      }
+    },
+    "City name": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "도시 이름"
+          }
+        }
+      }
+    },
+    "City set to %@": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "도시를 바꿨습니다: %@"
           }
         }
       }
@@ -3754,7 +3917,7 @@
         }
       }
     },
-    "Colour strength": {
+    "Color strength": {
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -4333,6 +4496,16 @@
         }
       }
     },
+    "Couldn’t reach the place search. Check your internet connection.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "장소 검색에 연결할 수 없습니다. 인터넷 연결을 확인하세요."
+          }
+        }
+      }
+    },
     "Couldn’t read macOS input-source shortcut settings. Open Keyboard Shortcuts → Input Sources and check the shortcut. If other system settings are also missing, log out and back in or restart your Mac, then try again.": {
       "extractionState": "stale",
       "localizations": {
@@ -4583,6 +4756,7 @@
       }
     },
     "Customize…": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -4672,6 +4846,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "기본 굵기"
+          }
+        }
+      }
+    },
+    "Default: %@": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기본값: %@"
           }
         }
       }
@@ -5206,6 +5390,16 @@
         }
       }
     },
+    "Drag the handles to reorder shared items. To move a separate item, hold ⌘ and drag it in the menu bar.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "핸들을 드래그하여 공유 항목의 순서를 바꾸세요. 독립 항목은 메뉴 막대에서 ⌘를 누른 채 드래그하세요."
+          }
+        }
+      }
+    },
     "Drag this into the list in System Settings": {
       "localizations": {
         "ko": {
@@ -5237,12 +5431,32 @@
         }
       }
     },
+    "Drag to reorder": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "드래그하여 순서 바꾸기"
+          }
+        }
+      }
+    },
     "Drag to reorder, or onto a page dot to move it to that page": {
       "localizations": {
         "ko": {
           "stringUnit": {
             "state": "translated",
             "value": "드래그하여 순서를 바꾸거나, 페이지 점에 놓아 해당 페이지로 이동"
+          }
+        }
+      }
+    },
+    "Drag to reorder. Tab selects a chip, ⌥⌘←/→ moves it, and Return opens its settings.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "드래그하여 순서를 바꾸세요. Tab으로 칩을 선택하고, ⌥⌘←/→로 이동하고, Return으로 설정을 엽니다."
           }
         }
       }
@@ -5400,12 +5614,12 @@
         }
       }
     },
-    "Each meter reads a numeric field and fills at its max (100 → percentage).": {
+    "Each meter reads a numeric field and fills at its maximum.": {
       "localizations": {
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "각 미터는 숫자 필드를 읽고 최댓값에서 가득 찹니다(100 → 백분율)."
+            "value": "각 미터는 숫자 필드의 값을 읽고 최댓값에 도달하면 가득 찹니다."
           }
         }
       }
@@ -5690,7 +5904,7 @@
         }
       }
     },
-    "Every chip gets the same lightness and strength, whichever colour its widget has.": {
+    "Every chip gets the same lightness and strength, whichever color its widget has.": {
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -5869,6 +6083,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "확장이 꺼져 있습니다."
+          }
+        }
+      }
+    },
+    "Extra Large": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "아주 크게"
           }
         }
       }
@@ -6199,6 +6423,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "예: ⇧⌘B"
+          }
+        }
+      }
+    },
+    "For your city. It asks before it reaches the weather service.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "내 도시의 날씨입니다. 날씨 서비스에 연결하기 전에 먼저 묻습니다."
           }
         }
       }
@@ -6856,7 +7090,7 @@
       }
     },
     "Icon": {
-      "comment": "Placeholder: a chip's icon (SF Symbol or emoji)",
+      "comment": "Menu bar chip appearance field",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -6908,6 +7142,7 @@
       }
     },
     "Icon, alerts, and what a click does": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -6918,11 +7153,22 @@
       }
     },
     "Icon, login, and sounds.": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
             "state": "translated",
             "value": "아이콘, 로그인, 사운드입니다."
+          }
+        }
+      }
+    },
+    "Icon, text size, login, and sounds.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "아이콘, 텍스트 크기, 로그인, 사운드입니다."
           }
         }
       }
@@ -7104,12 +7350,32 @@
       }
     },
     "In the menu bar": {
-      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
             "state": "translated",
             "value": "메뉴 막대에 있음"
+          }
+        }
+      }
+    },
+    "In the menu bar, point at a chip to see its reading. Click to open its card, then use ← → to browse cards.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "메뉴 막대에서 칩에 포인터를 올리면 값이 보입니다. 칩을 클릭해 카드를 열고, ← →로 다른 카드를 볼 수 있습니다."
+          }
+        }
+      }
+    },
+    "In the menu bar. It shows there when its condition is met.": {
+      "comment": "VoiceOver: a widget was put in the menu bar but stays hidden until its 'show only when' threshold",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "메뉴 막대에 추가했습니다. 조건이 맞으면 표시됩니다."
           }
         }
       }
@@ -7656,6 +7922,7 @@
       }
     },
     "Items that share the BarShelf icon appear next to it in this order. An item of its own can be moved by holding ⌘ and dragging it in the menu bar.": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -7805,6 +8072,26 @@
         }
       }
     },
+    "Keep %@": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 유지"
+          }
+        }
+      }
+    },
+    "Keep Default": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기본값 유지"
+          }
+        }
+      }
+    },
     "Keep Editing": {
       "localizations": {
         "ko": {
@@ -7821,6 +8108,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dock에 유지"
+          }
+        }
+      }
+    },
+    "Keep the Default (%@)": {
+      "extractionState": "stale",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기본값 유지(%@)"
           }
         }
       }
@@ -8060,6 +8358,7 @@
       }
     },
     "Label, icon, graph, alerts, and what a click does": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -8366,6 +8665,17 @@
         }
       }
     },
+    "Looks the name up at %@. Only what you type and your language are sent; BarShelf does not use your location.": {
+      "extractionState": "stale",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "입력한 이름을 %@에서 찾습니다. 입력한 내용과 언어만 보내며, BarShelf는 내 위치를 사용하지 않습니다."
+          }
+        }
+      }
+    },
     "Lower is worse": {
       "localizations": {
         "ko": {
@@ -8601,6 +8911,26 @@
         }
       }
     },
+    "Menu Bar Preview": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "메뉴 막대 미리보기"
+          }
+        }
+      }
+    },
+    "Menu Bar Readings…": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "메뉴 막대 위젯 값…"
+          }
+        }
+      }
+    },
     "Menu bar icon": {
       "localizations": {
         "ko": {
@@ -8745,7 +9075,7 @@
       }
     },
     "Mono": {
-      "comment": "Chip style: no colour, the menu bar's text colour",
+      "comment": "Chip style: no color, the menu bar's text color",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -8755,7 +9085,7 @@
         }
       }
     },
-    "Mono chips have no colour, so this changes nothing.": {
+    "Mono chips have no color, so this changes nothing.": {
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -8791,6 +9121,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "추가 동작"
+          }
+        }
+      }
+    },
+    "More Tools": {
+      "comment": "Hub sidebar disclosure for Dock, Create, and Automation",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "추가 도구"
           }
         }
       }
@@ -8847,6 +9188,7 @@
       }
     },
     "Move %@ left": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -8857,6 +9199,7 @@
       }
     },
     "Move %@ right": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -9017,6 +9360,7 @@
       }
     },
     "Move left": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -9047,6 +9391,7 @@
       }
     },
     "Move right": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -9157,7 +9502,7 @@
       }
     },
     "Muted": {
-      "comment": "Chip colour strength",
+      "comment": "Chip color strength",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -9371,7 +9716,7 @@
         }
       }
     },
-    "No colour: chips take the menu bar's text colour, like the items around them.": {
+    "No color: chips take the menu bar's text color, like the items around them.": {
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -9428,6 +9773,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "일치 항목 없음"
+          }
+        }
+      }
+    },
+    "No place called “%@”. Try another spelling or a nearby city.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” 검색 결과가 없습니다. 다른 철자나 가까운 도시로 검색하세요."
           }
         }
       }
@@ -9611,6 +9966,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "설치되지 않음"
+          }
+        }
+      }
+    },
+    "Not offered as a desktop widget: what it shows is private (reminder titles, vault items), and the desktop is visible to anyone at this Mac. Its readings are not kept on disk either.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "데스크톱 위젯으로는 제공하지 않습니다. 보여 주는 내용(미리 알림 제목, 보관함 항목)이 개인 정보이고, 데스크톱은 이 Mac 앞에 있는 누구나 볼 수 있기 때문입니다. 값도 디스크에 저장하지 않습니다."
           }
         }
       }
@@ -9914,16 +10279,6 @@
         }
       }
     },
-    "One small chip per widget beside the BarShelf icon. Point at a chip to see its reading, click it to open its card, then press ← → for the others.": {
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "BarShelf 아이콘 옆에 위젯마다 작은 칩을 하나씩 보여 줍니다. 칩에 포인터를 올리면 값이 보이고, 클릭하면 카드가 열리며, ← →로 다른 칩으로 넘어갑니다."
-          }
-        }
-      }
-    },
     "One small chip per widget beside the BarShelf icon. Point at them to fan them out, rest on one to see its reading, and click to open its card.": {
       "extractionState": "stale",
       "localizations": {
@@ -10097,12 +10452,32 @@
         }
       }
     },
+    "Open Settings…": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "설정 열기…"
+          }
+        }
+      }
+    },
     "Open Shortcuts": {
       "localizations": {
         "ko": {
           "stringUnit": {
             "state": "translated",
             "value": "단축어 열기"
+          }
+        }
+      }
+    },
+    "Open System Settings": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "시스템 설정 열기"
           }
         }
       }
@@ -10642,6 +11017,7 @@
       }
     },
     "Placement for %@": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -10703,6 +11079,7 @@
       }
     },
     "Point at a chip to see it open, as it does in the menu bar.": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -11511,6 +11888,16 @@
         }
       }
     },
+    "Reinstall Weather": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "날씨 다시 설치"
+          }
+        }
+      }
+    },
     "Release Notes": {
       "localizations": {
         "ko": {
@@ -11766,6 +12153,16 @@
         }
       }
     },
+    "Removed from the menu bar": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "메뉴 막대에서 뺐습니다"
+          }
+        }
+      }
+    },
     "Remove…": {
       "localizations": {
         "ko": {
@@ -11974,6 +12371,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "위젯 기본값으로 재설정"
+          }
+        }
+      }
+    },
+    "Response time": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "응답 시간"
           }
         }
       }
@@ -12635,6 +13042,27 @@
         }
       }
     },
+    "Search for a city": {
+      "extractionState": "stale",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "도시 검색"
+          }
+        }
+      }
+    },
+    "Search sends the name you type and your language to %@. BarShelf does not use your location.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "검색하면 입력한 이름과 언어를 %@에 보냅니다. BarShelf는 내 위치를 사용하지 않습니다."
+          }
+        }
+      }
+    },
     "Search the Gallery for “%@”": {
       "comment": "Popup search with no results: look among widgets not installed",
       "localizations": {
@@ -12702,6 +13130,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "위젯 이름과 표시 내용을 검색합니다"
+          }
+        }
+      }
+    },
+    "Searching…": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "검색 중…"
           }
         }
       }
@@ -12877,6 +13315,27 @@
           "stringUnit": {
             "state": "translated",
             "value": "폭 지정"
+          }
+        }
+      }
+    },
+    "Set by Hand…": {
+      "extractionState": "stale",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "직접 입력…"
+          }
+        }
+      }
+    },
+    "Set by hand (name, latitude and longitude)": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "직접 입력(이름, 위도, 경도)"
           }
         }
       }
@@ -13331,6 +13790,16 @@
         }
       }
     },
+    "Show in Menu Bar": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "메뉴 막대에 표시"
+          }
+        }
+      }
+    },
     "Show in Popup": {
       "localizations": {
         "ko": {
@@ -13655,6 +14124,16 @@
         }
       }
     },
+    "Shows in the menu bar once you allow it": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "허용하면 메뉴 막대에 표시됩니다"
+          }
+        }
+      }
+    },
     "Shows the battery level of each connected Bluetooth device, including AirPods earbuds and case, and alerts you when one drops low. Uses only built-in macOS tools.": {
       "localizations": {
         "ko": {
@@ -13956,7 +14435,7 @@
       }
     },
     "Soft": {
-      "comment": "Chip style: a light wash of the widget's colour",
+      "comment": "Chip style: a light wash of the widget's color",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -13967,7 +14446,7 @@
       }
     },
     "Solid": {
-      "comment": "Chip style: a disc filled with the widget's colour",
+      "comment": "Chip style: a disc filled with the widget's color",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -14586,6 +15065,16 @@
         }
       }
     },
+    "Text Size": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "텍스트 크기"
+          }
+        }
+      }
+    },
     "Text Widget": {
       "localizations": {
         "ko": {
@@ -14767,7 +15256,18 @@
         }
       }
     },
+    "The Gallery has more, ready to add: calendars, world clocks, battery, air quality and system sensors. A pack adds a few at once.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "갤러리에서 바로 추가할 수 있는 위젯이 더 있습니다. 달력, 세계 시계, 배터리, 미세먼지, 시스템 센서 등입니다. 팩을 고르면 여러 개를 한 번에 추가합니다."
+          }
+        }
+      }
+    },
     "The Gallery has more, ready to add: weather, calendars, world clocks, battery and system sensors. A pack adds a few at once.": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -14960,6 +15460,16 @@
         }
       }
     },
+    "The menu bar is full": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "메뉴 막대가 가득 찼습니다"
+          }
+        }
+      }
+    },
     "The menu bar is full. Turn an item off to make room.": {
       "localizations": {
         "ko": {
@@ -15132,6 +15642,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "소스의 형식이 바뀌었을 수 있습니다. 위젯 업데이트를 확인하세요."
+          }
+        }
+      }
+    },
+    "The starter widgets below work right away, with nothing to allow. Turn off the ones you don't need.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "아래 기본 위젯들은 허용할 것 없이 바로 작동합니다. 필요 없는 위젯은 끄세요."
           }
         }
       }
@@ -15369,6 +15889,7 @@
       }
     },
     "These widgets work right away, with nothing to allow. Turn off the ones you don't need.": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -15925,6 +16446,16 @@
         }
       }
     },
+    "Try Again": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다시 시도"
+          }
+        }
+      }
+    },
     "Try a different search, or show every type and category.": {
       "localizations": {
         "ko": {
@@ -16031,6 +16562,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "위젯 켜기"
+          }
+        }
+      }
+    },
+    "Turn an item off in Settings ▸ Menu Bar to make room.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "설정 ▸ 메뉴 막대에서 항목을 하나 끄면 자리가 생깁니다."
           }
         }
       }
@@ -16584,6 +17125,16 @@
         }
       }
     },
+    "Use Saved Location": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "저장된 위치 사용"
+          }
+        }
+      }
+    },
     "Use a link to a GitHub repository or folder, or to a .zip file.": {
       "localizations": {
         "ko": {
@@ -16600,6 +17151,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "HTTPS GitHub 저장소 또는 .zip/.mbw 아카이브 URL을 사용하세요."
+          }
+        }
+      }
+    },
+    "Use an emoji or an SF Symbol name, such as star.fill. For widgets with several chips, this changes the first chip’s icon.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이모지나 SF Symbols의 기호 이름(예: star.fill)을 입력하세요. 칩이 여러 개인 위젯은 첫 번째 칩의 아이콘이 바뀝니다."
           }
         }
       }
@@ -16716,6 +17277,16 @@
         }
       }
     },
+    "Value is a percentage": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "값이 백분율임"
+          }
+        }
+      }
+    },
     "Values in the menu bar": {
       "localizations": {
         "ko": {
@@ -16768,7 +17339,7 @@
       }
     },
     "Vivid": {
-      "comment": "Chip colour strength",
+      "comment": "Chip color strength",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -16948,12 +17519,52 @@
       }
     },
     "Weather": {
-      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
             "state": "translated",
             "value": "날씨"
+          }
+        }
+      }
+    },
+    "Weather is installed but didn't load. Reinstalling puts back the copy that comes with BarShelf.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "날씨가 설치되어 있지만 불러오지 못했습니다. 다시 설치하면 BarShelf에 포함된 사본으로 되돌립니다."
+          }
+        }
+      }
+    },
+    "Weather is installed but didn't load. Try Reinstall Weather, or add it from the Gallery.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "날씨가 설치되어 있지만 불러오지 못했습니다. 날씨 다시 설치를 누르거나 갤러리에서 추가하세요."
+          }
+        }
+      }
+    },
+    "Weather isn't in this copy of BarShelf. Add it from the Gallery instead.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 BarShelf에는 날씨 위젯이 없습니다. 갤러리에서 추가하세요."
+          }
+        }
+      }
+    },
+    "Weather was added but hasn't loaded yet. It will appear in the popup.": {
+      "extractionState": "stale",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "날씨를 추가했지만 아직 불러오지 못했습니다. 곧 팝업에 나타납니다."
           }
         }
       }
@@ -17192,6 +17803,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "위젯 권한"
+          }
+        }
+      }
+    },
+    "Widget Settings…": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "위젯 설정…"
           }
         }
       }
@@ -17626,16 +18247,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "YubiKey OTP"
-          }
-        }
-      }
-    },
-    "^[%lld widget](inflect: true)": {
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "위젯 %lld개"
           }
         }
       }
@@ -18180,16 +18791,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "키체인 비밀값 사용"
-          }
-        }
-      }
-    },
-    "v%@": {
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "v%@"
           }
         }
       }
