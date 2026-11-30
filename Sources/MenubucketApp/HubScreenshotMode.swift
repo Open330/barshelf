@@ -144,7 +144,11 @@ enum HubScreenshotMode {
                     }
                 }
             }
-            // The card itself, as the popup draws it: Large, half width.
+            // The card itself, as the popup draws it: Large, half width
+            // (set to half width, so it lays out as a half-width card does).
+            let ownSize = runtime.prefs.override(for: weather.id)?.size
+            runtime.resizeWidget(id: weather.id, toSize: "S")
+            defer { runtime.resizeWidget(id: weather.id, toSize: ownSize) }
             let liveCard = WidgetCardView(widget: weather, runtime: runtime)
                 .environment(\.cardTextSize, .large)
                 .frame(width: halfCard)
@@ -590,6 +594,24 @@ enum HubScreenshotMode {
         // The card a menu bar item opens, for every widget that can be in
         // the menu bar.
         for widget in runtime.widgets where widget.manifest.statusItem?.isPromotable == true {
+            if live, runtime.snapshots[widget.id]?.updatedAt != nil,
+               runtime.readingIsStale(widget, updatedAt: runtime.snapshots[widget.id]?.updatedAt) {
+                // The shots above take longer than an interval widget's
+                // staleness threshold, and nothing polls here: read it again,
+                // as an open card would, so the card shows a current reading
+                // rather than "Not updated recently" over the first one.
+                // Waits only while that refresh is in flight; a widget the
+                // runtime will not refresh (off, unapproved) is drawn as is.
+                runtime.refresh(widgetID: widget.id, manual: true)
+                let deadline = Date().addingTimeInterval(10)
+                while Date() < deadline, runtime.snapshots[widget.id]?.isLoading == true {
+                    RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+                }
+                if runtime.readingIsStale(widget, updatedAt: runtime.snapshots[widget.id]?.updatedAt) {
+                    print("menubar-card \(widget.id): drawn with a stale reading (refresh "
+                        + (runtime.snapshots[widget.id]?.isLoading == true ? "still running)" : "did not run)"))
+                }
+            }
             if let error = runtime.snapshots[widget.id]?.error {
                 print("menubar-card \(widget.id): \(error)")
             }
@@ -627,12 +649,27 @@ enum HubScreenshotMode {
             if layout == .cluster {
                 ok = render(MenuBarPage(appPrefs: prefs, runtime: runtime, previewsChipInspector: true),
                             size: NSSize(width: 640, height: 900), name: "settings-menubar-cluster-selected", to: dir) && ok
+                ok = render(MenuBarPage(appPrefs: prefs, runtime: runtime, previewsChipDrag: true),
+                            size: NSSize(width: 640, height: 900), name: "settings-menubar-cluster-dragging", to: dir) && ok
+                if filter == "chip-editing",
+                   let chip = MenuBarController.clusterChips(for: runtime.menuBar.entries).first,
+                   let widget = runtime.widgets.first(where: { $0.id == chip.widgetID }) {
+                    let placement = runtime.prefs.menuBarPlacement(for: widget.manifest, widgetID: widget.id)
+                    runtime.updateMenuBarPlacement(for: widget.id) { $0.icon = "🔥" }
+                    ok = render(MenuBarPage(appPrefs: prefs, runtime: runtime, previewsChipInspector: true),
+                                size: NSSize(width: 640, height: 900), name: "settings-menubar-cluster-custom", to: dir) && ok
+                    runtime.setMenuBarPlacement(placement, for: widget.id)
+                }
                 ok = render(HubView(runtime: runtime, appPrefs: prefs, model: HubModel(tab: .menuBar)),
                             size: NSSize(width: 1040, height: 720), name: "hub-menuBar-cluster", to: dir) && ok
             }
             if let widget = shown.first {
                 ok = render(WidgetSettingsView(widget: widget, runtime: runtime, page: .menuBar),
                             size: NSSize(width: 640, height: 760), name: "inspector-menubar-\(layout.rawValue)", to: dir) && ok
+                if layout == .cluster {
+                    ok = render(WidgetSettingsView(widget: widget, runtime: runtime, page: .menuBar),
+                                size: NSSize(width: 344, height: 760), name: "inspector-menubar-cluster-narrow", to: dir) && ok
+                }
             }
         }
         // The inspector's Look page: accent swatches, density, card style.
@@ -782,6 +819,39 @@ enum HubScreenshotMode {
             }
             print("everyday: \(name) menu bar \"\(output.statusLabel ?? "")\"; tip \"\(output.statusTooltip ?? "")\"")
         }
+        ok = renderRowFixtures(to: dir) && ok
+        return ok
+    }
+
+    /// Third-party row shapes in a half-width card at every text size: a
+    /// long label beside an action, a tappable label–value row (keeps its
+    /// line), and a plain label–value row (may wrap).
+    @MainActor
+    private static func renderRowFixtures(to dir: URL) -> Bool {
+        let json = #"""
+        {"type":"vstack","spacing":8,"children":[
+          {"type":"hstack","children":[{"type":"text","text":"Connected to the office network"},{"type":"spacer"},{"type":"button","title":"Reconnect now","action":{"type":"refresh"}}]},
+          {"type":"hstack","action":{"type":"refresh"},"children":[{"type":"image","source":{"kind":"sfSymbol","name":"doc"}},{"type":"text","text":"Quarterly report.pdf"},{"type":"spacer"},{"type":"text","text":"2.4 MB"}]},
+          {"type":"hstack","children":[{"type":"text","text":"Battery"},{"type":"spacer"},{"type":"text","text":"82% · 3 h 10 min left"}]}
+        ]}
+        """#
+        guard let node = try? JSONDecoder().decode(UINode.self, from: Data(json.utf8)) else {
+            print("everyday: the row fixture did not decode")
+            return false
+        }
+        let width = (CGFloat(360) - 3 * RootView.cardGap) / 2
+        var ok = true
+        for size in AppPreferences.CardTextSize.allCases {
+            let card = ViewTreeRenderer(node: node)
+                .padding(Spacing.cardInset)
+                .frame(width: width, alignment: .topLeading)
+                .background(Fill.card, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
+                .environment(\.cardTextSize, size)
+                .padding(RootView.cardGap)
+            let height = NSHostingView(rootView: card).fittingSize.height
+            ok = render(card, size: NSSize(width: width + 2 * RootView.cardGap, height: max(height, 80)),
+                        name: "everyday-rows-\(size.rawValue)-half", to: dir) && ok
+        }
         return ok
     }
 
@@ -789,6 +859,8 @@ enum HubScreenshotMode {
     private static func render<Content: View>(_ view: Content, size: NSSize, name: String, to dir: URL) -> Bool {
         if filter == "card-text-size" {
             guard name.hasPrefix("popup") || name.hasPrefix("menubar-card-") else { return true }
+        } else if filter == "chip-editing" {
+            guard name.hasPrefix("settings-menubar-") || name.hasPrefix("inspector-menubar-") else { return true }
         } else if let filter, !name.hasPrefix(filter) {
             return true
         }

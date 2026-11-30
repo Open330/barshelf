@@ -140,6 +140,8 @@ final class MenuBarController {
     /// The chip uncovered under the pointer, and where every chip is drawn
     /// right now (they glide between layouts).
     private(set) var clusterFocus: Int?
+    private var selectedClusterChipID: String?
+    var onClusterSelectionChanged: ((String?) -> Void)?
     private var clusterPositions: [CGFloat] = []
     /// The BarShelf icon's opacity in the cluster: it fades out while a chip
     /// is in focus, so the chips can spread into its room.
@@ -554,8 +556,9 @@ final class MenuBarController {
         let colors = Self.clusterColors(chips, look: look, base: baseChipColor)
         let color: (ClusterChip) -> NSColor = { chip in colors[chip.id] ?? .controlAccentColor }
         let height = NSStatusBar.system.thickness
+        let selected = Self.clusterFocusIsSelected(chips: chips, focus: clusterFocus, selection: selectedClusterChipID)
         let pixels = ClusterPixels(
-            chips: chips, focus: clusterFocus, color: color, chipLook: look, appearance: appearance,
+            chips: chips, focus: clusterFocus, selected: selected, color: color, chipLook: look, appearance: appearance,
             positions: clusterPositions, pill: clusterPill, lead: clusterLead, markAlpha: clusterMarkAlpha,
             lifts: pulseLifts, growth: pulseGrowth, mark: mainSymbol, badged: attention, height: height,
             scales: Self.screenScales()
@@ -566,7 +569,7 @@ final class MenuBarController {
         if pixels != drawnPixels || drawnImage == nil || button.image !== drawnImage {
             let mark = BarShelfStatusIcon.image(for: mainSymbol, fallback: AppPreferences.defaultMenuBarSymbol)
             let image = Self.rasterized(Self.clusterImage(
-                chips, positions: clusterPositions, focus: clusterFocus, pill: clusterPill, lead: clusterLead,
+                chips, positions: clusterPositions, focus: clusterFocus, selected: selected, pill: clusterPill, lead: clusterLead,
                 markAlpha: clusterMarkAlpha, lifts: pulseLifts, growth: pulseGrowth, mark: mark, badged: attention,
                 color: color, look: look, appearance: appearance, height: height
             ), scales: pixels.scales)
@@ -614,6 +617,22 @@ final class MenuBarController {
 
     /// Uncovers one chip in place (nil folds them all again), gliding there
     /// over a few frames unless `animated` is false.
+    static func clusterFocusIsSelected(chips: [ClusterChip], focus: Int?, selection: String?) -> Bool {
+        guard let focus, let selection, chips.indices.contains(focus) else { return false }
+        return chips[focus].id == selection
+    }
+
+    func setClusterSelection(_ selection: String?, focus: Int?, animated: Bool) {
+        let changed = selectedClusterChipID != selection
+        selectedClusterChipID = selection
+        if focus != clusterFocus {
+            setClusterFocus(focus, animated: animated)
+        } else if changed {
+            redrawClusterForScreens()
+        }
+        if changed { onClusterSelectionChanged?(selection) }
+    }
+
     ///
     /// The focused chip grows into a pill with its reading, and a gap opens
     /// on each side of it. The chips step into the BarShelf icon's room,

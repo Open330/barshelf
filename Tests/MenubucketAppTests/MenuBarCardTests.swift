@@ -51,6 +51,33 @@ final class MenuBarCardTests: XCTestCase {
         XCTAssertEqual(MenuBarCardHero.Content(widget: try widget(), snapshot: labelOnly, history: [])?.value, "1:42")
     }
 
+    func testHeroUsesTheSelectedProfileInsteadOfTheWidgetsFirstMetric() throws {
+        var snapshot = WidgetSnapshot(widgetID: "test.card")
+        snapshot.statusMetrics = [StatusMetric(label: "CPU", value: "23%", number: 23)]
+        let memory = ClusterChip(id: "test.card#metric:memory", widgetID: "test.card", name: "Memory",
+                                 initial: "M", fraction: 0.61, tint: .warning, reading: "61%")
+        let hero = try XCTUnwrap(MenuBarCardHero.Content(
+            widget: try widget(), snapshot: snapshot, history: [1, 2, 3], chip: memory
+        ))
+        XCTAssertEqual(hero.label, "Memory")
+        XCTAssertEqual(hero.value, "61%")
+        XCTAssertEqual(hero.tint, "warning")
+        XCTAssertTrue(hero.history.isEmpty)
+        XCTAssertTrue(hero.matchesChip(memory))
+    }
+
+    func testMismatchedChipKeepsTheSnapshotHeroWithoutTheChipPose() throws {
+        var snapshot = WidgetSnapshot(widgetID: "test.card")
+        snapshot.statusMetrics = [StatusMetric(label: "CPU", value: "23%", number: 23)]
+        let chip = ClusterChip(widgetID: "test.card", name: "Card", initial: "C", reading: "●")
+        let hero = try XCTUnwrap(MenuBarCardHero.Content(
+            widget: try widget(), snapshot: snapshot, history: [1, 2, 3], chip: chip
+        ))
+        XCTAssertEqual(hero.value, "23%")
+        XCTAssertEqual(hero.history, [1, 2, 3])
+        XCTAssertFalse(hero.matchesChip(chip))
+    }
+
     private func tree(_ json: String) throws -> UINode {
         try JSONDecoder().decode(UINode.self, from: Data(json.utf8))
     }

@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -65,17 +66,52 @@ extension WidgetRuntime {
 enum CardDrag {
     static let types: [UTType] = [.plainText]
 
+    /// Called as a drag starts (SwiftUI asks for the item then).
     static func provider(for widgetID: String) -> NSItemProvider {
-        NSItemProvider(object: widgetID as NSString)
+        MainActor.assumeIsolated { CardDragSession.shared.begin() }
+        return NSItemProvider(object: widgetID as NSString)
     }
 
     /// Reads the dragged widget id and hands it over on the main queue.
     static func receive(_ providers: [NSItemProvider], perform: @escaping @MainActor @Sendable (String) -> Void) -> Bool {
+        MainActor.assumeIsolated { CardDragSession.shared.end() }
         guard let provider = providers.first else { return false }
         provider.loadObject(ofClass: NSString.self) { object, _ in
             guard let id = object as? String else { return }
             DispatchQueue.main.async { perform(id) }
         }
         return true
+    }
+}
+
+/// Whether a card is being dragged. AppKit tells a drop target, not the
+/// source, when a drag ends, and a drag dropped outside or cancelled tells
+/// no one: so the end is a drop, or the mouse button found up again.
+@MainActor
+final class CardDragSession: ObservableObject {
+    static let shared = CardDragSession()
+
+    @Published private(set) var isActive = false
+    private var timer: Timer?
+    /// Reads the mouse button; replaced in tests.
+    var buttonIsDown: () -> Bool = { NSEvent.pressedMouseButtons & 1 != 0 }
+
+    func begin() {
+        isActive = true
+        timer?.invalidate()
+        timer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.check() }
+        }
+    }
+
+    /// Ends the drag once the button is up.
+    func check() {
+        if !buttonIsDown() { end() }
+    }
+
+    func end() {
+        timer?.invalidate()
+        timer = nil
+        isActive = false
     }
 }

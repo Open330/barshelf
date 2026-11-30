@@ -9,7 +9,6 @@ struct OnboardingHeroScene: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shelfVisible = false
 
-    private static let height = Spacing.xl * 5 + Spacing.m
     private var showsShelf: Bool { shelfVisible || reduceMotion }
 
     var body: some View {
@@ -23,11 +22,9 @@ struct OnboardingHeroScene: View {
             }
             .opacity(showsShelf ? 1 : 0)
             .offset(y: showsShelf ? 0 : -Spacing.xxs)
-            Spacer(minLength: 0)
         }
         .padding(.horizontal, Spacing.m)
-        .padding(.top, Spacing.s)
-        .frame(height: Self.height)
+        .padding(.vertical, Spacing.s)
         .background {
             RoundedRectangle(cornerRadius: Radius.surface)
                 .fill(
@@ -93,14 +90,11 @@ struct OnboardingHeroScene: View {
                 Image(systemName: "ellipsis")
             }
             .font(.caption2.weight(.medium))
-            // One height for the row, whatever each card holds.
-            HStack(alignment: .top, spacing: Spacing.stack) {
+            VStack(spacing: Spacing.xxs) {
                 ForEach(OnboardingWidgetSample.examples) { sample in
                     metricCard(sample)
-                        .frame(maxHeight: .infinity, alignment: .top)
                 }
             }
-            .fixedSize(horizontal: false, vertical: true)
         }
         .padding(Spacing.xs)
         .frame(maxWidth: Spacing.xl * 11)
@@ -109,37 +103,33 @@ struct OnboardingHeroScene: View {
     }
 
     private func metricCard(_ sample: OnboardingWidgetSample) -> some View {
-        VStack(alignment: .leading, spacing: Spacing.xxs) {
-            HStack(spacing: Spacing.xxs) {
-                CardIconTile(symbol: sample.symbol, color: sample.color, size: ControlMetrics.keyCap)
-                Text(verbatim: sample.title)
-                    .font(.caption2.weight(.semibold))
-                    .lineLimit(1)
-            }
+        HStack(spacing: Spacing.xs) {
+            CardIconTile(symbol: sample.symbol, color: sample.color, size: ControlMetrics.keyCap)
+            Text(verbatim: sample.title)
+                .font(.caption2.weight(.semibold))
+                .lineLimit(1)
+            Spacer(minLength: Spacing.xxs)
             if let value = sample.value {
-                MetricText(value: value, unit: sample.unit, size: .compact)
-            } else {
-                // A shelf has no reading: where files go instead.
-                Image(systemName: "tray.and.arrow.down")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-            }
-            Capsule()
-                .fill(Fill.track)
-                .overlay(alignment: .leading) {
-                    if let fraction = sample.fraction {
-                        GeometryReader { geometry in
+                if let fraction = sample.fraction {
+                    Capsule()
+                        .fill(Fill.track)
+                        .overlay(alignment: .leading) {
                             Capsule()
                                 .fill(sample.color)
-                                .frame(width: geometry.size.width * fraction)
+                                .frame(width: Spacing.xl * fraction)
                         }
-                    }
+                        .frame(width: Spacing.xl, height: Spacing.hair)
                 }
-                .frame(height: Spacing.hair)
-                .opacity(sample.fraction == nil ? 0 : 1)
+                MetricText(value: value, unit: sample.unit, size: .compact)
+            } else {
+                Image(systemName: "tray.and.arrow.down")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
         }
-        .padding(Spacing.xs)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .padding(.horizontal, Spacing.xs)
+        .padding(.vertical, Spacing.xxs)
+        .frame(minHeight: ControlMetrics.height + Spacing.s)
         .background(Fill.card, in: RoundedRectangle(cornerRadius: Radius.nested(in: Radius.card, inset: Spacing.xs)))
     }
 }

@@ -227,10 +227,19 @@ enum Motion {
     static let quick: Animation = .easeOut(duration: 0.15)
     /// Something changing place: reorder, page switch, a card resizing.
     static let arrange: Animation = .spring(response: 0.35, dampingFraction: 0.86)
+    static let chipSpread: Animation = .snappy
     /// A control giving under a press: quick, with a little bounce back.
     static let press: Animation = .spring(response: 0.28, dampingFraction: 0.62)
     /// How far a pressed control gives.
     static let pressScale: CGFloat = 0.96
+
+    /// The chip's reading settles into its card on the quick curve (150 ms).
+    static let chipArrivalScale: CGFloat = 0.72
+    static let chipArrivalOpacity = 0.55
+
+    static func chipArrival(reduceMotion: Bool, stillFrame: Bool) -> Animation? {
+        respecting(reduceMotion || stillFrame, quick)
+    }
 
     /// `animation` unless Reduce Motion is on, where a change just happens.
     static func respecting(_ reduceMotion: Bool, _ animation: Animation) -> Animation? {

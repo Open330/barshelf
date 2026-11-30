@@ -203,6 +203,28 @@ enum ErrorExplainer {
         return generic(context)
     }
 
+    /// The failure an optional source hands its workflow (`errors.<id>`),
+    /// with a `detail` a widget can show: a host timeout reads "Took longer
+    /// than 20 seconds." instead of "timed out after 20000 ms". `message`
+    /// stays the raw text workflows match on.
+    static func describing(_ failure: WorkflowSourceFailure,
+                           language: String = WidgetLocalization.appLanguage) -> WorkflowSourceFailure {
+        var described = failure
+        if failure.kind == .timeout, let ms = failure.timeoutMs {
+            let duration = spokenDuration(milliseconds: ms, locale: Locale(identifier: language))
+            described.detail = String(localized: "Took longer than \(duration).")
+        }
+        return described
+    }
+
+    /// 20000 → "20 seconds", 90000 → "1 minute, 30 seconds", in `locale`.
+    static func spokenDuration(milliseconds: Int, locale: Locale) -> String {
+        let seconds = max(1, Int((Double(milliseconds) / 1000).rounded()))
+        return Duration.seconds(seconds).formatted(
+            .units(allowed: [.minutes, .seconds], width: .wide).locale(locale)
+        )
+    }
+
     private static func generic(_ context: Context) -> ErrorExplanation {
         switch context {
         case .refresh:

@@ -305,7 +305,8 @@
                             },
                             "size": 14,
                             "tint": "accent",
-                            "accessibilityLabel": ""
+                            "accessibilityLabel": "",
+                            "height": 18
                           },
                           {
                             "type": "text",
@@ -346,7 +347,8 @@
                             },
                             "size": 14,
                             "tint": "accent",
-                            "accessibilityLabel": ""
+                            "accessibilityLabel": "",
+                            "height": 18
                           },
                           {
                             "type": "text",
@@ -387,7 +389,8 @@
                             },
                             "size": 14,
                             "tint": "accent",
-                            "accessibilityLabel": ""
+                            "accessibilityLabel": "",
+                            "height": 18
                           },
                           {
                             "type": "text",
@@ -403,7 +406,8 @@
                       "type": "spacer"
                     }
                   }
-                ]
+                ],
+                "alignment": "top"
               }
             },
             "default": {

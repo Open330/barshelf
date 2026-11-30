@@ -165,6 +165,94 @@ final class NetworkMetricsTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(measured.download), 200 / 0.3, accuracy: 0.0001)
     }
 
+    /// Interfaces read by the fake: `en0` gains 300 bytes per read.
+    private final class FakeNetwork: @unchecked Sendable {
+        private let lock = NSLock()
+        private var _reads = 0
+        private var _clock: TimeInterval = 100
+        private var _slept: [TimeInterval] = []
+        var reads: Int { lock.withLock { _reads } }
+        var slept: [TimeInterval] { lock.withLock { _slept } }
+        var clock: TimeInterval { lock.withLock { _clock } }
+        func advance(_ seconds: TimeInterval) { lock.withLock { _clock += seconds } }
+        func noteSleep(_ seconds: TimeInterval) { lock.withLock { _slept.append(seconds) } }
+        func read() -> [NetworkMetrics.InterfaceSample] {
+            let count = lock.withLock { _reads += 1; return _reads }
+            return [NetworkMetrics.InterfaceSample(
+                name: "en0", counters: .init(received: UInt64(1_000 + 300 * count), sent: 0),
+                isUp: true, isLoopback: false, isTunnel: false, address: nil
+            )]
+        }
+    }
+
+    private func warmUp(_ sampler: NetworkMetrics.Sampler, _ fake: FakeNetwork, advances: Bool = true) async {
+        await sampler.warmUp(
+            interface: nil, read: fake.read, clock: { fake.clock },
+            sleep: { seconds in fake.noteSleep(seconds); if advances { fake.advance(seconds) } }
+        )
+    }
+
+    /// The first refresh of a cold sampler is already a reading: it takes
+    /// its own short baseline instead of leaving the widget on "Measuring…"
+    /// until the next refresh.
+    func testColdWarmUpTakesABaselineSoTheNextSampleHasARate() async throws {
+        let sampler = NetworkMetrics.Sampler()
+        let fake = FakeNetwork()
+        await warmUp(sampler, fake)
+        XCTAssertEqual(fake.reads, 1)
+        XCTAssertEqual(fake.slept, [NetworkMetrics.Sampler.baselineWindow])
+        let reading = sampler.sample(interface: nil, read: fake.read, clock: { fake.clock })
+        XCTAssertEqual(try XCTUnwrap(reading.download), 300 / NetworkMetrics.Sampler.baselineWindow, accuracy: 0.0001)
+
+        // Warm: a rate already, so no wait.
+        fake.advance(2)
+        await warmUp(sampler, fake)
+        XCTAssertEqual(fake.slept.count, 1)
+    }
+
+    /// Readers arriving while a baseline settles share it: one baseline
+    /// read, each waiting out what is left of the same window.
+    func testConcurrentColdReadersShareOneBaseline() async throws {
+        let sampler = NetworkMetrics.Sampler()
+        let fake = FakeNetwork()
+        await withTaskGroup(of: Void.self) { group in
+            for _ in 0..<4 {
+                group.addTask { await self.warmUp(sampler, fake, advances: false) }
+            }
+        }
+        XCTAssertEqual(fake.reads, 1, "one baseline for every cold reader")
+        XCTAssertEqual(fake.slept.count, 4)
+        XCTAssertTrue(fake.slept.allSatisfy { $0 > 0 && $0 <= NetworkMetrics.Sampler.baselineWindow })
+        fake.advance(NetworkMetrics.Sampler.baselineWindow)
+        let reading = sampler.sample(interface: nil, read: fake.read, clock: { fake.clock })
+        XCTAssertNotNil(reading.download)
+    }
+
+    func testResetMakesTheNextWarmUpTakeAFreshBaseline() async {
+        let sampler = NetworkMetrics.Sampler()
+        let fake = FakeNetwork()
+        await warmUp(sampler, fake)
+        _ = sampler.sample(interface: nil, read: fake.read, clock: { fake.clock })
+        sampler.reset()
+        fake.advance(1)
+        await warmUp(sampler, fake)
+        XCTAssertEqual(fake.slept.count, 2, "a reset sampler is cold again")
+        XCTAssertEqual(fake.reads, 3)
+    }
+
+    func testColdWarmUpWithNothingConnectedDoesNotWait() async {
+        let sampler = NetworkMetrics.Sampler()
+        var slept = false
+        await sampler.warmUp(
+            interface: nil,
+            read: { [NetworkMetrics.InterfaceSample(name: "en0", counters: .init(received: 1, sent: 1),
+                                                    isUp: false, isLoopback: false, isTunnel: false, address: nil)] },
+            clock: { 5 },
+            sleep: { _ in slept = true }
+        )
+        XCTAssertFalse(slept)
+    }
+
     func testReadingJSONUsesNullForUnavailableRatesAndAddress() {
         let value = NetworkMetrics.Reading(
             available: false, interface: "all", download: nil, upload: nil,

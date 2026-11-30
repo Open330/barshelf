@@ -161,6 +161,41 @@ struct MenuBarItemsStrip: View {
     }
 }
 
+/// The stage reserves room on either side so drag targets can fan out
+/// around the grabbed chip while its gesture stays on the folded hit region.
+struct ClusterReorderGeometry {
+    let folded: ClusterGeometry
+    let spread: ClusterGeometry
+    let zoom: CGFloat
+
+    init(count: Int, spacing: ChipAppearance.Spacing, zoom: CGFloat = SettingsMetrics.menuBarStageZoom) {
+        folded = ClusterGeometry(count: count, spacing: spacing)
+        spread = ClusterGeometry(count: count, spacing: .apart)
+        self.zoom = zoom
+    }
+
+    var foldedOrigin: CGFloat { (spread.itemWidth - folded.itemWidth) * zoom }
+    var width: CGFloat { folded.itemWidth * zoom + 2 * foldedOrigin }
+
+    func spreadOrigin(around source: Int) -> CGFloat {
+        foldedOrigin + (folded.collapsedX(source) - spread.collapsedX(source)) * zoom
+    }
+
+    func gap(_ index: Int, spreadingAround source: Int? = nil) -> CGFloat {
+        let geometry = source == nil ? folded : spread
+        let origin = source.map { spreadOrigin(around: $0) } ?? foldedOrigin
+        if index == 0 { return origin }
+        if index == geometry.count { return origin + geometry.collapsedWidth * zoom }
+        return origin + (geometry.collapsedX(index - 1) + ClusterGeometry.slot - ClusterGeometry.slotInset) * zoom
+    }
+
+    func closestGap(to x: CGFloat, spreadingAround source: Int, widgetIDs: [String]) -> Int? {
+        guard !widgetIDs.isEmpty else { return nil }
+        let gaps = widgetIDs.indices.filter { $0 == 0 || widgetIDs[$0] != widgetIDs[$0 - 1] } + [widgetIDs.count]
+        return gaps.min { abs(gap($0, spreadingAround: source) - x) < abs(gap($1, spreadingAround: source) - x) }
+    }
+}
+
 /// An editable cluster, drawn with the live renderer. Hit regions divide
 /// the folded stack where one disc comes out from under the next.
 struct ClusterStageItems<Inspector: View>: View {
@@ -169,49 +204,80 @@ struct ClusterStageItems<Inspector: View>: View {
     let markSymbol: String
     let look: ChipAppearance
     let previewSelection: String?
+    var previewsDrag = false
     let move: (String, String?) -> Bool
     @ViewBuilder let inspector: (ClusterChip) -> Inspector
 
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var focusedChip: String?
     @State private var inspectedChip: String?
-    @GestureState private var dropGap: Int?
+    @GestureState private var drag: ChipDrag?
+
+    private struct ChipDrag {
+        let source: Int
+        let gap: Int
+    }
 
     private static var coordinateSpace: String { "menuBarClusterStage" }
-    private var zoom: CGFloat { SettingsMetrics.menuBarStageZoom }
-    private var geometry: ClusterGeometry { ClusterGeometry(count: chips.count, spacing: look.spacing) }
+    private var geometry: ClusterReorderGeometry { .init(count: chips.count, spacing: look.spacing) }
 
     var body: some View {
-        let image = MenuBarStage<EmptyView>.magnified(ClusterSettingsPreview.image(
-            chips: chips, color: color, markSymbol: markSymbol, focus: nil, look: look,
-            lead: 0, dark: colorScheme == .dark
-        ))
+        let folded = image(look)
+        let visibleDrag = drag ?? (previewsDrag && chips.count > 1 ? ChipDrag(source: 0, gap: chips.count) : nil)
         ZStack(alignment: .leading) {
-            Image(nsImage: image).accessibilityHidden(true)
+            if let drag = visibleDrag {
+                Image(nsImage: spreadImage)
+                    .offset(x: geometry.spreadOrigin(around: drag.source))
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            } else {
+                Image(nsImage: folded)
+                    .offset(x: geometry.foldedOrigin)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
             HStack(spacing: 0) {
                 ForEach(Array(chips.enumerated()), id: \.element.id) { index, chip in
-                    hitRegion(chip, width: boundary(index + 1) - boundary(index), height: image.size.height)
+                    hitRegion(chip, index: index, width: geometry.gap(index + 1) - geometry.gap(index),
+                              height: folded.size.height)
                 }
             }
-            if let dropGap {
+            .offset(x: geometry.foldedOrigin)
+            if let drag = visibleDrag {
                 Capsule()
                     .fill(Color.accentColor)
-                    .frame(width: Spacing.hair, height: ControlMetrics.height)
-                    .offset(x: boundary(dropGap) - Spacing.hair / 2)
+                    .frame(width: Spacing.xxs, height: folded.size.height - Spacing.stack)
+                    .offset(x: geometry.gap(drag.gap, spreadingAround: drag.source) - Spacing.xxs / 2)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
         }
+        .frame(width: geometry.width, height: folded.size.height, alignment: .leading)
+        .animation(Motion.respecting(reduceMotion, Motion.chipSpread), value: drag?.source)
         .coordinateSpace(name: Self.coordinateSpace)
     }
 
-    private func hitRegion(_ chip: ClusterChip, width: CGFloat, height: CGFloat) -> some View {
+    private var spreadImage: NSImage {
+        var spread = look
+        spread.spacing = .apart
+        return image(spread)
+    }
+
+    private func image(_ appearance: ChipAppearance) -> NSImage {
+        MenuBarStage<EmptyView>.magnified(ClusterSettingsPreview.image(
+            chips: chips, color: color, markSymbol: markSymbol, focus: nil, look: appearance,
+            lead: 0, dark: colorScheme == .dark
+        ))
+    }
+
+    private func hitRegion(_ chip: ClusterChip, index: Int, width: CGFloat, height: CGFloat) -> some View {
         let shape = RoundedRectangle(cornerRadius: Radius.control)
         return Color.clear
             .frame(width: width, height: height)
             .contentShape(Rectangle())
             .overlay {
-                if focusedChip == chip.id || inspectedChip == chip.id || previewSelection == chip.id {
+                if drag == nil && (focusedChip == chip.id || inspectedChip == chip.id || previewSelection == chip.id) {
                     shape.strokeBorder(Color.accentColor, lineWidth: ControlMetrics.selectionRing)
                         .padding(.vertical, Spacing.xxs)
                         .allowsHitTesting(false)
@@ -222,12 +288,11 @@ struct ClusterStageItems<Inspector: View>: View {
             .focusEffectDisabled()
             .onTapGesture { inspect(chip) }
             .gesture(DragGesture(minimumDistance: Spacing.xxs, coordinateSpace: .named(Self.coordinateSpace))
-                .updating($dropGap) { event, gap, _ in
-                    gap = isReorderDrag(event, height: height) ? closestGap(to: event.location.x) : nil
+                .updating($drag) { event, drag, _ in
+                    drag = dragGap(event, source: index, height: height).map { ChipDrag(source: index, gap: $0) }
                 }
                 .onEnded { event in
-                    guard isReorderDrag(event, height: height),
-                          let gap = closestGap(to: event.location.x) else { return }
+                    guard let gap = dragGap(event, source: index, height: height) else { return }
                     let target = chips.indices.contains(gap) ? chips[gap].widgetID : nil
                     if move(chip.widgetID, target) { focusedChip = chip.id }
                 }
@@ -287,20 +352,11 @@ struct ClusterStageItems<Inspector: View>: View {
         if move(chip.widgetID, target) { focusedChip = chip.id }
     }
 
-    private func boundary(_ index: Int) -> CGFloat {
-        if index == 0 { return 0 }
-        if index == chips.count { return geometry.collapsedWidth * zoom }
-        return (geometry.collapsedX(index - 1) + ClusterGeometry.slot - ClusterGeometry.slotInset) * zoom
-    }
-
-    private func closestGap(to x: CGFloat) -> Int? {
-        let gaps = chips.indices.filter { $0 == 0 || chips[$0].widgetID != chips[$0 - 1].widgetID } + [chips.count]
-        return gaps.min { abs(boundary($0) - x) < abs(boundary($1) - x) }
-    }
-
-    private func isReorderDrag(_ event: DragGesture.Value, height: CGFloat) -> Bool {
-        abs(event.translation.width) > abs(event.translation.height)
-            && (-Spacing.xs...(height + Spacing.xs)).contains(event.location.y)
+    private func dragGap(_ event: DragGesture.Value, source: Int, height: CGFloat) -> Int? {
+        guard abs(event.translation.width) > abs(event.translation.height),
+              (-Spacing.m...(height + Spacing.m)).contains(event.location.y),
+              (-Spacing.m...(geometry.width + Spacing.m)).contains(event.location.x) else { return nil }
+        return geometry.closestGap(to: event.location.x, spreadingAround: source, widgetIDs: chips.map(\.widgetID))
     }
 }
 

@@ -246,6 +246,37 @@ extension Manifest {
         localization(for: language)?.text(name) ?? name
     }
 
+    /// What a copy of this widget is called after its name, for the label
+    /// in its instance id (`dev.barshelf.system--memory` → "Memory").
+    ///
+    /// Copies are made to show another reading, so only the setting that
+    /// picks the reading (`menuBarMetric`) is consulted: a label that is one
+    /// of its choices — matched exactly first, then as a common short form
+    /// ("ram" → "memory") — reads as that choice's title, in `language`.
+    /// Any other label (a host name, "work") is shown as it was typed.
+    public func copyTitle(forInstanceLabel label: String,
+                          language: String = WidgetLocalization.appLanguage) -> String {
+        guard let raw = settings?.first(where: { $0.key == Self.readingSettingKey }) else { return label }
+        let reading = localization(for: language).map { $0.settings([raw])[0] } ?? raw
+        guard let options = reading.options, let titles = reading.optionTitles,
+              titles.count == options.count else { return label }
+        func title(for key: String) -> String? {
+            guard let index = options.firstIndex(where: { $0.lowercased() == key }) else { return nil }
+            let title = titles[index].trimmingCharacters(in: .whitespacesAndNewlines)
+            return title.isEmpty ? nil : title
+        }
+        let key = label.lowercased()
+        return title(for: key) ?? Self.copyLabelAliases[key].flatMap(title(for:)) ?? label
+    }
+
+    /// The setting that picks what a widget reads in the menu bar.
+    static let readingSettingKey = "menuBarMetric"
+
+    /// Short forms people type for a reading offered under its full name.
+    static let copyLabelAliases: [String: String] = [
+        "ram": "memory", "mem": "memory", "storage": "disk",
+    ]
+
     /// The author's empty-card hint in `language`; nil when there is none
     /// (blank counts as none).
     public func localizedEmptyHint(for language: String = WidgetLocalization.appLanguage) -> String? {
