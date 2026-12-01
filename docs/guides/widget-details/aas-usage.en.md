@@ -16,3 +16,5 @@ Run `command -v aas` in Terminal to see where the binary is installed. The widge
 If your shell finds aas at a different path, install it in one of those locations or make `AAS_BIN` available to BarShelf. Choose **Retry** on an error card or **Refresh** from the card controls. If aas runs but no accounts appear, use the terminal command to check which accounts and data the CLI can see. [Workflow source for command discovery](https://github.com/Open330/aas/blob/c94786d63e4353686ebb51b49ebb768a5bab5e5b/widgets/barshelf-aas-usage/workflow.json)
 
 Each account shows the usage meters returned by aas. An account can have different periods or no usage data. If you have a local copy of the published widget files, run `barshelf validate <folder>` with the [v0.7.45 CLI](/guides/cli/) to check the manifest and workflow together.
+
+[widget.json](https://raw.githubusercontent.com/Open330/aas/c94786d63e4353686ebb51b49ebb768a5bab5e5b/widgets/barshelf-aas-usage/widget.json) · [workflow.json](https://raw.githubusercontent.com/Open330/aas/c94786d63e4353686ebb51b49ebb768a5bab5e5b/widgets/barshelf-aas-usage/workflow.json)

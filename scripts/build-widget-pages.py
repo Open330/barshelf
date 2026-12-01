@@ -500,6 +500,14 @@ FILTER_JS = r"""
     rememberFilters();
     updateResults();
   };
+  const restoreCardFocus = () => {
+    const card = document.getElementById(location.hash.slice(1));
+    const detail = card?.querySelector(".more");
+    if (detail && !card.hidden) {
+      card.scrollIntoView();
+      detail.focus({preventScroll: true});
+    }
+  };
   const saveFilters = method => {
     const url = new URL(location.href);
     for (const [key, value] of [["q", search.value.trim()], ["category", category.value]]) {
@@ -531,6 +539,7 @@ FILTER_JS = r"""
   restoreFilters();
   filters.hidden = false;
   localizeFilters();
+  requestAnimationFrame(restoreCardFocus);
 })();
 """
 
@@ -550,6 +559,8 @@ def document(*, title: str, title_ko: str, description: str, path: str, image: s
              body: str, breadcrumbs: list[tuple[str, str]], script: str = "",
              index: bool = True) -> str:
     url = f"{SITE_URL}{path}"
+    widget_slug = path.removeprefix("/widgets/").strip("/") if path.startswith("/widgets/") else ""
+    gallery_path = f"/widgets/#{widget_slug}" if widget_slug else "/widgets/"
     crumbs_ld = json.dumps({
         "@context": "https://schema.org",
         "@type": "BreadcrumbList",
@@ -589,7 +600,7 @@ def document(*, title: str, title_ko: str, description: str, path: str, image: s
   <header class="nav">
     <nav class="wrap nav-inner">
       <a class="brand" href="/"><img src="/icon-512.png" alt="" />BarShelf</a>
-      <a class="link" href="/widgets/" data-gallery-back>{localized("Widgets")}</a>
+      <a class="link" href="{gallery_path}" data-gallery-back>{localized("Widgets")}</a>
       <a class="link guide-link" href="/guides/">{localized("Guides", "가이드")}</a>
       <a class="link" href="/guides/build-a-widget/">{localized("Build a widget", "위젯 만들기")}</a>
       <span class="spacer"></span>
@@ -603,7 +614,7 @@ def document(*, title: str, title_ko: str, description: str, path: str, image: s
   <footer>
     <div class="wrap">
       <a class="brand" href="/"><img src="/icon-512.png" alt="" />BarShelf</a>
-      <a href="/widgets/" data-gallery-back>{localized("Widgets")}</a>
+      <a href="{gallery_path}" data-gallery-back>{localized("Widgets")}</a>
       <a href="/guides/">{localized("Guides", "가이드")}</a>
       <a href="{REPO_URL}" rel="noopener">GitHub</a>
       <a href="{REPO_URL}/blob/main/docs/GETTING-STARTED.md" rel="noopener">{localized("Docs", "문서")}</a>
@@ -812,7 +823,7 @@ def widget_page(widget: dict, manifest: dict, readme: str, descriptions: tuple[s
     head_class = "head" if has_preview else "head no-preview"
     headline = TITLES.get(slug)
     title = f"{headline} — {name} · BarShelf" if headline else f"{name} widget for the macOS menu bar · BarShelf"
-    body = f"""    <p class="crumbs"><a href="/">BarShelf</a> › <a href="/widgets/" data-gallery-back>{localized("Widgets")}</a> › {label}</p>
+    body = f"""    <p class="crumbs"><a href="/">BarShelf</a> › <a href="/widgets/#{slug}" data-gallery-back>{localized("Widgets")}</a> › {label}</p>
     <section class="{head_class}">
       <div>
         <h1>{label}</h1>

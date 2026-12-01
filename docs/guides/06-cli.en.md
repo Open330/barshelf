@@ -37,6 +37,6 @@ To use `barshelf` from another folder in this Terminal session, run `export PATH
 
 For this check, use the [BarShelf v0.7.45 app ZIP](https://github.com/Open330/barshelf/releases/download/v0.7.45/BarShelf-0.7.45-arm64.zip). Run `./barshelf install ./hello-shelf.mbw` from the same directory. In an interactive Terminal, review the permission summary before confirming. With non-interactive input, the CLI prints the summary and proceeds. BarShelf asks for widget access separately after installation. A fresh install reports `done: 1 installed, 0 failed`. Find **Hello Shelf** in the BarShelf popup and allow its declared folder access when prompted. Refresh the card to check that it shows recent Downloads files or the empty state. This last check confirms what the installed widget actually displays.
 
-[Recover a denied BarShelf permission](/guides/permissions-and-troubleshooting/).
+[Recover a denied BarShelf permission](/guides/permissions-and-troubleshooting/#restore-access-en).
 
 [Return to the Widget Builder’s public JSON exercise](/guides/build-a-widget/).

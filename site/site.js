@@ -2,9 +2,20 @@
   const root = document.documentElement;
   const title = document.querySelector("title");
   const englishTitle = title.textContent;
+  const syncSectionLink = lang => {
+    const section = location.hash.match(/^#([a-z0-9-]+)-(en|ko)$/);
+    if (!section || section[2] === lang) return;
+    const id = `${section[1]}-${lang}`;
+    const heading = document.getElementById(id);
+    if (heading) {
+      history.replaceState(history.state, "", `#${id}`);
+      heading.scrollIntoView();
+    }
+  };
   const setLanguage = lang => {
     root.lang = root.dataset.lang = lang;
     title.textContent = lang === "ko" ? title.dataset.ko : englishTitle;
+    syncSectionLink(lang);
     document.dispatchEvent(new Event("barshelf-language-change"));
   };
   const savedLanguage = () => {
@@ -66,6 +77,7 @@
   };
 
   document.addEventListener("DOMContentLoaded", () => {
+    syncSectionLink(root.lang);
     const button = document.querySelector("[data-language-toggle]");
     button.hidden = false;
     button.addEventListener("click", () => {

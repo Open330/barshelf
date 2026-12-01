@@ -38,7 +38,7 @@ curl -fsS https://www.githubstatus.com/api/v2/status.json
 
 - **미리보기 가져오기**에 실패하면 HTTPS 주소와 인터넷 연결을 확인하고 curl 명령을 다시 실행하세요. HTTP 오류나 HTML 로그인 페이지에서는 실습에 필요한 JSON을 얻을 수 없습니다. 응답이 지연되거나 HTTP 429가 나오면 잠시 기다렸다 다시 시도하세요.
 - 가져오기는 성공했는데 값이 비어 있으면 필드 경로를 확인하세요. 실습으로 `status.descripton`을 잠시 입력해 미리보기에서 값이 사라지는지 확인하세요. 카드를 만들기 전에 `status.description`으로 되돌리세요.
-- 미리보기는 동작하지만 저장된 카드가 권한을 기다리면 카드의 권한 요청을 확인하세요. 이미 거부했다면 **설정 → 개인정보 보호**에서 해당 위젯의 **허용**을 누른 뒤 카드에서 **새로고침**하세요. [권한 및 문제 해결](/guides/permissions-and-troubleshooting/)
+- 미리보기는 동작하지만 저장된 카드가 권한을 기다리면 카드의 권한 요청을 확인하세요. 이미 거부했다면 **설정 → 개인정보 보호**에서 해당 위젯의 **허용**을 누른 뒤 카드에서 **새로고침**하세요. [권한 및 문제 해결](/guides/permissions-and-troubleshooting/#restore-access-ko)
 
 ### 로그인이 필요한 서비스
 
