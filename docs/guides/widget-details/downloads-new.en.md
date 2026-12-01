@@ -26,6 +26,6 @@ For the folder list and count, BarShelf reads metadata such as names, paths and 
 
 - If the card says **Folder not found**, select the folder again in widget settings, especially if you moved or renamed it. If access is pending or was denied, review the widget’s decision in **BarShelf Settings → Privacy**. [Permissions and troubleshooting](/guides/permissions-and-troubleshooting/)
 - If a file is missing, check its folder and modification time in Finder. Use Finder or [Recent Files](/widgets/recent-files-grid/) to find files outside the five shown on the card, or to recover your place if you refreshed before reviewing them.
-- If the browser does not open BarShelf, use **⋯ → Add Widget…** in the app and search for Downloads, or use **Install from URL…** with the package URL. To install a downloaded package in Terminal, first set up the separate BarShelf CLI, then run `barshelf install ./downloads-new.mbw` from the folder containing the package. [BarShelf CLI setup](/guides/build-a-widget/)
+- If the browser does not open BarShelf, use **⋯ → Add Widget…** in the app and search for Downloads, or use **Install from URL…** with the package URL. If you use the separate CLI, the **Manual package installation** section above has the command for this widget. [BarShelf CLI setup](/guides/cli/)
 
 For a worked example of finding yesterday’s files and checking today’s changes, follow the [file workflow guide](/guides/work-with-files/).

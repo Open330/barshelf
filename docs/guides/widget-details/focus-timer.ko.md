@@ -14,4 +14,4 @@
 - macOS의 BarShelf 알림 설정은 시스템 알림 표시를 제어합니다. macOS 알림을 꺼 둔 상태에서도 카드에서 카운트다운, 완료 상태, 완료 횟수를 확인할 수 있습니다. 카드에는 **완료**가 뜨는데 종료 알림이 오지 않으면 **시스템 설정 → 알림 → BarShelf**를 확인하세요.
 - Deno가 없다는 메시지가 표시되면 Deno를 설치하고 카드에서 **새로고침**을 누르세요. Homebrew를 쓰는 경우 `brew install deno`로 설치할 수 있습니다.
 
-[25분 집중 세션 따라 하기](/guides/focus-session/) · [권한과 문제 해결](/guides/permissions-and-troubleshooting/)
+[권한과 문제 해결](/guides/permissions-and-troubleshooting/)

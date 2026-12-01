@@ -1,6 +1,8 @@
 # BarShelf 위젯 만들기
 
-위젯 빌더에서 GitHub의 공개 상태 API를 연결하고 카드에 표시할 필드를 고르세요. 빌더 실습에는 BarShelf v0.7.45 앱을 사용합니다. 별도의 터미널 실습에서는 v0.7.45 독립 CLI로 위젯 아카이브를 만들고 검증합니다.
+위젯 빌더에서 GitHub의 공개 상태 API를 연결하고 카드에 표시할 필드를 고르세요.
+
+실습과 같은 v0.7.45 빌더 화면을 보려면 [BarShelf v0.7.45 앱 ZIP](https://github.com/Open330/barshelf/releases/download/v0.7.45/BarShelf-0.7.45-arm64.zip)을 받으세요. 평소에 사용할 앱은 새 릴리스가 나오면 갱신되는 [시작하기의 최신판 설치 안내](/guides/start-here/)에서 받을 수 있습니다. 터미널 작업은 [CLI 설치 및 위젯 패키징 실습](/guides/cli/)에서 바로 시작하세요.
 
 ## 공개 JSON 서비스 연결하기
 
@@ -44,35 +46,3 @@ v0.7.45의 **HTTP JSON**은 HTTPS GET 요청을 보내며 고정 요청 헤더�
 4. **이름 및 위치**에서 위젯 이름으로 `Release Note`를 입력하고 **페이지**를 고르세요. **만들기**를 누른 뒤 **팝업에서 보기**를 눌러 선반에 카드가 추가됐는지 확인하세요.
 
 고정 텍스트는 Mac에 저장됩니다. 이 예제에는 네트워크 접속, 명령 실행, 폴더 접근 권한이 필요하지 않습니다. 만든 뒤 **Finder에서 보기**를 선택하면 생성된 `widget.json`과 `workflow.json`을 확인할 수 있습니다. 입력한 이름으로 생성된 ID가 기존 위젯 ID와 겹치면 이름을 바꿔 다시 시도하세요.
-
-## CLI로 워크플로 생성하고 패키징하기
-
-[v0.7.45 릴리스](https://github.com/Open330/barshelf/releases/tag/v0.7.45)에서 `barshelf-cli-0.7.45-arm64.tar.gz`를 받으세요. 아래 명령은 파일을 `~/Downloads`에 저장했다고 가정합니다. 다른 곳에 저장했다면 `tar` 명령에 파일의 전체 경로를 넣으세요. 새 작업 디렉터리에 압축을 풀고 그 위치에서 `./barshelf`로 실행하세요.
-
-```sh
-practice_dir="$(mktemp -d "${TMPDIR:-/tmp}/barshelf-practice.XXXXXX")"
-cd "$practice_dir"
-tar -xzf "$HOME/Downloads/barshelf-cli-0.7.45-arm64.tar.gz"
-./barshelf --version
-```
-
-`barshelf 0.7.45`가 표시되면 같은 디렉터리에서 다음 명령을 실행하세요.
-
-```sh
-./barshelf new hello-shelf --kind workflow
-./barshelf validate ./hello-shelf
-./barshelf pack ./hello-shelf -o hello-shelf.mbw
-./barshelf validate ./hello-shelf.mbw
-```
-
-- `new`는 `hello-shelf/widget.json`과 `hello-shelf/workflow.json`을 만들고 `validate: OK`로 시작하는 줄을 출력합니다.
-- 두 `validate` 명령 모두 `valid: 1 widget(s) — .`를 출력합니다.
-- `pack`은 `packed 3 file(s) →` 뒤에 `hello-shelf.mbw`의 경로를 출력합니다. 아카이브에는 두 JSON 파일과 `manifest.sha256`이 들어 있습니다.
-
-기본 템플릿은 `~/Downloads`의 파일을 나열하며 `widget.json`에 해당 폴더의 읽기 권한을 선언합니다. 화면 구성은 `workflow.json`에 있습니다. 검증에서 오류가 나오면 표시된 파일을 수정하고 폴더를 다시 검증한 뒤 패키징과 아카이브 검증을 반복하세요. `.mbw`는 위젯 폴더와 같은 상위 디렉터리에 두세요.
-
-현재 터미널 세션의 다른 폴더에서도 `barshelf`를 실행하려면 `export PATH="$practice_dir:$PATH"`를 실행하세요.
-
-### 선택 사항으로 설치하고 테스트하기
-
-BarShelf 앱을 사용할 수 있다면 같은 디렉터리에서 `./barshelf install ./hello-shelf.mbw`를 실행하세요. 설치를 확인하기 전에 권한 요약을 살펴보세요. 처음 설치에 성공하면 `done: 1 installed, 0 failed`가 표시됩니다. BarShelf 팝업에서 **Hello Shelf**를 찾아 접근을 요청할 때 선언된 폴더 읽기 권한을 허용하세요. 카드를 새로고침해 다운로드 폴더의 최근 파일이나 파일이 없다는 안내가 표시되는지 확인하세요. 이렇게 설치된 위젯의 실제 표시 결과를 확인할 수 있습니다.

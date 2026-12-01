@@ -124,6 +124,14 @@ PERMISSION_LABELS = {
     "vault": ("Vault access", "보관함 액세스"),
 }
 
+RELATED_GUIDES = {
+    "focus-timer": ("focus-session", "Follow a 25-minute session", "25분 집중 세션 따라 하기"),
+    "recent-files-grid": ("work-with-files", "Follow the file workflow", "파일 작업 가이드"),
+    "github-status": ("development-shelf", "Set up a development shelf", "개발용 선반 구성하기"),
+    "project-status": ("development-shelf", "Set up a development shelf", "개발용 선반 구성하기"),
+    "developer-inbox": ("development-shelf", "Set up a development shelf", "개발용 선반 구성하기"),
+}
+
 def korean(key: str, fallback: str | None = None) -> str:
     entry = STRINGS.get(key, {}).get("localizations", {}).get("ko", {})
     return entry.get("stringUnit", {}).get("value", key if fallback is None else fallback)
@@ -337,7 +345,7 @@ img{display:block;max-width:100%;height:auto}
 .skip-link:focus{transform:none}
 .brand{display:flex;align-items:center;gap:10px;font-weight:700;text-decoration:none}
 .brand img{width:28px;height:28px;border-radius:7px}
-.nav a.link{color:var(--muted);text-decoration:none;font-size:15px}
+.nav a.link{display:inline-flex;align-items:center;min-height:44px;color:var(--muted);text-decoration:none;font-size:15px}
 .language{min-height:44px;padding:0 8px;border:0;background:none;color:var(--ink);font:inherit;cursor:pointer}
 .spacer{flex:1}
 .btn{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:10px;font-weight:600;text-decoration:none;border:1px solid transparent}
@@ -358,7 +366,7 @@ h3{font-size:18px;margin:28px 0 8px}
 .actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:26px}
 .body{max-width:760px}
 code{font-family:var(--mono);font-size:.92em;background:rgba(17,19,21,.06);padding:1px 5px;border-radius:5px}
-pre{background:#111315;color:#f1efe9;padding:16px 18px;border-radius:12px;overflow-x:auto}
+pre{background:#111315;color:#f1efe9;padding:16px 18px;border-radius:12px;white-space:pre-wrap;overflow-wrap:anywhere}
 pre code{background:none;padding:0;color:inherit}
 .body table{border-collapse:collapse;width:100%;font-size:15px;margin:14px 0;display:block;overflow-x:auto}
 .body th,.body td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
@@ -376,9 +384,12 @@ border:1px solid #73777b;border-radius:8px;background:var(--panel);color:var(--i
 .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:10px;scroll-margin-top:80px;break-inside:avoid;margin:0 0 16px}
 .card h3{margin:0;font-size:18px}
 .card p{margin:0;color:#2c3033;font-size:15px}
-.card .meta{color:var(--muted);font-size:13px}
 .card .more{margin-top:auto;font-weight:600;font-size:14px}
 .card img{border-radius:10px;border:1px solid var(--line)}
+.card-facts summary{cursor:pointer;font-weight:600;font-size:14px;line-height:32px}
+.card-facts .facts{grid-template-columns:1fr;gap:2px;margin:8px 0 0;font-size:14px}
+.card-facts dt:not(:first-child){margin-top:5px}
+.card-facts dd{overflow-wrap:anywhere}
 .guide-grid{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:16px;margin:24px 0}
 .guide-grid .card{margin:0}
 .guide-grid h2{margin:0;font-size:20px;line-height:1.3}
@@ -390,8 +401,9 @@ border:1px solid #73777b;border-radius:8px;background:var(--panel);color:var(--i
 footer{margin-top:72px;border-top:1px solid var(--line);padding:28px 0 40px;color:var(--muted);font-size:14px}
 footer .wrap{display:flex;flex-wrap:wrap;gap:18px;align-items:center}
 footer a{text-decoration:none}
-@media (max-width:820px){.head{grid-template-columns:1fr}.nav a.link{display:none}}
+@media (max-width:820px){.head{grid-template-columns:1fr}.nav a.link:not(.guide-link){display:none}}
 @media (max-width:420px){.nav-inner{gap:8px}.nav .btn{padding-inline:10px}}
+@media (max-width:374px){.nav .btn{display:none}}
 """
 
 FILTER_JS = r"""
@@ -531,7 +543,7 @@ def document(*, title: str, title_ko: str, description: str, path: str, image: s
     <nav class="wrap nav-inner">
       <a class="brand" href="/"><img src="/icon-512.png" alt="" />BarShelf</a>
       <a class="link" href="/widgets/">{localized("Widgets")}</a>
-      <a class="link" href="/guides/">{localized("Guides", "가이드")}</a>
+      <a class="link guide-link" href="/guides/">{localized("Guides", "가이드")}</a>
       <a class="link" href="/guides/build-a-widget/">{localized("Build a widget", "위젯 만들기")}</a>
       <span class="spacer"></span>
       <button class="language" type="button" data-language-toggle hidden><span data-copy="en" lang="ko">한국어</span><span data-copy="ko" lang="en">English</span></button>
@@ -579,12 +591,37 @@ def bundled_archive(widget: dict, manifest: dict) -> str | None:
     return None
 
 
+def install_facts(widget: dict, manifest: dict, archive_url: str | None) -> list[tuple[str, str]]:
+    listed = localized("See the publisher’s setup", "제작자 설치 안내 확인")
+    requirements = widget.get("requires")
+    metadata = manifest if archive_url else widget
+    permissions = metadata.get("permissions")
+    version = metadata.get("version")
+    minimum = metadata.get("minHostVersion")
+    permission_label = localized("Permissions") if archive_url else localized("Registry permissions", "목록에 공개된 권한")
+    return [
+        (localized("Requires", "필요한 도구"),
+         localized(requirements, REQUIRES_KO.get(requirements)) if requirements else
+         localized("Nothing beyond BarShelf", "BarShelf만 필요") if archive_url else listed),
+        (localized("Widget version", "위젯 버전"),
+         html.escape(version) if version else localized("See the publisher’s release", "제작자 릴리스 확인")),
+        (localized("Minimum BarShelf", "최소 BarShelf 버전"),
+         html.escape(minimum) if minimum else localized("No minimum listed", "최소 버전 표기 없음")),
+        (permission_label,
+         permissions_of(permissions or {}) if archive_url or permissions is not None else listed),
+    ]
+
+
+def fact_rows(facts: list[tuple[str, str]]) -> str:
+    return "".join(f"<dt>{label}</dt><dd>{value}</dd>" for label, value in facts)
+
+
 def install_block(widget: dict, archive_url: str | None) -> str:
     install = widget.get("install", {})
     url = install.get("url", "")
     heading = f'<h2>{localized("Install")}</h2>'
     brew = "<pre><code>brew install --cask open330/tap/barshelf</code></pre>"
-    cli_guide = f'<a href="/guides/build-a-widget/">{localized("Get the separate BarShelf CLI", "별도 BarShelf CLI 설치하기")}</a>'
+    cli_guide = f'<a href="/guides/cli/">{localized("Get the separate BarShelf CLI", "별도 BarShelf CLI 설치하기")}</a>'
     if install.get("bundled"):
         instructions = localized(
             "Open the BarShelf icon in the menu bar, then choose ⋯ → Add Widget… and find the widget in the Gallery. "
@@ -637,26 +674,18 @@ def widget_page(widget: dict, manifest: dict, readme: str, description_ko: str, 
     e = html.escape
     kind = manifest.get("entry", {}).get("kind") or widget.get("kind", "")
     category = category_of(widget)
-    requires = widget.get("requires")
     source = widget_source(widget)
     archive_url = bundled_archive(widget, manifest)
-    permissions = (manifest if archive_url else widget).get("permissions") or {}
     facts = [
-        ("Category", localized(category, category_ko(category))),
-        ("Type", localized(*KIND_LABELS.get(kind, (kind or "—", kind or "—")))),
-        ("Requires", localized(requires, REQUIRES_KO.get(requires)) if requires else
-         localized("Nothing beyond BarShelf", "BarShelf만 필요")),
-        ("Permissions", permissions_of(permissions)),
+        (localized("Category"), localized(category, category_ko(category))),
+        (localized("Type"), localized(*KIND_LABELS.get(kind, (kind or "—", kind or "—")))),
+        *install_facts(widget, manifest, archive_url),
     ]
-    if archive_url:
-        facts.append(("Widget version", html.escape(manifest["version"])))
-        if minimum := manifest.get("minHostVersion"):
-            facts.append(("Minimum BarShelf", html.escape(minimum)))
-    if manifest.get("statusItem", {}).get("mode") not in (None, "none"):
-        facts.append(("Menu Bar", localized("Can show its reading in the menu bar", "메뉴 막대에 값을 표시할 수 있습니다.")))
-    if interval := manifest.get("refresh", {}).get("interval"):
+    if (manifest.get("statusItem") or {}).get("mode") not in (None, "none"):
+        facts.append((localized("Menu Bar"), localized("Can show its reading in the menu bar", "메뉴 막대에 값을 표시할 수 있습니다.")))
+    if interval := (manifest.get("refresh") or {}).get("interval"):
         number, unit, unit_ko = (interval // 60, "min", "분") if interval % 60 == 0 else (interval, "s", "초")
-        facts.append(("Refresh", localized(f"Configured interval: {number} {unit}", f"설정된 간격 {number}{unit_ko}")))
+        facts.append((localized("Refresh"), localized(f"Configured interval {number} {unit}", f"설정된 간격 {number}{unit_ko}")))
     primary_url, primary_label = "#install", localized("Install", "설치 방법")
     install_note = ""
     if archive_url and (widget.get("collection") or "").lower() != "custom":
@@ -674,10 +703,6 @@ def widget_page(widget: dict, manifest: dict, readme: str, description_ko: str, 
             "장소 이름, 위도, 경도를 설정하고 Open-Meteo 연결을 허용하세요.",
         )
         install_note += f'<p class="install-note">{weather_setup}</p>'
-    facts_html = "".join(
-        f"<dt>{localized(k, {'Requires': '필요한 도구', 'Widget version': '위젯 버전', 'Minimum BarShelf': '최소 BarShelf 버전'}.get(k))}</dt><dd>{v}</dd>" for k, v in facts
-    )
-
     ref = packaged_release(widget) or "main"
     readme_base = f"{REPO_URL}/blob/{ref}/widgets/{slug}"
     # An external widget's intro reads better than its terse registry line, so
@@ -697,6 +722,10 @@ def widget_page(widget: dict, manifest: dict, readme: str, description_ko: str, 
                  f'<div data-copy="ko" lang="ko">{ko_notes}</div>')
     else:
         notes = f'<div lang="en">{en_notes}</div>' if en_notes else ""
+    related = ""
+    if slug in RELATED_GUIDES:
+        guide_slug, guide_en, guide_ko = RELATED_GUIDES[slug]
+        related = f'<p class="guide-next"><a href="/guides/{guide_slug}/">{localized(guide_en, guide_ko)}</a></p>'
     headline = TITLES.get(slug)
     title = f"{headline} — {name} · BarShelf" if headline else f"{name} widget for the macOS menu bar · BarShelf"
     body = f"""    <p class="crumbs"><a href="/">BarShelf</a> › <a href="/widgets/">{localized("Widgets")}</a> › {label}</p>
@@ -709,7 +738,7 @@ def widget_page(widget: dict, manifest: dict, readme: str, description_ko: str, 
           <a class="btn line" href="{e(source)}" rel="noopener">{localized("View source", "소스 보기")}</a>
         </div>
         {install_note}
-        <dl class="facts">{facts_html}</dl>
+        <dl class="facts">{fact_rows(facts)}</dl>
       </div>
       <div class="shot"><img src="preview.png" alt="" /></div>
     </section>
@@ -719,6 +748,7 @@ def widget_page(widget: dict, manifest: dict, readme: str, description_ko: str, 
         <p><a href="/guides/start-here/">{localized("Set up BarShelf", "BarShelf 설치하고 시작하기")}</a> · <a href="/guides/permissions-and-troubleshooting/">{localized("Permissions and troubleshooting", "권한과 문제 해결")}</a></p>
       </div>
 {notes}
+{related}
     </section>"""
     return document(
         title=title,
@@ -746,7 +776,8 @@ def index_page(widgets: list[dict], paged: set[str],
         for w in sorted(groups[category], key=lambda w: w["name"].lower()):
             slug = slug_of(w)
             name = w["name"]
-            ko_name = name_ko(w, manifests[slug])
+            manifest = manifests[slug]
+            ko_name = name_ko(w, manifest)
             description = w["description"]
             ko_description = summaries.get(w["id"], "")
             description_html = inline(description, REPO_URL)
@@ -763,13 +794,18 @@ def index_page(widgets: list[dict], paged: set[str],
                 action = localized("View source", "소스 보기")
             link = (f'<a class="more" href="{href}" aria-labelledby="{slug}-action {slug}-name">'
                     f'<span id="{slug}-action">{action}</span> <span aria-hidden="true">→</span></a>')
-            requires = (f'<span class="meta">{localized(f"Requires {requirements}", f"{ko_requirements} 필요")}</span>'
-                        if requirements else "")
+            facts = install_facts(w, manifest, bundled_archive(w, manifest))
+            facts_label = localized("Compatibility and permissions", "호환성과 권한")
+            disclosure = (
+                f'<details class="card-facts"><summary aria-labelledby="{slug}-facts {slug}-name">'
+                f'<span id="{slug}-facts">{facts_label}</span></summary>'
+                f'<dl class="facts">{fact_rows(facts)}</dl></details>'
+            )
             cards.append(
                 f'<article class="card" id="{slug}" data-search="{search}">{thumb}'
                 f'<h3 id="{slug}-name">{localized(name, ko_name)}</h3>'
                 f'<p>{localized_html(description_html, e(ko_description) if ko_description else description_html)}</p>'
-                f'{requires}{link}</article>'
+                f'{disclosure}{link}</article>'
             )
         sections.append(
             f'    <section data-category="{e(category)}">\n'

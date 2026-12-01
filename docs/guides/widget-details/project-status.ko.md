@@ -28,4 +28,4 @@ git -C <directory> remote get-url origin
 - **Command Line Tools 설치**가 표시되면 터미널에서 `xcode-select --install`을 실행하고 설치가 끝난 뒤 카드의 **다시 시도**를 누르세요.
 - Deno가 없다는 메시지가 나오면 Deno를 설치하고 새로고침하세요. 명령 실행 권한을 다시 허용하려면 **BarShelf 설정 → 개인정보 보호**로 이동하세요. 일반 저장소 오류가 계속되면 터미널에서 같은 프로젝트 폴더의 `git status` 결과를 확인하세요.
 
-[개발용 선반 설정하기](/guides/development-shelf/) · [권한과 문제 해결](/guides/permissions-and-troubleshooting/)
+[권한과 문제 해결](/guides/permissions-and-troubleshooting/)

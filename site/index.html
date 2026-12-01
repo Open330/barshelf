@@ -43,8 +43,6 @@
     }
 
     * { box-sizing: border-box; }
-    html { scroll-behavior: smooth; }
-    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
     body {
       margin: 0;
       background: var(--paper);
@@ -634,8 +632,7 @@
       transition: opacity 520ms ease, transform 520ms ease;
     }
     .js .reveal.in { opacity: 1; transform: none; }
-    .js .film-frame:focus-within,
-    .js .showcase-media:focus-within { opacity: 1; transform: none; transition: none; }
+    .js .reveal:focus-within { opacity: 1; transform: none; transition: none; }
     @media (prefers-reduced-motion: reduce) {
       .js .reveal { opacity: 1; transform: none; transition: none; }
     }
@@ -1055,7 +1052,6 @@ barshelf pack ./my-widget</pre>
       updateNav();
       window.addEventListener("scroll", updateNav, { passive: true });
 
-      var motion = window.matchMedia("(prefers-reduced-motion: reduce)");
       function load(video) {
         var sources = video.querySelectorAll("source[data-src]");
         if (!sources.length) return;
@@ -1067,58 +1063,22 @@ barshelf pack ./my-widget</pre>
       }
       document.querySelectorAll(".video-toggle").forEach(function (button) {
         var video = document.getElementById(button.getAttribute("aria-controls"));
-        var userPaused = false;
-        var automaticPauses = 0;
-        var nearViewport = !("IntersectionObserver" in window);
-
-        function play() {
-          load(video);
-          if (video.id === "film-video") video.controls = true;
-          video.play().catch(function () {});
-        }
-        function syncPlayback() {
-          if (motion.matches || !nearViewport) {
-            if (!video.paused) {
-              // The film's native controls also emit pause events.
-              automaticPauses += 1;
-              video.pause();
-            }
-          } else if (!userPaused && video.paused) {
-            play();
-          }
-        }
-
         video.addEventListener("play", function () {
-          if (!video.paused) userPaused = false;
           button.setAttribute("data-playing", "");
         });
         video.addEventListener("pause", function () {
-          if (automaticPauses) automaticPauses -= 1;
-          else userPaused = true;
           button.removeAttribute("data-playing");
         });
         button.addEventListener("click", function () {
           if (video.paused) {
-            userPaused = false;
-            play();
+            load(video);
+            if (video.id === "film-video") video.controls = true;
+            video.play().catch(function () {});
           } else {
-            userPaused = true;
             video.pause();
           }
         });
         button.hidden = false;
-
-        if ("IntersectionObserver" in window) {
-          var observer = new IntersectionObserver(function (entries) {
-            nearViewport = entries[entries.length - 1].isIntersecting;
-            // Reduce Motion allows manually started videos to play.
-            if (!motion.matches) syncPlayback();
-          }, { rootMargin: "200px 0px" });
-          observer.observe(video);
-        } else if (!motion.matches) {
-          syncPlayback();
-        }
-        motion.addEventListener("change", syncPlayback);
       });
 
       var items = document.querySelectorAll(".reveal");

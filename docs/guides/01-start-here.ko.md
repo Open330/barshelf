@@ -8,7 +8,8 @@ macOS 14 이상이 설치된 Apple Silicon Mac이 필요합니다. Apple 메뉴�
 
 - [최신 공식 릴리스](https://github.com/Open330/barshelf/releases/latest)를 엽니다. GitHub에 다운로드 목록이 나오면 `BarShelf-<버전>-arm64.zip`을 고릅니다.
 - 압축을 풀고 **BarShelf.app**을 **응용 프로그램** 폴더로 옮겨 실행합니다. Homebrew를 이미 사용한다면 아래 명령으로 앱을 설치할 수 있습니다.
-- 별도의 CLI 아카이브는 [위젯 만들기](/guides/build-a-widget/)와 같은 터미널 작업에 씁니다. 서명을 확인하거나 다운로드 오류를 해결하려면 [설치 문서](https://github.com/Open330/barshelf/blob/main/docs/INSTALL.md)를 참고하세요.
+- 위젯을 만들거나 패키징하는 터미널 작업에는 별도의 CLI 아카이브를 사용합니다. [BarShelf CLI 설치하기](/guides/cli/).
+- 서명을 확인하거나 다운로드 오류를 해결하려면 [설치 문서](https://github.com/Open330/barshelf/blob/main/docs/INSTALL.md)를 참고하세요.
 
 ```sh
 brew install --cask open330/tap/barshelf

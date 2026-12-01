@@ -26,6 +26,6 @@ BarShelf는 목록을 만들고 항목을 세는 데 이름, 경로, 수정 시�
 
 - **폴더를 찾을 수 없음**이 표시되면 위젯 설정에서 폴더를 다시 선택하세요. 폴더를 옮겼거나 이름을 바꿨다면 새 위치를 고르세요. 권한이 대기 중이거나 이전에 거부했다면 **BarShelf 설정 → 개인정보 보호**에서 확인하세요. [권한과 문제 해결](/guides/permissions-and-troubleshooting/)
 - 파일이 빠졌다면 Finder에서 저장 위치와 수정 시각을 확인하세요. 카드의 최신 5개에 파일이 없거나 검토 전에 새로고침했다면 Finder 또는 [최근 파일](/widgets/recent-files-grid/)에서 찾으세요.
-- 브라우저에서 BarShelf가 열리지 않으면 앱에서 **⋯ → 위젯 추가…**를 열어 다운로드를 검색하거나 **URL에서 설치…**에 패키지 주소를 입력하세요. 터미널에서 내려받은 패키지를 설치하려면 별도 BarShelf CLI를 준비한 뒤 패키지가 있는 폴더에서 `barshelf install ./downloads-new.mbw`를 실행하세요. [BarShelf CLI 준비하기](/guides/build-a-widget/)
+- 브라우저에서 BarShelf가 열리지 않으면 앱에서 **⋯ → 위젯 추가…**를 열어 다운로드를 검색하거나 **URL에서 설치…**에 패키지 주소를 입력하세요. CLI를 사용한다면 위의 **패키지 수동 설치**에서 이 위젯의 명령을 확인하세요. [BarShelf CLI 설치하기](/guides/cli/)
 
 어제 받은 파일을 찾고 오늘 수정된 자료를 확인하는 예시는 [파일 작업 가이드](/guides/work-with-files/)에서 따라 할 수 있습니다.

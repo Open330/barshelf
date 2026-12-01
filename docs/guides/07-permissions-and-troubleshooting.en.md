@@ -4,7 +4,7 @@ Use the app’s confirmation and widget status to decide what to allow and recov
 
 ## Before you approve access
 
-1. On the widget’s website or Gallery card, check the tools, compatible host version if listed, and requested access. The app shows the actual package at confirmation, including when you open it from a website.
+1. In the [web gallery](/widgets/), expand **Compatibility and permissions** to check tools, the widget version, the minimum BarShelf version if listed, and requested access. For external widgets the card shows the public listing. Review the actual package in the app at install confirmation.
 2. When the widget first requests access, read what it needs. For example, [Downloads](/widgets/downloads-new/) reads a selected folder and stores when you last marked it as seen. [Weather](/widgets/weather/) retrieves conditions from Open-Meteo over the network.
 3. Choose **Allow** when the request fits your intended use. Otherwise choose **Deny**. An allowed external command runs with your macOS user’s access, so review the source of third-party packages before approving them.
 
