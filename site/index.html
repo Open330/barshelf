@@ -103,6 +103,18 @@
       color: rgba(255, 255, 255, 0.72);
     }
     .links a:hover { color: #fff; }
+    .skip-link {
+      position: fixed;
+      top: 8px;
+      left: 16px;
+      z-index: 20;
+      padding: 8px 14px;
+      border-radius: 8px;
+      background: #fff;
+      color: #111315;
+      transform: translateY(-200%);
+    }
+    .skip-link:focus { transform: none; }
     .nav-actions {
       margin-left: auto;
       display: flex;
@@ -664,6 +676,7 @@
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-5X5MMTELJS"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','G-5X5MMTELJS');</script>
 </head>
 <body>
+  <a class="skip-link" href="#top"><span class="en">Skip to content</span><span class="ko">본문으로 건너뛰기</span></a>
   <header class="nav" id="nav">
     <div class="wrap nav-inner">
       <a class="brand" href="#top" aria-label="BarShelf home">
@@ -674,7 +687,7 @@
         <a href="#film"><span class="en">Film</span><span class="ko">필름</span></a>
         <a href="#features"><span class="en">Features</span><span class="ko">기능</span></a>
         <a href="#previews"><span class="en">Widgets</span><span class="ko">위젯</span></a>
-        <a href="#showcase"><span class="en">Setups</span><span class="ko">구성</span></a>
+        <a href="/guides/"><span class="en">Guides</span><span class="ko">가이드</span></a>
         <a href="#builder"><span class="en">Make Your Own</span><span class="ko">직접 만들기</span></a>
         <a href="#model"><span class="en">For Developers</span><span class="ko">개발자용</span></a>
         <a href="#install"><span class="en">Install</span><span class="ko">설치</span></a>
@@ -692,7 +705,7 @@
     </div>
   </header>
 
-  <main id="top">
+  <main id="top" tabindex="-1">
     <section class="hero" aria-label="BarShelf">
       <div class="wrap hero-grid">
         <div class="hero-content">
@@ -709,7 +722,7 @@
               <span class="en">Download for macOS</span><span class="ko">macOS용 다운로드</span>
             </a>
             <a class="btn line" href="widgets/"><span class="en">Browse widgets</span><span class="ko">위젯 둘러보기</span></a>
-            <a class="btn line" href="https://github.com/Open330/barshelf" rel="noopener">GitHub</a>
+            <a class="btn line" href="/guides/start-here/"><span class="en">Set up BarShelf</span><span class="ko">설치하고 시작하기</span></a>
           </div>
         </div>
         <figure class="hero-shot">
@@ -897,6 +910,9 @@
               </div>
             </article>
           </div>
+          <div class="hero-actions">
+            <a class="btn line" href="/guides/"><span class="en">Find a setup for your work</span><span class="ko">내 작업에 맞는 구성 찾기</span></a>
+          </div>
         </div>
       </div>
     </section>
@@ -1011,7 +1027,7 @@ barshelf pack ./my-widget</pre>
           <a class="btn dark" href="https://github.com/Open330/barshelf/releases/latest" rel="noopener" data-download>
             <span class="en">Download BarShelf</span><span class="ko">BarShelf 다운로드</span>
           </a>
-          <a class="btn light-line" href="https://github.com/Open330/barshelf/blob/main/docs/GETTING-STARTED.md" rel="noopener">
+          <a class="btn light-line" href="/guides/start-here/">
             <span class="en">Getting started</span><span class="ko">시작하기</span>
           </a>
         </div>
@@ -1023,6 +1039,7 @@ barshelf pack ./my-widget</pre>
     <div class="wrap foot">
       <a class="brand" href="#top"><img src="icon-512.png" alt="" />BarShelf</a>
       <a href="widgets/"><span class="en">Widgets</span><span class="ko">위젯</span></a>
+      <a href="/guides/"><span class="en">Guides</span><span class="ko">가이드</span></a>
       <a href="https://github.com/Open330/barshelf" rel="noopener">GitHub</a>
       <a href="https://github.com/Open330/barshelf/releases/latest" rel="noopener"><span class="en">Releases</span><span class="ko">릴리스</span></a>
       <a href="https://github.com/Open330/barshelf/blob/main/docs/GETTING-STARTED.md" rel="noopener"><span class="en">Docs</span><span class="ko">문서</span></a>

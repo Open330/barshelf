@@ -1,0 +1,28 @@
+# Install BarShelf and set up your first shelf
+
+Check whether your Mac is supported, open BarShelf for the first time, and put one useful widget where you can reach it.
+
+## 1. Download the Mac app
+
+You need an Apple Silicon Mac with macOS 14 or later. In the Apple menu, open **About This Mac** and check the chip and macOS version.
+
+- Open the [latest official release](https://github.com/Open330/barshelf/releases/latest). If GitHub shows a list of assets, choose the one named `BarShelf-<version>-arm64.zip`.
+- Unzip it, move **BarShelf.app** to **Applications**, and open it. If you already use Homebrew, you can install the app with the command below.
+- The separate CLI archive is for terminal work such as [building a widget](/guides/build-a-widget/). For signature checks and download errors, see the [installation reference](https://github.com/Open330/barshelf/blob/main/docs/INSTALL.md).
+
+```sh
+brew install --cask open330/tap/barshelf
+```
+
+## 2. Open the shelf and add a widget
+
+1. In the welcome window, choose the starter widgets you want to use. You can set up a shortcut and launch at login later.
+2. Click the BarShelf icon in the menu bar. If the icon is out of view, reopen **BarShelf** from **Applications** to show the shelf.
+3. Try [Today](/widgets/today/) to see the date, or [Quick Shelf](/widgets/quick-shelf/) for shortcuts to places you use frequently. If the card is missing, choose **⋯ → Add Widget…** and search the Gallery for its name.
+4. For a widget with an access request, read the purpose and choose **Allow** or **Deny**. A web link that opens BarShelf brings you to a confirmation screen in the app.
+
+## 3. Make it easy to return to
+
+Open **⋯ → Edit Shelf** or press **⌘E** while the shelf is open. Drag the card you check most near the top, then press **Esc** or choose **Done**. Close and reopen the shelf to check that the card is where you put it. Use **⌘F** inside BarShelf to find a widget by name.
+
+If a card is empty, check **Retry** or **Details** on its status message and see [permissions and troubleshooting](/guides/permissions-and-troubleshooting/). For a practical next step, [set up a focus session](/guides/focus-session/) or [put project files within reach](/guides/work-with-files/).

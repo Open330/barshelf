@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Generates the landing site's widget pages from the registry.
+"""Generates the landing site's widget catalog and setup guides.
 
     python3 scripts/build-widget-pages.py <site-dir>
 
 Writes `<site-dir>/widgets/index.html` (every registry entry),
 `<site-dir>/widgets/<slug>/index.html` for each widget with enough to say, and
-`<site-dir>/sitemap.xml`. The Pages workflow runs it after staging `site/`.
+`<site-dir>/guides/` and `<site-dir>/sitemap.xml`. The Pages workflow runs it
+after staging `site/`.
 
 A widget gets its own page only when it has a real preview render and either a
 README or a substantial registry description. The rest stay on the index page
@@ -32,6 +33,7 @@ SITE_URL = "https://barshelf.jiun.dev"
 REPO_URL = "https://github.com/Open330/barshelf"
 PACKAGE_URL = "https://raw.githubusercontent.com/Open330/barshelf/main/registry/packages"
 PREVIEWS = ROOT / "assets" / "widget-previews"
+GUIDES = ROOT / "docs" / "guides"
 STRINGS = json.loads((ROOT / "Localization" / "Localizable.xcstrings").read_text(encoding="utf-8"))["strings"]
 
 MIN_README_WORDS = 80
@@ -116,8 +118,21 @@ PERMISSIONS_KO = {
     "quitApps": "앱 종료",
     "readPaths": "파일 읽기",
     "system": "시스템 정보 읽기",
+    "storage": "위젯 상태 저장",
+    "vault": "보관함 액세스",
 }
 
+PERMISSIONS_EN = {
+    "exec": "Run commands",
+    "keychain": "Keychain",
+    "network": "Network",
+    "notifications": "Notifications",
+    "quitApps": "Quit apps",
+    "readPaths": "Read files",
+    "system": "Read system data",
+    "storage": "Widget storage",
+    "vault": "Vault access",
+}
 
 def korean(key: str, fallback: str | None = None) -> str:
     entry = STRINGS.get(key, {}).get("localizations", {}).get("ko", {})
@@ -231,7 +246,7 @@ def inline(text: str, base: str) -> str:
 
         def link(m: re.Match) -> str:
             href = html.unescape(m.group(2))
-            if not re.match(r"^[a-z]+:|^#", href):
+            if not re.match(r"^[a-z]+:|^[/#]", href):
                 href = f"{base}/{href}"
             return f'<a href="{html.escape(href)}" rel="noopener">{m.group(1)}</a>'
 
@@ -327,6 +342,8 @@ img{display:block;max-width:100%;height:auto}
 .wrap{width:min(var(--max),calc(100% - 32px));margin:0 auto}
 .nav{position:sticky;top:0;z-index:5;background:rgba(245,243,239,.92);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
 .nav-inner{display:flex;align-items:center;gap:18px;min-height:60px}
+.skip-link{position:fixed;top:8px;left:16px;z-index:6;padding:8px 14px;background:var(--panel);border-radius:8px;transform:translateY(-200%)}
+.skip-link:focus{transform:none}
 .brand{display:flex;align-items:center;gap:10px;font-weight:700;text-decoration:none}
 .brand img{width:28px;height:28px;border-radius:7px}
 .nav a.link{color:var(--muted);text-decoration:none;font-size:15px}
@@ -372,6 +389,14 @@ border:1px solid #73777b;border-radius:8px;background:var(--panel);color:var(--i
 .card .meta{color:var(--muted);font-size:13px}
 .card .more{margin-top:auto;font-weight:600;font-size:14px}
 .card img{border-radius:10px;border:1px solid var(--line)}
+.guide-grid{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:16px;margin:24px 0}
+.guide-grid .card{margin:0}
+.guide-grid h2{margin:0;font-size:20px;line-height:1.3}
+.guide-grid h2 a{text-underline-offset:.16em}
+.guide-body{margin-top:28px}
+.guide-body li+li{margin-top:8px}
+.guide-body a{text-underline-offset:.16em}
+.guide-next{margin-top:36px;border-top:1px solid var(--line);padding-top:18px;display:flex;flex-wrap:wrap;gap:12px 24px}
 footer{margin-top:72px;border-top:1px solid var(--line);padding:28px 0 40px;color:var(--muted);font-size:14px}
 footer .wrap{display:flex;flex-wrap:wrap;gap:18px;align-items:center}
 footer a{text-decoration:none}
@@ -545,23 +570,26 @@ def document(*, title: str, title_ko: str, description: str, path: str, image: s
   <style>{CSS}</style>
 </head>
 <body>
+  <a class="skip-link" href="#main-content">{localized("Skip to content", "본문으로 건너뛰기")}</a>
   <header class="nav">
     <nav class="wrap nav-inner">
       <a class="brand" href="/"><img src="/icon-512.png" alt="" />BarShelf</a>
       <a class="link" href="/widgets/">{localized("Widgets")}</a>
+      <a class="link" href="/guides/">{localized("Guides", "가이드")}</a>
       <a class="link" href="{REPO_URL}/blob/main/docs/WIDGET-SPEC.md" rel="noopener">{localized("Build a widget", "위젯 만들기")}</a>
       <span class="spacer"></span>
       <button class="language" type="button" hidden><span data-copy="en" lang="ko">한국어</span><span data-copy="ko" lang="en">English</span></button>
       <a class="btn dark" href="{REPO_URL}/releases/latest" rel="noopener">{localized("Download")}</a>
     </nav>
   </header>
-  <main class="wrap">
+  <main class="wrap" id="main-content" tabindex="-1">
 {body}
   </main>
   <footer>
     <div class="wrap">
       <a class="brand" href="/"><img src="/icon-512.png" alt="" />BarShelf</a>
       <a href="/widgets/">{localized("Widgets")}</a>
+      <a href="/guides/">{localized("Guides", "가이드")}</a>
       <a href="{REPO_URL}" rel="noopener">GitHub</a>
       <a href="{REPO_URL}/blob/main/docs/GETTING-STARTED.md" rel="noopener">{localized("Docs", "문서")}</a>
       <a href="{REPO_URL}/blob/main/docs/PRIVACY.md" rel="noopener">{localized("Privacy")}</a>
@@ -575,16 +603,16 @@ def document(*, title: str, title_ko: str, description: str, path: str, image: s
 """
 
 
-def permissions_of(widget: dict) -> str:
-    perms = widget.get("permissions") or {}
+def permissions_of(perms: dict) -> str:
     parts = []
     for key, value in perms.items():
-        label = localized(key, PERMISSIONS_KO.get(key, key))
-        if value is True:
+        label = localized(PERMISSIONS_EN.get(key, key), PERMISSIONS_KO.get(key, key))
+        if value is True or (isinstance(value, dict) and value):
             parts.append(label)
         elif isinstance(value, list) and value:
-            parts.append(f"{label}: " + ", ".join(f"<code>{html.escape(str(v))}</code>" for v in value))
-    return "; ".join(parts) if parts else localized("None")
+            values = [v["command"] if isinstance(v, dict) else str(v) for v in value]
+            parts.append(f"{label} " + ", ".join(f"<code>{html.escape(v)}</code>" for v in dict.fromkeys(values)))
+    return " · ".join(parts) if parts else localized("None")
 
 
 def bundled_archive(widget: dict, manifest: dict) -> str | None:
@@ -602,9 +630,9 @@ def install_block(widget: dict, archive_url: str | None) -> str:
     brew = "<pre><code>brew install --cask open330/tap/barshelf</code></pre>"
     if install.get("bundled"):
         instructions = localized(
-            "Included with BarShelf. Open the popover, go to the Gallery, and add it. "
-            "If it needs permission, BarShelf asks before the widget runs.",
-            "BarShelf에 포함된 위젯입니다. 팝업의 갤러리에서 추가하세요. 권한이 필요하면 실행 전에 BarShelf가 묻습니다.",
+            "Open the BarShelf icon in the menu bar, then choose ⋯ → Add Widget… and find the widget in the Gallery. "
+            "Review any access requests when you first run it.",
+            "메뉴 막대의 BarShelf 아이콘을 누른 뒤 ⋯ → 위젯 추가…를 선택하고 갤러리에서 위젯을 찾으세요. 처음 실행할 때 권한 요청이 나타나면 범위를 확인하세요.",
         )
         gallery_fallback = f"{heading}\n<p>{instructions}</p>\n{brew}\n"
         if not archive_url:
@@ -624,8 +652,8 @@ def install_block(widget: dict, archive_url: str | None) -> str:
         )
     deep_link = html.escape(f"barshelf://install?url={quote(url, safe='')}")
     instructions = localized_html(
-        f'With BarShelf running, <a href="{deep_link}">install it in one click</a>, or from the terminal:',
-        f'BarShelf가 실행 중이면 <a href="{deep_link}">클릭 한 번으로 설치</a>하거나 터미널에서 설치할 수 있습니다.',
+        f'<a href="{deep_link}">Open the installer in BarShelf</a> and review the installation prompt. You can also use the optional CLI.',
+        f'<a href="{deep_link}">BarShelf에서 설치 화면을 열고</a> 설치 내용을 확인하세요. 별도 CLI로도 설치할 수 있습니다.',
     )
     prerequisite = ""
     if slug_of(widget) == "aas-usage":
@@ -650,28 +678,33 @@ def widget_page(widget: dict, manifest: dict, readme: str, description_ko: str, 
     kind = manifest.get("entry", {}).get("kind") or widget.get("kind", "")
     category = category_of(widget)
     requires = widget.get("requires")
+    source = widget_source(widget)
+    archive_url = bundled_archive(widget, manifest)
+    permissions = (manifest if archive_url else widget).get("permissions") or {}
     facts = [
         ("Category", localized(category, category_ko(category))),
         ("Type", localized(*KIND_LABELS.get(kind, (kind or "—", kind or "—")))),
         ("Requires", localized(requires, REQUIRES_KO.get(requires)) if requires else
          localized("Nothing beyond BarShelf", "BarShelf만 필요")),
-        ("Permissions", permissions_of(widget)),
+        ("Permissions", permissions_of(permissions)),
     ]
+    if archive_url:
+        facts.append(("Widget version", html.escape(manifest["version"])))
+        if minimum := manifest.get("minHostVersion"):
+            facts.append(("Minimum BarShelf", html.escape(minimum)))
     if manifest.get("statusItem"):
         facts.append(("Menu Bar", localized("Can show its value live in the menu bar", "메뉴 막대에 현재 값을 표시할 수 있습니다.")))
     if interval := manifest.get("refresh", {}).get("interval"):
         number, unit, unit_ko = (interval, "s", "초") if interval < 120 else (interval // 60, "min", "분")
         facts.append(("Refresh", localized(f"Every {number} {unit} while visible", f"표시 중 {number}{unit_ko}마다")))
-    source = widget_source(widget)
-    archive_url = bundled_archive(widget, manifest)
     primary_url, primary_label = "#install", localized("Install", "설치 방법")
     install_note = ""
     if archive_url and (widget.get("collection") or "").lower() != "custom":
         primary_url = e(f"barshelf://install?url={quote(archive_url, safe='')}")
         primary_label = localized("Open in BarShelf", "BarShelf에서 열기")
         handoff = localized(
-            "On a Mac with BarShelf installed, review the installation prompt in the app.",
-            "BarShelf가 설치된 Mac에서 열면 앱에서 설치 내용을 확인할 수 있습니다.",
+            "On a Mac with BarShelf installed, confirm the installation in the app.",
+            "BarShelf가 설치된 Mac에서 열고 앱에서 설치를 확인하세요.",
         )
         guide = localized("Other ways to install", "다른 설치 방법")
         install_note = f'<p class="install-note">{handoff} <a href="#install">{guide}</a></p>'
@@ -682,7 +715,7 @@ def widget_page(widget: dict, manifest: dict, readme: str, description_ko: str, 
         )
         install_note += f'<p class="install-note">{weather_setup}</p>'
     facts_html = "".join(
-        f"<dt>{localized(k, '필요한 도구' if k == 'Requires' else None)}</dt><dd>{v}</dd>" for k, v in facts
+        f"<dt>{localized(k, {'Requires': '필요한 도구', 'Widget version': '위젯 버전', 'Minimum BarShelf': '최소 BarShelf 버전'}.get(k))}</dt><dd>{v}</dd>" for k, v in facts
     )
 
     ref = packaged_release(widget) or "main"
@@ -716,6 +749,7 @@ def widget_page(widget: dict, manifest: dict, readme: str, description_ko: str, 
     <section class="body">
       <div id="install">
 {install_block(widget, archive_url)}
+        <p><a href="/guides/start-here/">{localized("Set up BarShelf", "BarShelf 설치하고 시작하기")}</a> · <a href="/guides/permissions-and-troubleshooting/">{localized("Permissions and troubleshooting", "권한과 문제 해결")}</a></p>
       </div>
 {notes}
     </section>"""
@@ -759,7 +793,7 @@ def index_page(widgets: list[dict], paged: set[str],
                 action = localized("Details", "자세히 보기")
             else:
                 href = e(widget_source(w))
-                action = localized("Source", "소스")
+                action = localized("View source", "소스 보기")
             link = (f'<a class="more" href="{href}" aria-labelledby="{slug}-action {slug}-name">'
                     f'<span id="{slug}-action">{action}</span> <span aria-hidden="true">→</span></a>')
             requires = (f'<span class="meta">{localized(f"Requires {requirements}", f"{ko_requirements} 필요")}</span>'
@@ -788,6 +822,7 @@ def index_page(widgets: list[dict], paged: set[str],
     <p class="lead">{lead}</p>
     <div class="actions">
       <a class="btn dark" href="{REPO_URL}/releases/latest" rel="noopener">{localized("Download BarShelf", "BarShelf 다운로드")}</a>
+      <a class="btn line" href="/guides/">{localized("Read setup guides", "설정 가이드 보기")}</a>
       <a class="btn line" href="{REPO_URL}/blob/main/docs/WIDGET-SPEC.md" rel="noopener">{localized("Build your own", "위젯 만들기")}</a>
     </div>
     <div class="filters" role="search" hidden>
@@ -811,6 +846,60 @@ def index_page(widgets: list[dict], paged: set[str],
         breadcrumbs=[("BarShelf", "/"), ("Widgets", "/widgets/")],
         script=FILTER_JS,
     )
+
+
+def build_guides(out: pathlib.Path) -> list[str]:
+    label = ("Guides", "가이드")
+    image = f"{SITE_URL}/shots/og-image.jpg"
+    section = [("BarShelf", "/"), (label[0], "/guides/")]
+    directory = out / "guides"
+    directory.mkdir(exist_ok=True)
+    paths, cards = ["/guides/"], []
+    crumbs = f'<a href="/">BarShelf</a> › <a href="/guides/">{localized(*label)}</a>'
+
+    def read(path: pathlib.Path) -> tuple[str, str, str]:
+        header, lead, body = path.read_text(encoding="utf-8").strip().split("\n\n", 2)
+        if not header.startswith("# ") or not lead or not body:
+            raise ValueError(f"Expected a title, introduction, and body in {path}")
+        return header[2:], lead, body
+
+    for source in sorted(GUIDES.glob("*.en.md")):
+        slug = source.name.removesuffix(".en.md").partition("-")[2]
+        path = f"/guides/{slug}/"
+        title, lead, body = read(source)
+        title_ko, lead_ko, body_ko = read(source.with_name(source.name.replace(".en.md", ".ko.md")))
+        paths.append(path)
+        headline = localized(title, title_ko)
+        intro = localized(lead, lead_ko)
+        cards.append(f'<li class="card"><h2><a href="{path}">{headline}</a></h2><p>{intro}</p></li>')
+        guide = f"""    <p class="crumbs">{crumbs} › {headline}</p>
+    <h1>{headline}</h1>
+    <p class="lead">{intro}</p>
+    <div class="body guide-body" data-copy="en" lang="en">{markdown(body, REPO_URL)}</div>
+    <div class="body guide-body" data-copy="ko" lang="ko">{markdown(body_ko, REPO_URL)}</div>
+    <div class="guide-next">
+      <a href="/guides/">{localized("All guides", "모든 가이드")}</a>
+      <a href="/widgets/">{localized("Browse widgets", "위젯 둘러보기")}</a>
+    </div>"""
+        page = directory / slug
+        page.mkdir(exist_ok=True)
+        (page / "index.html").write_text(document(
+            title=f"{title} · BarShelf", title_ko=f"{title_ko} · BarShelf",
+            description=summary(lead), path=path, image=image,
+            body=guide, breadcrumbs=section + [(title, path)],
+        ), encoding="utf-8")
+
+    lead = ("Follow a setup from the first install to a shelf for your day, your files, "
+            "or your development work. Each guide shows what to add, what access it needs, and what to check if it fails.")
+    hub = f"""    <p class="crumbs"><a href="/">BarShelf</a> › {localized(*label)}</p>
+    <h1>{localized("BarShelf guides", "BarShelf 가이드")}</h1>
+    <p class="lead">{localized(lead, "처음 설치부터 하루 일정, 작업 파일, 개발에 맞춘 선반 구성까지 따라 해 보세요. 가이드마다 추가할 위젯, 필요한 권한, 문제가 생겼을 때 확인할 항목을 안내합니다.")}</p>
+    <ul class="guide-grid">{''.join(cards)}</ul>"""
+    (directory / "index.html").write_text(document(
+        title="BarShelf guides", title_ko="BarShelf 가이드",
+        description=summary(lead), path=paths[0], image=image, body=hub, breadcrumbs=section,
+    ), encoding="utf-8")
+    return paths
 
 
 def sitemap(paths: list[str]) -> str:
@@ -843,7 +932,8 @@ def build(out: pathlib.Path) -> list[str]:
         )
     (out_widgets / "index.html").write_text(index_page(widgets, paged, manifests, summaries), encoding="utf-8")
     paths = ["/", "/widgets/"] + [f"/widgets/{slug_of(w)}/" for w in widgets if slug_of(w) in paged]
-    (out / "sitemap.xml").write_text(sitemap(paths))
+    paths += build_guides(out)
+    (out / "sitemap.xml").write_text(sitemap(paths), encoding="utf-8")
     return paths
 
 
@@ -852,7 +942,7 @@ def main() -> int:
         print(__doc__.strip().splitlines()[2].strip(), file=sys.stderr)
         return 2
     paths = build(pathlib.Path(sys.argv[1]))
-    print(f"ok: {len(paths) - 2} widget pages, sitemap with {len(paths)} URLs")
+    print(f"ok: sitemap with {len(paths)} URLs")
     return 0
 
 
