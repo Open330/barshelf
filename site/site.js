@@ -35,7 +35,8 @@
           heading = heading.previousElementSibling;
         }
         button.textContent = root.lang === "ko" ? "코드 복사" : "Copy code";
-        if (heading) button.setAttribute("aria-label", `${button.textContent} · ${heading.textContent}`);
+        const context = heading?.textContent || code.textContent.trim().split("\n", 1)[0];
+        button.setAttribute("aria-label", `${button.textContent} · ${context}`);
         feedback.textContent = "";
       };
       setCopyLanguage();

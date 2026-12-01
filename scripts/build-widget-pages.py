@@ -36,7 +36,7 @@ GUIDES = ROOT / "docs" / "guides"
 DETAILS = GUIDES / "widget-details"
 GALLERY_TEXT = ROOT / "Sources" / "MenubucketApp" / "Gallery" / "GalleryEntryText.swift"
 STRINGS = json.loads((ROOT / "Localization" / "Localizable.xcstrings").read_text(encoding="utf-8"))["strings"]
-OTPEEK_REVISION = "ef3bb736580478a8ca8309442b7fb2082c0f51c8"
+OTPEEK_PACKAGE_REVISION = "30e609d8ca438677f15cbe21867b8d30e892a3f5"
 
 MIN_README_WORDS = 80
 MIN_DESCRIPTION_WORDS = 30
@@ -432,7 +432,10 @@ footer{margin-top:72px;border-top:1px solid var(--line);padding:28px 0 40px;colo
 footer .wrap{display:flex;flex-wrap:wrap;gap:18px;align-items:center}
 footer a{text-decoration:none}
 @media (max-width:820px){.head{grid-template-columns:1fr}.nav a.link:not(.guide-link){display:none}}
-@media (max-width:420px){.nav-inner{gap:8px}.nav .btn{padding-inline:10px}}
+@media (max-width:420px){
+  .nav-inner{gap:8px}.nav .btn{padding-inline:10px}
+  .facts{grid-template-columns:1fr;gap:3px}.facts dt:not(:first-child){margin-top:6px}
+}
 @media (max-width:374px){.nav .btn{display:none}}
 """
 
@@ -698,7 +701,7 @@ def install_block(widget: dict, archive_url: str | None) -> str:
             f"{heading}\n<p>{instructions}</p>\n"
             f'<details><summary>{localized("Manual package installation", "패키지 수동 설치")}</summary>'
             f'<p><a href="{html.escape(archive_url)}">{package_label}</a> · {cli_guide}</p>'
-            f'<p>{package_hint}</p><pre><code>barshelf install ./{filename}</code></pre></details>\n'
+            f'<p>{package_hint}</p><pre data-copy-code><code>barshelf install ./{filename}</code></pre></details>\n'
             f'<p><a href="{REPO_URL}/releases/latest" data-download>{app_label}</a></p>\n'
             f"{brew}"
         )
@@ -708,6 +711,14 @@ def install_block(widget: dict, archive_url: str | None) -> str:
         f'<a href="{deep_link}">BarShelf에서 설치 화면을 열고</a> 설치 내용을 확인하세요. 별도 CLI로도 설치할 수 있습니다.',
     )
     prerequisite = ""
+    manual = f"<pre data-copy-code><code>barshelf install {html.escape(url)}</code></pre>"
+    if url.endswith(".mbw"):
+        filename = html.escape(pathlib.PurePosixPath(url).name)
+        download = localized("Download the pinned widget package", "고정 위젯 패키지 다운로드")
+        package_hint = localized("From the folder with the package, run this command with the separate BarShelf CLI.",
+                                 "내려받은 패키지가 있는 폴더에서 별도 BarShelf CLI로 아래 명령을 실행하세요.")
+        manual = (f'<p><a href="{html.escape(url)}">{download}</a></p><p>{package_hint}</p>'
+                  f'<pre data-copy-code><code>barshelf install ./{filename}</code></pre>')
     if slug_of(widget) == "aas-usage":
         prerequisite = (
             f'<p>{localized("Install aas first.", "먼저 aas를 설치하세요.")}</p>\n'
@@ -715,7 +726,7 @@ def install_block(widget: dict, archive_url: str | None) -> str:
         )
     return (
         f"{heading}\n{prerequisite}<p>{instructions} {cli_guide}</p>\n"
-        f"<pre><code>barshelf install {html.escape(url)}</code></pre>\n"
+        f"{manual}\n"
         f"<p>{localized('Don’t have BarShelf yet?', 'BarShelf가 아직 설치되어 있지 않나요?')}</p>\n"
         f"{brew}"
     )
@@ -744,8 +755,9 @@ def widget_page(widget: dict, manifest: dict, readme: str, descriptions: tuple[s
         facts.append((localized("Refresh"), localized(f"Configured interval {number} {unit}", f"설정된 간격 {number}{unit_ko}")))
     primary_url, primary_label = "#install", localized("Install", "설치 방법")
     install_note = ""
-    if archive_url and (widget.get("collection") or "").lower() != "custom":
-        primary_url = e(f"barshelf://install?url={quote(archive_url, safe='')}")
+    packaged_url = archive_url or widget.get("install", {}).get("url", "")
+    if packaged_url.endswith(".mbw"):
+        primary_url = e(f"barshelf://install?url={quote(packaged_url, safe='')}")
         primary_label = localized("Open in BarShelf", "BarShelf에서 열기")
         handoff = localized(
             "On a Mac with BarShelf installed, confirm the installation in the app.",
@@ -983,16 +995,19 @@ def sitemap(paths: list[str]) -> str:
 def web_entry(widget: dict) -> dict:
     if (widget["id"], widget.get("version")) != ("dev.barshelf.otpeek", "0.1.0"):
         return widget
-    # Keep the released app's registry identity and pin the website installer
-    # to the same upstream subdirectory reviewed in the setup notes.
-    repo = "https://github.com/jiunbae/otpeek"
-    path = f"{OTPEEK_REVISION}/widgets/otpeek"
+    # Package the repository's OTP manifest fixture so the web installer
+    # only needs one small archive, even when GitHub's Contents API is limited.
+    path = "registry/packages/external/otpeek-0.1.0.mbw"
+    with zipfile.ZipFile(ROOT / path) as package:
+        manifest = json.loads(package.read("widget.json"))
+    if (manifest["id"], manifest["version"]) != (widget["id"], widget["version"]):
+        raise ValueError("The pinned OTP package does not match the catalog entry")
     return {
         **widget,
-        "install": {"url": f"{repo}/tree/{path}"},
-        "webManifest": f"{repo}/blob/{path}/widget.json",
-        "permissions": {**(widget.get("permissions") or {}), "network": ["www.google.com"],
-                        "env": ["OTPEEK_BIN", "OTPEEK_VAULT_PASSWORD"]},
+        "install": {"url": f"https://raw.githubusercontent.com/Open330/barshelf/{OTPEEK_PACKAGE_REVISION}/{path}"},
+        "webManifest": f"{REPO_URL}/blob/{OTPEEK_PACKAGE_REVISION}/Tests/fixtures/otpeek.widget.json",
+        "permissions": manifest.get("permissions", {}),
+        "minHostVersion": manifest.get("minHostVersion"),
     }
 
 

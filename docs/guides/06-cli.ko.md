@@ -26,7 +26,7 @@ tar -xzf "$HOME/Downloads/$archive"
 ```
 
 - `new`는 `hello-shelf/widget.json`과 `hello-shelf/workflow.json`을 만들고 `validate: OK`로 시작하는 줄을 출력합니다.
-- 두 `validate` 명령 모두 `valid: 1 widget(s) — .`를 출력합니다.
+- 두 `validate` 명령 모두 성공하면 `valid: 1 widget(s)`로 시작하는 줄을 표시합니다.
 - `pack`은 `packed 3 file(s) →` 뒤에 `hello-shelf.mbw`의 경로를 출력합니다. 아카이브에는 두 JSON 파일과 `manifest.sha256`이 들어 있습니다.
 
 기본 템플릿은 `~/Downloads`의 파일을 나열하며 `widget.json`에 해당 폴더의 읽기 권한을 선언합니다. 화면 구성은 `workflow.json`에 있습니다. 검증에서 오류가 나오면 표시된 파일을 수정하고 폴더를 다시 검증한 뒤 패키징과 아카이브 검증을 반복하세요. `.mbw`는 위젯 폴더와 같은 상위 디렉터리에 두세요.

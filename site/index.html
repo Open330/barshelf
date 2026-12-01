@@ -130,8 +130,7 @@
       align-items: center;
       gap: 10px;
     }
-    .mobile-guides { display: none; }
-    .mobile-film { display: none; }
+    .mobile-links { display: none; }
     .language {
       min-height: 44px;
       padding: 0 8px;
@@ -675,6 +674,7 @@
 
     @media (max-width: 920px) {
       .links { display: none; }
+      .mobile-links { display: flex; }
       .mobile-guides, .mobile-film { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 6px; font-size: 15px; }
       .hero-grid { gap: 36px; }
       .proof-row, .grid-3, .model, .terminal-grid { grid-template-columns: 1fr 1fr; }
@@ -705,11 +705,13 @@
   <a class="skip-link" href="#top"><span class="en">Skip to content</span><span class="ko">본문으로 건너뛰기</span></a>
   <header class="nav" id="nav">
     <div class="wrap nav-inner">
-      <a class="brand" href="#top" aria-label="BarShelf home">
+      <a class="brand" href="#top" aria-labelledby="home-link-label">
         <img src="icon-512.png" alt="" />
         <span>BarShelf</span>
+        <span class="visually-hidden" id="home-link-label"><span class="en" lang="en">BarShelf home</span><span class="ko" lang="ko">BarShelf 홈</span></span>
       </a>
-      <nav class="links" aria-label="Sections">
+      <span class="visually-hidden" id="home-nav-label"><span class="en" lang="en">Site navigation</span><span class="ko" lang="ko">사이트 탐색</span></span>
+      <nav class="links" aria-labelledby="home-nav-label">
         <a href="#film"><span class="en">Film</span><span class="ko">필름</span></a>
         <a href="#features"><span class="en">Features</span><span class="ko">기능</span></a>
         <a href="#previews"><span class="en">Widgets</span><span class="ko">위젯</span></a>
@@ -719,8 +721,10 @@
         <a href="#install"><span class="en">Install</span><span class="ko">설치</span></a>
       </nav>
       <div class="nav-actions">
-        <a class="mobile-film" href="#film"><span class="en">Film</span><span class="ko">필름</span></a>
-        <a class="mobile-guides" href="/guides/"><span class="en">Guides</span><span class="ko">가이드</span></a>
+        <nav class="mobile-links" aria-labelledby="home-nav-label">
+          <a class="mobile-film" href="#film"><span class="en">Film</span><span class="ko">필름</span></a>
+          <a class="mobile-guides" href="/guides/"><span class="en">Guides</span><span class="ko">가이드</span></a>
+        </nav>
         <button class="language" type="button" data-language-toggle hidden><span class="en" lang="ko">한국어</span><span class="ko" lang="en">English</span></button>
         <a class="nav-link" href="https://github.com/Open330/barshelf" rel="noopener" aria-label="GitHub">↗</a>
         <a class="btn primary" href="https://github.com/Open330/barshelf/releases/latest" rel="noopener" data-download>
@@ -802,6 +806,9 @@
             <source data-src="shots/film.mp4" type="video/mp4" />
             <img src="shots/film.jpg" width="1920" height="1080" loading="lazy" alt="A frame of the BarShelf film: the System card open under the menu bar cluster" />
           </video>
+        </div>
+        <div class="hero-actions">
+          <a class="btn line" href="#install"><span class="en">Get BarShelf</span><span class="ko">BarShelf 설치하기</span></a>
         </div>
         <details class="film-transcript">
           <summary><span class="en">Read the film scene by scene</span><span class="ko">필름 장면별 설명 읽기</span></summary>

@@ -26,7 +26,7 @@ After you see `barshelf 0.7.45`, run these commands in the same directory.
 ```
 
 - `new` creates `hello-shelf/widget.json` and `hello-shelf/workflow.json` and prints a line starting with `validate: OK`.
-- Both explicit checks print `valid: 1 widget(s) — .`.
+- Both checks print a success line beginning with `valid: 1 widget(s)`.
 - `pack` prints `packed 3 file(s) →` followed by the path to `hello-shelf.mbw`. The archive contains the two JSON files and `manifest.sha256`.
 
 The scaffold lists files in `~/Downloads` and declares read access to that folder in `widget.json`. The layout lives in `workflow.json`. If validation reports an error, fix the indicated file, validate the folder again, then repack and revalidate. Keep the `.mbw` output beside the widget folder.
