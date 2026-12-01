@@ -1036,21 +1036,33 @@ barshelf pack ./my-widget</pre>
   <script>
     (function () {
       var root = document.documentElement;
+      var langButtons = document.querySelectorAll("[data-lang-btn]");
       function setLang(lang) {
         root.setAttribute("data-lang", lang);
-        root.setAttribute("lang", lang === "ko" ? "ko" : "en");
-        var buttons = document.querySelectorAll("[data-lang-btn]");
-        for (var i = 0; i < buttons.length; i += 1) {
-          buttons[i].setAttribute("aria-pressed", buttons[i].getAttribute("data-lang-btn") === lang ? "true" : "false");
+        root.setAttribute("lang", lang);
+        for (var i = 0; i < langButtons.length; i += 1) {
+          langButtons[i].setAttribute("aria-pressed", langButtons[i].getAttribute("data-lang-btn") === lang ? "true" : "false");
         }
-        try { localStorage.setItem("barshelf-lang", lang); } catch (e) {}
       }
-      var saved = null;
-      try { saved = localStorage.getItem("barshelf-lang"); } catch (e) {}
-      setLang(saved || ((navigator.language || "en").toLowerCase().indexOf("ko") === 0 ? "ko" : "en"));
-      var langButtons = document.querySelectorAll("[data-lang-btn]");
+      function savedLanguage() {
+        try {
+          var saved = localStorage.getItem("barshelf-lang");
+          if (saved === "en" || saved === "ko") return saved;
+        } catch (e) {}
+      }
+      var browserLanguage = (navigator.language || "en").toLowerCase().indexOf("ko") === 0 ? "ko" : "en";
+      setLang(savedLanguage() || browserLanguage);
+      window.addEventListener("pageshow", function (event) {
+        if (!event.persisted) return;
+        var saved = savedLanguage();
+        if (saved && root.lang !== saved) setLang(saved);
+      });
       for (var j = 0; j < langButtons.length; j += 1) {
-        langButtons[j].addEventListener("click", function () { setLang(this.getAttribute("data-lang-btn")); });
+        langButtons[j].addEventListener("click", function () {
+          var lang = this.getAttribute("data-lang-btn");
+          setLang(lang);
+          try { localStorage.setItem("barshelf-lang", lang); } catch (e) {}
+        });
       }
 
       var nav = document.getElementById("nav");
