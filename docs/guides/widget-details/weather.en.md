@@ -2,7 +2,7 @@
 
 - The card shows the configured place name and current temperature, rounded to a whole degree in Celsius or Fahrenheit.
 - The condition and icon follow the WMO weather code. Clear and partly cloudy conditions use a night icon after dark.
-- Add the widget to the menu bar for the current temperature and icon. Clicking the reading opens macOS Weather.
+- Add the widget to the menu bar for the current temperature and icon. Select the menu bar item to open the BarShelf popover. Clicking the widget card opens macOS Weather.
 
 ## Settings
 

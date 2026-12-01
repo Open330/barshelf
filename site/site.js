@@ -34,7 +34,8 @@
           heading = heading.previousElementSibling;
         }
         button.textContent = root.lang === "ko" ? "코드 복사" : "Copy code";
-        const context = heading?.textContent || code.textContent.trim().split("\n", 1)[0];
+        const localizedHeading = heading?.querySelector(`[data-copy="${root.lang}"]`);
+        const context = localizedHeading?.textContent || heading?.textContent || code.textContent.trim().split("\n", 1)[0];
         button.setAttribute("aria-label", `${button.textContent} · ${context}`);
         feedback.textContent = "";
       };

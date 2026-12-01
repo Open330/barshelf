@@ -1000,7 +1000,14 @@ def sitemap(paths: list[str]) -> str:
 
 
 def web_entry(widget: dict) -> dict:
-    if (widget["id"], widget.get("version")) != ("dev.barshelf.otpeek", "0.1.0"):
+    identity = widget["id"], widget.get("version")
+    if identity == ("dev.barshelf.aas-usage", "0.4.0"):
+        return {
+            **widget,
+            "webManifest": "https://github.com/Open330/aas/blob/c94786d63e4353686ebb51b49ebb768a5bab5e5b/widgets/barshelf-aas-usage/widget.json",
+            "permissions": {**(widget.get("permissions") or {}), "env": ["AAS_BIN"]},
+        }
+    if identity != ("dev.barshelf.otpeek", "0.1.0"):
         return widget
     # Package the repository's OTP manifest fixture so the web installer
     # only needs one small archive, even when GitHub's Contents API is limited.

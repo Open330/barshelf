@@ -2,6 +2,8 @@
 
 Install the aas CLI, then configure the coding-agent accounts whose usage you want to see. In Terminal, check that `aas usage --json` returns usage data. Add the widget in BarShelf and review the request to run `aas usage --json`.
 
+The permission link shows the reviewed manifest for widget 0.4.0. It declares `aas usage --json` and the `AAS_BIN` environment variable. The installation link follows the publisher’s branch. Review the manifest from the actual install prompt if the publisher updates it. [BarShelf widget schema](/schema/widget-0.1.json).
+
 ## If BarShelf cannot find aas
 
 Run `command -v aas` in Terminal to see where the binary is installed. The widget looks in these locations, in order.
