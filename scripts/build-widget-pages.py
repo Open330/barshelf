@@ -29,6 +29,8 @@ from urllib.parse import quote
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SITE_URL = "https://barshelf.jiun.dev"
 REPO_URL = "https://github.com/Open330/barshelf"
+RELEASED_VERSION = (ROOT / "RELEASED_VERSION").read_text(encoding="utf-8").strip()
+APP_DOWNLOAD_URL = f"{REPO_URL}/releases/download/v{RELEASED_VERSION}/BarShelf-{RELEASED_VERSION}-arm64.zip"
 PACKAGE_URL = "https://raw.githubusercontent.com/Open330/barshelf/main/registry/packages"
 PACKAGE_REVISIONS = {"v0.7.45": "8b32913a9c179751e4864ed5699bd82548b8ca01"}
 PREVIEWS = ROOT / "assets" / "widget-previews"
@@ -591,7 +593,7 @@ def document(*, title: str, title_ko: str, description: str, path: str, image: s
       <a class="link" href="/guides/build-a-widget/">{localized("Build a widget", "위젯 만들기")}</a>
       <span class="spacer"></span>
       <button class="language" type="button" data-language-toggle hidden><span data-copy="en" lang="ko">한국어</span><span data-copy="ko" lang="en">English</span></button>
-      <a class="btn dark" href="{REPO_URL}/releases/latest" rel="noopener" data-download>{localized("Download")}</a>
+      <a class="btn dark" href="{APP_DOWNLOAD_URL}" rel="noopener" data-download>{localized("Download")}</a>
     </nav>
   </header>
   <main class="wrap" id="main-content" tabindex="-1">
@@ -680,6 +682,10 @@ def install_block(widget: dict, archive_url: str | None) -> str:
     heading = f'<h2>{localized("Install")}</h2>'
     brew = "<pre><code>brew install --cask open330/tap/barshelf</code></pre>"
     cli_guide = f'<a href="/guides/cli/">{localized("Get the separate BarShelf CLI", "별도 BarShelf CLI 설치하기")}</a>'
+    package_hint = localized(
+        "Run this command from the folder with the downloaded package. If the CLI is outside your PATH, use the full path to the extracted barshelf binary.",
+        "내려받은 패키지가 있는 폴더에서 아래 명령을 실행하세요. PATH에 CLI가 없다면 압축을 푼 barshelf 실행 파일의 전체 경로를 사용하세요.",
+    )
     if install.get("bundled"):
         instructions = localized(
             "Open the BarShelf icon in the menu bar, then choose ⋯ → Add Widget… and find the widget in the Gallery. "
@@ -692,17 +698,13 @@ def install_block(widget: dict, archive_url: str | None) -> str:
 
         package_label = localized("Download the widget package", "위젯 패키지 다운로드")
         app_label = localized("Download BarShelf for Mac", "Mac용 BarShelf 다운로드")
-        package_hint = localized(
-            "Run this command from the folder with the downloaded package. If the CLI is outside your PATH, use the full path to the extracted barshelf binary.",
-            "내려받은 패키지가 있는 폴더에서 아래 명령을 실행하세요. PATH에 CLI가 없다면 압축을 푼 barshelf 실행 파일의 전체 경로를 사용하세요.",
-        )
         filename = html.escape(pathlib.PurePosixPath(archive_url).name)
         return (
             f"{heading}\n<p>{instructions}</p>\n"
             f'<details><summary>{localized("Manual package installation", "패키지 수동 설치")}</summary>'
             f'<p><a href="{html.escape(archive_url)}">{package_label}</a> · {cli_guide}</p>'
             f'<p>{package_hint}</p><pre data-copy-code><code>barshelf install ./{filename}</code></pre></details>\n'
-            f'<p><a href="{REPO_URL}/releases/latest" data-download>{app_label}</a></p>\n'
+            f'<p><a href="{APP_DOWNLOAD_URL}" data-download>{app_label}</a></p>\n'
             f"{brew}"
         )
     deep_link = html.escape(f"barshelf://install?url={quote(url, safe='')}")
@@ -711,12 +713,16 @@ def install_block(widget: dict, archive_url: str | None) -> str:
         f'<a href="{deep_link}">BarShelf에서 설치 화면을 열고</a> 설치 내용을 확인하세요. 별도 CLI로도 설치할 수 있습니다.',
     )
     prerequisite = ""
+    source_note = ""
+    if gallery_url := widget.get("appGalleryURL"):
+        gallery_source = localized("App Gallery source on the publisher’s main branch", "앱 갤러리 출처 (제작자의 main 브랜치)")
+        web_source = localized("Manifest from this pinned web package", "웹에서 설치하는 고정 패키지의 매니페스트")
+        source_note = (f'<p><a href="{html.escape(widget["webManifest"])}">{web_source}</a> · '
+                       f'<a href="{html.escape(gallery_url)}">{gallery_source}</a></p>')
     manual = f"<pre data-copy-code><code>barshelf install {html.escape(url)}</code></pre>"
     if url.endswith(".mbw"):
         filename = html.escape(pathlib.PurePosixPath(url).name)
         download = localized("Download the pinned widget package", "고정 위젯 패키지 다운로드")
-        package_hint = localized("From the folder with the package, run this command with the separate BarShelf CLI.",
-                                 "내려받은 패키지가 있는 폴더에서 별도 BarShelf CLI로 아래 명령을 실행하세요.")
         manual = (f'<p><a href="{html.escape(url)}">{download}</a></p><p>{package_hint}</p>'
                   f'<pre data-copy-code><code>barshelf install ./{filename}</code></pre>')
     if slug_of(widget) == "aas-usage":
@@ -725,7 +731,7 @@ def install_block(widget: dict, archive_url: str | None) -> str:
             '<pre><code>brew install open330/tap/aas</code></pre>\n'
         )
     return (
-        f"{heading}\n{prerequisite}<p>{instructions} {cli_guide}</p>\n"
+        f"{heading}\n{prerequisite}<p>{instructions} {cli_guide}</p>\n{source_note}\n"
         f"{manual}\n"
         f"<p>{localized('Don’t have BarShelf yet?', 'BarShelf가 아직 설치되어 있지 않나요?')}</p>\n"
         f"{brew}"
@@ -904,7 +910,7 @@ def index_page(widgets: list[dict], previews: set[str],
     <h1>{localized("BarShelf widgets", "BarShelf 위젯")}</h1>
     <p class="lead">{lead}</p>
     <div class="actions">
-      <a class="btn dark" href="{REPO_URL}/releases/latest" rel="noopener" data-download>{localized("Download BarShelf", "BarShelf 다운로드")}</a>
+      <a class="btn dark" href="{APP_DOWNLOAD_URL}" rel="noopener" data-download>{localized("Download BarShelf", "BarShelf 다운로드")}</a>
       <a class="btn line" href="/guides/">{localized("Read setup guides", "설정 가이드 보기")}</a>
       <a class="btn line" href="/guides/build-a-widget/">{localized("Build your own", "위젯 만들기")}</a>
     </div>
@@ -1006,12 +1012,20 @@ def web_entry(widget: dict) -> dict:
         **widget,
         "install": {"url": f"https://raw.githubusercontent.com/Open330/barshelf/{OTPEEK_PACKAGE_REVISION}/{path}"},
         "webManifest": f"{REPO_URL}/blob/{OTPEEK_PACKAGE_REVISION}/Tests/fixtures/otpeek.widget.json",
+        "appGalleryURL": widget["install"]["url"],
         "permissions": manifest.get("permissions", {}),
         "minHostVersion": manifest.get("minHostVersion"),
     }
 
 
 def build(out: pathlib.Path) -> list[str]:
+    homepage = out / "index.html"
+    if homepage.is_file():
+        # Keep the standalone HTML's release-page fallback. The built site's
+        # buttons point directly to the recorded signed release, like Gallery.
+        home = homepage.read_text(encoding="utf-8")
+        release_link = rf'href="{re.escape(REPO_URL)}/releases/(?:latest|download/[^"]+)"(?=[^>]*\bdata-download\b)'
+        homepage.write_text(re.sub(release_link, f'href="{APP_DOWNLOAD_URL}"', home), encoding="utf-8")
     registry = json.loads((ROOT / "registry" / "index.json").read_text())
     widgets = [web_entry(w) for w in registry.get("widgets", registry)]
     files = {slug_of(w): widget_files(w) for w in widgets}

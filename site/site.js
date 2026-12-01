@@ -21,7 +21,6 @@
   });
 
   const addCopyButtons = () => {
-    if (!navigator.clipboard?.writeText) return;
     for (const code of document.querySelectorAll(".guide-body pre, pre[data-copy-code]")) {
       const controls = document.createElement("div");
       controls.className = "code-copy";
@@ -42,14 +41,23 @@
       setCopyLanguage();
       document.addEventListener("barshelf-language-change", setCopyLanguage);
       button.addEventListener("click", async () => {
-        let copied = false;
         try {
           await navigator.clipboard.writeText(code.textContent);
-          copied = true;
+          feedback.textContent = root.lang === "ko" ? "복사했습니다." : "Copied.";
+          return;
         } catch {}
-        feedback.textContent = copied
-          ? (root.lang === "ko" ? "복사했습니다." : "Copied.")
-          : (root.lang === "ko" ? "코드를 선택해 복사하세요." : "Select the code to copy it.");
+        const selection = window.getSelection();
+        if (selection) {
+          code.tabIndex = -1;
+          code.focus();
+          const range = document.createRange();
+          range.selectNodeContents(code);
+          selection.removeAllRanges();
+          selection.addRange(range);
+          feedback.textContent = root.lang === "ko"
+            ? "코드를 선택했습니다. Command-C 또는 Ctrl+C로 복사하세요."
+            : "Code selected. Press Command-C or Ctrl+C to copy.";
+        }
       });
       controls.append(button, feedback);
       code.before(controls);
@@ -70,18 +78,5 @@
       for (const link of document.querySelectorAll("[data-gallery-back]")) link.search = query;
     } catch {}
 
-    const links = document.querySelectorAll("a[data-download]");
-    if (!links.length) return;
-    // The release page remains available if the asset lookup fails.
-    fetch("https://api.github.com/repos/Open330/barshelf/releases/latest")
-      .then(response => response.ok ? response.json() : null)
-      .then(release => {
-        const zip = release?.assets?.find(asset => /^BarShelf-[0-9.]+-arm64\.zip$/.test(asset.name));
-        const url = zip?.browser_download_url;
-        if (url?.startsWith("https://github.com/Open330/barshelf/releases/download/")) {
-          for (const link of links) link.href = url;
-        }
-      })
-      .catch(() => {});
   });
 })();
