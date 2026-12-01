@@ -7595,8 +7595,7 @@
       }
     },
     "Install %lld": {
-      "comment": "Pack button: install every widget in the pack",
-      "extractionState": "stale",
+      "comment": "Gallery pack button: number of new widgets it can add",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -7608,6 +7607,7 @@
     },
     "Install All %lld": {
       "comment": "Pack button: install every widget in the pack",
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -7723,6 +7723,7 @@
     },
     "Install the Other %lld": {
       "comment": "Pack button: install the pack's widgets not installed yet",
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -9644,6 +9645,7 @@
       }
     },
     "Needs a newer BarShelf": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -11754,6 +11756,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "시스템 정보 읽기: %@"
+          }
+        }
+      }
+    },
+    "Ready to install": {
+      "comment": "Gallery pack member available for installation",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "설치 가능"
           }
         }
       }

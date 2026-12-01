@@ -317,8 +317,10 @@ final class GalleryModel: ObservableObject {
     }
 
     /// Why this BarShelf cannot install `entry`, or nil.
-    static func needsNewerHost(_ entry: RegistryWidgetEntry) -> String? {
-        guard let required = entry.minHostVersion, let host = WidgetRuntime.hostVersion,
+    static func needsNewerHost(
+        _ entry: RegistryWidgetEntry, hostVersion: String? = WidgetRuntime.hostVersion
+    ) -> String? {
+        guard let required = entry.minHostVersion, let host = hostVersion,
               SemanticVersionOrder.isNewer(required, than: host)
         else { return nil }
         return String(localized: "Needs BarShelf \(required) or later")
@@ -499,22 +501,53 @@ final class GalleryModel: ObservableObject {
         }.value
     }
 
-    /// A pack's widgets that the registry lists, in pack order.
-    func entries(in pack: RegistryPack) -> [RegistryWidgetEntry] {
+    struct PackContents {
+        struct Member: Identifiable {
+            enum State: Equatable {
+                case installed
+                case addable
+                case versionBlocked(reason: String)
+            }
+
+            let entry: RegistryWidgetEntry
+            let state: State
+            var id: String { entry.id }
+        }
+
+        let members: [Member]
+
+        var addableEntries: [RegistryWidgetEntry] {
+            members.filter { $0.state == .addable }.map(\.entry)
+        }
+
+        var allInstalled: Bool {
+            !members.isEmpty && members.allSatisfy { $0.state == .installed }
+        }
+    }
+
+    /// The resolved widgets in pack order and their current installation state.
+    func contents(
+        of pack: RegistryPack, hostVersion: String? = WidgetRuntime.hostVersion
+    ) -> PackContents {
         let byID = Dictionary(entries.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        return pack.widgetIDs.compactMap { byID[$0] }
+        let members = pack.widgetIDs.compactMap { byID[$0] }.map { entry in
+            let state: PackContents.Member.State
+            if installedIDs.contains(entry.id) {
+                state = .installed
+            } else if let reason = Self.needsNewerHost(entry, hostVersion: hostVersion) {
+                state = .versionBlocked(reason: reason)
+            } else {
+                state = .addable
+            }
+            return PackContents.Member(entry: entry, state: state)
+        }
+        return PackContents(members: members)
     }
 
-    /// The pack's widgets this BarShelf can add: not installed, and not
-    /// needing a newer BarShelf.
-    func installable(in pack: RegistryPack) -> [RegistryWidgetEntry] {
-        entries(in: pack).filter { !installedIDs.contains($0.id) && Self.needsNewerHost($0) == nil }
-    }
-
-    /// Installs the pack's widgets that are not installed yet.
+    /// Rechecks which widgets the pack can add when its button is pressed.
     func installPack(_ pack: RegistryPack) {
-        let missing = installable(in: pack)
-        WidgetInstaller.shared.installPack(name: pack.name, entries: missing) { [weak self] in
+        let additions = contents(of: pack).addableEntries
+        WidgetInstaller.shared.installPack(name: pack.name, entries: additions) { [weak self] in
             self?.refreshInstalledStates()
         }
     }
