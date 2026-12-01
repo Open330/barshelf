@@ -566,22 +566,45 @@ def permissions_of(widget: dict) -> str:
     return "; ".join(parts) if parts else localized("None")
 
 
-def install_block(widget: dict) -> str:
-    url = widget.get("install", {}).get("url", "")
+def install_block(widget: dict, manifest: dict) -> str:
+    install = widget.get("install", {})
+    url = install.get("url", "")
     heading = f'<h2>{localized("Install")}</h2>'
     brew = "<pre><code>brew install --cask open330/tap/barshelf</code></pre>"
-    if widget.get("install", {}).get("bundled"):
+    if install.get("bundled"):
         instructions = localized(
             "Included with BarShelf. Open the popover, go to the Gallery, and add it. "
             "If it needs permission, BarShelf asks before the widget runs.",
             "BarShelf에 포함된 위젯입니다. 팝업의 갤러리에서 추가하세요. 권한이 필요하면 실행 전에 BarShelf가 묻습니다.",
         )
-        archive_link = ""
-        if packaged_release(widget):
-            archive_url = html.escape(widget["install"]["archiveURL"])
-            label = localized("Download the widget package", "위젯 패키지 다운로드")
-            archive_link = f'<p><a href="{archive_url}">{label}</a></p>'
-        return f"{heading}\n<p>{instructions}</p>\n{brew}\n{archive_link}"
+        gallery_fallback = f"{heading}\n<p>{instructions}</p>\n{brew}\n"
+        version = widget.get("version")
+        if (not packaged_release(widget) or manifest.get("id") != widget["id"]
+                or not version or manifest.get("version") != version):
+            return gallery_fallback
+
+        archive_url = install["archiveURL"]
+        package_label = localized("Download the widget package", "위젯 패키지 다운로드")
+        if widget.get("collection", "").lower() == "custom":
+            return gallery_fallback + f'<p><a href="{html.escape(archive_url)}">{package_label}</a></p>'
+
+        deep_link = html.escape(f"barshelf://install?url={quote(archive_url, safe='')}")
+        open_label = localized("Open in BarShelf", "BarShelf에서 열기")
+        handoff = localized(
+            "On a Mac with BarShelf installed, open the widget in BarShelf and review the installation prompt.",
+            "BarShelf가 설치된 Mac에서 버튼을 눌러 위젯을 열고 설치 내용을 확인하세요.",
+        )
+        app_label = localized("Download BarShelf for Mac", "Mac용 BarShelf 다운로드")
+        return (
+            f"{heading}\n<p>{handoff}</p>\n"
+            '<div class="actions">\n'
+            f'  <a class="btn dark" href="{deep_link}">{open_label}</a>\n'
+            f'  <a class="btn line" href="{html.escape(archive_url)}">{package_label}</a>\n'
+            '</div>\n'
+            f"<p>{instructions}</p>\n"
+            f'<p><a href="{REPO_URL}/releases/latest">{app_label}</a></p>\n'
+            f"{brew}"
+        )
     deep_link = html.escape(f"barshelf://install?url={quote(url, safe='')}")
     instructions = localized_html(
         f'With BarShelf running, <a href="{deep_link}">install it in one click</a>, or from the terminal:',
@@ -657,7 +680,7 @@ def widget_page(widget: dict, manifest: dict, readme: str, description_ko: str, 
     </section>
     <section class="body">
       <div id="install">
-{install_block(widget)}
+{install_block(widget, manifest)}
       </div>
 {notes}
     </section>"""
