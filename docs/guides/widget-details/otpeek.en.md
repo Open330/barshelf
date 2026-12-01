@@ -1,0 +1,21 @@
+## Before installing
+
+**OTP Codes** shows time-based one-time passwords (TOTP) from your OTPeek vault with a countdown and a copy button. The BarShelf v0.7.45 catalog lists external widget version **0.1.0**. The catalog and the widget manifest leave the minimum BarShelf version unspecified. [v0.7.45 catalog](https://github.com/Open330/barshelf/blob/v0.7.45/registry/index.json)
+
+Open **Rust core & CLI** in the OTPeek setup guide and install the `otpeek` CLI. If you use the install script, set `OTPEEK_BIN_DIR="$HOME/.cargo/bin"` to install it where BarShelf can find it. Make sure the CLI's vault at its default location contains the TOTP accounts you want to see. [OTPeek CLI and vault setup](https://github.com/jiunbae/otpeek/blob/ef3bb736580478a8ca8309442b7fb2082c0f51c8/README.md#quick-start)
+
+Create a generic password entry in macOS Keychain with service `dev.barshelf` and account `otpeek-vault-password`. Run this command in Terminal and enter the OTPeek vault's master password at the prompt. [BarShelf v0.7.45 Keychain implementation](https://github.com/Open330/barshelf/blob/v0.7.45/Sources/MenubucketApp/KeychainStore.swift)
+
+```sh
+security add-generic-password \
+  -s dev.barshelf \
+  -a otpeek-vault-password -w
+```
+
+Use the BarShelf button under **Install** on this page. It installs the `widgets/otpeek` folder from commit `ef3bb736580478a8ca8309442b7fb2082c0f51c8`. On first run, review the requested access in BarShelf. The widget uses `otpeek` to list accounts and read codes, and BarShelf supplies the vault password from Keychain to the CLI. The pinned manifest also declares access to `www.google.com` for service icons. [Pinned widget manifest](https://github.com/jiunbae/otpeek/blob/ef3bb736580478a8ca8309442b7fb2082c0f51c8/widgets/otpeek/widget.json) · [v0.7.45 OTP adapter](https://github.com/Open330/barshelf/blob/v0.7.45/Sources/MenubucketCore/OtpeekAdapter.swift)
+
+## If codes do not appear
+
+- **CLI missing.** Run `command -v otpeek` in Terminal. BarShelf searches `OTPEEK_BIN`, `~/.cargo/bin/otpeek`, `/opt/homebrew/bin/otpeek`, `/usr/local/bin/otpeek`, then `PATH`. If only Terminal finds the CLI, make sure it is in a location BarShelf can find and select **Refresh** on the card.
+- **Vault won't open.** Check the service and account names in Keychain Access. Update the existing entry if the vault password changed. If you denied widget access, review it in **BarShelf Settings → Privacy**, then refresh. [Permissions and troubleshooting](/guides/permissions-and-troubleshooting/)
+- **No TOTP accounts.** Check that the CLI vault contains TOTP accounts. For **No matching accounts**, turn off **Favorites only**, clear **Folder name (optional)** in widget settings, then refresh. [v0.7.45 empty states and filters](https://github.com/Open330/barshelf/blob/v0.7.45/Sources/MenubucketCore/OtpeekAdapter.swift)

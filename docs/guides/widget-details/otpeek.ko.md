@@ -12,7 +12,7 @@ security add-generic-password \
   -a otpeek-vault-password -w
 ```
 
-이 페이지의 **설치 방법**에서 BarShelf로 설치를 열고, 첫 실행 시 위젯의 접근 요청을 확인하세요. 위젯은 `otpeek`으로 계정 목록과 코드를 조회하며, 키체인의 비밀번호를 CLI에 전달할 권한을 요청합니다. 서비스 아이콘을 표시할 때 사용할 `www.google.com` 네트워크 접근도 소스 매니페스트에 선언되어 있습니다. [registry가 가리키는 설치 소스](https://github.com/jiunbae/otpeek/tree/main/widgets/otpeek) · [v0.7.45 OTP 어댑터](https://github.com/Open330/barshelf/blob/v0.7.45/Sources/MenubucketCore/OtpeekAdapter.swift)
+이 페이지의 **설치 방법**에서 BarShelf로 설치하는 버튼을 누르세요. 커밋 `ef3bb736580478a8ca8309442b7fb2082c0f51c8`에 있는 `widgets/otpeek` 폴더가 설치됩니다. 첫 실행 시 BarShelf에서 위젯의 접근 요청을 확인하세요. 위젯은 `otpeek`으로 계정 목록과 코드를 조회하고, BarShelf는 키체인에서 읽은 보관함 비밀번호를 CLI에 전달합니다. 고정된 매니페스트에는 서비스 아이콘에 쓰이는 `www.google.com` 접근도 선언되어 있습니다. [고정된 위젯 매니페스트](https://github.com/jiunbae/otpeek/blob/ef3bb736580478a8ca8309442b7fb2082c0f51c8/widgets/otpeek/widget.json) · [v0.7.45 OTP 어댑터](https://github.com/Open330/barshelf/blob/v0.7.45/Sources/MenubucketCore/OtpeekAdapter.swift)
 
 ## 코드가 보이지 않을 때
 

@@ -8,11 +8,9 @@ Writes `<site-dir>/widgets/index.html` (every registry entry),
 `<site-dir>/guides/` and `<site-dir>/sitemap.xml`. The Pages workflow runs it
 after staging `site/`.
 
-A widget gets its own page only when it has a real preview render and either a
-README or a substantial registry description. The rest stay on the index page
-under an anchor: a page that only repeats one sentence is thin content, and a
-pile of those counts against the whole site in search. Adding a preview and a
-README to a widget is all it takes to give it a page.
+Every widget has an installation page. The sitemap includes pages with an
+edited guide or enough material and a preview. The other installation pages
+remain reachable from the catalog and opt out of search indexing.
 
 The registry, widget manifests and previews supply the catalog. Korean copy
 also comes from the native gallery's strings.
@@ -125,11 +123,25 @@ PERMISSION_LABELS = {
 }
 
 RELATED_GUIDES = {
-    "focus-timer": ("focus-session", "Follow a 25-minute session", "25분 집중 세션 따라 하기"),
-    "recent-files-grid": ("work-with-files", "Follow the file workflow", "파일 작업 가이드"),
-    "github-status": ("development-shelf", "Set up a development shelf", "개발용 선반 구성하기"),
-    "project-status": ("development-shelf", "Set up a development shelf", "개발용 선반 구성하기"),
-    "developer-inbox": ("development-shelf", "Set up a development shelf", "개발용 선반 구성하기"),
+    "today": ("focus-session",),
+    "focus-timer": ("focus-session",),
+    "recent-files-grid": ("work-with-files",),
+    "github-status": ("development-shelf",),
+    "project-status": ("development-shelf",),
+    "developer-inbox": ("development-shelf", "build-a-widget"),
+}
+
+GUIDE_LABELS = {
+    "focus-session": ("Follow a 25-minute session", "25분 집중 세션 따라 하기"),
+    "work-with-files": ("Follow the file workflow", "파일 작업 가이드"),
+    "development-shelf": ("Set up a development shelf", "개발용 선반 구성하기"),
+    "build-a-widget": ("Build a widget", "위젯 만들기"),
+}
+
+AUTOMATION_APPS = {
+    "now-playing": ("Music or Spotify", "음악 또는 Spotify"),
+    "reminders": ("Reminders", "미리 알림"),
+    "next-meeting": ("Calendar", "캘린더"),
 }
 
 def korean(key: str, fallback: str | None = None) -> str:
@@ -151,7 +163,7 @@ def localized(en: str, ko: str | None = None) -> str:
     return localized_html(html.escape(en), html.escape(korean(en) if ko is None else ko))
 
 
-def gallery_summaries_ko() -> dict[str, str]:
+def gallery_summaries(widgets: list[dict]) -> dict[str, tuple[str, str]]:
     # Native GalleryEntryText pairs each widget ID with its catalog key. Read
     # just this literal switch so a summary edit updates both galleries.
     source = ROOT / "Sources" / "MenubucketApp" / "Gallery" / "GalleryEntryText.swift"
@@ -166,8 +178,15 @@ def gallery_summaries_ko() -> dict[str, str]:
         translated = korean(key, "")
         if not translated:
             raise ValueError(f"Missing Korean gallery summary for {widget_id}")
-        summaries[widget_id] = translated
-    return summaries
+        summaries[widget_id] = key, translated
+    result = {}
+    for widget in widgets:
+        widget_id = widget["id"]
+        en, ko = summaries.get(widget_id, ("", ""))
+        # The package catalog is immutable for a released bundle. The
+        # Downloads summary corrects its published description in both UIs.
+        result[widget_id] = (en if widget_id == "dev.barshelf.downloads-new" else widget["description"], ko)
+    return result
 
 
 def slug_of(widget: dict) -> str:
@@ -211,8 +230,10 @@ def name_ko(widget: dict, manifest: dict) -> str:
     return EXTERNAL_NAMES_KO.get(widget["id"], name)
 
 
-def has_page(widget: dict, readme: str) -> bool:
+def index_widget_page(widget: dict, readme: str) -> bool:
     slug = slug_of(widget)
+    if all((DETAILS / f"{slug}.{lang}.md").is_file() for lang in ("en", "ko")):
+        return True
     if preview_of(slug) is None:
         return False
     return (len(readme.split()) >= MIN_README_WORDS
@@ -223,7 +244,7 @@ def widget_source(widget: dict) -> str:
     install = widget.get("install", {})
     if release := packaged_release(widget):
         return f"{REPO_URL}/tree/{release}/widgets/{install['bundled']}"
-    return install.get("url") or widget.get("homepage", REPO_URL)
+    return widget.get("readme") or install.get("url") or widget.get("homepage", REPO_URL)
 
 
 # --- Markdown ----------------------------------------------------------------
@@ -358,6 +379,7 @@ h2{font-size:24px;margin:40px 0 10px}
 h3{font-size:18px;margin:28px 0 8px}
 .lead{font-size:clamp(17px,2vw,20px);color:#2c3033;max-width:720px;margin:0}
 .head{display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:start;padding-bottom:12px}
+.head.no-preview{grid-template-columns:1fr}
 .shot{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px}
 .facts{display:grid;grid-template-columns:max-content 1fr;gap:8px 18px;margin:24px 0 0;font-size:15px}
 .facts dt{color:var(--muted)}
@@ -503,7 +525,8 @@ def summary(text: str, limit: int = 160) -> str:
 
 
 def document(*, title: str, title_ko: str, description: str, path: str, image: str,
-             body: str, breadcrumbs: list[tuple[str, str]], script: str = "") -> str:
+             body: str, breadcrumbs: list[tuple[str, str]], script: str = "",
+             index: bool = True) -> str:
     url = f"{SITE_URL}{path}"
     crumbs_ld = json.dumps({
         "@context": "https://schema.org",
@@ -514,6 +537,7 @@ def document(*, title: str, title_ko: str, description: str, path: str, image: s
         ],
     }, ensure_ascii=False)
     e = html.escape
+    robots = "" if index else '<meta name="robots" content="noindex,follow" />'
     return f"""<!doctype html>
 <html lang="en" data-lang="en">
 <head>
@@ -522,6 +546,7 @@ def document(*, title: str, title_ko: str, description: str, path: str, image: s
   <title data-ko="{e(title_ko)}">{e(title)}</title>
   <script src="/site.js"></script>
   <meta name="description" content="{e(description)}" />
+  {robots}
   <link rel="canonical" href="{url}" />
   <meta property="og:type" content="website" />
   <meta property="og:title" content="{e(title)}" />
@@ -599,7 +624,7 @@ def install_facts(widget: dict, manifest: dict, archive_url: str | None) -> list
     version = metadata.get("version")
     minimum = metadata.get("minHostVersion")
     permission_label = localized("Permissions") if archive_url else localized("Registry permissions", "목록에 공개된 권한")
-    return [
+    facts = [
         (localized("Requires", "필요한 도구"),
          localized(requirements, REQUIRES_KO.get(requirements)) if requirements else
          localized("Nothing beyond BarShelf", "BarShelf만 필요") if archive_url else listed),
@@ -610,6 +635,9 @@ def install_facts(widget: dict, manifest: dict, archive_url: str | None) -> list
         (permission_label,
          permissions_of(permissions or {}) if archive_url or permissions is not None else listed),
     ]
+    if apps := AUTOMATION_APPS.get(slug_of(widget)):
+        facts.append((localized("macOS Automation", "macOS 자동화"), localized(*apps)))
+    return facts
 
 
 def fact_rows(facts: list[tuple[str, str]]) -> str:
@@ -666,7 +694,8 @@ def install_block(widget: dict, archive_url: str | None) -> str:
     )
 
 
-def widget_page(widget: dict, manifest: dict, readme: str, description_ko: str, image_url: str) -> str:
+def widget_page(widget: dict, manifest: dict, readme: str, descriptions: tuple[str, str], *,
+                has_preview: bool, index: bool) -> str:
     slug = slug_of(widget)
     name = widget["name"]
     ko_name = name_ko(widget, manifest)
@@ -707,10 +736,11 @@ def widget_page(widget: dict, manifest: dict, readme: str, description_ko: str, 
     readme_base = f"{REPO_URL}/blob/{ref}/widgets/{slug}"
     # An external widget's intro reads better than its terse registry line, so
     # it leads and the registry line moves into the body.
-    lead, body_md = widget["description"], readme
+    description, description_ko = descriptions
+    lead, body_md = description, readme
     if not body_md and slug in INTROS:
         lead = INTROS[slug]
-        body_md = widget["description"]
+        body_md = description
     lead_en_html = inline(lead, readme_base)
     lead_html = localized_html(lead_en_html, e(description_ko) if description_ko else lead_en_html)
     en_path = DETAILS / f"{slug}.en.md"
@@ -721,15 +751,17 @@ def widget_page(widget: dict, manifest: dict, readme: str, description_ko: str, 
         notes = (f'<div data-copy="en" lang="en">{en_notes}</div>'
                  f'<div data-copy="ko" lang="ko">{ko_notes}</div>')
     else:
-        notes = f'<div lang="en">{en_notes}</div>' if en_notes else ""
-    related = ""
-    if slug in RELATED_GUIDES:
-        guide_slug, guide_en, guide_ko = RELATED_GUIDES[slug]
-        related = f'<p class="guide-next"><a href="/guides/{guide_slug}/">{localized(guide_en, guide_ko)}</a></p>'
+        notes = (f'<h2 data-copy="ko" lang="ko">제작자 참고 문서 (영어)</h2><div lang="en">{en_notes}</div>'
+                 if en_notes else "")
+    related_links = "".join(f'<a href="/guides/{guide}/">{localized(*GUIDE_LABELS[guide])}</a>'
+                            for guide in RELATED_GUIDES.get(slug, ()))
+    related = f'<p class="guide-next">{related_links}</p>' if related_links else ""
+    picture = '<div class="shot"><img src="preview.png" alt="" /></div>' if has_preview else ""
+    head_class = "head" if has_preview else "head no-preview"
     headline = TITLES.get(slug)
     title = f"{headline} — {name} · BarShelf" if headline else f"{name} widget for the macOS menu bar · BarShelf"
     body = f"""    <p class="crumbs"><a href="/">BarShelf</a> › <a href="/widgets/">{localized("Widgets")}</a> › {label}</p>
-    <section class="head">
+    <section class="{head_class}">
       <div>
         <h1>{label}</h1>
         <p class="lead">{lead_html}</p>
@@ -740,7 +772,7 @@ def widget_page(widget: dict, manifest: dict, readme: str, description_ko: str, 
         {install_note}
         <dl class="facts">{fact_rows(facts)}</dl>
       </div>
-      <div class="shot"><img src="preview.png" alt="" /></div>
+      {picture}
     </section>
     <section class="body">
       <div id="install">
@@ -753,16 +785,17 @@ def widget_page(widget: dict, manifest: dict, readme: str, description_ko: str, 
     return document(
         title=title,
         title_ko=f"{ko_name} · BarShelf macOS 메뉴 막대 위젯",
-        description=summary(widget["description"]),
+        description=summary(description),
         path=f"/widgets/{slug}/",
-        image=image_url,
+        image=f"{SITE_URL}/widgets/{slug}/preview.png" if has_preview else f"{SITE_URL}/shots/og-image.jpg",
         body=body,
+        index=index,
         breadcrumbs=[("BarShelf", "/"), ("Widgets", "/widgets/"), (name, f"/widgets/{slug}/")],
     )
 
 
-def index_page(widgets: list[dict], paged: set[str],
-               manifests: dict[str, dict], summaries: dict[str, str]) -> str:
+def index_page(widgets: list[dict], previews: set[str],
+               manifests: dict[str, dict], summaries: dict[str, tuple[str, str]]) -> str:
     e = html.escape
     groups: dict[str, list[dict]] = {}
     for w in widgets:
@@ -778,21 +811,16 @@ def index_page(widgets: list[dict], paged: set[str],
             name = w["name"]
             manifest = manifests[slug]
             ko_name = name_ko(w, manifest)
-            description = w["description"]
-            ko_description = summaries.get(w["id"], "")
+            description, ko_description = summaries[w["id"]]
             description_html = inline(description, REPO_URL)
             requirements = w.get("requires") or ""
             ko_requirements = REQUIRES_KO.get(requirements, requirements)
+            automation = "macOS Automation 자동화 " + " ".join(AUTOMATION_APPS[slug]) if slug in AUTOMATION_APPS else ""
             search = e(" ".join((name, ko_name, description, ko_description, slug, category, ko_category,
-                                 requirements, ko_requirements, "widget widgets 위젯")))
-            thumb = (f'<img src="{slug}/preview.png" alt="" loading="lazy" />' if slug in paged else "")
-            if slug in paged:
-                href = f"{slug}/"
-                action = localized("Details", "자세히 보기")
-            else:
-                href = e(widget_source(w))
-                action = localized("View source", "소스 보기")
-            link = (f'<a class="more" href="{href}" aria-labelledby="{slug}-action {slug}-name">'
+                                 requirements, ko_requirements, automation, "widget widgets 위젯")))
+            thumb = (f'<img src="{slug}/preview.png" alt="" loading="lazy" />' if slug in previews else "")
+            action = localized("Details", "자세히 보기")
+            link = (f'<a class="more" href="{slug}/" aria-labelledby="{slug}-action {slug}-name">'
                     f'<span id="{slug}-action">{action}</span> <span aria-hidden="true">→</span></a>')
             facts = install_facts(w, manifest, bundled_archive(w, manifest))
             facts_label = localized("Compatibility and permissions", "호환성과 권한")
@@ -916,26 +944,27 @@ def build(out: pathlib.Path) -> list[str]:
     registry = json.loads((ROOT / "registry" / "index.json").read_text())
     widgets = registry.get("widgets", registry)
     files = {slug_of(w): widget_files(w) for w in widgets}
-    paged = {slug_of(w) for w in widgets if has_page(w, files[slug_of(w)][1])}
+    indexed = {slug_of(w) for w in widgets if index_widget_page(w, files[slug_of(w)][1])}
+    previews = {slug for slug in indexed if preview_of(slug) is not None}
     manifests = {slug: manifest for slug, (manifest, _) in files.items()}
-    summaries = gallery_summaries_ko()
+    summaries = gallery_summaries(widgets)
     out_widgets = out / "widgets"
     if out_widgets.exists():
         shutil.rmtree(out_widgets)
     out_widgets.mkdir(parents=True)
     for w in widgets:
         slug = slug_of(w)
-        if slug not in paged:
-            continue
         page_dir = out_widgets / slug
         page_dir.mkdir()
-        shutil.copyfile(preview_of(slug), page_dir / "preview.png")
+        if slug in previews:
+            shutil.copyfile(preview_of(slug), page_dir / "preview.png")
         (page_dir / "index.html").write_text(
-            widget_page(w, *files[slug], summaries.get(w["id"], ""), f"{SITE_URL}/widgets/{slug}/preview.png"),
+            widget_page(w, *files[slug], summaries[w["id"]],
+                        has_preview=slug in previews, index=slug in indexed),
             encoding="utf-8",
         )
-    (out_widgets / "index.html").write_text(index_page(widgets, paged, manifests, summaries), encoding="utf-8")
-    paths = ["/", "/widgets/"] + [f"/widgets/{slug_of(w)}/" for w in widgets if slug_of(w) in paged]
+    (out_widgets / "index.html").write_text(index_page(widgets, previews, manifests, summaries), encoding="utf-8")
+    paths = ["/", "/widgets/"] + [f"/widgets/{slug_of(w)}/" for w in widgets if slug_of(w) in indexed]
     paths += build_guides(out)
     (out / "sitemap.xml").write_text(sitemap(paths), encoding="utf-8")
     return paths
