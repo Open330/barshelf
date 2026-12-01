@@ -9,6 +9,8 @@ on:
       - "registry/**"
       - "widgets/**"
       - "assets/widget-previews/**"
+      - "Localization/Localizable.xcstrings"
+      - "Sources/MenubucketApp/Gallery/GalleryEntryText.swift"
       - "scripts/build-widget-pages.py"
       - ".github/workflows/pages.yml"
   workflow_dispatch:

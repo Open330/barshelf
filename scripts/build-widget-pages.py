@@ -13,8 +13,8 @@ under an anchor: a page that only repeats one sentence is thin content, and a
 pile of those counts against the whole site in search. Adding a preview and a
 README to a widget is all it takes to give it a page.
 
-Everything comes from `registry/index.json`, `widgets/<slug>/`, and
-`assets/widget-previews/`, so the pages cannot drift from what ships.
+The registry, widget manifests and previews supply the catalog. Korean copy
+also comes from the native gallery's strings.
 """
 from __future__ import annotations
 
@@ -31,6 +31,7 @@ SITE_URL = "https://barshelf.jiun.dev"
 REPO_URL = "https://github.com/Open330/barshelf"
 BUNDLED_PREFIX = f"{REPO_URL}/tree/main/widgets/"
 PREVIEWS = ROOT / "assets" / "widget-previews"
+STRINGS = json.loads((ROOT / "Localization" / "Localizable.xcstrings").read_text(encoding="utf-8"))["strings"]
 
 MIN_README_WORDS = 80
 MIN_DESCRIPTION_WORDS = 30
@@ -63,8 +64,7 @@ INTROS = {
     "aas-usage": (
         "[aas](https://github.com/Open330/aas) lets you use several Claude Code, Codex and other "
         "coding-agent accounts side by side. This widget runs `aas usage --json` and shows every "
-        "account's 5-hour and 7-day quota — used, left, and when it resets — in the BarShelf popover.\n\n"
-        "Install aas first:\n\n```\nbrew install open330/tap/aas\n```"
+        "account's 5-hour and 7-day quota — used, left, and when it resets — in the BarShelf popover."
     ),
     "otpeek": (
         "[OTPeek](https://github.com/jiunbae/otpeek) is a cross-platform OTP authenticator with a "
@@ -89,10 +89,71 @@ def category_of(widget: dict) -> str:
 
 
 KIND_LABELS = {
-    "exec": "Command (exec)",
-    "workflow": "Workflow (no code)",
-    "script": "TypeScript script",
+    "exec": ("Command (exec)", "명령 (exec)"),
+    "workflow": ("Workflow (no code)", "워크플로 (코드 없음)"),
+    "script": ("TypeScript script", "TypeScript 스크립트"),
 }
+
+EXTERNAL_NAMES_KO = {
+    "dev.menubucket.stashbar-recent-files": "Stashbar 최근 파일",
+    "dev.barshelf.aas-usage": "aas 사용량",
+    "dev.barshelf.aas-alerts": "aas 알림",
+    "dev.barshelf.tend-watch": "tend 모니터",
+    "dev.barshelf.otpeek": "OTP 코드",
+}
+
+REQUIRES_KO = {
+    "Deno runtime": "Deno 런타임",
+    "Tailscale app or tailscale CLI": "Tailscale 앱 또는 tailscale CLI",
+}
+
+PERMISSIONS_KO = {
+    "exec": "명령 실행",
+    "keychain": "키체인",
+    "network": "네트워크",
+    "notifications": "알림",
+    "quitApps": "앱 종료",
+    "readPaths": "파일 읽기",
+    "system": "시스템 정보 읽기",
+}
+
+
+def korean(key: str, fallback: str | None = None) -> str:
+    entry = STRINGS.get(key, {}).get("localizations", {}).get("ko", {})
+    return entry.get("stringUnit", {}).get("value", key if fallback is None else fallback)
+
+
+def category_ko(category: str) -> str:
+    return "기타" if category == "Other" else korean(category)
+
+
+def localized_html(en: str, ko: str) -> str:
+    if en == ko:
+        return en
+    return f'<span data-copy="en" lang="en">{en}</span><span data-copy="ko" lang="ko">{ko}</span>'
+
+
+def localized(en: str, ko: str | None = None) -> str:
+    return localized_html(html.escape(en), html.escape(korean(en) if ko is None else ko))
+
+
+def gallery_summaries_ko() -> dict[str, str]:
+    # Native GalleryEntryText pairs each widget ID with its catalog key. Read
+    # just this literal switch so a summary edit updates both galleries.
+    source = ROOT / "Sources" / "MenubucketApp" / "Gallery" / "GalleryEntryText.swift"
+    summary = source.read_text(encoding="utf-8").partition("static func summary(forID")[2]
+    switch = summary.partition("\n    }")[0]
+    cases = re.findall(r'case "([^"]+)":', switch)
+    pairs = re.findall(r'case "([^"]+)":\s*return String\(localized: "([^"]+)"\)', switch)
+    if not cases or cases != [widget_id for widget_id, _ in pairs]:
+        raise ValueError("Expected literal widget IDs and string catalog keys in GalleryEntryText.summary")
+    summaries = {}
+    for widget_id, key in pairs:
+        translated = korean(key, "")
+        if not translated:
+            raise ValueError(f"Missing Korean gallery summary for {widget_id}")
+        summaries[widget_id] = translated
+    return summaries
 
 
 def slug_of(widget: dict) -> str:
@@ -112,6 +173,13 @@ def readme_of(slug: str) -> str:
 def manifest_of(slug: str) -> dict:
     path = ROOT / "widgets" / slug / "widget.json"
     return json.loads(path.read_text()) if path.exists() else {}
+
+
+def name_ko(widget: dict, manifest: dict) -> str:
+    name = widget["name"]
+    if manifest.get("id") == widget["id"]:
+        return manifest.get("localizations", {}).get("ko", {}).get(name, name)
+    return EXTERNAL_NAMES_KO.get(widget["id"], name)
 
 
 def has_page(widget: dict) -> bool:
@@ -231,6 +299,8 @@ CSS = """
 --accent:#d85f4b;--max:1040px;--font:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;
 --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;color-scheme:light}
 *{box-sizing:border-box}
+[hidden],html[data-lang="en"] [data-copy="ko"],html[data-lang="ko"] [data-copy="en"]{display:none!important}
+[data-copy="ko"]{word-break:keep-all;overflow-wrap:anywhere}
 body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--font);line-height:1.6;-webkit-font-smoothing:antialiased}
 a{color:inherit}
 img{display:block;max-width:100%;height:auto}
@@ -241,6 +311,7 @@ img{display:block;max-width:100%;height:auto}
 .brand{display:flex;align-items:center;gap:10px;font-weight:700;text-decoration:none}
 .brand img{width:28px;height:28px;border-radius:7px}
 .nav a.link{color:var(--muted);text-decoration:none;font-size:15px}
+.language{min-height:44px;padding:0 8px;border:0;background:none;color:var(--ink);font:inherit;cursor:pointer}
 .spacer{flex:1}
 .btn{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:10px;font-weight:600;text-decoration:none;border:1px solid transparent}
 .btn.dark{background:var(--ink);color:#fff}
@@ -259,12 +330,19 @@ h3{font-size:18px;margin:28px 0 8px}
 .head>*{min-width:0}
 .actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:26px}
 .body{max-width:760px}
+#install{scroll-margin-top:76px}
 code{font-family:var(--mono);font-size:.92em;background:rgba(17,19,21,.06);padding:1px 5px;border-radius:5px}
 pre{background:#111315;color:#f1efe9;padding:16px 18px;border-radius:12px;overflow-x:auto}
 pre code{background:none;padding:0;color:inherit}
 .body table{border-collapse:collapse;width:100%;font-size:15px;margin:14px 0;display:block;overflow-x:auto}
 .body th,.body td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
 .body th{color:var(--muted);font-weight:600}
+.filters{display:flex;flex-wrap:wrap;gap:12px 16px;margin:28px 0 8px}
+.filters label{display:grid;gap:4px;font-weight:600;min-width:0}
+.filters label:first-child{flex:1 1 260px;max-width:420px}
+.filters input,.filters select{width:100%;min-width:0;min-height:44px;padding:8px 12px;
+border:1px solid #73777b;border-radius:8px;background:var(--panel);color:var(--ink);font:inherit;font-weight:400}
+.result-count{margin:8px 0 0;color:var(--muted)}
 .grid{columns:3 280px;column-gap:16px;margin:18px 0 8px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:10px;scroll-margin-top:80px;break-inside:avoid;margin:0 0 16px}
 .card h3{margin:0;font-size:18px}
@@ -276,8 +354,89 @@ footer{margin-top:72px;border-top:1px solid var(--line);padding:28px 0 40px;colo
 footer .wrap{display:flex;flex-wrap:wrap;gap:18px;align-items:center}
 footer a{text-decoration:none}
 @media (max-width:820px){.head{grid-template-columns:1fr}.nav a.link{display:none}}
+@media (max-width:420px){.nav-inner{gap:8px}.nav .btn{padding-inline:10px}}
 """
 
+LANGUAGE_JS = """
+(() => {
+  const root = document.documentElement;
+  const title = document.querySelector("title");
+  const englishTitle = title.textContent;
+  const setLanguage = lang => {
+    root.lang = root.dataset.lang = lang;
+    title.textContent = lang === "ko" ? title.dataset.ko : englishTitle;
+    document.dispatchEvent(new Event("barshelf-language-change"));
+  };
+  const savedLanguage = () => {
+    try {
+      const saved = localStorage.getItem("barshelf-lang");
+      if (saved === "ko" || saved === "en") return saved;
+    } catch {}
+  };
+  const browserLanguage = /^ko(?:-|$)/i.test(navigator.language) ? "ko" : "en";
+  setLanguage(savedLanguage() || browserLanguage);
+  window.addEventListener("pageshow", event => {
+    const saved = savedLanguage();
+    if (event.persisted && saved && root.lang !== saved) setLanguage(saved);
+  });
+  document.addEventListener("DOMContentLoaded", () => {
+    const button = document.querySelector(".language");
+    button.hidden = false;
+    button.addEventListener("click", () => {
+      const lang = root.lang === "ko" ? "en" : "ko";
+      setLanguage(lang);
+      try { localStorage.setItem("barshelf-lang", lang); } catch {}
+    });
+  });
+})();
+"""
+
+FILTER_JS = r"""
+(() => {
+  const filters = document.querySelector(".filters");
+  const search = filters.querySelector('input[type="search"]');
+  const category = filters.querySelector("select");
+  const status = document.querySelector(".result-count");
+  const normalize = text => text.normalize("NFKC").toLowerCase();
+  const sections = [...document.querySelectorAll("[data-category]")].map(section => ({
+    section,
+    cards: [...section.querySelectorAll(".card")].map(card => ({
+      card, terms: normalize(card.dataset.search),
+    })),
+  }));
+  const total = sections.reduce((count, {cards}) => count + cards.length, 0);
+  const updateResults = () => {
+    const tokens = normalize(search.value).trim().split(/\s+/).filter(Boolean);
+    let count = 0;
+    for (const {section, cards} of sections) {
+      const inCategory = !category.value || category.value === section.dataset.category;
+      let sectionCount = 0;
+      for (const {card, terms} of cards) {
+        card.hidden = !inCategory || !tokens.every(token => terms.includes(token));
+        if (!card.hidden) sectionCount++;
+      }
+      section.hidden = sectionCount === 0;
+      count += sectionCount;
+    }
+    const ko = document.documentElement.lang === "ko";
+    const message = ko
+      ? (count ? `위젯 ${total}개 중 ${count}개` : "조건에 맞는 위젯이 없습니다.")
+      : (count ? `${count} of ${total} widgets` : "No matching widgets.");
+    if (status.textContent !== message) status.textContent = message;
+  };
+  const localizeFilters = () => {
+    const lang = document.documentElement.lang;
+    for (const option of category.options) option.textContent = option.dataset[lang];
+    updateResults();
+  };
+  search.addEventListener("input", updateResults);
+  category.addEventListener("change", updateResults);
+  document.addEventListener("barshelf-language-change", localizeFilters);
+  window.addEventListener("pageshow", updateResults);
+  filters.hidden = false;
+  localizeFilters();
+})();
+"""
 
 def plain(text: str) -> str:
     return re.sub(r"[`*]", "", text).strip()
@@ -291,8 +450,8 @@ def summary(text: str, limit: int = 160) -> str:
     return cut + "…"
 
 
-def document(*, title: str, description: str, path: str, image: str,
-             body: str, breadcrumbs: list[tuple[str, str]]) -> str:
+def document(*, title: str, title_ko: str, description: str, path: str, image: str,
+             body: str, breadcrumbs: list[tuple[str, str]], script: str = "") -> str:
     url = f"{SITE_URL}{path}"
     crumbs_ld = json.dumps({
         "@context": "https://schema.org",
@@ -304,11 +463,12 @@ def document(*, title: str, description: str, path: str, image: str,
     }, ensure_ascii=False)
     e = html.escape
     return f"""<!doctype html>
-<html lang="en">
+<html lang="en" data-lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>{e(title)}</title>
+  <title data-ko="{e(title_ko)}">{e(title)}</title>
+  <script>{LANGUAGE_JS}</script>
   <meta name="description" content="{e(description)}" />
   <link rel="canonical" href="{url}" />
   <meta property="og:type" content="website" />
@@ -327,13 +487,14 @@ def document(*, title: str, description: str, path: str, image: str,
 </head>
 <body>
   <header class="nav">
-    <div class="wrap nav-inner">
+    <nav class="wrap nav-inner">
       <a class="brand" href="/"><img src="/icon-512.png" alt="" />BarShelf</a>
-      <a class="link" href="/widgets/">Widgets</a>
-      <a class="link" href="{REPO_URL}/blob/main/docs/WIDGET-SPEC.md" rel="noopener">Build a widget</a>
+      <a class="link" href="/widgets/">{localized("Widgets")}</a>
+      <a class="link" href="{REPO_URL}/blob/main/docs/WIDGET-SPEC.md" rel="noopener">{localized("Build a widget", "위젯 만들기")}</a>
       <span class="spacer"></span>
-      <a class="btn dark" href="{REPO_URL}/releases/latest" rel="noopener">Download</a>
-    </div>
+      <button class="language" type="button" hidden><span data-copy="en" lang="ko">한국어</span><span data-copy="ko" lang="en">English</span></button>
+      <a class="btn dark" href="{REPO_URL}/releases/latest" rel="noopener">{localized("Download")}</a>
+    </nav>
   </header>
   <main class="wrap">
 {body}
@@ -341,14 +502,15 @@ def document(*, title: str, description: str, path: str, image: str,
   <footer>
     <div class="wrap">
       <a class="brand" href="/"><img src="/icon-512.png" alt="" />BarShelf</a>
-      <a href="/widgets/">Widgets</a>
+      <a href="/widgets/">{localized("Widgets")}</a>
       <a href="{REPO_URL}" rel="noopener">GitHub</a>
-      <a href="{REPO_URL}/blob/main/docs/GETTING-STARTED.md" rel="noopener">Docs</a>
-      <a href="{REPO_URL}/blob/main/docs/PRIVACY.md" rel="noopener">Privacy</a>
+      <a href="{REPO_URL}/blob/main/docs/GETTING-STARTED.md" rel="noopener">{localized("Docs", "문서")}</a>
+      <a href="{REPO_URL}/blob/main/docs/PRIVACY.md" rel="noopener">{localized("Privacy")}</a>
       <span class="spacer"></span>
       <span>MIT © Jiun Bae</span>
     </div>
   </footer>
+  {f"<script>{script}</script>" if script else ""}
 </body>
 </html>
 """
@@ -358,85 +520,106 @@ def permissions_of(widget: dict) -> str:
     perms = widget.get("permissions") or {}
     parts = []
     for key, value in perms.items():
+        label = localized(key, PERMISSIONS_KO.get(key, key))
         if value is True:
-            parts.append(key)
+            parts.append(label)
         elif isinstance(value, list) and value:
-            parts.append(f"{key}: " + ", ".join(f"<code>{html.escape(str(v))}</code>" for v in value))
-    return "; ".join(parts) if parts else "None"
+            parts.append(f"{label}: " + ", ".join(f"<code>{html.escape(str(v))}</code>" for v in value))
+    return "; ".join(parts) if parts else localized("None")
 
 
 def install_block(widget: dict) -> str:
     url = widget.get("install", {}).get("url", "")
+    heading = f'<h2>{localized("Install")}</h2>'
+    brew = "<pre><code>brew install --cask open330/tap/barshelf</code></pre>"
     if is_bundled(widget):
-        return (
-            "<h2>Install</h2>\n"
-            "<p>Included with BarShelf. Open the popover, go to the Gallery, and add it. "
-            "BarShelf asks you to approve the permissions listed above first.</p>\n"
-            "<pre><code>brew install --cask open330/tap/barshelf</code></pre>"
+        instructions = localized(
+            "Included with BarShelf. Open the popover, go to the Gallery, and add it. "
+            "BarShelf asks you to approve the permissions listed above first.",
+            "BarShelf에 포함된 위젯입니다. 팝업의 갤러리에서 추가하세요. 추가하기 전에 위에 표시된 권한을 승인해야 합니다.",
         )
-    deep_link = f"barshelf://install?url={quote(url, safe='')}"
+        return f"{heading}\n<p>{instructions}</p>\n{brew}"
+    deep_link = html.escape(f"barshelf://install?url={quote(url, safe='')}")
+    instructions = localized_html(
+        f'With BarShelf running, <a href="{deep_link}">install it in one click</a>, or from the terminal:',
+        f'BarShelf가 실행 중이면 <a href="{deep_link}">클릭 한 번으로 설치</a>하거나 터미널에서 설치할 수 있습니다.',
+    )
+    prerequisite = ""
+    if slug_of(widget) == "aas-usage":
+        prerequisite = (
+            f'<p>{localized("Install aas first.", "먼저 aas를 설치하세요.")}</p>\n'
+            '<pre><code>brew install open330/tap/aas</code></pre>\n'
+        )
     return (
-        "<h2>Install</h2>\n"
-        f"<p>With BarShelf running, <a href=\"{html.escape(deep_link)}\">install it in one click</a>, "
-        "or from the terminal:</p>\n"
+        f"{heading}\n{prerequisite}<p>{instructions}</p>\n"
         f"<pre><code>barshelf install {html.escape(url)}</code></pre>\n"
-        "<p>Don't have BarShelf yet?</p>\n"
-        "<pre><code>brew install --cask open330/tap/barshelf</code></pre>"
+        f"<p>{localized('Don’t have BarShelf yet?', 'BarShelf가 아직 설치되어 있지 않나요?')}</p>\n"
+        f"{brew}"
     )
 
 
-def widget_page(widget: dict, image_url: str) -> str:
+def widget_page(widget: dict, manifest: dict, description_ko: str, image_url: str) -> str:
     slug = slug_of(widget)
     name = widget["name"]
-    manifest = manifest_of(slug)
+    ko_name = name_ko(widget, manifest)
+    label = localized(name, ko_name)
     e = html.escape
     kind = manifest.get("entry", {}).get("kind") or widget.get("kind", "")
+    category = category_of(widget)
+    requires = widget.get("requires")
     facts = [
-        ("Category", e(category_of(widget))),
-        ("Type", e(KIND_LABELS.get(kind, kind or "—"))),
-        ("Requires", e(widget.get("requires") or "Nothing beyond BarShelf")),
+        ("Category", localized(category, category_ko(category))),
+        ("Type", localized(*KIND_LABELS.get(kind, (kind or "—", kind or "—")))),
+        ("Requires", localized(requires, REQUIRES_KO.get(requires)) if requires else
+         localized("Nothing beyond BarShelf", "BarShelf만 필요")),
         ("Permissions", permissions_of(widget)),
     ]
     if manifest.get("statusItem"):
-        facts.append(("Menu bar", "Can show its value live in the menu bar"))
+        facts.append(("Menu Bar", localized("Can show its value live in the menu bar", "메뉴 막대에 현재 값을 표시할 수 있습니다.")))
     if interval := manifest.get("refresh", {}).get("interval"):
-        facts.append(("Refresh", f"Every {interval} s while visible" if interval < 120
-                      else f"Every {interval // 60} min while visible"))
+        number, unit, unit_ko = (interval, "s", "초") if interval < 120 else (interval // 60, "min", "분")
+        facts.append(("Refresh", localized(f"Every {number} {unit} while visible", f"표시 중 {number}{unit_ko}마다")))
     source = widget.get("install", {}).get("url") or widget.get("homepage", REPO_URL)
     facts.append(("Source", f'<a href="{e(source)}" rel="noopener">{e(source.replace("https://", ""))}</a>'))
-    facts_html = "".join(f"<dt>{k}</dt><dd>{v}</dd>" for k, v in facts)
+    facts_html = "".join(
+        f"<dt>{localized(k, '필요한 도구' if k == 'Requires' else None)}</dt><dd>{v}</dd>" for k, v in facts
+    )
 
     readme_base = f"{REPO_URL}/blob/main/widgets/{slug}"
     # An external widget's intro reads better than its terse registry line, so
     # it leads and the registry line moves into the body.
     lead, body_md = widget["description"], readme_of(slug)
     if not body_md and slug in INTROS:
-        lead, _, rest = INTROS[slug].partition("\n\n")
-        body_md = widget["description"] + "\n\n" + rest
+        lead = INTROS[slug]
+        body_md = widget["description"]
+    lead_en_html = inline(lead, readme_base)
+    lead_html = localized_html(lead_en_html, e(description_ko) if description_ko else lead_en_html)
     readme = markdown(body_md, readme_base)
+    notes = f'<div lang="en">{readme}</div>' if readme else ""
     headline = TITLES.get(slug)
     title = f"{headline} — {name} · BarShelf" if headline else f"{name} widget for the macOS menu bar · BarShelf"
-    body = f"""    <p class="crumbs"><a href="/">BarShelf</a> › <a href="/widgets/">Widgets</a> › {e(name)}</p>
+    body = f"""    <p class="crumbs"><a href="/">BarShelf</a> › <a href="/widgets/">{localized("Widgets")}</a> › {label}</p>
     <section class="head">
       <div>
-        <h1>{e(name)}</h1>
-        <p class="lead">{inline(lead, readme_base)}</p>
+        <h1>{label}</h1>
+        <p class="lead">{lead_html}</p>
         <dl class="facts">{facts_html}</dl>
         <div class="actions">
-          <a class="btn dark" href="#install">Install</a>
-          <a class="btn line" href="{e(source)}" rel="noopener">View source</a>
+          <a class="btn dark" href="#install">{localized("Install")}</a>
+          <a class="btn line" href="{e(source)}" rel="noopener">{localized("View source", "소스 보기")}</a>
         </div>
       </div>
-      <div class="shot"><img src="preview.png" alt="{e(name)} widget, rendered by BarShelf" /></div>
+      <div class="shot"><img src="preview.png" alt="" /></div>
     </section>
     <section class="body">
-{readme}
       <div id="install">
 {install_block(widget)}
       </div>
+{notes}
     </section>"""
     return document(
         title=title,
+        title_ko=f"{ko_name} · BarShelf macOS 메뉴 막대 위젯",
         description=summary(widget["description"]),
         path=f"/widgets/{slug}/",
         image=image_url,
@@ -445,41 +628,82 @@ def widget_page(widget: dict, image_url: str) -> str:
     )
 
 
-def index_page(widgets: list[dict], paged: set[str]) -> str:
+def index_page(widgets: list[dict], paged: set[str],
+               manifests: dict[str, dict], summaries: dict[str, str]) -> str:
     e = html.escape
     groups: dict[str, list[dict]] = {}
     for w in widgets:
         groups.setdefault(category_of(w), []).append(w)
+    options = ['<option value="" data-en="All categories" data-ko="모든 카테고리">All categories</option>']
     sections = []
     for category in sorted(groups):
+        ko_category = category_ko(category)
+        options.append(f'<option value="{e(category)}" data-en="{e(category)}" data-ko="{e(ko_category)}">{e(category)}</option>')
         cards = []
         for w in sorted(groups[category], key=lambda w: w["name"].lower()):
             slug = slug_of(w)
+            name = w["name"]
+            ko_name = name_ko(w, manifests[slug])
+            description = w["description"]
+            ko_description = summaries.get(w["id"], "")
+            description_html = inline(description, REPO_URL)
+            requirements = w.get("requires") or ""
+            ko_requirements = REQUIRES_KO.get(requirements, requirements)
+            search = e(" ".join((name, ko_name, description, ko_description, slug, category, ko_category,
+                                 requirements, ko_requirements, "widget widgets 위젯")))
             thumb = (f'<img src="{slug}/preview.png" alt="" loading="lazy" />' if slug in paged else "")
-            link = (f'<a class="more" href="{slug}/">Details →</a>' if slug in paged else
-                    f'<a class="more" href="{e(w.get("install", {}).get("url") or REPO_URL)}" rel="noopener">Source →</a>')
-            requires = f'<span class="meta">Requires {e(w["requires"])}</span>' if w.get("requires") else ""
-            cards.append(f'<article class="card" id="{slug}">{thumb}<h3>{e(w["name"])}</h3>'
-                         f'<p>{inline(w["description"], REPO_URL)}</p>{requires}{link}</article>')
-        sections.append(f'    <h2>{e(category)}</h2>\n    <div class="grid">{"".join(cards)}</div>')
-    body = f"""    <p class="crumbs"><a href="/">BarShelf</a> › Widgets</p>
-    <h1>BarShelf widgets</h1>
-    <p class="lead">{len(widgets)} native macOS menu bar widgets, from Claude Code and Codex usage to OTP codes,
-    GitHub reviews and Mac sensors. Each one runs behind the same BarShelf icon, and any command-line tool can
-    become one more.</p>
+            if slug in paged:
+                href = f"{slug}/"
+                action = localized("Details", "자세히 보기")
+            else:
+                href = e(w.get("install", {}).get("url") or REPO_URL)
+                action = localized("Source", "소스")
+            link = (f'<a class="more" href="{href}" aria-labelledby="{slug}-action {slug}-name">'
+                    f'<span id="{slug}-action">{action}</span> <span aria-hidden="true">→</span></a>')
+            requires = (f'<span class="meta">{localized(f"Requires {requirements}", f"{ko_requirements} 필요")}</span>'
+                        if requirements else "")
+            cards.append(
+                f'<article class="card" id="{slug}" data-search="{search}">{thumb}'
+                f'<h3 id="{slug}-name">{localized(name, ko_name)}</h3>'
+                f'<p>{localized_html(description_html, e(ko_description) if ko_description else description_html)}</p>'
+                f'{requires}{link}</article>'
+            )
+        sections.append(
+            f'    <section data-category="{e(category)}">\n'
+            f'      <h2>{localized(category, ko_category)}</h2>\n'
+            f'      <div class="grid">{chr(10).join(cards)}</div>\n'
+            '    </section>'
+        )
+    lead = localized(
+        f"{len(widgets)} native macOS menu bar widgets, from Claude Code and Codex usage to OTP codes, "
+        "GitHub reviews and Mac sensors. Each one runs behind the same BarShelf icon, and any command-line tool can "
+        "become one more.",
+        f"Claude Code와 Codex 사용량, OTP 코드, GitHub 리뷰, Mac 센서 등을 보여 주는 macOS 메뉴 막대 위젯 "
+        f"{len(widgets)}개를 BarShelf 아이콘 하나에서 열 수 있습니다. 명령줄 도구로 위젯을 더 만들 수도 있습니다.",
+    )
+    body = f"""    <p class="crumbs"><a href="/">BarShelf</a> › {localized("Widgets")}</p>
+    <h1>{localized("BarShelf widgets", "BarShelf 위젯")}</h1>
+    <p class="lead">{lead}</p>
     <div class="actions">
-      <a class="btn dark" href="{REPO_URL}/releases/latest" rel="noopener">Download BarShelf</a>
-      <a class="btn line" href="{REPO_URL}/blob/main/docs/WIDGET-SPEC.md" rel="noopener">Build your own</a>
+      <a class="btn dark" href="{REPO_URL}/releases/latest" rel="noopener">{localized("Download BarShelf", "BarShelf 다운로드")}</a>
+      <a class="btn line" href="{REPO_URL}/blob/main/docs/WIDGET-SPEC.md" rel="noopener">{localized("Build your own", "위젯 만들기")}</a>
     </div>
+    <div class="filters" role="search" hidden>
+      <label><span>{localized("Search widgets")}</span><input type="search" /></label>
+      <label><span>{localized("Category")}</span><select>{''.join(options)}</select></label>
+    </div>
+    <p class="result-count" role="status" aria-atomic="true"></p>
 {chr(10).join(sections)}"""
     return document(
         title="macOS menu bar widgets — BarShelf widget gallery",
+        title_ko="macOS 메뉴 막대 위젯 · BarShelf 위젯 갤러리",
         description=summary(f"{len(widgets)} native macOS menu bar widgets for BarShelf: Claude Code and Codex "
                             "usage, OTP codes, GitHub reviews, Mac sensors, calendar, weather and more."),
         path="/widgets/",
         image=f"{SITE_URL}/shots/og-image.jpg",
         body=body,
         breadcrumbs=[("BarShelf", "/"), ("Widgets", "/widgets/")],
+        script=FILTER_JS,
     )
 
 
@@ -493,6 +717,8 @@ def build(out: pathlib.Path) -> list[str]:
     registry = json.loads((ROOT / "registry" / "index.json").read_text())
     widgets = registry.get("widgets", registry)
     paged = {slug_of(w) for w in widgets if has_page(w)}
+    manifests = {slug_of(w): manifest_of(slug_of(w)) for w in widgets}
+    summaries = gallery_summaries_ko()
     out_widgets = out / "widgets"
     if out_widgets.exists():
         shutil.rmtree(out_widgets)
@@ -505,8 +731,10 @@ def build(out: pathlib.Path) -> list[str]:
         page_dir.mkdir()
         shutil.copyfile(preview_of(slug), page_dir / "preview.png")
         (page_dir / "index.html").write_text(
-            widget_page(w, f"{SITE_URL}/widgets/{slug}/preview.png"))
-    (out_widgets / "index.html").write_text(index_page(widgets, paged))
+            widget_page(w, manifests[slug], summaries.get(w["id"], ""), f"{SITE_URL}/widgets/{slug}/preview.png"),
+            encoding="utf-8",
+        )
+    (out_widgets / "index.html").write_text(index_page(widgets, paged, manifests, summaries), encoding="utf-8")
     paths = ["/", "/widgets/"] + [f"/widgets/{slug_of(w)}/" for w in widgets if slug_of(w) in paged]
     (out / "sitemap.xml").write_text(sitemap(paths))
     return paths
