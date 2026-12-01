@@ -167,7 +167,7 @@ enum GalleryEntryText {
         "dev.barshelf.bitwarden": Official(installURL: repo + "bitwarden", keywords: ["bitwarden", "password manager", "vault", "sync", "비트워든", "비밀번호 관리자", "암호 관리", "보관함"], names: ["ko": "Bitwarden 보관함"]),
         "dev.barshelf.world-clock": Official(installURL: repo + "world-clock", keywords: ["world clock", "time zone", "timezone", "cities", "세계 시계", "시간대", "시차"], names: ["ko": "세계 시계"]),
         "dev.barshelf.countdown": Official(installURL: repo + "countdown", keywords: ["countdown", "d-day", "days left", "anniversary", "디데이", "카운트다운", "기념일", "남은 날"], names: ["ko": "디데이"]),
-        "dev.barshelf.air-quality": Official(installURL: repo + "air-quality", keywords: ["air quality", "pm2.5", "fine dust", "aqi", "미세먼지", "초미세먼지", "대기질", "공기"], names: ["ko": "미세먼지"]),
+        "dev.barshelf.air-quality": Official(installURL: repo + "air-quality", keywords: ["air quality", "pm2.5", "fine dust", "aqi", "미세먼지", "초미세먼지", "대기질", "공기질"], names: ["ko": "미세먼지"]),
         "dev.barshelf.crypto": Official(installURL: repo + "crypto", keywords: ["crypto", "bitcoin", "ethereum", "coin price", "암호화폐", "비트코인", "코인", "시세"], names: ["ko": "암호화폐"]),
         "dev.barshelf.hacker-news": Official(installURL: repo + "hacker-news", keywords: ["hacker news", "hn", "tech news", "ycombinator", "해커 뉴스", "해커뉴스", "기술 뉴스", "뉴스"], names: ["ko": "해커 뉴스"]),
         "dev.barshelf.break-reminder": Official(installURL: repo + "break-reminder", keywords: ["break", "stand up", "eye rest", "reminder", "휴식", "스트레칭", "눈 휴식", "알림"], names: ["ko": "휴식 알림"]),
