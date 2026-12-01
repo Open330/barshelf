@@ -13,5 +13,7 @@ The BarShelf v0.7.45 catalog bundles Bitwarden widget **0.5.2**, which requires 
 
 Choose **Unlock** and enter your master password in BarShelf. If you enabled the eight-hour Touch ID option and the card offers **Unlock with Touch ID**, use it or choose **Use Password**. The vault locks after 10 minutes without a vault action, after at most one hour, and when the screen locks or the Mac sleeps. A successful unlock syncs BarShelf's copy of the vault.
 
+With Touch ID reopening enabled, an idle lock, screen lock or sleep seals BarShelf’s session in memory. BarShelf’s separate Bitwarden CLI profile may stay unlocked for up to eight hours from the last password entry. Choose **Lock** on the card to lock that profile immediately. Quitting BarShelf, changing enrolled fingerprints or reaching the eight-hour limit also locks it.
+
 - If the CLI is missing or unresponsive, check `command -v bw` and `bw status` in Terminal, then refresh the card. If you denied access, review the widget in **BarShelf Settings → Privacy**.
 - If the card shows **Sign In**, sign in again. To change accounts or servers, lock the vault, select **Sign Out…** and confirm, then sign in with the intended account. BarShelf uses its own CLI profile, so the Terminal sign-in stays active.

@@ -8,7 +8,7 @@ You need an Apple Silicon Mac with macOS 14 or later. In the Apple menu, open **
 
 - Open the [latest official release](https://github.com/Open330/barshelf/releases/latest). If GitHub shows a list of assets, choose the one named `BarShelf-<version>-arm64.zip`.
 - Unzip it, move **BarShelf.app** to **Applications**, and open it. If you already use Homebrew, you can install the app with the command below.
-- The separate CLI archive is for terminal work such as creating or packaging widgets. [Set up the BarShelf CLI](/guides/cli/).
+- The separate CLI archive is for terminal work such as creating or packaging widgets. [Set up the BarShelf CLI](/guides/cli/). [Build a widget with a public JSON service](/guides/build-a-widget/).
 - For signature checks and download errors, see the [installation reference](https://github.com/Open330/barshelf/blob/main/docs/INSTALL.md).
 
 ```sh

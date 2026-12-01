@@ -1,6 +1,6 @@
 ## Before installing
 
-**OTP Codes** shows time-based one-time passwords (TOTP) from your OTPeek vault with a countdown and a copy button. The BarShelf v0.7.45 catalog lists external widget version **0.1.0**. The catalog and the widget manifest leave the minimum BarShelf version unspecified. [v0.7.45 catalog](https://github.com/Open330/barshelf/blob/v0.7.45/registry/index.json)
+**OTP Codes** shows time-based one-time passwords (TOTP) from your OTPeek vault with a countdown and a copy button. The installation source on this page is the pinned OTP widget **0.1.0**. Its manifest leaves the minimum BarShelf version unspecified. [Pinned manifest](https://github.com/jiunbae/otpeek/blob/ef3bb736580478a8ca8309442b7fb2082c0f51c8/widgets/otpeek/widget.json)
 
 Open **Rust core & CLI** in the OTPeek setup guide and install the `otpeek` CLI. If you use the install script, set `OTPEEK_BIN_DIR="$HOME/.cargo/bin"` to install it where BarShelf can find it. Make sure the CLI's vault at its default location contains the TOTP accounts you want to see. [OTPeek CLI and vault setup](https://github.com/jiunbae/otpeek/blob/ef3bb736580478a8ca8309442b7fb2082c0f51c8/README.md#quick-start)
 

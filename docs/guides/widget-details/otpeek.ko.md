@@ -1,6 +1,6 @@
 ## 설치 전에 준비하기
 
-**OTP 코드**는 OTPeek 보관함에 있는 시간 기반 일회용 비밀번호(TOTP)를 남은 시간과 함께 표시합니다. 복사 버튼을 누르면 코드를 클립보드에 복사할 수 있습니다. BarShelf v0.7.45 공개 registry에는 외부 위젯 버전 `0.1.0`이 등록되어 있습니다. registry와 위젯 매니페스트에는 최소 BarShelf 버전이 명시되어 있지 않습니다. [v0.7.45 공개 registry](https://github.com/Open330/barshelf/blob/v0.7.45/registry/index.json) · [확인한 위젯 매니페스트](https://github.com/jiunbae/otpeek/blob/ef3bb736580478a8ca8309442b7fb2082c0f51c8/widgets/otpeek/widget.json)
+**OTP 코드**는 OTPeek 보관함의 시간 기반 일회용 비밀번호(TOTP)를 남은 시간과 함께 표시합니다. 복사 버튼으로 코드를 복사할 수 있습니다. 이 페이지가 설치하는 고정 위젯 버전은 **0.1.0**입니다. 매니페스트에는 최소 BarShelf 버전 표기가 없습니다. [고정 매니페스트](https://github.com/jiunbae/otpeek/blob/ef3bb736580478a8ca8309442b7fb2082c0f51c8/widgets/otpeek/widget.json)
 
 OTPeek 설치 안내에서 **Rust core & CLI**를 열고 `otpeek` CLI를 설치하세요. 설치 스크립트를 사용한다면 `OTPEEK_BIN_DIR="$HOME/.cargo/bin"`을 지정해 BarShelf가 찾는 위치에 설치할 수 있습니다. 기본 위치의 CLI 보관함에 사용할 TOTP 계정이 있는지 확인하세요. [OTPeek CLI 설치와 보관함 설정](https://github.com/jiunbae/otpeek/blob/ef3bb736580478a8ca8309442b7fb2082c0f51c8/README.md#quick-start)
 

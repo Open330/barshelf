@@ -385,6 +385,8 @@
       font-weight: 650;
     }
     .film-transcript li + li { margin-top: 8px; }
+    .film-transcript code { overflow-wrap: anywhere; }
+    .film-transcript a { text-decoration: underline; text-underline-offset: .16em; }
     #showcase a.btn.line,
     #builder a.btn.line,
     #model a.btn.line {
@@ -623,6 +625,10 @@
       color: rgba(255, 255, 255, 0.58);
       font-size: 14px;
     }
+    .terminal a { color: #fff; text-decoration: underline; text-underline-offset: .16em; }
+    .code-copy { padding: 8px 18px 0; }
+    .code-copy button { min-height: 32px; padding: 4px 8px; background: #fff; color: #111315; border: 0; border-radius: 6px; cursor: pointer; }
+    .code-copy [role="status"] { margin-inline-start: 8px; font-size: 14px; }
 
     .final {
       text-align: center;
@@ -799,19 +805,19 @@
           <summary><span class="en">Read the film scene by scene</span><span class="ko">필름 장면별 설명 읽기</span></summary>
           <ol class="en">
             <li>“Menu bar chaos?” and “Fold it.” A row of menu bar items folds into the BarShelf cluster.</li>
-            <li>“Glance.” Hover over the System chip to read CPU at 25%. “Click.” Open a card to see readings such as the CPU temperature and its trend.</li>
+            <li>“Glance.” Hover over the System chip to read current CPU usage. “Click.” Open a card to see readings such as the CPU temperature and its trend.</li>
             <li>“Search. Swipe. Arrow keys.” Open the shelf, swipe between the Today and System pages, and search for <code>cpu</code>. The result list includes CPU and individual performance cores.</li>
             <li>“CLI to widget.” The Terminal runs <code>aas usage --json</code>. The output includes an account and its usage. A workflow reads that output and the widget displays usage meters with reset times.</li>
             <li>“Desktop and Dock.” Weather, Battery and Today sit on the desktop. The Dock can switch to a profile such as Home.</li>
-            <li>“Asks first.” The Keep Awake card lists the command it runs and the PowerDisplayGuard folder it reads. Choose <strong>Deny</strong> or <strong>Allow</strong>. The film ends with the Homebrew install command.</li>
+            <li>“Asks first.” The Keep Awake card lists the command it runs and the PowerDisplayGuard folder it reads. Choose <strong>Deny</strong> or <strong>Allow</strong>. The closing screen shows <code>brew install --cask open330/tap/barshelf</code>. <a href="#install">Open the installation commands</a>.</li>
           </ol>
           <ol class="ko">
             <li>여러 아이콘이 늘어선 메뉴 막대를 보여 준 뒤 BarShelf 아이콘 하나로 모읍니다.</li>
-            <li>시스템 위젯에 포인터를 올려 CPU 사용률 25%를 읽습니다. 카드를 열면 CPU 온도와 변화 추이 같은 자세한 값이 보입니다.</li>
+            <li>시스템 위젯에 포인터를 올려 현재 CPU 사용률을 읽습니다. 카드를 열면 CPU 온도와 변화 추이 같은 자세한 값이 보입니다.</li>
             <li>선반을 열고 옆으로 쓸어넘겨 오늘 페이지와 시스템 페이지 사이를 이동합니다. <code>cpu</code>를 검색하면 CPU 전체와 개별 성능 코어가 나오고, 화살표 키로 결과를 고를 수 있습니다.</li>
             <li>터미널에서 <code>aas usage --json</code>을 실행하면 계정과 사용량이 출력됩니다. 워크플로가 이 출력을 읽고 위젯은 사용량 막대와 초기화 시간을 표시합니다.</li>
             <li>날씨, 배터리, 오늘 위젯을 데스크톱에 배치합니다. Dock에서는 Home처럼 미리 설정한 프로필을 전환할 수 있습니다.</li>
-            <li>잠자기 방지 카드가 실행할 명령과 읽을 PowerDisplayGuard 폴더를 보여 줍니다. 여기서 <strong>거부</strong> 또는 <strong>허용</strong>을 선택합니다. 마지막에는 Homebrew 설치 명령이 표시됩니다.</li>
+            <li>잠자기 방지 카드가 실행할 명령과 읽을 PowerDisplayGuard 폴더를 보여 줍니다. 여기서 <strong>거부</strong> 또는 <strong>허용</strong>을 선택합니다. 마지막 화면에는 <code>brew install --cask open330/tap/barshelf</code>가 표시됩니다. <a href="#install">설치 명령 보기</a>.</li>
           </ol>
         </details>
       </div>
@@ -885,10 +891,10 @@
           </div>
         </div>
         <div class="tile-gallery reveal">
-          <figure><a href="widgets/today/"><img src="shots/tile-today.png" width="736" height="264" loading="lazy" alt="Today widget — weekday, date and time, real render" /></a><figcaption>today</figcaption></figure>
-          <figure><a href="widgets/#weather"><img src="shots/tile-weather.png" width="736" height="316" loading="lazy" alt="Weather widget, real render" /></a><figcaption>weather</figcaption></figure>
-          <figure><a href="widgets/#battery-meter"><img src="shots/tile-battery.png" width="736" height="300" loading="lazy" alt="Battery widget with charge meter, real render" /></a><figcaption>battery</figcaption></figure>
-          <figure><a href="widgets/#system"><img src="shots/tile-system.png" width="736" height="766" loading="lazy" alt="System widget with CPU, memory, disk and the busiest apps, real render" /></a><figcaption>system</figcaption></figure>
+          <figure><a href="/widgets/today/"><img src="shots/tile-today.png" width="736" height="264" loading="lazy" alt="" /><span class="visually-hidden"><span class="en" lang="en">Today widget details</span><span class="ko" lang="ko">오늘 위젯 상세</span></span></a><figcaption>today</figcaption></figure>
+          <figure><a href="/widgets/weather/"><img src="shots/tile-weather.png" width="736" height="316" loading="lazy" alt="" /><span class="visually-hidden"><span class="en" lang="en">Weather widget details</span><span class="ko" lang="ko">날씨 위젯 상세</span></span></a><figcaption>weather</figcaption></figure>
+          <figure><a href="/widgets/battery-meter/"><img src="shots/tile-battery.png" width="736" height="300" loading="lazy" alt="" /><span class="visually-hidden"><span class="en" lang="en">Battery widget details</span><span class="ko" lang="ko">배터리 위젯 상세</span></span></a><figcaption>battery</figcaption></figure>
+          <figure><a href="/widgets/system/"><img src="shots/tile-system.png" width="736" height="766" loading="lazy" alt="" /><span class="visually-hidden"><span class="en" lang="en">System widget details</span><span class="ko" lang="ko">시스템 위젯 상세</span></span></a><figcaption>system</figcaption></figure>
         </div>
         <p class="gallery-more reveal"><a class="btn light-line" href="widgets/"><span class="en">Browse every widget →</span><span class="ko">위젯 전체 보기 →</span></a></p>
       </div>
@@ -1024,8 +1030,8 @@
           <a class="btn line" href="/guides/build-a-widget/"><span class="en">Build a widget</span><span class="ko">위젯 만들기</span></a>
         </div>
         <div class="tile-gallery reveal">
-          <figure><a href="widgets/otpeek/"><img src="shots/tile-otp.png" width="736" height="266" loading="lazy" alt="OTP Codes widget with countdown rings, real render" /></a><figcaption>otpeek</figcaption></figure>
-          <figure><a href="widgets/aas-usage/"><img src="shots/tile-aas.png" width="736" height="802" loading="lazy" alt="aas usage widget with LLM quota meters, real render" /></a><figcaption>aas usage</figcaption></figure>
+          <figure><a href="/widgets/otpeek/"><img src="shots/tile-otp.png" width="736" height="266" loading="lazy" alt="" /><span class="visually-hidden"><span class="en" lang="en">OTP Codes widget details</span><span class="ko" lang="ko">OTP 코드 위젯 상세</span></span></a><figcaption>otpeek</figcaption></figure>
+          <figure><a href="/widgets/aas-usage/"><img src="shots/tile-aas.png" width="736" height="802" loading="lazy" alt="" /><span class="visually-hidden"><span class="en" lang="en">aas Usage widget details</span><span class="ko" lang="ko">aas 사용량 위젯 상세</span></span></a><figcaption>aas usage</figcaption></figure>
           <figure><img src="shots/tile-k8s.png" width="736" height="246" loading="lazy" alt="Custom k8s pods list widget, real render" /><figcaption>your script here</figcaption></figure>
         </div>
         <div class="pair-gallery reveal">
@@ -1055,18 +1061,17 @@
           </article>
           <article class="terminal">
             <h3>Homebrew</h3>
-            <pre>brew install --cask open330/tap/barshelf
-brew install open330/tap/barshelf-cli</pre>
+            <pre data-copy-code>brew install --cask open330/tap/barshelf</pre>
             <p class="en">Install the same notarized v0.7.45 archive through the Open330 tap.</p>
             <p class="ko">Open330 tap에서도 동일한 공증 v0.7.45 아카이브를 설치합니다.</p>
           </article>
           <article class="terminal">
             <h3 class="en">For widget authors</h3><h3 class="ko">위젯 제작자용</h3>
-            <pre>barshelf new my-widget
+            <pre data-copy-code>barshelf new my-widget
 barshelf validate ./my-widget
 barshelf pack ./my-widget</pre>
-            <p class="en">The command-line tool scaffolds, validates, and packages widgets. You don't need it to use BarShelf.</p>
-            <p class="ko">명령줄 도구로 위젯을 만들고 검증하고 묶습니다. BarShelf를 쓰는 데는 필요 없습니다.</p>
+            <p class="en">Create, validate and package your first workflow. <a href="/guides/cli/">Follow the CLI exercise</a>.</p>
+            <p class="ko">첫 워크플로를 만들고 검증한 뒤 패키지로 묶어 보세요. <a href="/guides/cli/">CLI 실습 따라 하기</a>.</p>
           </article>
         </div>
       </div>

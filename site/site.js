@@ -20,6 +20,36 @@
     if (event.persisted && saved && root.lang !== saved) setLanguage(saved);
   });
 
+  const addCopyButtons = () => {
+    if (!navigator.clipboard?.writeText) return;
+    for (const code of document.querySelectorAll(".guide-body pre, pre[data-copy-code]")) {
+      const controls = document.createElement("div");
+      controls.className = "code-copy";
+      const button = document.createElement("button");
+      button.type = "button";
+      const feedback = document.createElement("span");
+      feedback.setAttribute("role", "status");
+      const setCopyLanguage = () => {
+        button.textContent = root.lang === "ko" ? "코드 복사" : "Copy code";
+        feedback.textContent = "";
+      };
+      setCopyLanguage();
+      document.addEventListener("barshelf-language-change", setCopyLanguage);
+      button.addEventListener("click", async () => {
+        let copied = false;
+        try {
+          await navigator.clipboard.writeText(code.textContent);
+          copied = true;
+        } catch {}
+        feedback.textContent = copied
+          ? (root.lang === "ko" ? "복사했습니다." : "Copied.")
+          : (root.lang === "ko" ? "코드를 선택해 복사하세요." : "Select the code to copy it.");
+      });
+      controls.append(button, feedback);
+      code.before(controls);
+    }
+  };
+
   document.addEventListener("DOMContentLoaded", () => {
     const button = document.querySelector("[data-language-toggle]");
     button.hidden = false;
@@ -28,6 +58,7 @@
       setLanguage(lang);
       try { localStorage.setItem("barshelf-lang", lang); } catch {}
     });
+    addCopyButtons();
 
     const links = document.querySelectorAll("a[data-download]");
     if (!links.length) return;

@@ -392,6 +392,9 @@ h3{font-size:18px;margin:28px 0 8px}
 code{font-family:var(--mono);font-size:.92em;background:rgba(17,19,21,.06);padding:1px 5px;border-radius:5px}
 pre{background:#111315;color:#f1efe9;padding:16px 18px;border-radius:12px;white-space:pre-wrap;overflow-wrap:anywhere}
 pre code{background:none;padding:0;color:inherit}
+.code-copy button{min-height:32px;padding:4px 8px;background:var(--panel);color:var(--ink);border:1px solid #73777b;border-radius:6px;font:inherit;cursor:pointer}
+.code-copy [role="status"]{margin-inline-start:8px;font-size:14px}
+.code-copy + pre{margin-top:8px}
 .body table{border-collapse:collapse;width:100%;font-size:15px;margin:14px 0;display:block;overflow-x:auto}
 .body th,.body td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
 .body th{color:var(--muted);font-weight:600}
@@ -440,7 +443,7 @@ FILTER_JS = r"""
   const clearSearch = recovery.querySelector("[data-clear-search]");
   const clearCategory = recovery.querySelector("[data-clear-category]");
   const categories = new Set([...category.options].map(option => option.value));
-  const normalize = text => text.normalize("NFKC").toLowerCase();
+  const normalize = text => text.normalize("NFKC").toLowerCase().replace(/\p{Pd}/gu, " ");
   const sections = [...document.querySelectorAll("[data-category]")].map(section => ({
     section,
     cards: [...section.querySelectorAll(".card")].map(card => ({
@@ -464,9 +467,10 @@ FILTER_JS = r"""
     const ko = document.documentElement.lang === "ko";
     const scope = [search.value.trim(), category.value && category.selectedOptions[0].textContent].filter(Boolean);
     const context = scope.join(" · ");
-    const message = count
+    const matches = count
       ? (ko ? `위젯 ${total}개 중 ${count}개` : `${count} of ${total} widgets`)
-      : (ko ? `일치하는 위젯 없음 (${context})` : `No matching widgets (${context})`);
+      : (ko ? "일치하는 위젯 없음" : "No matching widgets");
+    const message = context ? `${matches} · ${context}` : matches;
     if (status.textContent !== message) status.textContent = message;
     recovery.hidden = count > 0 || !scope.length;
     clearSearch.hidden = !search.value.trim();
@@ -629,6 +633,9 @@ def install_facts(widget: dict, manifest: dict, archive_url: str | None) -> list
     version = metadata.get("version")
     minimum = metadata.get("minHostVersion")
     permission_label = localized("Permissions") if archive_url else localized("Registry permissions", "목록에 공개된 권한")
+    if source := widget.get("webManifest"):
+        label = localized("Permissions from pinned manifest", "고정 매니페스트에 선언된 권한")
+        permission_label = f'<a href="{html.escape(source)}" rel="noopener">{label}</a>'
     facts = [
         (localized("Requires", "필요한 도구"),
          localized(requirements, REQUIRES_KO.get(requirements)) if requirements else
@@ -969,7 +976,9 @@ def web_entry(widget: dict) -> dict:
         **widget,
         "install": {"url": f"{repo}/tree/{path}"},
         "readme": f"{repo}/blob/{path}/README.md",
-        "permissions": {**(widget.get("permissions") or {}), "network": ["www.google.com"]},
+        "webManifest": f"{repo}/blob/{path}/widget.json",
+        "permissions": {**(widget.get("permissions") or {}), "network": ["www.google.com"],
+                        "env": ["OTPEEK_BIN", "OTPEEK_VAULT_PASSWORD"]},
     }
 
 
