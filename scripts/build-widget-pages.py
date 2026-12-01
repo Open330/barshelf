@@ -386,7 +386,7 @@ h3{font-size:18px;margin:28px 0 8px}
 .facts dd{margin:0;overflow-wrap:anywhere}
 .head>*{min-width:0}
 .actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:26px}
-.body{max-width:760px}
+.body{max-width:760px;overflow-wrap:anywhere}
 code{font-family:var(--mono);font-size:.92em;background:rgba(17,19,21,.06);padding:1px 5px;border-radius:5px}
 pre{background:#111315;color:#f1efe9;padding:16px 18px;border-radius:12px;white-space:pre-wrap;overflow-wrap:anywhere}
 pre code{background:none;padding:0;color:inherit}
@@ -416,7 +416,7 @@ border:1px solid #73777b;border-radius:8px;background:var(--panel);color:var(--i
 .guide-grid .card{margin:0}
 .guide-grid h2{margin:0;font-size:20px;line-height:1.3}
 .guide-grid h2 a{text-underline-offset:.16em}
-.guide-body{margin-top:28px;overflow-wrap:anywhere}
+.guide-body{margin-top:28px}
 .guide-body li+li{margin-top:8px}
 .guide-body a{text-underline-offset:.16em}
 .guide-next{margin-top:36px;border-top:1px solid var(--line);padding-top:18px;display:flex;flex-wrap:wrap;gap:12px 24px}
