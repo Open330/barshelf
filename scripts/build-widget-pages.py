@@ -34,6 +34,7 @@ PREVIEWS = ROOT / "assets" / "widget-previews"
 GUIDES = ROOT / "docs" / "guides"
 DETAILS = GUIDES / "widget-details"
 STRINGS = json.loads((ROOT / "Localization" / "Localizable.xcstrings").read_text(encoding="utf-8"))["strings"]
+OTPEEK_REVISION = "ef3bb736580478a8ca8309442b7fb2082c0f51c8"
 
 MIN_README_WORDS = 80
 MIN_DESCRIPTION_WORDS = 30
@@ -940,9 +941,24 @@ def sitemap(paths: list[str]) -> str:
             '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + urls + "</urlset>\n")
 
 
+def web_entry(widget: dict) -> dict:
+    if (widget["id"], widget.get("version")) != ("dev.barshelf.otpeek", "0.1.0"):
+        return widget
+    # Keep the released app's registry identity and pin the website installer
+    # to the same upstream subdirectory reviewed in the setup notes.
+    repo = "https://github.com/jiunbae/otpeek"
+    path = f"{OTPEEK_REVISION}/widgets/otpeek"
+    return {
+        **widget,
+        "install": {"url": f"{repo}/tree/{path}"},
+        "readme": f"{repo}/blob/{path}/README.md",
+        "permissions": {**(widget.get("permissions") or {}), "network": ["www.google.com"]},
+    }
+
+
 def build(out: pathlib.Path) -> list[str]:
     registry = json.loads((ROOT / "registry" / "index.json").read_text())
-    widgets = registry.get("widgets", registry)
+    widgets = [web_entry(w) for w in registry.get("widgets", registry)]
     files = {slug_of(w): widget_files(w) for w in widgets}
     indexed = {slug_of(w) for w in widgets if index_widget_page(w, files[slug_of(w)][1])}
     previews = {slug for slug in indexed if preview_of(slug) is not None}

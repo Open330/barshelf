@@ -235,7 +235,7 @@
       "collection": "custom",
       "accent": "purple",
       "name": "OTP Codes",
-      "description": "One-time password codes from your OTPeek vault, with a countdown ring and one-tap copy. Requires the otpeek CLI and a vault configured with its password stored in the macOS Keychain.",
+      "description": "One-time password codes straight from your OTPeek vault with a countdown ring and one-tap copy — see https://github.com/jiunbae/otpeek. Requires the otpeek CLI and a configured vault (the vault password is read from the macOS Keychain).",
       "version": "0.1.0",
       "author": "barshelf",
       "icon": "key.fill",
@@ -248,16 +248,12 @@
       ],
       "category": "Security",
       "requires": "otpeek CLI",
-      "readme": "https://github.com/jiunbae/otpeek/blob/ef3bb736580478a8ca8309442b7fb2082c0f51c8/widgets/otpeek/README.md",
       "install": {
-        "url": "https://github.com/jiunbae/otpeek/tree/ef3bb736580478a8ca8309442b7fb2082c0f51c8/widgets/otpeek"
+        "url": "https://github.com/jiunbae/otpeek/tree/main/widgets/otpeek"
       },
       "permissions": {
         "exec": [
           "otpeek"
-        ],
-        "network": [
-          "www.google.com"
         ],
         "keychain": true,
         "notifications": false
