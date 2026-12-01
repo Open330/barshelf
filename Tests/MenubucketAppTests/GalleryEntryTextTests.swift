@@ -77,20 +77,21 @@ final class GalleryEntryTextTests: XCTestCase {
         XCTAssertEqual(GalleryEntryText.categoryLabel("Surfing"), "Surfing")
     }
 
-    /// Keeps the app's words in step with the registry it ships: an entry
+    /// Keeps the app's words in step with both catalogs: an entry
     /// whose id or install URL changed would silently fall back to English.
     func testEveryShippedRegistryEntryHasAppWords() throws {
-        let index = URL(fileURLWithPath: #filePath)
+        let root = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("registry/index.json")
-        let registry = try RegistryIndex.parse(Data(contentsOf: index)).index
-        XCTAssertFalse(registry.widgets.isEmpty)
-        for widget in registry.widgets {
-            XCTAssertTrue(GalleryEntryText.isOfficial(widget), "\(widget.id) has no app-side gallery words")
-            XCTAssertTrue(
-                GalleryEntryText.searchTerms(for: widget).contains { $0.unicodeScalars.contains { (0xAC00...0xD7A3).contains($0.value) } },
-                "\(widget.id) has no Korean search keyword"
-            )
+        for catalog in ["registry/preview.json", "registry/index.json"] {
+            let registry = try RegistryIndex.parse(Data(contentsOf: root.appendingPathComponent(catalog))).index
+            XCTAssertFalse(registry.widgets.isEmpty)
+            for widget in registry.widgets {
+                XCTAssertTrue(GalleryEntryText.isOfficial(widget), "\(catalog): \(widget.id) has no app-side gallery words")
+                XCTAssertTrue(
+                    GalleryEntryText.searchTerms(for: widget).contains { $0.unicodeScalars.contains { (0xAC00...0xD7A3).contains($0.value) } },
+                    "\(catalog): \(widget.id) has no Korean search keyword"
+                )
+            }
         }
     }
 
@@ -99,7 +100,7 @@ final class GalleryEntryTextTests: XCTestCase {
     func testOfficialTitlesMatchTheShelfsNames() throws {
         let root = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let registry = try RegistryIndex.parse(Data(contentsOf: root.appendingPathComponent("registry/index.json"))).index
+        let registry = try RegistryIndex.parse(Data(contentsOf: root.appendingPathComponent("registry/preview.json"))).index
         var checked = 0
         for widget in registry.widgets {
             guard let bundled = widget.install.bundled else {

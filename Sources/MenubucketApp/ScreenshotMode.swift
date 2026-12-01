@@ -74,16 +74,7 @@ enum ScreenshotMode {
     @MainActor
     private static func renderGallery(dir: URL) -> Bool {
         let model = GalleryModel()
-        var candidates: [URL] = []
-        if let resources = Bundle.main.resourceURL {
-            candidates.append(resources.appendingPathComponent("registry/index.json"))
-        }
-        let repoRoot = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-        candidates.append(repoRoot.appendingPathComponent("registry/index.json"))
-        guard let data = candidates.lazy.compactMap({ try? Data(contentsOf: $0) }).first,
+        guard let data = GalleryModel.bundledCatalogURLs.lazy.compactMap({ try? Data(contentsOf: $0) }).first,
               let parsed = try? RegistryIndex.parse(data).index
         else {
             FileHandle.standardError.write(Data("gallery registry load failed\n".utf8))

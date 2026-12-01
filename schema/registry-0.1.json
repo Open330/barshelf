@@ -60,7 +60,11 @@
         },
         "version": {
           "$ref": "#/definitions/nonEmptyString",
-          "description": "Latest published version, display-only."
+          "description": "Version of the widget shown by this entry, used to offer updates."
+        },
+        "minHostVersion": {
+          "$ref": "#/definitions/nonEmptyString",
+          "description": "Minimum compatible BarShelf version of the package named by this entry."
         },
         "author": {
           "$ref": "#/definitions/nonEmptyString",
@@ -138,7 +142,12 @@
         },
         "bundled": {
           "$ref": "#/definitions/nonEmptyString",
-          "description": "Optional directory name under the app bundle's Resources/widgets/. When present and available, the gallery installs by local copy before falling back to url."
+          "description": "Optional directory name under the app bundle's Resources/widgets/. The gallery installs the local copy when available."
+        },
+        "archiveURL": {
+          "type": "string",
+          "format": "uri",
+          "description": "Optional direct .zip or .mbw archive matching the advertised widget version. Clients that recognize this field use it before url when the local copy is unavailable."
         }
       },
       "additionalProperties": true

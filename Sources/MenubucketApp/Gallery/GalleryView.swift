@@ -366,12 +366,9 @@ struct GalleryView: View {
             ScrollView(.horizontal) {
                 HStack(alignment: .top, spacing: Spacing.s) {
                     ForEach(model.packs) { pack in
-                        let members = model.entries(in: pack)
                         GalleryPackCard(
                             pack: pack,
-                            members: members,
-                            missing: model.installable(in: pack).count,
-                            installedCount: members.filter { model.installedIDs.contains($0.id) }.count,
+                            contents: model.contents(of: pack),
                             install: { model.installPack(pack) }
                         )
                     }
@@ -424,27 +421,22 @@ struct GalleryView: View {
     }
 }
 
-/// A pack in the gallery: what it is, what it adds, and one button for
-/// whatever is not installed yet.
+/// A pack's members and a single action for the widgets it can add.
 struct GalleryPackCard: View {
     let pack: RegistryPack
-    let members: [RegistryWidgetEntry]
-    /// How many members this BarShelf can still add.
-    let missing: Int
-    let installedCount: Int
+    let contents: GalleryModel.PackContents
     let install: () -> Void
 
-    private static let width: CGFloat = 248
+    private static let width: CGFloat = 272
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.xs) {
             HStack(spacing: Spacing.xs) {
                 CardIconTile(symbol: pack.icon ?? "square.stack.3d.up",
-                             color: members.first.map { GalleryIconTile.accent(for: $0) } ?? .accentColor,
+                             color: contents.members.first.map { GalleryIconTile.accent(for: $0.entry) } ?? .accentColor,
                              size: ControlMetrics.smallHeight)
                 Text(GalleryEntryText.packTitle(pack))
                     .font(.headline)
-                    .lineLimit(1)
                 Spacer(minLength: 0)
                 installControl
                     .fixedSize()
@@ -453,10 +445,21 @@ struct GalleryPackCard: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .lineLimit(2, reservesSpace: true)
-            ViewThatFits(in: .horizontal) {
-                memberIcons(limit: 7)
-                memberIcons(limit: 5)
+            VStack(alignment: .leading, spacing: Spacing.xxs) {
+                ForEach(contents.members) { member in
+                    HStack(alignment: .firstTextBaseline, spacing: Spacing.xs) {
+                        Text(GalleryEntryText.title(for: member.entry))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        memberStatus(member.state)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.trailing)
+                            .frame(maxWidth: 110, alignment: .trailing)
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityElement(children: .combine)
+                }
             }
+            .font(.caption)
         }
         .padding(Spacing.s)
         .frame(width: Self.width, alignment: .leading)
@@ -464,42 +467,28 @@ struct GalleryPackCard: View {
         .accessibilityElement(children: .contain)
     }
 
-    private func memberIcons(limit: Int) -> some View {
-        HStack(spacing: Spacing.xxs) {
-            ForEach(members.prefix(limit), id: \.id) { member in
-                let name = GalleryEntryText.title(for: member)
-                GalleryIconTile(entry: member, size: ControlMetrics.smallHeight)
-                    .help(name)
-                    .accessibilityLabel(name)
-            }
-            if members.count > limit {
-                Text(verbatim: "+\(members.count - limit)")
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
-            }
+    private func memberStatus(_ state: GalleryModel.PackContents.Member.State) -> Text {
+        switch state {
+        case .installed: return Text("Installed")
+        case .addable: return Text("Ready to install", comment: "Gallery pack member available for installation")
+        case let .versionBlocked(reason): return Text(reason)
         }
-        .fixedSize()
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: members.map { GalleryEntryText.title(for: $0) }.joined(separator: ", ")))
     }
 
     @ViewBuilder
     private var installControl: some View {
-        if missing == 0 && installedCount == members.count {
+        let count = contents.addableEntries.count
+        if count > 0 {
+            Button(
+                String(localized: "Install \(count)", comment: "Gallery pack button: number of new widgets it can add"),
+                action: install
+            )
+            .buttonStyle(.glass(.secondary))
+            .controlSize(.small)
+        } else if contents.allInstalled {
             Label("Installed", systemImage: StatusTone.success.symbol)
                 .font(.caption)
                 .foregroundStyle(StatusTone.success.color)
-        } else if missing == 0 {
-            Text("Needs a newer BarShelf")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        } else {
-            Button(installedCount == 0
-                   ? String(localized: "Install All \(missing)", comment: "Pack button: install every widget in the pack")
-                   : String(localized: "Install the Other \(missing)", comment: "Pack button: install the pack's widgets not installed yet"),
-                   action: install)
-                .buttonStyle(.glass(.secondary))
-                .controlSize(.small)
         }
     }
 }

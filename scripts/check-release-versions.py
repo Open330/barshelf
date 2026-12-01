@@ -22,11 +22,13 @@ Run directly, or via CI. Exits non-zero with the offending file:line.
 """
 from __future__ import annotations
 
+import io
 import json
 import pathlib
 import re
 import subprocess
 import sys
+import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 RELEASED = ROOT / "RELEASED_VERSION"
@@ -40,6 +42,8 @@ CHECKED = ["README.md", "docs/INSTALL.md", "site/index.html"]
 BUILD_SCRIPT = ROOT / "scripts" / "build_app.sh"
 CLI_SOURCE = ROOT / "Sources" / "BarShelfCLI" / "BarShelfKit" / "BarShelfMain.swift"
 NOTES = ROOT / "RELEASE_NOTES.md"
+LEGACY_GALLERY_TAG = "v0.7.45"
+LEGACY_PACKAGE_URL = "https://raw.githubusercontent.com/Open330/barshelf/main/registry/packages"
 
 APP_VERSION = re.compile(r"^APP_VERSION=\$\{APP_VERSION:-([0-9][^}]*)\}", re.MULTILINE)
 CLI_VERSION = re.compile(r'public static let version = "([^"]+)"')
@@ -93,10 +97,11 @@ def main() -> int:
 
     development_problems = check_development_version()
     widget_problems = check_widget_versions(current) + check_registry_versions()
+    registry_problems = check_legacy_registry()
 
-    if problems or development_problems or widget_problems:
+    if problems or development_problems or widget_problems or registry_problems:
         print("error: version references are out of sync", file=sys.stderr)
-        for problem in problems + development_problems + widget_problems:
+        for problem in problems + development_problems + widget_problems + registry_problems:
             print(f"  {problem}", file=sys.stderr)
         if problems:
             print(
@@ -117,7 +122,7 @@ def main() -> int:
                 "\nwidget only when the bundled copy declares a newer version,"
                 "\nand the gallery offers an update only when the registry"
                 "\ndoes. Bump `version` in the widget's widget.json and copy it"
-                "\ninto registry/index.json.",
+                "\ninto registry/preview.json.",
                 file=sys.stderr,
             )
         return 1
@@ -154,19 +159,15 @@ def check_development_version() -> list[str]:
 
 
 def check_registry_versions() -> list[str]:
-    """A bundled widget's registry entry has to declare the version it ships.
-
-    The gallery offers an update when the *registry* is newer than what is
-    installed, so a registry stuck behind the widget can never offer one. Both
-    bundled entries had drifted — the registry said Sensors 0.1.0 against a
-    widget at 0.3.0, so the card's Update button could not appear at all.
-    """
-    index = ROOT / "registry" / "index.json"
+    """Check the source catalog against the widgets and host it ships with."""
+    path = "registry/preview.json"
+    index = ROOT / path
     if not index.exists():
-        return ["registry/index.json: missing"]
+        return [f"{path}: missing"]
     entries = json.loads(index.read_text()).get("widgets", [])
+    build = APP_VERSION.search(BUILD_SCRIPT.read_text())
 
-    problems: list[str] = []
+    problems = check_catalog_host(path, entries, build[1]) if build else []
     checked = 0
     for entry in entries:
         bundled = (entry.get("install") or {}).get("bundled")
@@ -175,26 +176,109 @@ def check_registry_versions() -> list[str]:
         manifest = ROOT / "widgets" / bundled / "widget.json"
         if not manifest.exists():
             problems.append(
-                f"registry/index.json: {entry.get('id')} installs bundled "
+                f"{path}: {entry.get('id')} installs bundled "
                 f"\"{bundled}\", which is not in widgets/"
             )
             continue
         checked += 1
         widget = json.loads(manifest.read_text())
-        shipped = widget.get("version")
-        # The gallery reads this to hold back an update the host would refuse.
-        if entry.get("minHostVersion") != widget.get("minHostVersion"):
-            problems.append(
-                f"registry/index.json: {entry.get('id')} minHostVersion is "
-                f"{entry.get('minHostVersion')}, widgets/{bundled} declares {widget.get('minHostVersion')}"
-            )
-        if entry.get("version") != shipped:
-            problems.append(
-                f"registry/index.json: {entry.get('id')} says "
-                f"{entry.get('version')}, widgets/{bundled} ships {shipped}"
-            )
+        for key in ("id", "version", "minHostVersion"):
+            if entry.get(key) != widget.get(key):
+                problems.append(
+                    f"{path}: {entry.get('id')} {key} is {entry.get(key)}, "
+                    f"widgets/{bundled} declares {widget.get(key)}"
+                )
     if not problems:
         print(f"ok: {checked} bundled registry entries match their widgets")
+    return problems
+
+
+def check_catalog_host(path: str, entries: list[dict], host: str) -> list[str]:
+    host_version = re.match(r"(\d+)\.(\d+)\.(\d+)(.*)", host)
+    if not host_version:
+        return [f"{path}: cannot compare catalog requirements with host {host}"]
+    major, minor, patch, suffix = host_version.groups()
+    host_order = (int(major), int(minor), int(patch), not suffix)
+    problems = []
+    seen: set[str] = set()
+    for entry in entries:
+        widget_id = entry["id"]
+        if widget_id in seen:
+            problems.append(f"{path}: duplicate widget id {widget_id}")
+        seen.add(widget_id)
+        required = entry.get("minHostVersion")
+        if required is None:
+            continue
+        if not re.fullmatch(r"\d+\.\d+\.\d+", required):
+            problems.append(f"{path}: {widget_id} has invalid minHostVersion {required}")
+        elif (*map(int, required.split(".")), True) > host_order:
+            problems.append(f"{path}: {widget_id} requires {required}, newer than host {host}")
+    return problems
+
+
+def check_legacy_registry() -> list[str]:
+    """The old URL must remain compatible with the last apps hardcoded to it."""
+    path = "registry/index.json"
+    tag = LEGACY_GALLERY_TAG
+    index = ROOT / path
+    if not index.exists():
+        return [f"{path}: missing"]
+    entries = json.loads(index.read_text())["widgets"]
+    problems = check_catalog_host(path, entries, tag.removeprefix("v"))
+
+    release = subprocess.run(
+        ["git", "show", f"{tag}:{path}"], cwd=ROOT, capture_output=True
+    )
+    if release.returncode:
+        return problems + [f"{path}: fetch the {tag} tag to verify legacy packages"]
+    bundled = {entry["id"]: entry for entry in entries if entry["install"].get("bundled")}
+    archived = subprocess.run(
+        ["git", "archive", "--format=zip", tag, "widgets"], cwd=ROOT,
+        capture_output=True, check=True,
+    )
+    with zipfile.ZipFile(io.BytesIO(archived.stdout)) as tree:
+        for entry in json.loads(release.stdout)["widgets"]:
+            slug = entry["install"].get("bundled")
+            if not slug:
+                continue
+            widget_id = entry["id"]
+            actual = bundled.pop(widget_id, None)
+            entry["install"]["archiveURL"] = f"{LEGACY_PACKAGE_URL}/{tag}/{slug}.mbw"
+            if "readme" in entry:
+                entry["readme"] = entry["readme"].replace(
+                    "https://github.com/Open330/barshelf/blob/main/",
+                    f"https://github.com/Open330/barshelf/blob/{tag}/",
+                )
+            if "screenshot" in entry:
+                entry["screenshot"] = entry["screenshot"].replace(
+                    "https://raw.githubusercontent.com/Open330/barshelf/main/assets/",
+                    f"https://raw.githubusercontent.com/Open330/barshelf/{tag}/assets/",
+                )
+            if actual != entry:
+                problems.append(f"{path}: {widget_id} must match its {tag} entry and archive URL")
+
+            prefix = f"widgets/{slug}/"
+            manifest = json.loads(tree.read(f"{prefix}widget.json"))
+            for key in ("id", "version", "minHostVersion"):
+                if entry.get(key) != manifest.get(key):
+                    problems.append(f"{path}: {widget_id} {key} differs from its {tag} manifest")
+            package = f"registry/packages/{tag}/{slug}.mbw"
+            expected = {
+                name.removeprefix(prefix): tree.read(name) for name in tree.namelist()
+                if name.startswith(prefix) and not name.endswith("/")
+            }
+            try:
+                with zipfile.ZipFile(ROOT / package) as published:
+                    if sorted(published.namelist()) != sorted(expected) or any(
+                        published.read(name) != data for name, data in expected.items()
+                    ):
+                        problems.append(f"{package}: must contain exactly the {tag} widget files")
+            except (OSError, zipfile.BadZipFile) as error:
+                problems.append(f"{package}: {error}")
+    if bundled:
+        problems.append(f"{path}: unexpected bundled entries for {tag}: {', '.join(sorted(bundled))}")
+    if not problems:
+        print(f"ok: legacy registry and fallback packages match {tag}")
     return problems
 
 

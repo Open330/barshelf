@@ -1,5 +1,5 @@
 {
-  "_comment": "Sample index served from this repository. install.bundled lets the packaged gallery install the starter widgets without network access. The `requires` field is a display-only gallery badge for widgets that need an external CLI/runtime. `category` is an optional curated grouping surfaced as gallery filter chips (falls back to `tags`). `screenshot` renders a preview thumbnail and `readme` links a rendered Markdown details page.",
+  "_comment": "Public gallery for BarShelf v0.7.45 and older clients that use this URL. Bundled entries and download fallbacks are paired with the v0.7.45 release. The current source catalog is preview.json.",
   "schemaVersion": 1,
   "name": "barshelf official registry",
   "updatedAt": "2026-11-08T00:00:00Z",
@@ -23,7 +23,8 @@
       "category": "Everyday",
       "install": {
         "url": "https://github.com/Open330/barshelf/tree/main/widgets/today",
-        "bundled": "today"
+        "bundled": "today",
+        "archiveURL": "https://raw.githubusercontent.com/Open330/barshelf/main/registry/packages/v0.7.45/today.mbw"
       },
       "permissions": {
         "exec": [],
@@ -50,10 +51,11 @@
         "stashbar"
       ],
       "category": "Files",
-      "readme": "https://github.com/Open330/barshelf/blob/main/widgets/recent-files-grid/README.md",
+      "readme": "https://github.com/Open330/barshelf/blob/v0.7.45/widgets/recent-files-grid/README.md",
       "install": {
         "url": "https://github.com/jiunbae/stashbar",
-        "bundled": "recent-files-grid"
+        "bundled": "recent-files-grid",
+        "archiveURL": "https://raw.githubusercontent.com/Open330/barshelf/main/registry/packages/v0.7.45/recent-files-grid.mbw"
       },
       "permissions": {
         "exec": [],
@@ -114,11 +116,12 @@
         "workflow"
       ],
       "category": "System",
-      "screenshot": "https://raw.githubusercontent.com/Open330/barshelf/main/assets/widget-previews/tile-battery-meter.png",
-      "readme": "https://github.com/Open330/barshelf/blob/main/widgets/battery-meter/README.md",
+      "screenshot": "https://raw.githubusercontent.com/Open330/barshelf/v0.7.45/assets/widget-previews/tile-battery-meter.png",
+      "readme": "https://github.com/Open330/barshelf/blob/v0.7.45/widgets/battery-meter/README.md",
       "install": {
         "url": "https://github.com/Open330/barshelf/tree/main/widgets/battery-meter",
-        "bundled": "battery-meter"
+        "bundled": "battery-meter",
+        "archiveURL": "https://raw.githubusercontent.com/Open330/barshelf/main/registry/packages/v0.7.45/battery-meter.mbw"
       },
       "permissions": {
         "exec": [
@@ -215,7 +218,7 @@
       ],
       "category": "Developer",
       "requires": "tend CLI + Deno",
-      "screenshot": "https://raw.githubusercontent.com/Open330/barshelf/main/assets/widget-previews/tile-tend-watch.png",
+      "screenshot": "https://raw.githubusercontent.com/Open330/barshelf/v0.7.45/assets/widget-previews/tile-tend-watch.png",
       "readme": "https://github.com/Open330/tend/blob/main/widgets/tend-watch/README.md",
       "install": {
         "url": "https://github.com/Open330/tend/tree/main/widgets/tend-watch"
@@ -279,11 +282,12 @@
         "http"
       ],
       "category": "Developer",
-      "screenshot": "https://raw.githubusercontent.com/Open330/barshelf/main/assets/widget-previews/tile-codex-reset.png",
-      "readme": "https://github.com/Open330/barshelf/blob/main/widgets/codex-reset/README.md",
+      "screenshot": "https://raw.githubusercontent.com/Open330/barshelf/v0.7.45/assets/widget-previews/tile-codex-reset.png",
+      "readme": "https://github.com/Open330/barshelf/blob/v0.7.45/widgets/codex-reset/README.md",
       "install": {
         "url": "https://github.com/Open330/barshelf/tree/main/widgets/codex-reset",
-        "bundled": "codex-reset"
+        "bundled": "codex-reset",
+        "archiveURL": "https://raw.githubusercontent.com/Open330/barshelf/main/registry/packages/v0.7.45/codex-reset.mbw"
       },
       "permissions": {
         "exec": [],
@@ -313,11 +317,12 @@
         "diff"
       ],
       "category": "Files",
-      "screenshot": "https://raw.githubusercontent.com/Open330/barshelf/main/assets/widget-previews/tile-downloads-new.png",
-      "readme": "https://github.com/Open330/barshelf/blob/main/widgets/downloads-new/README.md",
+      "screenshot": "https://raw.githubusercontent.com/Open330/barshelf/v0.7.45/assets/widget-previews/tile-downloads-new.png",
+      "readme": "https://github.com/Open330/barshelf/blob/v0.7.45/widgets/downloads-new/README.md",
       "install": {
         "url": "https://github.com/Open330/barshelf/tree/main/widgets/downloads-new",
-        "bundled": "downloads-new"
+        "bundled": "downloads-new",
+        "archiveURL": "https://raw.githubusercontent.com/Open330/barshelf/main/registry/packages/v0.7.45/downloads-new.mbw"
       },
       "permissions": {
         "exec": [],
@@ -346,11 +351,12 @@
         "http"
       ],
       "category": "Developer",
-      "screenshot": "https://raw.githubusercontent.com/Open330/barshelf/main/assets/widget-previews/tile-github-status.png",
-      "readme": "https://github.com/Open330/barshelf/blob/main/widgets/github-status/README.md",
+      "screenshot": "https://raw.githubusercontent.com/Open330/barshelf/v0.7.45/assets/widget-previews/tile-github-status.png",
+      "readme": "https://github.com/Open330/barshelf/blob/v0.7.45/widgets/github-status/README.md",
       "install": {
         "url": "https://github.com/Open330/barshelf/tree/main/widgets/github-status",
-        "bundled": "github-status"
+        "bundled": "github-status",
+        "archiveURL": "https://raw.githubusercontent.com/Open330/barshelf/main/registry/packages/v0.7.45/github-status.mbw"
       },
       "permissions": {
         "exec": [],
@@ -379,11 +385,12 @@
         "workflow"
       ],
       "category": "Everyday",
-      "screenshot": "https://raw.githubusercontent.com/Open330/barshelf/main/assets/widget-previews/tile-clock.png",
-      "readme": "https://github.com/Open330/barshelf/blob/main/widgets/clock/README.md",
+      "screenshot": "https://raw.githubusercontent.com/Open330/barshelf/v0.7.45/assets/widget-previews/tile-clock.png",
+      "readme": "https://github.com/Open330/barshelf/blob/v0.7.45/widgets/clock/README.md",
       "install": {
         "url": "https://github.com/Open330/barshelf/tree/main/widgets/clock",
-        "bundled": "clock"
+        "bundled": "clock",
+        "archiveURL": "https://raw.githubusercontent.com/Open330/barshelf/main/registry/packages/v0.7.45/clock.mbw"
       },
       "permissions": {
         "exec": [],
@@ -398,8 +405,8 @@
       "accent": "purple",
       "name": "System",
       "description": "Native system monitor — CPU, memory and disk as health-colored meters, read straight from Mach with no subprocess. Choose what the menu bar shows — CPU total, user, system or busiest core; memory, pressure or swap; disk used, free, or read and write speed — and optionally a second reading beside it.",
-      "version": "0.7.1",
-      "minHostVersion": "0.7.46",
+      "version": "0.6.0",
+      "minHostVersion": "0.7.13",
       "author": "barshelf",
       "icon": "cpu.fill",
       "kind": "workflow",
@@ -413,10 +420,11 @@
         "native"
       ],
       "category": "System",
-      "screenshot": "https://raw.githubusercontent.com/Open330/barshelf/main/assets/widget-previews/tile-system.png",
+      "screenshot": "https://raw.githubusercontent.com/Open330/barshelf/v0.7.45/assets/widget-previews/tile-system.png",
       "install": {
         "url": "https://github.com/Open330/barshelf/tree/main/widgets/system",
-        "bundled": "system"
+        "bundled": "system",
+        "archiveURL": "https://raw.githubusercontent.com/Open330/barshelf/main/registry/packages/v0.7.45/system.mbw"
       },
       "permissions": {
         "exec": [],
@@ -452,11 +460,12 @@
         "native"
       ],
       "category": "System",
-      "screenshot": "https://raw.githubusercontent.com/Open330/barshelf/main/assets/widget-previews/tile-sensors.png",
-      "readme": "https://github.com/Open330/barshelf/blob/main/widgets/sensors/README.md",
+      "screenshot": "https://raw.githubusercontent.com/Open330/barshelf/v0.7.45/assets/widget-previews/tile-sensors.png",
+      "readme": "https://github.com/Open330/barshelf/blob/v0.7.45/widgets/sensors/README.md",
       "install": {
         "url": "https://github.com/Open330/barshelf/tree/main/widgets/sensors",
-        "bundled": "sensors"
+        "bundled": "sensors",
+        "archiveURL": "https://raw.githubusercontent.com/Open330/barshelf/main/registry/packages/v0.7.45/sensors.mbw"
       },
       "permissions": {
         "exec": [],
@@ -472,8 +481,8 @@
       "id": "dev.barshelf.weather",
       "accent": "blue",
       "name": "Weather",
-      "description": "Native weather widget over a free HTTPS API (open-meteo, no key) — a big temperature, today’s high and low and the next three days for the city you pick. Demonstrates the HTTP source.",
-      "version": "0.3.0",
+      "description": "Native weather widget over a free HTTPS API (open-meteo, no key) — a big temperature and a condition icon for any latitude/longitude. Demonstrates the HTTP source.",
+      "version": "0.2.0",
       "author": "barshelf",
       "icon": "cloud.sun.fill",
       "kind": "workflow",
@@ -484,10 +493,11 @@
         "workflow"
       ],
       "category": "Everyday",
-      "readme": "https://github.com/Open330/barshelf/blob/main/widgets/weather/README.md",
+      "readme": "https://github.com/Open330/barshelf/blob/v0.7.45/widgets/weather/README.md",
       "install": {
         "url": "https://github.com/Open330/barshelf/tree/main/widgets/weather",
-        "bundled": "weather"
+        "bundled": "weather",
+        "archiveURL": "https://raw.githubusercontent.com/Open330/barshelf/main/registry/packages/v0.7.45/weather.mbw"
       },
       "permissions": {
         "exec": [],
@@ -498,7 +508,7 @@
         ]
       },
       "homepage": "https://open-meteo.com/",
-      "minHostVersion": "0.7.46"
+      "minHostVersion": "0.7.32"
     },
     {
       "id": "dev.barshelf.calendar",
@@ -517,11 +527,12 @@
         "workflow"
       ],
       "category": "Everyday",
-      "screenshot": "https://raw.githubusercontent.com/Open330/barshelf/main/assets/widget-previews/tile-calendar.png",
-      "readme": "https://github.com/Open330/barshelf/blob/main/widgets/calendar/README.md",
+      "screenshot": "https://raw.githubusercontent.com/Open330/barshelf/v0.7.45/assets/widget-previews/tile-calendar.png",
+      "readme": "https://github.com/Open330/barshelf/blob/v0.7.45/widgets/calendar/README.md",
       "install": {
         "url": "https://github.com/Open330/barshelf/tree/main/widgets/calendar",
-        "bundled": "calendar"
+        "bundled": "calendar",
+        "archiveURL": "https://raw.githubusercontent.com/Open330/barshelf/main/registry/packages/v0.7.45/calendar.mbw"
       },
       "permissions": {
         "exec": [],
@@ -547,11 +558,12 @@
         "native"
       ],
       "category": "Everyday",
-      "screenshot": "https://raw.githubusercontent.com/Open330/barshelf/main/assets/widget-previews/tile-exchange.png",
-      "readme": "https://github.com/Open330/barshelf/blob/main/widgets/exchange/README.md",
+      "screenshot": "https://raw.githubusercontent.com/Open330/barshelf/v0.7.45/assets/widget-previews/tile-exchange.png",
+      "readme": "https://github.com/Open330/barshelf/blob/v0.7.45/widgets/exchange/README.md",
       "install": {
         "url": "https://github.com/Open330/barshelf/tree/main/widgets/exchange",
-        "bundled": "exchange"
+        "bundled": "exchange",
+        "archiveURL": "https://raw.githubusercontent.com/Open330/barshelf/main/registry/packages/v0.7.45/exchange.mbw"
       },
       "permissions": {
         "exec": [],
@@ -568,8 +580,8 @@
       "id": "dev.barshelf.network",
       "accent": "blue",
       "name": "Network",
-      "description": "Live download and upload speeds, with the local IP address and an interface selector. Reads macOS network counters directly.",
-      "version": "0.4.2",
+      "description": "Native upload and download activity with optional live speeds, local address, and an interface selector. No subprocess or external dependency.",
+      "version": "0.4.1",
       "author": "barshelf",
       "icon": "arrow.up.arrow.down.circle.fill",
       "kind": "workflow",
@@ -581,13 +593,13 @@
         "native"
       ],
       "category": "System",
-      "screenshot": "https://raw.githubusercontent.com/Open330/barshelf/main/assets/widget-previews/tile-network.png",
-      "readme": "https://github.com/Open330/barshelf/blob/main/widgets/network/README.md",
+      "screenshot": "https://raw.githubusercontent.com/Open330/barshelf/v0.7.45/assets/widget-previews/tile-network.png",
+      "readme": "https://github.com/Open330/barshelf/blob/v0.7.45/widgets/network/README.md",
       "install": {
         "url": "https://github.com/Open330/barshelf/tree/main/widgets/network",
-        "bundled": "network"
+        "bundled": "network",
+        "archiveURL": "https://raw.githubusercontent.com/Open330/barshelf/main/registry/packages/v0.7.45/network.mbw"
       },
-      "minHostVersion": "0.7.46",
       "permissions": {
         "exec": [],
         "keychain": false,
@@ -615,11 +627,12 @@
         "native"
       ],
       "category": "Everyday",
-      "screenshot": "https://raw.githubusercontent.com/Open330/barshelf/main/assets/widget-previews/tile-stock.png",
-      "readme": "https://github.com/Open330/barshelf/blob/main/widgets/stock/README.md",
+      "screenshot": "https://raw.githubusercontent.com/Open330/barshelf/v0.7.45/assets/widget-previews/tile-stock.png",
+      "readme": "https://github.com/Open330/barshelf/blob/v0.7.45/widgets/stock/README.md",
       "install": {
         "url": "https://github.com/Open330/barshelf/tree/main/widgets/stock",
-        "bundled": "stock"
+        "bundled": "stock",
+        "archiveURL": "https://raw.githubusercontent.com/Open330/barshelf/main/registry/packages/v0.7.45/stock.mbw"
       },
       "permissions": {
         "exec": [],
@@ -648,11 +661,12 @@
         "native"
       ],
       "category": "Media",
-      "screenshot": "https://raw.githubusercontent.com/Open330/barshelf/main/assets/widget-previews/tile-now-playing.png",
-      "readme": "https://github.com/Open330/barshelf/blob/main/widgets/now-playing/README.md",
+      "screenshot": "https://raw.githubusercontent.com/Open330/barshelf/v0.7.45/assets/widget-previews/tile-now-playing.png",
+      "readme": "https://github.com/Open330/barshelf/blob/v0.7.45/widgets/now-playing/README.md",
       "install": {
         "url": "https://github.com/Open330/barshelf/tree/main/widgets/now-playing",
-        "bundled": "now-playing"
+        "bundled": "now-playing",
+        "archiveURL": "https://raw.githubusercontent.com/Open330/barshelf/main/registry/packages/v0.7.45/now-playing.mbw"
       },
       "permissions": {
         "exec": [
@@ -667,8 +681,8 @@
       "id": "dev.barshelf.reminders",
       "accent": "orange",
       "name": "Reminders",
-      "description": "How many open (incomplete) reminders you have, and the next three with their due dates. Requires macOS Automation permission for the Reminders app — approve the one-time prompt.",
-      "version": "0.3.1",
+      "description": "How many open (incomplete) reminders you have. Requires macOS Automation permission for the Reminders app — approve the one-time prompt.",
+      "version": "0.2.1",
       "author": "barshelf",
       "icon": "checklist",
       "kind": "workflow",
@@ -678,15 +692,16 @@
         "native"
       ],
       "category": "Productivity",
-      "screenshot": "https://raw.githubusercontent.com/Open330/barshelf/main/assets/widget-previews/tile-reminders.png",
-      "readme": "https://github.com/Open330/barshelf/blob/main/widgets/reminders/README.md",
+      "screenshot": "https://raw.githubusercontent.com/Open330/barshelf/v0.7.45/assets/widget-previews/tile-reminders.png",
+      "readme": "https://github.com/Open330/barshelf/blob/v0.7.45/widgets/reminders/README.md",
       "install": {
         "url": "https://github.com/Open330/barshelf/tree/main/widgets/reminders",
-        "bundled": "reminders"
+        "bundled": "reminders",
+        "archiveURL": "https://raw.githubusercontent.com/Open330/barshelf/main/registry/packages/v0.7.45/reminders.mbw"
       },
       "permissions": {
         "exec": [
-          "/usr/bin/osascript"
+          "/bin/sh"
         ],
         "keychain": false,
         "notifications": false
@@ -712,11 +727,12 @@
       ],
       "category": "Productivity",
       "requires": "Deno runtime",
-      "screenshot": "https://raw.githubusercontent.com/Open330/barshelf/main/assets/widget-previews/tile-next-meeting.png",
-      "readme": "https://github.com/Open330/barshelf/blob/main/widgets/next-meeting/README.md",
+      "screenshot": "https://raw.githubusercontent.com/Open330/barshelf/v0.7.45/assets/widget-previews/tile-next-meeting.png",
+      "readme": "https://github.com/Open330/barshelf/blob/v0.7.45/widgets/next-meeting/README.md",
       "install": {
         "url": "https://github.com/Open330/barshelf/tree/main/widgets/next-meeting",
-        "bundled": "next-meeting"
+        "bundled": "next-meeting",
+        "archiveURL": "https://raw.githubusercontent.com/Open330/barshelf/main/registry/packages/v0.7.45/next-meeting.mbw"
       },
       "permissions": {
         "exec": [
@@ -732,7 +748,7 @@
       "accent": "purple",
       "name": "Quick Shelf",
       "description": "A searchable, permission-free launcher for frequently used apps, folders, and websites, with three customizable favorites.",
-      "version": "0.2.1",
+      "version": "0.2.0",
       "author": "barshelf",
       "icon": "square.grid.2x2.fill",
       "kind": "workflow",
@@ -744,11 +760,12 @@
         "workflow"
       ],
       "category": "Productivity",
-      "screenshot": "https://raw.githubusercontent.com/Open330/barshelf/main/assets/widget-previews/tile-quick-shelf.png",
-      "readme": "https://github.com/Open330/barshelf/blob/main/widgets/quick-shelf/README.md",
+      "screenshot": "https://raw.githubusercontent.com/Open330/barshelf/v0.7.45/assets/widget-previews/tile-quick-shelf.png",
+      "readme": "https://github.com/Open330/barshelf/blob/v0.7.45/widgets/quick-shelf/README.md",
       "install": {
         "url": "https://github.com/Open330/barshelf/tree/main/widgets/quick-shelf",
-        "bundled": "quick-shelf"
+        "bundled": "quick-shelf",
+        "archiveURL": "https://raw.githubusercontent.com/Open330/barshelf/main/registry/packages/v0.7.45/quick-shelf.mbw"
       },
       "permissions": {
         "exec": [],
@@ -775,11 +792,12 @@
       ],
       "category": "Developer",
       "requires": "Deno runtime",
-      "screenshot": "https://raw.githubusercontent.com/Open330/barshelf/main/assets/widget-previews/tile-project-status.png",
-      "readme": "https://github.com/Open330/barshelf/blob/main/widgets/project-status/README.md",
+      "screenshot": "https://raw.githubusercontent.com/Open330/barshelf/v0.7.45/assets/widget-previews/tile-project-status.png",
+      "readme": "https://github.com/Open330/barshelf/blob/v0.7.45/widgets/project-status/README.md",
       "install": {
         "url": "https://github.com/Open330/barshelf/tree/main/widgets/project-status",
-        "bundled": "project-status"
+        "bundled": "project-status",
+        "archiveURL": "https://raw.githubusercontent.com/Open330/barshelf/main/registry/packages/v0.7.45/project-status.mbw"
       },
       "permissions": {
         "exec": [
@@ -808,11 +826,12 @@
       ],
       "category": "Productivity",
       "requires": "Deno runtime",
-      "screenshot": "https://raw.githubusercontent.com/Open330/barshelf/main/assets/widget-previews/tile-focus-timer.png",
-      "readme": "https://github.com/Open330/barshelf/blob/main/widgets/focus-timer/README.md",
+      "screenshot": "https://raw.githubusercontent.com/Open330/barshelf/v0.7.45/assets/widget-previews/tile-focus-timer.png",
+      "readme": "https://github.com/Open330/barshelf/blob/v0.7.45/widgets/focus-timer/README.md",
       "install": {
         "url": "https://github.com/Open330/barshelf/tree/main/widgets/focus-timer",
-        "bundled": "focus-timer"
+        "bundled": "focus-timer",
+        "archiveURL": "https://raw.githubusercontent.com/Open330/barshelf/main/registry/packages/v0.7.45/focus-timer.mbw"
       },
       "permissions": {
         "exec": [],
@@ -839,11 +858,12 @@
       ],
       "category": "Productivity",
       "requires": "Deno runtime",
-      "screenshot": "https://raw.githubusercontent.com/Open330/barshelf/main/assets/widget-previews/tile-clipboard-shelf.png",
-      "readme": "https://github.com/Open330/barshelf/blob/main/widgets/clipboard-shelf/README.md",
+      "screenshot": "https://raw.githubusercontent.com/Open330/barshelf/v0.7.45/assets/widget-previews/tile-clipboard-shelf.png",
+      "readme": "https://github.com/Open330/barshelf/blob/v0.7.45/widgets/clipboard-shelf/README.md",
       "install": {
         "url": "https://github.com/Open330/barshelf/tree/main/widgets/clipboard-shelf",
-        "bundled": "clipboard-shelf"
+        "bundled": "clipboard-shelf",
+        "archiveURL": "https://raw.githubusercontent.com/Open330/barshelf/main/registry/packages/v0.7.45/clipboard-shelf.mbw"
       },
       "permissions": {
         "exec": [
@@ -872,11 +892,12 @@
       ],
       "category": "Developer",
       "requires": "gh CLI + Deno",
-      "screenshot": "https://raw.githubusercontent.com/Open330/barshelf/main/assets/widget-previews/tile-developer-inbox.png",
-      "readme": "https://github.com/Open330/barshelf/blob/main/widgets/developer-inbox/README.md",
+      "screenshot": "https://raw.githubusercontent.com/Open330/barshelf/v0.7.45/assets/widget-previews/tile-developer-inbox.png",
+      "readme": "https://github.com/Open330/barshelf/blob/v0.7.45/widgets/developer-inbox/README.md",
       "install": {
         "url": "https://github.com/Open330/barshelf/tree/main/widgets/developer-inbox",
-        "bundled": "developer-inbox"
+        "bundled": "developer-inbox",
+        "archiveURL": "https://raw.githubusercontent.com/Open330/barshelf/main/registry/packages/v0.7.45/developer-inbox.mbw"
       },
       "permissions": {
         "exec": [
@@ -905,10 +926,11 @@
         "workflow"
       ],
       "category": "System",
-      "readme": "https://github.com/Open330/barshelf/blob/main/widgets/keep-awake/README.md",
+      "readme": "https://github.com/Open330/barshelf/blob/v0.7.45/widgets/keep-awake/README.md",
       "install": {
         "url": "https://github.com/Open330/barshelf/tree/main/widgets/keep-awake",
-        "bundled": "keep-awake"
+        "bundled": "keep-awake",
+        "archiveURL": "https://raw.githubusercontent.com/Open330/barshelf/main/registry/packages/v0.7.45/keep-awake.mbw"
       },
       "permissions": {
         "exec": [
@@ -938,10 +960,11 @@
         "workflow"
       ],
       "category": "System",
-      "readme": "https://github.com/Open330/barshelf/blob/main/widgets/bluetooth-battery/README.md",
+      "readme": "https://github.com/Open330/barshelf/blob/v0.7.45/widgets/bluetooth-battery/README.md",
       "install": {
         "url": "https://github.com/Open330/barshelf/tree/main/widgets/bluetooth-battery",
-        "bundled": "bluetooth-battery"
+        "bundled": "bluetooth-battery",
+        "archiveURL": "https://raw.githubusercontent.com/Open330/barshelf/main/registry/packages/v0.7.45/bluetooth-battery.mbw"
       },
       "permissions": {
         "exec": [
@@ -971,10 +994,11 @@
         "workflow"
       ],
       "category": "Developer",
-      "readme": "https://github.com/Open330/barshelf/blob/main/widgets/listening-ports/README.md",
+      "readme": "https://github.com/Open330/barshelf/blob/v0.7.45/widgets/listening-ports/README.md",
       "install": {
         "url": "https://github.com/Open330/barshelf/tree/main/widgets/listening-ports",
-        "bundled": "listening-ports"
+        "bundled": "listening-ports",
+        "archiveURL": "https://raw.githubusercontent.com/Open330/barshelf/main/registry/packages/v0.7.45/listening-ports.mbw"
       },
       "permissions": {
         "exec": [
@@ -1005,10 +1029,11 @@
         "workflow"
       ],
       "category": "System",
-      "readme": "https://github.com/Open330/barshelf/blob/main/widgets/internet-quality/README.md",
+      "readme": "https://github.com/Open330/barshelf/blob/v0.7.45/widgets/internet-quality/README.md",
       "install": {
         "url": "https://github.com/Open330/barshelf/tree/main/widgets/internet-quality",
-        "bundled": "internet-quality"
+        "bundled": "internet-quality",
+        "archiveURL": "https://raw.githubusercontent.com/Open330/barshelf/main/registry/packages/v0.7.45/internet-quality.mbw"
       },
       "permissions": {
         "exec": [
@@ -1039,10 +1064,11 @@
       ],
       "category": "Developer",
       "requires": "Homebrew",
-      "readme": "https://github.com/Open330/barshelf/blob/main/widgets/homebrew-updates/README.md",
+      "readme": "https://github.com/Open330/barshelf/blob/v0.7.45/widgets/homebrew-updates/README.md",
       "install": {
         "url": "https://github.com/Open330/barshelf/tree/main/widgets/homebrew-updates",
-        "bundled": "homebrew-updates"
+        "bundled": "homebrew-updates",
+        "archiveURL": "https://raw.githubusercontent.com/Open330/barshelf/main/registry/packages/v0.7.45/homebrew-updates.mbw"
       },
       "permissions": {
         "exec": [
@@ -1071,10 +1097,11 @@
         "workflow"
       ],
       "category": "Everyday",
-      "readme": "https://github.com/Open330/barshelf/blob/main/widgets/quick-note/README.md",
+      "readme": "https://github.com/Open330/barshelf/blob/v0.7.45/widgets/quick-note/README.md",
       "install": {
         "url": "https://github.com/Open330/barshelf/tree/main/widgets/quick-note",
-        "bundled": "quick-note"
+        "bundled": "quick-note",
+        "archiveURL": "https://raw.githubusercontent.com/Open330/barshelf/main/registry/packages/v0.7.45/quick-note.mbw"
       },
       "permissions": {
         "keychain": false,
@@ -1103,7 +1130,8 @@
       "requires": "gh CLI",
       "install": {
         "url": "https://github.com/Open330/barshelf/tree/main/widgets/github-actions",
-        "bundled": "github-actions"
+        "bundled": "github-actions",
+        "archiveURL": "https://raw.githubusercontent.com/Open330/barshelf/main/registry/packages/v0.7.45/github-actions.mbw"
       },
       "permissions": {
         "exec": [
@@ -1134,7 +1162,8 @@
       "category": "Developer",
       "install": {
         "url": "https://github.com/Open330/barshelf/tree/main/widgets/site-monitor",
-        "bundled": "site-monitor"
+        "bundled": "site-monitor",
+        "archiveURL": "https://raw.githubusercontent.com/Open330/barshelf/main/registry/packages/v0.7.45/site-monitor.mbw"
       },
       "permissions": {
         "exec": [
@@ -1168,7 +1197,8 @@
       "requires": "Docker CLI",
       "install": {
         "url": "https://github.com/Open330/barshelf/tree/main/widgets/docker",
-        "bundled": "docker"
+        "bundled": "docker",
+        "archiveURL": "https://raw.githubusercontent.com/Open330/barshelf/main/registry/packages/v0.7.45/docker.mbw"
       },
       "permissions": {
         "exec": [
@@ -1199,7 +1229,8 @@
       "requires": "Tailscale app or tailscale CLI",
       "install": {
         "url": "https://github.com/Open330/barshelf/tree/main/widgets/tailscale",
-        "bundled": "tailscale"
+        "bundled": "tailscale",
+        "archiveURL": "https://raw.githubusercontent.com/Open330/barshelf/main/registry/packages/v0.7.45/tailscale.mbw"
       },
       "permissions": {
         "exec": [
@@ -1231,7 +1262,8 @@
       "requires": "kubectl",
       "install": {
         "url": "https://github.com/Open330/barshelf/tree/main/widgets/kubernetes",
-        "bundled": "kubernetes"
+        "bundled": "kubernetes",
+        "archiveURL": "https://raw.githubusercontent.com/Open330/barshelf/main/registry/packages/v0.7.45/kubernetes.mbw"
       },
       "permissions": {
         "exec": [
@@ -1263,7 +1295,8 @@
       "requires": "Bitwarden CLI (bw)",
       "install": {
         "url": "https://github.com/Open330/barshelf/tree/main/widgets/bitwarden",
-        "bundled": "bitwarden"
+        "bundled": "bitwarden",
+        "archiveURL": "https://raw.githubusercontent.com/Open330/barshelf/main/registry/packages/v0.7.45/bitwarden.mbw"
       },
       "permissions": {
         "exec": [
@@ -1274,7 +1307,7 @@
       },
       "homepage": "https://bitwarden.com/help/cli/",
       "minHostVersion": "0.7.30",
-      "readme": "https://github.com/Open330/barshelf/blob/main/widgets/bitwarden/README.md"
+      "readme": "https://github.com/Open330/barshelf/blob/v0.7.45/widgets/bitwarden/README.md"
     },
     {
       "id": "dev.barshelf.world-clock",
@@ -1294,7 +1327,8 @@
       "category": "Everyday",
       "install": {
         "url": "https://github.com/Open330/barshelf/tree/main/widgets/world-clock",
-        "bundled": "world-clock"
+        "bundled": "world-clock",
+        "archiveURL": "https://raw.githubusercontent.com/Open330/barshelf/main/registry/packages/v0.7.45/world-clock.mbw"
       },
       "permissions": {
         "exec": [
@@ -1324,7 +1358,8 @@
       "category": "Everyday",
       "install": {
         "url": "https://github.com/Open330/barshelf/tree/main/widgets/countdown",
-        "bundled": "countdown"
+        "bundled": "countdown",
+        "archiveURL": "https://raw.githubusercontent.com/Open330/barshelf/main/registry/packages/v0.7.45/countdown.mbw"
       },
       "permissions": {
         "exec": [
@@ -1341,7 +1376,7 @@
       "accent": "green",
       "name": "Air Quality",
       "description": "PM2.5 and PM10 for any latitude/longitude from Open-Meteo (no key), graded on the Korean scale, with US/EU AQI and a notification when PM2.5 gets bad.",
-      "version": "0.2.1",
+      "version": "0.2.0",
       "author": "barshelf",
       "icon": "aqi.medium",
       "kind": "workflow",
@@ -1355,7 +1390,8 @@
       "category": "Everyday",
       "install": {
         "url": "https://github.com/Open330/barshelf/tree/main/widgets/air-quality",
-        "bundled": "air-quality"
+        "bundled": "air-quality",
+        "archiveURL": "https://raw.githubusercontent.com/Open330/barshelf/main/registry/packages/v0.7.45/air-quality.mbw"
       },
       "permissions": {
         "keychain": false,
@@ -1387,7 +1423,8 @@
       "category": "Everyday",
       "install": {
         "url": "https://github.com/Open330/barshelf/tree/main/widgets/crypto",
-        "bundled": "crypto"
+        "bundled": "crypto",
+        "archiveURL": "https://raw.githubusercontent.com/Open330/barshelf/main/registry/packages/v0.7.45/crypto.mbw"
       },
       "permissions": {
         "keychain": false,
@@ -1418,7 +1455,8 @@
       "category": "Developer",
       "install": {
         "url": "https://github.com/Open330/barshelf/tree/main/widgets/hacker-news",
-        "bundled": "hacker-news"
+        "bundled": "hacker-news",
+        "archiveURL": "https://raw.githubusercontent.com/Open330/barshelf/main/registry/packages/v0.7.45/hacker-news.mbw"
       },
       "permissions": {
         "keychain": false,
@@ -1450,7 +1488,8 @@
       "requires": "Deno runtime",
       "install": {
         "url": "https://github.com/Open330/barshelf/tree/main/widgets/break-reminder",
-        "bundled": "break-reminder"
+        "bundled": "break-reminder",
+        "archiveURL": "https://raw.githubusercontent.com/Open330/barshelf/main/registry/packages/v0.7.45/break-reminder.mbw"
       },
       "permissions": {
         "keychain": false,

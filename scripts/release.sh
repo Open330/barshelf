@@ -58,7 +58,7 @@ if [[ "${NOTARIZE}" == "1" ]]; then
   # desktop widget extension or under another identity.
   for pinned in "BUILD_WIDGETS=1" "BUILD_CONFIGURATION=release" "BUNDLE_IDENTIFIER=com.barshelf.app" \
                 "WIDGETS_DIR=${PROJECT_ROOT}/widgets" "APP_STORE_BUILD=0" "OUTPUT_DIR=${DIST_DIR}" \
-                "PRODUCT_NAME=barshelf-app" "EXECUTABLE_NAME=barshelf-app"; do
+                "PRODUCT_NAME=barshelf-app" "EXECUTABLE_NAME=barshelf-app" "REGISTRY_DIR=${PROJECT_ROOT}/registry"; do
     name=${pinned%%=*}
     want=${pinned#*=}
     if [[ -n "${!name:-}" && "${!name}" != "${want}" ]]; then

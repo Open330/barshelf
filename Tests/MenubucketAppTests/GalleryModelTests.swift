@@ -5,6 +5,85 @@ import MenubucketCore
 
 @MainActor
 final class GalleryModelTests: XCTestCase {
+    func testShippedPacksListEveryMemberButOfferOnlyCompatibleWidgets() async throws {
+        let widgets = FileManager.default.temporaryDirectory
+            .appendingPathComponent("barshelf-gallery-packs-\(UUID().uuidString)")
+        let index = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("registry/preview.json")
+        let client = RegistryClient(configuration: .init(
+            environment: [RegistryClient.environmentVariable: index.path],
+            defaultRemoteURL: nil
+        ))
+        let model = GalleryModel(client: client, widgetsDirectory: widgets)
+        model.onWindowShown()
+        defer { model.onWindowHidden() }
+        try await waitUntil { model.hasLoaded }
+
+        let cases = [
+            (packID: "system", blocked: ["dev.barshelf.system", "dev.barshelf.network"], count: 5),
+            (packID: "everyday", blocked: ["dev.barshelf.weather"], count: 6),
+        ]
+        let requiredVersion = "0.7.46"
+        let expectedReason = String(localized: "Needs BarShelf \(requiredVersion) or later")
+        for fixture in cases {
+            let pack = try XCTUnwrap(model.packs.first { $0.id == fixture.packID })
+            let contents = model.contents(of: pack, hostVersion: "0.7.45")
+            XCTAssertEqual(contents.members.count, 7)
+            XCTAssertEqual(contents.members.map(\.id), pack.widgetIDs)
+            let blocked = contents.members.compactMap { member -> String? in
+                guard case let .versionBlocked(reason) = member.state else { return nil }
+                XCTAssertEqual(reason, expectedReason)
+                return member.id
+            }
+            XCTAssertEqual(blocked, fixture.blocked)
+            XCTAssertEqual(contents.addableEntries.count, fixture.count)
+            XCTAssertEqual(contents.addableEntries.map(\.id), pack.widgetIDs.filter { !blocked.contains($0) })
+            XCTAssertFalse(contents.allInstalled)
+            XCTAssertEqual(model.contents(of: pack, hostVersion: requiredVersion).addableEntries.count, 7)
+        }
+    }
+
+    func testPackContentsHandleInstalledAndBlockedMembersWithNoAdditions() async throws {
+        let widgets = FileManager.default.temporaryDirectory
+            .appendingPathComponent("barshelf-gallery-pack-state-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: widgets) }
+        var installed = makeEntry(id: "dev.test.installed", version: "2.0")
+        installed.minHostVersion = "2.0"
+        var blocked = makeEntry(id: "dev.test.blocked", version: "2.0")
+        blocked.minHostVersion = "2.0"
+        let addable = makeEntry(id: "dev.test.addable", version: "1.0")
+        let directory = widgets.appendingPathComponent("installed")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try Self.manifest(id: installed.id, version: "1.0")
+            .write(to: directory.appendingPathComponent("widget.json"))
+
+        let model = GalleryModel(widgetsDirectory: widgets)
+        model.setEntries(forPreview: [installed, addable, blocked])
+        model.onWindowShown()
+        defer { model.onWindowHidden() }
+        try await waitUntil { model.installedIDs == [installed.id] }
+
+        let requiredVersion = "2.0"
+        let reason = String(localized: "Needs BarShelf \(requiredVersion) or later")
+        let cases: [(
+            ids: [String], states: [GalleryModel.PackContents.Member.State], additions: [String], allInstalled: Bool
+        )] = [
+            ([installed.id], [.installed], [], true),
+            ([blocked.id], [.versionBlocked(reason: reason)], [], false),
+            ([blocked.id, installed.id], [.versionBlocked(reason: reason), .installed], [], false),
+            ([blocked.id, addable.id, installed.id], [.versionBlocked(reason: reason), .addable, .installed], [addable.id], false),
+        ]
+        for fixture in cases {
+            let pack = RegistryPack(id: "fixture", name: "Fixture", widgetIDs: fixture.ids)
+            let contents = model.contents(of: pack, hostVersion: "1.0")
+            XCTAssertEqual(contents.members.map(\.id), fixture.ids)
+            XCTAssertEqual(contents.members.map(\.state), fixture.states)
+            XCTAssertEqual(contents.addableEntries.map(\.id), fixture.additions)
+            XCTAssertEqual(contents.allInstalled, fixture.allInstalled)
+        }
+    }
+
     func testExternalInstallIsObservedWhileGalleryIsVisible() async throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("barshelf-gallery-\(UUID().uuidString)")
@@ -95,6 +174,33 @@ final class GalleryModelTests: XCTestCase {
         try await waitUntil {
             model.requirementStatus[entry.id] == .satisfied
         }
+    }
+
+    func testOfficialGalleryLoadsBuildCatalogForBundledWidgets() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("barshelf-gallery-catalog-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let sourceCatalog = try XCTUnwrap(GalleryModel.bundledCatalogURLs.last)
+        let published = try Data(contentsOf: sourceCatalog.deletingLastPathComponent()
+            .appendingPathComponent("index.json"))
+        let client = RegistryClient(configuration: .init(
+            environment: [:],
+            bundledFallbacks: [sourceCatalog],
+            useBundledCatalogForPackagedWidgets: true,
+            cacheDirectory: root.appendingPathComponent("cache"),
+            fetch: { _ in published }
+        ))
+        let model = GalleryModel(client: client, widgetsDirectory: root.appendingPathComponent("widgets"))
+        defer { model.onWindowHidden() }
+        model.onWindowShown()
+        try await waitUntil { model.hasLoaded }
+
+        let preview = try RegistryIndex.parse(Data(contentsOf: sourceCatalog)).index
+        let stable = try RegistryIndex.parse(published).index
+        XCTAssertEqual(model.entries.filter { $0.install.bundled != nil },
+                       preview.widgets.filter { $0.install.bundled != nil })
+        XCTAssertEqual(Set(model.entries.filter { $0.install.bundled == nil }.map(\.id)),
+                       Set(stable.widgets.filter { $0.install.bundled == nil }.map(\.id)))
     }
 
     func testForcedRefreshShowsCachedRegistryNoticeAndClearFiltersResetsAll() async throws {

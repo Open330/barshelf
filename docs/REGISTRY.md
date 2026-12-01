@@ -1,6 +1,6 @@
 # 위젯 레지스트리 운영 규약
 
-BarShelf 레지스트리는 URL 설치 계약 위에 얹힌 **큐레이션 레이어**다. repo 루트의 `registry/index.json` 하나가 raw URL로 서빙되고, 앱의 위젯 갤러리와 도구가 이 인덱스를 읽어 설치 가능한 위젯 목록을 보여준다. 레지스트리에 없는 위젯도 [`docs/INSTALLING-WIDGETS.md`](INSTALLING-WIDGETS.md)의 URL 설치 경로로 언제든 설치할 수 있다.
+BarShelf 레지스트리는 URL 설치 계약 위에 얹힌 **큐레이션 레이어**다. 공개 목록은 `registry/index.json`에서 제공하고, 현재 소스의 번들 위젯 목록은 `registry/preview.json`에서 관리한다. 레지스트리에 없는 위젯도 [`docs/INSTALLING-WIDGETS.md`](INSTALLING-WIDGETS.md)의 URL 설치 경로로 언제든 설치할 수 있다.
 
 관련 문서:
 
@@ -52,7 +52,8 @@ BarShelf 레지스트리는 URL 설치 계약 위에 얹힌 **큐레이션 레�
 | `id` | string | 예 | 위젯 식별자. 설치된 `widget.json`의 `manifest.id`와 일치해야 하며, **설치 후 검증**된다. |
 | `name` | string | 예 | 갤러리에 표시되는 이름. |
 | `description` | string | 아니오 | 갤러리 카드에 표시되는 한 줄 설명. |
-| `version` | string | 아니오 | 최신 배포 버전. 표시용이 아니라 **갤러리의 "Update" 판단 기준**이다 — 설치된 `widget.json`보다 높을 때만 업데이트를 제안한다. 번들 위젯이면 `widgets/<dir>/widget.json`과 같아야 하고, `scripts/check-release-versions.py`가 그걸 강제한다. |
+| `version` | string | 아니오 | 이 항목이 가리키는 패키지의 버전. 설치된 `widget.json`보다 높고 현재 앱에서 실행할 수 있을 때 갤러리가 업데이트를 제안한다. |
+| `minHostVersion` | string | 아니오 | 이 패키지를 실행하는 데 필요한 최소 BarShelf 버전. 패키지의 `widget.json`과 일치해야 한다. |
 | `author` | string | 아니오 | 제작자/배포자 이름. |
 | `icon` | string | 아니오 | SF Symbol 이름. |
 | `kind` | string | 아니오 | `exec` \| `workflow` \| `script`. |
@@ -128,12 +129,18 @@ swift run barshelf-app screenshot assets/widget-previews
 2. 프로젝트가 관리하는 기본 원격 URL: `https://raw.githubusercontent.com/Open330/barshelf/main/registry/index.json`.
 3. 번들 `registry/index.json` 폴백 — 오프라인/개발용.
 
+## 공개 목록과 번들 목록
+
+- BarShelf 0.7.45는 공개 URL을 고정해서 사용한다. `registry/index.json`의 번들 항목은 해당 릴리스 태그의 메타데이터 및 `install.url`을 유지한다. 0.7.45 앱은 이 URL로 번역과 검색어를 연결한다. 같은 태그로 만든 `.mbw`는 `install.archiveURL`로 제공하며, 이 필드를 지원하는 앱은 번들 사본이 없을 때 해당 패키지를 설치한다. 웹 위젯 상세에서도 패키지를 내려받을 수 있다.
+- 새 빌드는 `registry/preview.json`을 앱 내부의 `Resources/registry/index.json`에 넣는다. 기본 갤러리는 이 목록에서 번들 위젯과 팩을 읽고, 외부 설치 항목은 공개 목록에서 읽는다. 온라인 목록을 가져올 수 없으면 번들 목록을 사용한다.
+- 번들 위젯을 업데이트할 때는 `widgets/<이름>/`과 `registry/preview.json`을 함께 수정한다. 외부 설치 항목은 0.7.45 호환성을 유지하면서 두 목록에 반영한다. `python3 scripts/check-release-versions.py`가 호스트 버전과 위젯 ID·버전·최소 호스트 버전, 공개 아카이브의 파일을 검사한다.
+
 ## 등재 방법 (PR 절차)
 
 1. 위젯을 공개 저장소(또는 안정적인 `.zip`/`.mbw` URL)로 먼저 배포한다. 절차는 [`docs/PUBLISHING.md`](PUBLISHING.md)를 따른다.
 2. `barshelf validate <위젯 디렉터리>`가 통과하는지 확인한다.
-3. 레지스트리 저장소를 포크하고 `registry/index.json`의 `widgets` 배열에 entry를 추가한다. `id`는 `widget.json`의 `manifest.id`와 정확히 일치해야 한다.
-4. `jq empty registry/index.json`으로 JSON 문법을, [`schema/registry-0.1.json`](../schema/registry-0.1.json)으로 스키마 적합성을 확인한다.
+3. 레지스트리 저장소를 포크하고 위 목록에 따라 `widgets` 배열에 entry를 추가한다. `id`는 `widget.json`의 `manifest.id`와 정확히 일치해야 한다.
+4. `jq empty registry/index.json registry/preview.json`으로 JSON 문법을, [`schema/registry-0.1.json`](../schema/registry-0.1.json)으로 스키마 적합성을 확인한다.
 5. PR을 올린다. PR 본문에 위젯 저장소 링크, 권한 요약, `screenshot`, `readme`를 포함하는 것을 권장한다.
 6. 리뷰어가 아래 큐레이션 기준으로 검토한 뒤 머지한다. 머지되면 `updatedAt`이 갱신된다.
 

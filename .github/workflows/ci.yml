@@ -255,6 +255,7 @@ jobs:
         run: |
           app=dist/BarShelf.app
           test -d "$app/Contents/PlugIns/BarShelfWidgets.appex" || { echo "::error::no widget extension in the bundle"; exit 1; }
+          cmp registry/preview.json "$app/Contents/Resources/registry/index.json"
           dist/barshelf --version
           ls -la dist/local-release
 

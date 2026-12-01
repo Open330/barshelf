@@ -505,7 +505,7 @@ final class WidgetInstaller {
             installBundledWidget(at: directory, onInstalledOne: onInstalledOne, completion: completion)
             return
         }
-        install(input: entry.install.url, onInstalledOne: onInstalledOne, completion: completion)
+        install(input: entry.install.downloadURL, onInstalledOne: onInstalledOne, completion: completion)
     }
 
     /// Installs a registry pack: one confirmation for the set, then each
@@ -540,7 +540,7 @@ final class WidgetInstaller {
                        let directory = WidgetInstallFlow.bundledWidgetDirectory(named: bundled) {
                         discovery = try WidgetInstallFlow.discoverBundledWidget(at: directory)
                     } else {
-                        let prepared = try await WidgetInstallFlow.prepare(input: entry.install.url) { _, _ in }
+                        let prepared = try await WidgetInstallFlow.prepare(input: entry.install.downloadURL) { _, _ in }
                         discovery = prepared.discovery
                         staging = prepared.stagingRoot
                     }

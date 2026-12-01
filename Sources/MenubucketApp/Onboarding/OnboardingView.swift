@@ -556,7 +556,7 @@ struct OnboardingView: View {
 
     @ViewBuilder
     private var menuBarStep: some View {
-        title("Values in the menu bar", "A widget can also show its reading right in the menu bar — a battery level, CPU load, a temperature.")
+        title("Values in the menu bar", "Choose which widget readings to show in the menu bar.")
         OnboardingMenuBarScene(
             store: runtime.menuBar,
             markSymbol: appPrefs.preferences.menuBarSymbol,
@@ -565,33 +565,37 @@ struct OnboardingView: View {
             chipColor: { runtime.chipColor(for: $0) }
         )
         let candidates = runtime.menuBarCandidates
-        if candidates.isEmpty {
-            // The starters show nothing in the menu bar, so offer the one
-            // that does and needs no permission: day one should not end on
-            // "none of your widgets can".
+        if let system = Self.systemMenuBarOffer(in: runtime) {
             HStack(spacing: Spacing.xs) {
                 Image(systemName: "cpu")
                     .foregroundStyle(.secondary)
                     .frame(width: 22)
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: Spacing.hair) {
                     Text("System")
                     Text("CPU, memory and disk, with the CPU reading in the menu bar.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                Spacer()
-                Button("Add") { addSystemToMenuBar() }
+                Spacer(minLength: Spacing.xs)
+                Button("Add System") {
+                    addError = Self.addSystemToMenuBar(system, in: runtime)
+                    if addError == nil, let order = menuBarRowOrder {
+                        // Keep the existing visible choices and show the new switch.
+                        menuBarRowOrder?.insert(Self.systemID, at: min(menuBarShownCount, order.count))
+                        menuBarShownCount += 1
+                    }
+                }
             }
             .padding(.vertical, Spacing.xs)
             .padding(.horizontal, Spacing.s)
             .cardSurface()
-            if let addError {
-                StatusBanner(tone: .critical, message: addError)
-            }
-            Text("Battery, Weather and more are in the Gallery. Change this any time in BarShelf ▸ Menu Bar.")
-                .font(.callout)
-                .foregroundStyle(.secondary)
-        } else {
+        }
+        if let addError {
+            StatusBanner(tone: .critical, message: addError)
+        }
+        if !candidates.isEmpty {
             let _ = approvals
             let ordered = Self.applying(order: menuBarRowOrder, to: candidates)
             let shown = showsAllMenuBarRows ? ordered : Array(ordered.prefix(max(menuBarShownCount, 1)))
@@ -600,7 +604,10 @@ struct OnboardingView: View {
                 ForEach(shown) { widget in
                     switchRow(isOn: Binding(
                         get: { runtime.menuBarWidgetIDs.contains(widget.id) },
-                        set: { value in runtime.updateMenuBarPlacement(for: widget.id) { $0.enabled = value } }
+                        set: { value in
+                            addError = nil
+                            runtime.updateMenuBarPlacement(for: widget.id) { $0.enabled = value }
+                        }
                     )) {
                         HStack(spacing: Spacing.xs) {
                             widgetLabel(widget)
@@ -629,39 +636,63 @@ struct OnboardingView: View {
             .padding(.horizontal, Spacing.s)
             .cardSurface()
             .onAppear { orderMenuBarRows(candidates) }
-            Text("Change this any time in BarShelf ▸ Menu Bar.")
-                .font(.callout)
-                .foregroundStyle(.secondary)
         }
+        Text("Battery, Weather and more are in the Gallery. Change this any time in BarShelf ▸ Menu Bar.")
+            .font(.callout)
+            .foregroundStyle(.secondary)
     }
 
-    /// Installs the bundled System widget onto the starters' page and shows
-    /// its reading in the menu bar. It ships inside the app, so there is no
-    /// download to confirm, and it asks for no permission.
-    private func addSystemToMenuBar() {
-        addError = nil
+    private static let systemID = "dev.barshelf.system"
+
+    @MainActor
+    static func systemMenuBarOffer(
+        in runtime: WidgetRuntime, hostVersion: String? = WidgetRuntime.hostVersion
+    ) -> WidgetDiscovery.Candidate? {
+        guard !runtime.widgets.contains(where: { $0.id == systemID }),
+              !runtime.prefs.isDisabled(systemID),
+              let directory = WidgetInstallFlow.bundledWidgetDirectory(named: "system"),
+              let discovery = try? WidgetInstallFlow.discoverBundledWidget(at: directory)
+        else { return nil }
+        return discovery.candidates.first { isEligibleSystem($0.manifest, hostVersion: hostVersion) }
+    }
+
+    private static func isEligibleSystem(_ manifest: Manifest, hostVersion: String?) -> Bool {
+        manifest.id == systemID
+            && manifest.entry.kind == "workflow"
+            && manifest.statusItem?.isPromotable == true
+            && manifest.incompatibility(hostVersion: hostVersion) == nil
+            && !PermissionStore.requiresApproval(for: manifest)
+    }
+
+    /// Returns a localized error when installation or promotion fails.
+    @MainActor
+    static func addSystemToMenuBar(_ candidate: WidgetDiscovery.Candidate, in runtime: WidgetRuntime) -> String? {
+        guard runtime.menuBarWidgetIDs.count < MenuBarPolicy.maxEntries else {
+            return String(localized: "The menu bar is full. Turn an item off to make room.")
+        }
+        let installed = WidgetInstallFlow.isInstalled(id: systemID)
         do {
-            guard let directory = WidgetInstallFlow.bundledWidgetDirectory(named: "system"),
-                  let candidate = try WidgetInstallFlow.discoverBundledWidget(at: directory).candidates.first
-            else {
-                addError = String(localized: "System isn't in this copy of BarShelf. Add it from the Gallery instead.")
-                return
-            }
-            if !WidgetInstallFlow.isInstalled(id: candidate.manifest.id) {
+            if !installed {
                 try WidgetInstallFlow.install(candidate: candidate)
             }
-            runtime.loadWidgets()
-            guard let widget = runtime.widgets.first(where: { $0.manifest.id == candidate.manifest.id }) else {
-                addError = String(localized: "System was added but hasn't loaded yet. Turn it on later in BarShelf ▸ Menu Bar.")
-                return
-            }
-            if runtime.prefs.override(for: widget.id)?.group == nil {
-                runtime.prefs.setOverride(group: WidgetRuntime.starterPage, order: 100, size: nil, for: widget.id)
-            }
-            runtime.updateMenuBarPlacement(for: widget.id) { $0.enabled = true }
         } catch {
-            addError = WidgetInstallFlow.userFacingDescription(of: error)
+            return WidgetInstallFlow.userFacingDescription(of: error)
         }
+        runtime.loadWidgets()
+        guard let system = runtime.widgets.first(where: { $0.id == systemID }),
+              !runtime.prefs.isDisabled(systemID),
+              isEligibleSystem(system.manifest, hostVersion: WidgetRuntime.hostVersion)
+        else {
+            return String(localized: "System couldn't be loaded for the menu bar. Check it in BarShelf ▸ Shelf.")
+        }
+        if !installed, runtime.prefs.override(for: systemID) == nil {
+            runtime.prefs.setOverride(group: WidgetRuntime.starterPage, order: 100, for: systemID)
+        }
+        let outcome = runtime.showInMenuBar(systemID)
+        if outcome == .noRoom {
+            return String(localized: "The menu bar is full. Turn an item off to make room.")
+        }
+        return nil
     }
 
     private var finishTips: some View {
