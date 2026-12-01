@@ -572,6 +572,7 @@ extension WidgetInstallArchiveTests {
         XCTAssertEqual(found["dev.barshelf.today"]?.directory.lastPathComponent, "today",
                        "the seeded folder, not an instance alias (folder or link) or a staging copy")
         XCTAssertEqual(found["dev.barshelf.today"]?.isSymbolicLink, false)
+        XCTAssertEqual(found["dev.barshelf.other"]?.version, "1")
         XCTAssertEqual(found["dev.barshelf.other"]?.directory.lastPathComponent, other.lastPathComponent)
         XCTAssertNil(found["dev.barshelf.clock"], "a folder name is not an install")
         XCTAssertEqual(found.count, 2)

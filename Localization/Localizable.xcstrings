@@ -7660,6 +7660,16 @@
         }
       }
     },
+    "Install Older Version": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이전 버전 설치"
+          }
+        }
+      }
+    },
     "Install Widget from URL": {
       "localizations": {
         "ko": {
@@ -7866,6 +7876,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "설치된 버전"
+          }
+        }
+      }
+    },
+    "Installed version: %@": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "현재 설치된 버전: %@"
           }
         }
       }
@@ -12408,6 +12428,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "바꾸기"
+          }
+        }
+      }
+    },
+    "Replace \"%@\" with an older version?": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "‘%@’을(를) 이전 버전으로 교체할까요?"
           }
         }
       }
