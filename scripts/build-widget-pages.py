@@ -416,6 +416,7 @@ FILTER_JS = r"""
   const search = filters.querySelector('input[type="search"]');
   const category = filters.querySelector("select");
   const status = document.querySelector(".result-count");
+  const categories = new Set([...category.options].map(option => option.value));
   const normalize = text => text.normalize("NFKC").toLowerCase();
   const sections = [...document.querySelectorAll("[data-category]")].map(section => ({
     section,
@@ -448,10 +449,28 @@ FILTER_JS = r"""
     for (const option of category.options) option.textContent = option.dataset[lang];
     updateResults();
   };
-  search.addEventListener("input", updateResults);
-  category.addEventListener("change", updateResults);
+  const restoreFilters = () => {
+    const params = new URLSearchParams(location.search);
+    const selected = params.get("category");
+    search.value = params.get("q") ?? "";
+    category.value = categories.has(selected) ? selected : "";
+    updateResults();
+  };
+  const saveFilters = method => {
+    const url = new URL(location.href);
+    for (const [key, value] of [["q", search.value.trim()], ["category", category.value]]) {
+      if (value) url.searchParams.set(key, value);
+      else url.searchParams.delete(key);
+    }
+    if (url.href !== location.href) history[method](history.state, "", url);
+    updateResults();
+  };
+  search.addEventListener("input", () => saveFilters("replaceState"));
+  category.addEventListener("change", () => saveFilters("pushState"));
   document.addEventListener("barshelf-language-change", localizeFilters);
-  window.addEventListener("pageshow", updateResults);
+  window.addEventListener("popstate", restoreFilters);
+  window.addEventListener("pageshow", restoreFilters);
+  restoreFilters();
   filters.hidden = false;
   localizeFilters();
 })();
@@ -714,8 +733,8 @@ def index_page(widgets: list[dict], paged: set[str],
       <a class="btn line" href="{REPO_URL}/blob/main/docs/WIDGET-SPEC.md" rel="noopener">{localized("Build your own", "위젯 만들기")}</a>
     </div>
     <div class="filters" role="search" hidden>
-      <label><span>{localized("Search widgets")}</span><input type="search" /></label>
-      <label><span>{localized("Category")}</span><select>{''.join(options)}</select></label>
+      <label><span>{localized("Search widgets")}</span><input type="search" autocomplete="off" /></label>
+      <label><span>{localized("Category")}</span><select autocomplete="off">{''.join(options)}</select></label>
     </div>
     <p class="result-count" role="status" aria-atomic="true"></p>
 {chr(10).join(sections)}"""
