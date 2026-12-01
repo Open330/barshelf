@@ -24,4 +24,4 @@ Use Today and Focus Timer in the BarShelf popup to finish one concrete study tas
 
 - At zero, reopen BarShelf and look for **Complete** and an increase in today's completed-session count. Check your three answers and write one note for class, such as “Review the chain rule in question 6.”
 - If the card shows **Complete** and you expected an alert, check **System Settings → Notifications → BarShelf**.
-- If you denied the widget’s request, open **Settings → Privacy** in BarShelf and review Focus Timer’s decision. [Permissions and troubleshooting](/guides/permissions-and-troubleshooting/)
+- If you denied the widget’s request, open **Settings → Privacy** in BarShelf and select **Allow** for Focus Timer. [Permissions and troubleshooting](/guides/permissions-and-troubleshooting/)

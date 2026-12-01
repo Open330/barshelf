@@ -6,11 +6,15 @@ To follow the Builder screens for v0.7.45, get the [BarShelf v0.7.45 app ZIP](ht
 
 ## Connect a public JSON service
 
+### Fetch the public status
+
 From Terminal, you can check the endpoint before opening BarShelf.
 
 ```sh
 curl -fsS https://www.githubstatus.com/api/v2/status.json
 ```
+
+### Example JSON response
 
 The endpoint returned HTTP 200 and JSON when checked. The excerpt below shows the two status fields. The description and indicator can change with GitHub’s service health.
 
@@ -23,6 +27,8 @@ The endpoint returned HTTP 200 and JSON when checked. The excerpt below shows th
 }
 ```
 
+### Set up the card
+
 1. In the BarShelf popup, choose **Add Widget…**, then **Create Widget…** in the gallery.
 2. Under **Data Source**, select **HTTP JSON**. Enter `https://www.githubstatus.com/api/v2/status.json` in **HTTPS JSON endpoint**, leave **Headers (optional)** empty, and click **Fetch preview**. Wait for **JSON ready**, check that the response contains `status.description`, then click **Continue**.
 3. Under **Display**, choose **Single value**. The **Value field** menu lists top-level keys such as `page` and `status`. In **Or type a custom field path**, enter `status.description`. In **Caption (optional)**, enter `GitHub service status`. **Live preview** should show the returned description above the caption, for example **All Systems Operational** above **GitHub service status**.
@@ -32,7 +38,7 @@ The endpoint returned HTTP 200 and JSON when checked. The excerpt below shows th
 
 - If **Fetch preview** fails, check the exact HTTPS URL and your connection, then run the curl command again. An HTTP error or an HTML sign-in page cannot supply the expected JSON. For a timeout or HTTP 429, wait before retrying.
 - If the fetch succeeds but the value is blank, check the path. To practice, temporarily enter `status.descripton` and watch the value disappear from the preview. Restore `status.description` before creating the card.
-- If the preview works but the saved card is waiting for approval, check the card’s prompt. If you denied it, revisit that widget’s access in **Settings → Privacy**, then use the card’s **Refresh** action. [Permissions and troubleshooting](/guides/permissions-and-troubleshooting/)
+- If the preview works but the saved card is waiting for approval, check the card’s prompt. If you denied it, select **Allow** for the widget in **Settings → Privacy**, then use the card’s **Refresh** action. [Permissions and troubleshooting](/guides/permissions-and-troubleshooting/)
 
 ### Services that require sign-in
 

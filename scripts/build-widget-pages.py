@@ -446,9 +446,10 @@ FILTER_JS = r"""
   const normalize = text => text.normalize("NFKC").toLowerCase().replace(/\p{Pd}/gu, " ");
   const sections = [...document.querySelectorAll("[data-category]")].map(section => ({
     section,
-    cards: [...section.querySelectorAll(".card")].map(card => ({
-      card, terms: normalize(card.dataset.search),
-    })),
+    cards: [...section.querySelectorAll(".card")].map(card => {
+      const terms = normalize(card.dataset.search);
+      return {card, terms, compact: terms.replace(/\s+/g, "")};
+    }),
   }));
   const total = sections.reduce((count, {cards}) => count + cards.length, 0);
   const updateResults = () => {
@@ -457,8 +458,9 @@ FILTER_JS = r"""
     for (const {section, cards} of sections) {
       const inCategory = !category.value || category.value === section.dataset.category;
       let sectionCount = 0;
-      for (const {card, terms} of cards) {
-        card.hidden = !inCategory || !tokens.every(token => terms.includes(token));
+      for (const {card, terms, compact} of cards) {
+        card.hidden = !inCategory || !tokens.every(token => terms.includes(token) ||
+          (/[가-힣]/.test(token) && compact.includes(token)));
         if (!card.hidden) sectionCount++;
       }
       section.hidden = sectionCount === 0;
@@ -486,6 +488,7 @@ FILTER_JS = r"""
     const selected = params.get("category");
     search.value = params.get("q") ?? "";
     category.value = categories.has(selected) ? selected : "";
+    rememberFilters();
     updateResults();
   };
   const saveFilters = method => {
@@ -495,7 +498,11 @@ FILTER_JS = r"""
       else url.searchParams.delete(key);
     }
     if (url.href !== location.href) history[method](history.state, "", url);
+    rememberFilters();
     updateResults();
+  };
+  const rememberFilters = () => {
+    try { sessionStorage.setItem("barshelf-gallery-query", location.search); } catch {}
   };
   search.addEventListener("input", () => saveFilters("replaceState"));
   category.addEventListener("change", () => saveFilters("pushState"));
@@ -783,7 +790,7 @@ def widget_page(widget: dict, manifest: dict, readme: str, descriptions: tuple[s
     head_class = "head" if has_preview else "head no-preview"
     headline = TITLES.get(slug)
     title = f"{headline} — {name} · BarShelf" if headline else f"{name} widget for the macOS menu bar · BarShelf"
-    body = f"""    <p class="crumbs"><a href="/">BarShelf</a> › <a href="/widgets/">{localized("Widgets")}</a> › {label}</p>
+    body = f"""    <p class="crumbs"><a href="/">BarShelf</a> › <a href="/widgets/" data-gallery-back>{localized("Widgets")}</a> › {label}</p>
     <section class="{head_class}">
       <div>
         <h1>{label}</h1>

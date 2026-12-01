@@ -2,7 +2,7 @@
 
 1. Add **Site Monitor** from the BarShelf Gallery. Open the widget’s settings and enter an HTTP or HTTPS address in **URL to check**. Try the default `https://github.com` first.
 2. Review the access requests. The widget checks the address with a command, uses macOS network information to detect when your Mac is offline, and stores the time of a failure locally.
-3. After the next refresh, look for **Up** with the HTTP status and response time. A successful HTTP response in the 200–399 range is **Up**. **Slow** means the site responded but exceeded the threshold. **Down** means the site check failed from this Mac.
+3. After the next refresh, look for **Up** with the HTTP status and response time. The check is **Up** when curl exits successfully and HTTP returns 200–399. **Slow** means the site responded but exceeded the threshold. **Down** means the site check failed from this Mac.
 
 ## Adjust a check or recover
 

@@ -160,7 +160,7 @@ enum GalleryEntryText {
         "dev.barshelf.homebrew-updates": Official(installURL: repo + "homebrew-updates", keywords: ["homebrew", "brew", "updates", "outdated", "홈브루", "업데이트", "패키지", "캐스크"], names: ["ko": "Homebrew 업데이트"]),
         "dev.barshelf.quick-note": Official(installURL: repo + "quick-note", keywords: ["note", "memo", "sticky", "reminder", "메모", "노트", "포스트잇", "리마인더"], names: ["ko": "빠른 메모"]),
         "dev.barshelf.github-actions": Official(installURL: repo + "github-actions", keywords: ["github", "actions", "ci", "build", "workflow", "빌드", "깃허브", "액션"], names: ["ko": "GitHub Actions 빌드"]),
-        "dev.barshelf.site-monitor": Official(installURL: repo + "site-monitor", keywords: ["uptime", "monitoring", "ping", "latency", "website status", "downtime", "outage", "업타임", "웹사이트 상태", "웹사이트 장애", "가동 시간", "응답 시간"], names: ["ko": "사이트 모니터"]),
+        "dev.barshelf.site-monitor": Official(installURL: repo + "site-monitor", keywords: ["uptime", "monitoring", "ping", "latency", "website status", "site availability", "downtime", "outage", "업타임", "웹사이트 상태", "웹사이트 모니터링", "웹사이트 장애", "가동 시간", "응답 시간"], names: ["ko": "사이트 모니터"]),
         "dev.barshelf.docker": Official(installURL: repo + "docker", keywords: ["docker", "containers", "orbstack", "compose", "도커", "컨테이너"], names: ["ko": "Docker 컨테이너"]),
         "dev.barshelf.tailscale": Official(installURL: repo + "tailscale", keywords: ["tailscale", "vpn", "tailnet", "network", "exit node", "테일스케일", "네트워크", "기기"], names: ["ko": "Tailscale 네트워크"]),
         "dev.barshelf.kubernetes": Official(installURL: repo + "kubernetes", keywords: ["kubernetes", "k8s", "kubectl", "pods", "cluster", "쿠버네티스", "파드", "클러스터"], names: ["ko": "Kubernetes 파드"]),

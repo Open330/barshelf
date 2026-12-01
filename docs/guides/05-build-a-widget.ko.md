@@ -6,11 +6,15 @@
 
 ## 공개 JSON 서비스 연결하기
 
+### 공개 상태 응답 가져오기
+
 BarShelf를 열기 전에 터미널에서 엔드포인트의 응답을 확인할 수 있습니다.
 
 ```sh
 curl -fsS https://www.githubstatus.com/api/v2/status.json
 ```
+
+### JSON 응답 예제
 
 확인 당시 엔드포인트는 HTTP 200과 JSON을 반환했습니다. 아래는 응답의 상태 필드 두 개를 발췌한 예입니다. 설명과 상태 코드는 GitHub 서비스 상태에 따라 달라질 수 있습니다.
 
@@ -23,6 +27,8 @@ curl -fsS https://www.githubstatus.com/api/v2/status.json
 }
 ```
 
+### 카드 설정하기
+
 1. BarShelf 팝업에서 **위젯 추가…**를 선택한 뒤 갤러리에서 **위젯 만들기…**를 누르세요.
 2. **데이터 출처**에서 **HTTP JSON**을 선택하세요. **HTTPS JSON 엔드포인트**에 `https://www.githubstatus.com/api/v2/status.json`을 입력하고 **헤더(선택 사항)**는 비워 둔 채 **미리보기 가져오기**를 누르세요. **JSON 준비됨**이 나타나면 응답에 `status.description`이 있는지 확인하고 **계속**을 누르세요.
 3. **표시**에서 **단일 값**을 고르세요. **값 필드** 메뉴에는 `page`, `status` 같은 최상위 키가 나옵니다. **또는 사용자 지정 필드 경로 입력**에 `status.description`을 입력하세요. **캡션(선택 사항)**에는 `GitHub 서비스 상태`를 입력하세요. **실시간 미리보기**에서 캡션 위에 응답의 설명이 표시됩니다. 정상 상태 예에서는 **GitHub 서비스 상태** 위에 **All Systems Operational**이 보입니다.
@@ -32,7 +38,7 @@ curl -fsS https://www.githubstatus.com/api/v2/status.json
 
 - **미리보기 가져오기**에 실패하면 HTTPS 주소와 인터넷 연결을 확인하고 curl 명령을 다시 실행하세요. HTTP 오류나 HTML 로그인 페이지에서는 실습에 필요한 JSON을 얻을 수 없습니다. 응답이 지연되거나 HTTP 429가 나오면 잠시 기다렸다 다시 시도하세요.
 - 가져오기는 성공했는데 값이 비어 있으면 필드 경로를 확인하세요. 실습으로 `status.descripton`을 잠시 입력해 미리보기에서 값이 사라지는지 확인하세요. 카드를 만들기 전에 `status.description`으로 되돌리세요.
-- 미리보기는 동작하지만 저장된 카드가 권한을 기다리면 카드의 권한 요청을 확인하세요. 이미 거부했다면 **설정 → 개인정보 보호**에서 해당 위젯의 접근 권한을 다시 확인한 뒤 카드에서 **새로고침**하세요. [권한 및 문제 해결](/guides/permissions-and-troubleshooting/)
+- 미리보기는 동작하지만 저장된 카드가 권한을 기다리면 카드의 권한 요청을 확인하세요. 이미 거부했다면 **설정 → 개인정보 보호**에서 해당 위젯의 **허용**을 누른 뒤 카드에서 **새로고침**하세요. [권한 및 문제 해결](/guides/permissions-and-troubleshooting/)
 
 ### 로그인이 필요한 서비스
 

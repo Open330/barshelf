@@ -17,3 +17,7 @@ With Touch ID reopening enabled, an idle lock, screen lock or sleep seals BarShe
 
 - If the CLI is missing or unresponsive, check `command -v bw` and `bw status` in Terminal, then refresh the card. If you denied access, review the widget in **BarShelf Settings → Privacy**.
 - If the card shows **Sign In**, sign in again. To change accounts or servers, lock the vault, select **Sign Out…** and confirm, then sign in with the intended account. BarShelf uses its own CLI profile, so the Terminal sign-in stays active.
+
+## When sync is overdue
+
+The card warns after seven days without a successful sync by default. Use **Warn after days without sync** in widget settings to choose 1–90 days. Change **Notify when sync is overdue** to control the alert, which is on by default. Unlocking syncs BarShelf’s vault copy.
