@@ -24,12 +24,13 @@ import pathlib
 import re
 import shutil
 import sys
+import zipfile
 from urllib.parse import quote
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SITE_URL = "https://barshelf.jiun.dev"
 REPO_URL = "https://github.com/Open330/barshelf"
-BUNDLED_PREFIX = f"{REPO_URL}/tree/main/widgets/"
+PACKAGE_URL = "https://raw.githubusercontent.com/Open330/barshelf/main/registry/packages"
 PREVIEWS = ROOT / "assets" / "widget-previews"
 STRINGS = json.loads((ROOT / "Localization" / "Localizable.xcstrings").read_text(encoding="utf-8"))["strings"]
 
@@ -165,14 +166,29 @@ def preview_of(slug: str) -> pathlib.Path | None:
     return path if path.exists() else None
 
 
-def readme_of(slug: str) -> str:
-    path = ROOT / "widgets" / slug / "README.md"
-    return path.read_text() if path.exists() else ""
+def packaged_release(widget: dict) -> str | None:
+    install = widget.get("install", {})
+    if not (bundled := install.get("bundled")):
+        return None
+    match = re.fullmatch(
+        rf"{re.escape(PACKAGE_URL)}/(v[0-9]+\.[0-9]+\.[0-9]+)/{re.escape(bundled)}\.mbw",
+        install.get("url", ""),
+    )
+    return match[1] if match else None
 
 
-def manifest_of(slug: str) -> dict:
-    path = ROOT / "widgets" / slug / "widget.json"
-    return json.loads(path.read_text()) if path.exists() else {}
+def widget_files(widget: dict) -> tuple[dict, str]:
+    if release := packaged_release(widget):
+        bundled = widget["install"]["bundled"]
+        with zipfile.ZipFile(ROOT / "registry" / "packages" / release / f"{bundled}.mbw") as archive:
+            manifest = json.loads(archive.read("widget.json"))
+            readme = archive.read("README.md").decode("utf-8") if "README.md" in archive.namelist() else ""
+            return manifest, readme
+    directory = ROOT / "widgets" / slug_of(widget)
+    manifest = directory / "widget.json"
+    readme = directory / "README.md"
+    return (json.loads(manifest.read_text()) if manifest.exists() else {},
+            readme.read_text() if readme.exists() else "")
 
 
 def name_ko(widget: dict, manifest: dict) -> str:
@@ -182,16 +198,19 @@ def name_ko(widget: dict, manifest: dict) -> str:
     return EXTERNAL_NAMES_KO.get(widget["id"], name)
 
 
-def has_page(widget: dict) -> bool:
+def has_page(widget: dict, readme: str) -> bool:
     slug = slug_of(widget)
     if preview_of(slug) is None:
         return False
-    return (len(readme_of(slug).split()) >= MIN_README_WORDS
+    return (len(readme.split()) >= MIN_README_WORDS
             or len(widget["description"].split()) >= MIN_DESCRIPTION_WORDS)
 
 
-def is_bundled(widget: dict) -> bool:
-    return widget.get("install", {}).get("url", "").startswith(BUNDLED_PREFIX)
+def widget_source(widget: dict) -> str:
+    install = widget.get("install", {})
+    if release := packaged_release(widget):
+        return f"{REPO_URL}/tree/{release}/widgets/{install['bundled']}"
+    return install.get("url") or widget.get("homepage", REPO_URL)
 
 
 # --- Markdown ----------------------------------------------------------------
@@ -532,11 +551,11 @@ def install_block(widget: dict) -> str:
     url = widget.get("install", {}).get("url", "")
     heading = f'<h2>{localized("Install")}</h2>'
     brew = "<pre><code>brew install --cask open330/tap/barshelf</code></pre>"
-    if is_bundled(widget):
+    if widget.get("install", {}).get("bundled"):
         instructions = localized(
             "Included with BarShelf. Open the popover, go to the Gallery, and add it. "
-            "BarShelf asks you to approve the permissions listed above first.",
-            "BarShelf에 포함된 위젯입니다. 팝업의 갤러리에서 추가하세요. 추가하기 전에 위에 표시된 권한을 승인해야 합니다.",
+            "If it needs permission, BarShelf asks before the widget runs.",
+            "BarShelf에 포함된 위젯입니다. 팝업의 갤러리에서 추가하세요. 권한이 필요하면 실행 전에 BarShelf가 묻습니다.",
         )
         return f"{heading}\n<p>{instructions}</p>\n{brew}"
     deep_link = html.escape(f"barshelf://install?url={quote(url, safe='')}")
@@ -558,7 +577,7 @@ def install_block(widget: dict) -> str:
     )
 
 
-def widget_page(widget: dict, manifest: dict, description_ko: str, image_url: str) -> str:
+def widget_page(widget: dict, manifest: dict, readme: str, description_ko: str, image_url: str) -> str:
     slug = slug_of(widget)
     name = widget["name"]
     ko_name = name_ko(widget, manifest)
@@ -579,16 +598,17 @@ def widget_page(widget: dict, manifest: dict, description_ko: str, image_url: st
     if interval := manifest.get("refresh", {}).get("interval"):
         number, unit, unit_ko = (interval, "s", "초") if interval < 120 else (interval // 60, "min", "분")
         facts.append(("Refresh", localized(f"Every {number} {unit} while visible", f"표시 중 {number}{unit_ko}마다")))
-    source = widget.get("install", {}).get("url") or widget.get("homepage", REPO_URL)
+    source = widget_source(widget)
     facts.append(("Source", f'<a href="{e(source)}" rel="noopener">{e(source.replace("https://", ""))}</a>'))
     facts_html = "".join(
         f"<dt>{localized(k, '필요한 도구' if k == 'Requires' else None)}</dt><dd>{v}</dd>" for k, v in facts
     )
 
-    readme_base = f"{REPO_URL}/blob/main/widgets/{slug}"
+    ref = packaged_release(widget) or "main"
+    readme_base = f"{REPO_URL}/blob/{ref}/widgets/{slug}"
     # An external widget's intro reads better than its terse registry line, so
     # it leads and the registry line moves into the body.
-    lead, body_md = widget["description"], readme_of(slug)
+    lead, body_md = widget["description"], readme
     if not body_md and slug in INTROS:
         lead = INTROS[slug]
         body_md = widget["description"]
@@ -656,7 +676,7 @@ def index_page(widgets: list[dict], paged: set[str],
                 href = f"{slug}/"
                 action = localized("Details", "자세히 보기")
             else:
-                href = e(w.get("install", {}).get("url") or REPO_URL)
+                href = e(widget_source(w))
                 action = localized("Source", "소스")
             link = (f'<a class="more" href="{href}" aria-labelledby="{slug}-action {slug}-name">'
                     f'<span id="{slug}-action">{action}</span> <span aria-hidden="true">→</span></a>')
@@ -716,8 +736,9 @@ def sitemap(paths: list[str]) -> str:
 def build(out: pathlib.Path) -> list[str]:
     registry = json.loads((ROOT / "registry" / "index.json").read_text())
     widgets = registry.get("widgets", registry)
-    paged = {slug_of(w) for w in widgets if has_page(w)}
-    manifests = {slug_of(w): manifest_of(slug_of(w)) for w in widgets}
+    files = {slug_of(w): widget_files(w) for w in widgets}
+    paged = {slug_of(w) for w in widgets if has_page(w, files[slug_of(w)][1])}
+    manifests = {slug: manifest for slug, (manifest, _) in files.items()}
     summaries = gallery_summaries_ko()
     out_widgets = out / "widgets"
     if out_widgets.exists():
@@ -731,7 +752,7 @@ def build(out: pathlib.Path) -> list[str]:
         page_dir.mkdir()
         shutil.copyfile(preview_of(slug), page_dir / "preview.png")
         (page_dir / "index.html").write_text(
-            widget_page(w, manifests[slug], summaries.get(w["id"], ""), f"{SITE_URL}/widgets/{slug}/preview.png"),
+            widget_page(w, *files[slug], summaries.get(w["id"], ""), f"{SITE_URL}/widgets/{slug}/preview.png"),
             encoding="utf-8",
         )
     (out_widgets / "index.html").write_text(index_page(widgets, paged, manifests, summaries), encoding="utf-8")
