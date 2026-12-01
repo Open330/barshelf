@@ -245,8 +245,11 @@ def index_widget_page(widget: dict, readme: str) -> bool:
 def widget_source(widget: dict) -> str:
     install = widget.get("install", {})
     if release := packaged_release(widget):
-        return f"{REPO_URL}/tree/{release}/widgets/{install['bundled']}"
-    return widget.get("readme") or install.get("url") or widget.get("homepage", REPO_URL)
+        bundled = install["bundled"]
+        if bundled == "bitwarden":
+            return f"{REPO_URL}/blob/{release}/widgets/{bundled}/widget.json"
+        return f"{REPO_URL}/tree/{release}/widgets/{bundled}"
+    return widget.get("webManifest") or widget.get("readme") or install.get("url") or widget.get("homepage", REPO_URL)
 
 
 # --- Markdown ----------------------------------------------------------------
@@ -580,7 +583,7 @@ def document(*, title: str, title_ko: str, description: str, path: str, image: s
   <header class="nav">
     <nav class="wrap nav-inner">
       <a class="brand" href="/"><img src="/icon-512.png" alt="" />BarShelf</a>
-      <a class="link" href="/widgets/">{localized("Widgets")}</a>
+      <a class="link" href="/widgets/" data-gallery-back>{localized("Widgets")}</a>
       <a class="link guide-link" href="/guides/">{localized("Guides", "가이드")}</a>
       <a class="link" href="/guides/build-a-widget/">{localized("Build a widget", "위젯 만들기")}</a>
       <span class="spacer"></span>
@@ -594,7 +597,7 @@ def document(*, title: str, title_ko: str, description: str, path: str, image: s
   <footer>
     <div class="wrap">
       <a class="brand" href="/"><img src="/icon-512.png" alt="" />BarShelf</a>
-      <a href="/widgets/">{localized("Widgets")}</a>
+      <a href="/widgets/" data-gallery-back>{localized("Widgets")}</a>
       <a href="/guides/">{localized("Guides", "가이드")}</a>
       <a href="{REPO_URL}" rel="noopener">GitHub</a>
       <a href="{REPO_URL}/blob/main/docs/GETTING-STARTED.md" rel="noopener">{localized("Docs", "문서")}</a>
@@ -987,7 +990,6 @@ def web_entry(widget: dict) -> dict:
     return {
         **widget,
         "install": {"url": f"{repo}/tree/{path}"},
-        "readme": f"{repo}/blob/{path}/README.md",
         "webManifest": f"{repo}/blob/{path}/widget.json",
         "permissions": {**(widget.get("permissions") or {}), "network": ["www.google.com"],
                         "env": ["OTPEEK_BIN", "OTPEEK_VAULT_PASSWORD"]},

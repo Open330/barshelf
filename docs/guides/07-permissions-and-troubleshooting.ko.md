@@ -22,4 +22,4 @@ BarShelf 창의 **설정 → 개인정보 보호**에서 결정을 검토하거�
 - **스크립트에 런타임이나 명령이 없다고 나옵니다.** 위젯의 **필요한 도구**를 확인하세요. TypeScript 스크립트 위젯에는 Deno가 필요하며, 일부는 별도의 CLI도 씁니다. 도구를 설치한 뒤 **다시 시도** 또는 **⌘R**을 누르세요.
 - **위젯은 열리지만 데이터가 없습니다.** **세부사항**이 있으면 먼저 읽고, 선택한 폴더·도시·계정을 확인하세요. 폴더를 옮겼다면 위젯 설정에서 다시 선택하고, 네트워크 위젯은 연결이 복구된 뒤 새로고침하세요.
 
-설치 출처와 권한의 상세 내용은 [위젯 설치 문서](https://github.com/Open330/barshelf/blob/v0.7.45/docs/INSTALLING-WIDGETS.md)와 [개인정보 문서](https://github.com/Open330/barshelf/blob/v0.7.45/docs/PRIVACY.md)를 참고하세요.
+설치 출처와 권한의 상세 내용은 [v0.7.45 권한 승인 로직](https://github.com/Open330/barshelf/blob/v0.7.45/Sources/MenubucketCore/PermissionStore.swift)와 [개인정보 문서](https://github.com/Open330/barshelf/blob/v0.7.45/docs/PRIVACY.md)를 참고하세요.

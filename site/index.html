@@ -131,6 +131,7 @@
       gap: 10px;
     }
     .mobile-guides { display: none; }
+    .mobile-film { display: none; }
     .language {
       min-height: 44px;
       padding: 0 8px;
@@ -674,7 +675,7 @@
 
     @media (max-width: 920px) {
       .links { display: none; }
-      .mobile-guides { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 8px; font-size: 15px; }
+      .mobile-guides, .mobile-film { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 6px; font-size: 15px; }
       .hero-grid { gap: 36px; }
       .proof-row, .grid-3, .model, .terminal-grid { grid-template-columns: 1fr 1fr; }
       .split { grid-template-columns: 1fr; }
@@ -718,6 +719,7 @@
         <a href="#install"><span class="en">Install</span><span class="ko">설치</span></a>
       </nav>
       <div class="nav-actions">
+        <a class="mobile-film" href="#film"><span class="en">Film</span><span class="ko">필름</span></a>
         <a class="mobile-guides" href="/guides/"><span class="en">Guides</span><span class="ko">가이드</span></a>
         <button class="language" type="button" data-language-toggle hidden><span class="en" lang="ko">한국어</span><span class="ko" lang="en">English</span></button>
         <a class="nav-link" href="https://github.com/Open330/barshelf" rel="noopener" aria-label="GitHub">↗</a>
@@ -809,7 +811,7 @@
             <li>“Search. Swipe. Arrow keys.” Open the shelf, swipe between the Today and System pages, and search for <code>cpu</code>. The result list includes CPU and individual performance cores.</li>
             <li>“CLI to widget.” The Terminal runs <code>aas usage --json</code>. The output includes an account and its usage. A workflow reads that output and the widget displays usage meters with reset times.</li>
             <li>“Desktop and Dock.” Weather, Battery and Today sit on the desktop. The Dock can switch to a profile such as Home.</li>
-            <li>“Asks first.” The Keep Awake card lists the command it runs and the PowerDisplayGuard folder it reads. Choose <strong>Deny</strong> or <strong>Allow</strong>. The closing screen shows <code>brew install --cask open330/tap/barshelf</code>. <a href="#install">Open the installation commands</a>.</li>
+            <li>“Asks first.” The Keep Awake card requests permission to run <code>osascript -l JavaScript ./keep-awake.js</code> and read <code>~/Library/Application Support/PowerDisplayGuard</code>. Choose <strong>Deny</strong> or <strong>Allow</strong>. The audit log then records the approval, command execution, folder read, and a later narrowing of permissions. <a href="/guides/permissions-and-troubleshooting/">Review or restore widget permissions</a>. The closing screen shows <code>brew install --cask open330/tap/barshelf</code>. <a href="#install">Open the installation commands</a>.</li>
           </ol>
           <ol class="ko">
             <li>여러 아이콘이 늘어선 메뉴 막대를 보여 준 뒤 BarShelf 아이콘 하나로 모읍니다.</li>
@@ -817,7 +819,7 @@
             <li>선반을 열고 옆으로 쓸어넘겨 오늘 페이지와 시스템 페이지 사이를 이동합니다. <code>cpu</code>를 검색하면 CPU 전체와 개별 성능 코어가 나오고, 화살표 키로 결과를 고를 수 있습니다.</li>
             <li>터미널에서 <code>aas usage --json</code>을 실행하면 계정과 사용량이 출력됩니다. 워크플로가 이 출력을 읽고 위젯은 사용량 막대와 초기화 시간을 표시합니다.</li>
             <li>날씨, 배터리, 오늘 위젯을 데스크톱에 배치합니다. Dock에서는 Home처럼 미리 설정한 프로필을 전환할 수 있습니다.</li>
-            <li>잠자기 방지 카드가 실행할 명령과 읽을 PowerDisplayGuard 폴더를 보여 줍니다. 여기서 <strong>거부</strong> 또는 <strong>허용</strong>을 선택합니다. 마지막 화면에는 <code>brew install --cask open330/tap/barshelf</code>가 표시됩니다. <a href="#install">설치 명령 보기</a>.</li>
+            <li>잠자기 방지 카드가 <code>osascript -l JavaScript ./keep-awake.js</code> 실행과 <code>~/Library/Application Support/PowerDisplayGuard</code> 읽기 권한을 요청합니다. 여기서 <strong>거부</strong> 또는 <strong>허용</strong>을 선택합니다. 감사 로그에는 승인, 명령 실행, 폴더 읽기와 이후 권한 범위 축소가 표시됩니다. <a href="/guides/permissions-and-troubleshooting/">위젯 권한 확인하거나 다시 허용하기</a>. 마지막 화면에는 <code>brew install --cask open330/tap/barshelf</code>가 표시됩니다. <a href="#install">설치 명령 보기</a>.</li>
           </ol>
         </details>
       </div>
@@ -1056,8 +1058,8 @@
             <pre>BarShelf-*.zip
 → /Applications
 → Open normally (v0.7.45)</pre>
-            <p class="en">Download from GitHub Releases. SHA256SUMS is there if you want to check the file.</p>
-            <p class="ko">GitHub Releases에서 받으세요. 파일을 확인하고 싶다면 SHA256SUMS도 있습니다.</p>
+            <p class="en"><a href="https://github.com/Open330/barshelf/releases/latest" data-download>Download the Mac app</a>. The release page also has SHA256SUMS for verification.</p>
+            <p class="ko"><a href="https://github.com/Open330/barshelf/releases/latest" data-download>Mac 앱 내려받기</a>. 파일을 검증할 SHA256SUMS는 릴리스 페이지에 있습니다.</p>
           </article>
           <article class="terminal">
             <h3>Homebrew</h3>

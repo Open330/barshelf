@@ -2,6 +2,8 @@
 
 The BarShelf v0.7.45 catalog bundles Bitwarden widget **0.5.2**, which requires **BarShelf 0.7.30 or later**. Install the Bitwarden CLI, for example with `brew install bitwarden-cli`. Use `bw --version` in Terminal to verify the CLI. Sign in from the widget card. An existing Terminal login can fill in the server and email as suggestions. [Bitwarden CLI guide](https://bitwarden.com/help/cli/)
 
+The package’s archived README includes earlier requirements. The linked manifest gives the host minimum for widget 0.5.2. Use card sign-in as described below.
+
 ## Install and sign in from BarShelf
 
 1. Open **Install** on this page. For manual installation, download the [v0.7.45 Bitwarden package](https://raw.githubusercontent.com/Open330/barshelf/8b32913a9c179751e4864ed5699bd82548b8ca01/registry/packages/v0.7.45/bitwarden.mbw) and run `barshelf install ./bitwarden.mbw` from the download directory. [BarShelf CLI guide](/guides/cli/)

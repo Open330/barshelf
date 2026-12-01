@@ -14,6 +14,10 @@ security add-generic-password \
 
 Use the BarShelf button under **Install** on this page. It installs the `widgets/otpeek` folder from commit `ef3bb736580478a8ca8309442b7fb2082c0f51c8`. On first run, review the requested access in BarShelf. The widget uses `otpeek` to list accounts and read codes, and BarShelf supplies the vault password from Keychain to the CLI. The **Show service icons** setting is on by default. It can send a service domain inferred from an account’s issuer or name to `www.google.com` to fetch its icon. Switch off **Show service icons** in widget settings to keep showing codes without icon lookups. [Pinned widget manifest](https://github.com/jiunbae/otpeek/blob/ef3bb736580478a8ca8309442b7fb2082c0f51c8/widgets/otpeek/widget.json) · [v0.7.45 OTP adapter](https://github.com/Open330/barshelf/blob/v0.7.45/Sources/MenubucketCore/OtpeekAdapter.swift)
 
+## Install from a local manifest if GitHub’s API is unavailable
+
+Save the [same pinned manifest](https://raw.githubusercontent.com/jiunbae/otpeek/ef3bb736580478a8ca8309442b7fb2082c0f51c8/widgets/otpeek/widget.json) as `widget.json` in a new folder named `otpeek-widget`. From its parent folder, run `barshelf install ./otpeek-widget`. If you extracted the CLI into a separate folder, use the full path to that executable. Review the app’s permissions after installation. [CLI setup](/guides/cli/)
+
 ## If codes do not appear
 
 - **CLI missing.** Run `command -v otpeek` in Terminal. BarShelf searches `OTPEEK_BIN`, `~/.cargo/bin/otpeek`, `/opt/homebrew/bin/otpeek`, `/usr/local/bin/otpeek`, then `PATH`. If only Terminal finds the CLI, make sure it is in a location BarShelf can find and select **Refresh** on the card.

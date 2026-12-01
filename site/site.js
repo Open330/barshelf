@@ -27,11 +27,13 @@
       controls.className = "code-copy";
       const button = document.createElement("button");
       button.type = "button";
-      let heading = code.previousElementSibling;
-      while (heading && !heading.matches("h2, h3")) heading = heading.previousElementSibling;
       const feedback = document.createElement("span");
       feedback.setAttribute("role", "status");
       const setCopyLanguage = () => {
+        let heading = code.previousElementSibling;
+        while (heading && (!heading.matches("h2, h3") || getComputedStyle(heading).display === "none")) {
+          heading = heading.previousElementSibling;
+        }
         button.textContent = root.lang === "ko" ? "코드 복사" : "Copy code";
         if (heading) button.setAttribute("aria-label", `${button.textContent} · ${heading.textContent}`);
         feedback.textContent = "";
@@ -62,12 +64,10 @@
       try { localStorage.setItem("barshelf-lang", lang); } catch {}
     });
     addCopyButtons();
-    const galleryBack = document.querySelector("[data-gallery-back]");
-    if (galleryBack) {
-      try {
-        galleryBack.search = sessionStorage.getItem("barshelf-gallery-query") || "";
-      } catch {}
-    }
+    try {
+      const query = sessionStorage.getItem("barshelf-gallery-query") || "";
+      for (const link of document.querySelectorAll("[data-gallery-back]")) link.search = query;
+    } catch {}
 
     const links = document.querySelectorAll("a[data-download]");
     if (!links.length) return;

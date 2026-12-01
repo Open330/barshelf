@@ -2,6 +2,8 @@
 
 BarShelf v0.7.45 카탈로그에 포함된 Bitwarden 위젯 **0.5.2**는 **BarShelf 0.7.30 이상**이 필요합니다. Bitwarden CLI를 설치하세요. Homebrew를 사용한다면 `brew install bitwarden-cli`로 설치할 수 있습니다. 터미널에서 `bw --version`으로 CLI가 설치됐는지 확인하세요. 로그인은 위젯 카드에서 진행합니다. 터미널에 이미 로그인되어 있다면 그 프로필의 서버와 이메일을 제안값으로 불러올 수 있습니다. [Bitwarden CLI 안내](https://bitwarden.com/help/cli/)
 
+패키지에 포함된 과거 README에는 이전 요구 사항이 남아 있습니다. 위젯 0.5.2의 최소 앱 버전은 연결된 매니페스트에서 확인하세요. 로그인은 아래 안내대로 위젯 카드에서 진행합니다.
+
 ## 설치하고 BarShelf에서 로그인하기
 
 1. 이 페이지의 **설치 방법**을 여세요. 수동으로 설치하려면 [v0.7.45 Bitwarden 패키지](https://raw.githubusercontent.com/Open330/barshelf/8b32913a9c179751e4864ed5699bd82548b8ca01/registry/packages/v0.7.45/bitwarden.mbw)를 받은 뒤 다운로드한 폴더에서 `barshelf install ./bitwarden.mbw`를 실행하세요. [BarShelf CLI 안내](/guides/cli/)

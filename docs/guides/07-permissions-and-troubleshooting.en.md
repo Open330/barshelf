@@ -22,4 +22,4 @@ Review or change a decision in the BarShelf window under **Settings → Privacy*
 - **A script reports a missing runtime or command.** Check the widget’s **Requires** list. TypeScript script widgets need Deno, and some also need a separate CLI. After installing the dependency, use **Retry** or **⌘R**.
 - **The widget opened but has no data.** Open **Details**, if available. Check the selected folder, city, or account first. If a folder moved, reselect it in widget settings. For a network widget, check the connection and refresh after service returns.
 
-For more on sources and access, see the [widget installation reference](https://github.com/Open330/barshelf/blob/v0.7.45/docs/INSTALLING-WIDGETS.md) and [privacy documentation](https://github.com/Open330/barshelf/blob/v0.7.45/docs/PRIVACY.md).
+For more on sources and access, see the [v0.7.45 approval logic](https://github.com/Open330/barshelf/blob/v0.7.45/Sources/MenubucketCore/PermissionStore.swift) and [privacy documentation](https://github.com/Open330/barshelf/blob/v0.7.45/docs/PRIVACY.md).
