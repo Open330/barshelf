@@ -2646,6 +2646,16 @@
         }
       }
     },
+    "BarShelf menu bar icon": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BarShelf 메뉴 막대 아이콘"
+          }
+        }
+      }
+    },
     "BarShelf runs only the commands a widget declared, reaches only the hosts it declared, and reads only the paths it declared, after you allow it. A command you allow runs with your access, network included, so allow only widgets you trust. Revoking stops the widget until you allow it again on its card. Copies of a widget share its permissions.": {
       "localizations": {
         "ko": {
@@ -3251,6 +3261,7 @@
       }
     },
     "Change this any time in BarShelf ▸ Menu Bar.": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -3866,6 +3877,7 @@
       }
     },
     "Click the BarShelf icon in the menu bar, or give it a keyboard shortcut.": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -8757,6 +8769,16 @@
         }
       }
     },
+    "Look for the BarShelf icon near the top-right corner of your screen. You can also set a keyboard shortcut.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "화면 오른쪽 위 메뉴 막대에서 BarShelf 아이콘을 찾으세요. 키보드 단축키도 설정할 수 있습니다."
+          }
+        }
+      }
+    },
     "Looks the name up at %@. Only what you type and your language are sent; BarShelf does not use your location.": {
       "extractionState": "stale",
       "localizations": {
@@ -10475,6 +10497,16 @@
         }
       }
     },
+    "Open BarShelf anytime": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "언제든 BarShelf 열기"
+          }
+        }
+      }
+    },
     "Open BarShelf…": {
       "localizations": {
         "ko": {
@@ -10666,6 +10698,7 @@
       }
     },
     "Open it from anywhere": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -15088,6 +15121,16 @@
         }
       }
     },
+    "System couldn't be loaded for the menu bar. Check it in BarShelf ▸ Shelf.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "메뉴 막대에 표시할 시스템 위젯을 불러오지 못했습니다. BarShelf ▸ 선반에서 확인하세요."
+          }
+        }
+      }
+    },
     "System info": {
       "comment": "Gallery card permission chip: reads information about the Mac",
       "localizations": {
@@ -15095,16 +15138,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "시스템 정보"
-          }
-        }
-      }
-    },
-    "System couldn't be loaded for the menu bar. Check it in BarShelf ▸ Shelf.": {
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "메뉴 막대에 표시할 시스템 위젯을 불러오지 못했습니다. BarShelf ▸ 선반에서 확인하세요."
           }
         }
       }

@@ -508,8 +508,8 @@ struct OnboardingView: View {
 
     @ViewBuilder
     private var accessStep: some View {
-        title("Open it from anywhere", "Click the BarShelf icon in the menu bar, or give it a keyboard shortcut.")
-        OnboardingShortcutScene(shortcut: shortcut.isEmpty ? "⇧⌘B" : HotkeyGrammar.displayText(shortcut))
+        title("Open BarShelf anytime", "Look for the BarShelf icon near the top-right corner of your screen. You can also set a keyboard shortcut.")
+        OnboardingShortcutScene(shortcut: shortcut.isEmpty ? "" : HotkeyGrammar.displayText(shortcut))
         VStack(spacing: 0) {
             HStack {
                 VStack(alignment: .leading, spacing: Spacing.hair) {

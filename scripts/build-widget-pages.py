@@ -362,6 +362,9 @@ pre code{background:none;padding:0;color:inherit}
 .filters input,.filters select{width:100%;min-width:0;min-height:44px;padding:8px 12px;
 border:1px solid #73777b;border-radius:8px;background:var(--panel);color:var(--ink);font:inherit;font-weight:400}
 .result-count{margin:8px 0 0;color:var(--muted)}
+.empty-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 24px}
+.empty-actions button{cursor:pointer;background:var(--panel);color:var(--ink);font:inherit;font-weight:600}
+.install-note{margin:12px 0 0;color:var(--muted);font-size:15px}
 .grid{columns:3 280px;column-gap:16px;margin:18px 0 8px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:10px;scroll-margin-top:80px;break-inside:avoid;margin:0 0 16px}
 .card h3{margin:0;font-size:18px}
@@ -416,6 +419,10 @@ FILTER_JS = r"""
   const search = filters.querySelector('input[type="search"]');
   const category = filters.querySelector("select");
   const status = document.querySelector(".result-count");
+  const recovery = document.querySelector(".empty-actions");
+  const clearSearch = recovery.querySelector("[data-clear-search]");
+  const clearCategory = recovery.querySelector("[data-clear-category]");
+  const categories = new Set([...category.options].map(option => option.value));
   const normalize = text => text.normalize("NFKC").toLowerCase();
   const sections = [...document.querySelectorAll("[data-category]")].map(section => ({
     section,
@@ -438,20 +445,53 @@ FILTER_JS = r"""
       count += sectionCount;
     }
     const ko = document.documentElement.lang === "ko";
-    const message = ko
-      ? (count ? `위젯 ${total}개 중 ${count}개` : "조건에 맞는 위젯이 없습니다.")
-      : (count ? `${count} of ${total} widgets` : "No matching widgets.");
+    const scope = [search.value.trim(), category.value && category.selectedOptions[0].textContent].filter(Boolean);
+    const context = scope.join(" · ");
+    const message = count
+      ? (ko ? `위젯 ${total}개 중 ${count}개` : `${count} of ${total} widgets`)
+      : (ko ? `일치하는 위젯 없음 (${context})` : `No matching widgets (${context})`);
     if (status.textContent !== message) status.textContent = message;
+    recovery.hidden = count > 0 || !scope.length;
+    clearSearch.hidden = !search.value.trim();
+    clearCategory.hidden = !category.value;
   };
   const localizeFilters = () => {
     const lang = document.documentElement.lang;
     for (const option of category.options) option.textContent = option.dataset[lang];
     updateResults();
   };
-  search.addEventListener("input", updateResults);
-  category.addEventListener("change", updateResults);
+  const restoreFilters = () => {
+    const params = new URLSearchParams(location.search);
+    const selected = params.get("category");
+    search.value = params.get("q") ?? "";
+    category.value = categories.has(selected) ? selected : "";
+    updateResults();
+  };
+  const saveFilters = method => {
+    const url = new URL(location.href);
+    for (const [key, value] of [["q", search.value.trim()], ["category", category.value]]) {
+      if (value) url.searchParams.set(key, value);
+      else url.searchParams.delete(key);
+    }
+    if (url.href !== location.href) history[method](history.state, "", url);
+    updateResults();
+  };
+  search.addEventListener("input", () => saveFilters("replaceState"));
+  category.addEventListener("change", () => saveFilters("pushState"));
+  clearSearch.addEventListener("click", () => {
+    search.value = "";
+    saveFilters("replaceState");
+    search.focus();
+  });
+  clearCategory.addEventListener("click", () => {
+    category.value = "";
+    saveFilters("pushState");
+    category.focus();
+  });
   document.addEventListener("barshelf-language-change", localizeFilters);
-  window.addEventListener("pageshow", updateResults);
+  window.addEventListener("popstate", restoreFilters);
+  window.addEventListener("pageshow", restoreFilters);
+  restoreFilters();
   filters.hidden = false;
   localizeFilters();
 })();
@@ -547,22 +587,41 @@ def permissions_of(widget: dict) -> str:
     return "; ".join(parts) if parts else localized("None")
 
 
-def install_block(widget: dict) -> str:
-    url = widget.get("install", {}).get("url", "")
+def bundled_archive(widget: dict, manifest: dict) -> str | None:
+    version = widget.get("version")
+    if (packaged_release(widget) and version and manifest.get("id") == widget["id"]
+            and manifest.get("version") == version):
+        return widget["install"]["archiveURL"]
+    return None
+
+
+def install_block(widget: dict, archive_url: str | None) -> str:
+    install = widget.get("install", {})
+    url = install.get("url", "")
     heading = f'<h2>{localized("Install")}</h2>'
     brew = "<pre><code>brew install --cask open330/tap/barshelf</code></pre>"
-    if widget.get("install", {}).get("bundled"):
+    if install.get("bundled"):
         instructions = localized(
             "Included with BarShelf. Open the popover, go to the Gallery, and add it. "
             "If it needs permission, BarShelf asks before the widget runs.",
             "BarShelf에 포함된 위젯입니다. 팝업의 갤러리에서 추가하세요. 권한이 필요하면 실행 전에 BarShelf가 묻습니다.",
         )
-        archive_link = ""
-        if packaged_release(widget):
-            archive_url = html.escape(widget["install"]["archiveURL"])
-            label = localized("Download the widget package", "위젯 패키지 다운로드")
-            archive_link = f'<p><a href="{archive_url}">{label}</a></p>'
-        return f"{heading}\n<p>{instructions}</p>\n{brew}\n{archive_link}"
+        gallery_fallback = f"{heading}\n<p>{instructions}</p>\n{brew}\n"
+        if not archive_url:
+            return gallery_fallback
+
+        package_label = localized("Download the widget package", "위젯 패키지 다운로드")
+        app_label = localized("Download BarShelf for Mac", "Mac용 BarShelf 다운로드")
+        package_hint = localized(
+            "For manual installation, pass the downloaded package to the barshelf install command.",
+            "수동으로 추가하려면 내려받은 파일을 barshelf install 명령에 전달하세요.",
+        )
+        return (
+            f"{heading}\n<p>{instructions}</p>\n"
+            f'<p><a href="{html.escape(archive_url)}">{package_label}</a><br />{package_hint}</p>\n'
+            f'<p><a href="{REPO_URL}/releases/latest">{app_label}</a></p>\n'
+            f"{brew}"
+        )
     deep_link = html.escape(f"barshelf://install?url={quote(url, safe='')}")
     instructions = localized_html(
         f'With BarShelf running, <a href="{deep_link}">install it in one click</a>, or from the terminal:',
@@ -604,7 +663,24 @@ def widget_page(widget: dict, manifest: dict, readme: str, description_ko: str, 
         number, unit, unit_ko = (interval, "s", "초") if interval < 120 else (interval // 60, "min", "분")
         facts.append(("Refresh", localized(f"Every {number} {unit} while visible", f"표시 중 {number}{unit_ko}마다")))
     source = widget_source(widget)
-    facts.append(("Source", f'<a href="{e(source)}" rel="noopener">{e(source.replace("https://", ""))}</a>'))
+    archive_url = bundled_archive(widget, manifest)
+    primary_url, primary_label = "#install", localized("Install", "설치 방법")
+    install_note = ""
+    if archive_url and (widget.get("collection") or "").lower() != "custom":
+        primary_url = e(f"barshelf://install?url={quote(archive_url, safe='')}")
+        primary_label = localized("Open in BarShelf", "BarShelf에서 열기")
+        handoff = localized(
+            "On a Mac with BarShelf installed, review the installation prompt in the app.",
+            "BarShelf가 설치된 Mac에서 열면 앱에서 설치 내용을 확인할 수 있습니다.",
+        )
+        guide = localized("Other ways to install", "다른 설치 방법")
+        install_note = f'<p class="install-note">{handoff} <a href="#install">{guide}</a></p>'
+    if slug == "weather":
+        weather_setup = localized(
+            "Choose a city and allow access to Open-Meteo to show the local weather.",
+            "도시를 선택하고 Open-Meteo 연결을 허용하면 해당 지역의 날씨가 표시됩니다.",
+        )
+        install_note += f'<p class="install-note">{weather_setup}</p>'
     facts_html = "".join(
         f"<dt>{localized(k, '필요한 도구' if k == 'Requires' else None)}</dt><dd>{v}</dd>" for k, v in facts
     )
@@ -628,17 +704,18 @@ def widget_page(widget: dict, manifest: dict, readme: str, description_ko: str, 
       <div>
         <h1>{label}</h1>
         <p class="lead">{lead_html}</p>
-        <dl class="facts">{facts_html}</dl>
         <div class="actions">
-          <a class="btn dark" href="#install">{localized("Install")}</a>
+          <a class="btn dark" href="{primary_url}">{primary_label}</a>
           <a class="btn line" href="{e(source)}" rel="noopener">{localized("View source", "소스 보기")}</a>
         </div>
+        {install_note}
+        <dl class="facts">{facts_html}</dl>
       </div>
       <div class="shot"><img src="preview.png" alt="" /></div>
     </section>
     <section class="body">
       <div id="install">
-{install_block(widget)}
+{install_block(widget, archive_url)}
       </div>
 {notes}
     </section>"""
@@ -714,10 +791,14 @@ def index_page(widgets: list[dict], paged: set[str],
       <a class="btn line" href="{REPO_URL}/blob/main/docs/WIDGET-SPEC.md" rel="noopener">{localized("Build your own", "위젯 만들기")}</a>
     </div>
     <div class="filters" role="search" hidden>
-      <label><span>{localized("Search widgets")}</span><input type="search" /></label>
-      <label><span>{localized("Category")}</span><select>{''.join(options)}</select></label>
+      <label><span>{localized("Search widgets")}</span><input type="search" autocomplete="off" /></label>
+      <label><span>{localized("Category")}</span><select autocomplete="off">{''.join(options)}</select></label>
     </div>
     <p class="result-count" role="status" aria-atomic="true"></p>
+    <div class="empty-actions" hidden>
+      <button class="btn line" type="button" data-clear-search>{localized("Clear search", "검색 지우기")}</button>
+      <button class="btn line" type="button" data-clear-category>{localized("Show all categories", "모든 카테고리 보기")}</button>
+    </div>
 {chr(10).join(sections)}"""
     return document(
         title="macOS menu bar widgets — BarShelf widget gallery",
