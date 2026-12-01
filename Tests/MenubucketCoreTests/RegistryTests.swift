@@ -59,6 +59,7 @@ final class RegistryTests: XCTestCase {
         env: [String: String] = [:],
         remote: URL? = nil,
         bundled: [URL] = [],
+        useBundledCatalogForPackagedWidgets: Bool = false,
         cacheMaxAge: TimeInterval = 24 * 60 * 60,
         fetch: @escaping RegistryClient.Fetcher = { _ in
             throw RegistryError.fileNotFound("no fetcher configured")
@@ -68,6 +69,7 @@ final class RegistryTests: XCTestCase {
             environment: env,
             defaultRemoteURL: remote,
             bundledFallbacks: bundled,
+            useBundledCatalogForPackagedWidgets: useBundledCatalogForPackagedWidgets,
             cacheDirectory: tempDir.appendingPathComponent("cache", isDirectory: true),
             cacheMaxAge: cacheMaxAge,
             fetch: fetch
@@ -167,12 +169,12 @@ final class RegistryTests: XCTestCase {
     }
 
     func testShippedSampleIndexParses() throws {
-        // repo-root registry/index.json — the sample this repo serves.
+        // repo-root registry/preview.json — the catalog shipped with the app.
         let sample = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()  // MenubucketCoreTests
             .deletingLastPathComponent()  // Tests
             .deletingLastPathComponent()  // repo root
-            .appendingPathComponent("registry/index.json")
+            .appendingPathComponent("registry/preview.json")
         let (index, warnings) = try RegistryIndex.parse(Data(contentsOf: sample))
         XCTAssertEqual(index.schemaVersion, 1)
         XCTAssertEqual(index.widgets.count, 45)
@@ -252,6 +254,78 @@ final class RegistryTests: XCTestCase {
     }
 
     // MARK: Resolution order
+
+    func testOfficialGalleryPairsBundledEntriesOnFreshAndCachedLoads() async throws {
+        let stable = URL(string: "https://official.example/index.json")!
+        let offline = Self.validIndexJSON
+        let published = offline
+            .replacingOccurrences(of: "\"1.2.3\"", with: "\"0.9.0\"")
+            .replacingOccurrences(of: "First widget", with: "Retired metadata")
+            .replacingOccurrences(of: "https://example.com/two.mbw", with: "https://example.com/new.mbw")
+        let fallback = try write(offline)
+        let client = makeClient(
+            remote: stable, bundled: [fallback], useBundledCatalogForPackagedWidgets: true
+        ) { _ in Data(published.utf8) }
+
+        let fresh = try await client.load()
+        let cached = try await client.load()
+        XCTAssertEqual(fresh.source, .remote(stable))
+        XCTAssertEqual(cached.source, .cache(stable))
+        XCTAssertEqual(fresh.index, cached.index)
+        let bundled = try RegistryIndex.parse(Data(offline.utf8)).index.widgets[0]
+        XCTAssertEqual(fresh.index.widgets.first, bundled)
+        XCTAssertEqual(fresh.index.widgets.last?.install.url, "https://example.com/new.mbw")
+    }
+
+    func testOfficialGalleryLeavesExplicitRemoteOverrideIntact() async throws {
+        let override = URL(string: "https://override.example/index.json")!
+        let remoteJSON = Self.validIndexJSON.replacingOccurrences(of: "\"1.2.3\"", with: "\"5.0.0\"")
+        let client = makeClient(
+            env: [RegistryClient.environmentVariable: override.absoluteString],
+            remote: URL(string: "https://official.example/index.json"),
+            bundled: [try write(Self.validIndexJSON)], useBundledCatalogForPackagedWidgets: true
+        ) { _ in Data(remoteJSON.utf8) }
+        let result = try await client.load()
+        XCTAssertEqual(result.source, .remote(override))
+        XCTAssertEqual(result.index.widgets.first?.version, "5.0.0")
+    }
+
+    func testLegacyGalleryFallbackArchivesInstallOn0745() async throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let stable = try RegistryIndex.parse(Data(contentsOf: root.appendingPathComponent("registry/index.json")))
+        XCTAssertTrue(stable.warnings.isEmpty)
+        let preview = try RegistryIndex.parse(Data(contentsOf: root.appendingPathComponent("registry/preview.json"))).index
+        for slug in ["weather", "system", "network"] {
+            let id = "dev.barshelf.\(slug)"
+            let entry = try XCTUnwrap(stable.index.widgets.first { $0.id == id })
+            XCTAssertEqual(entry.install.bundled, slug)
+            XCTAssertEqual(try WidgetInstallSource.parse(entry.install.url).kind, .archive)
+            XCTAssertFalse(SemanticVersionOrder.isNewer(entry.minHostVersion, than: "0.7.45"))
+
+            let archive = root.appendingPathComponent("registry/packages/v0.7.45/\(slug).mbw")
+            let session = try await HeadlessInstaller.fetchSession(input: archive.path)
+            defer { try? FileManager.default.removeItem(at: session.stagingRoot) }
+            XCTAssertEqual(session.discovery.candidates.count, 1)
+            let candidate = InstallCandidate(try XCTUnwrap(session.discovery.candidates.first))
+            XCTAssertEqual(candidate.manifest.id, entry.id)
+            XCTAssertEqual(candidate.displayVersion, entry.version)
+            XCTAssertEqual(candidate.manifest.minHostVersion, entry.minHostVersion)
+            _ = try HeadlessInstaller.install(candidate, into: tempDir, hostVersion: "0.7.45")
+
+            let previewEntry = try XCTUnwrap(preview.widgets.first { $0.id == id })
+            let sourceDirectory = root.appendingPathComponent("widgets/\(slug)")
+            let newer = try HeadlessInstaller.fetchSession(directory: sourceDirectory)
+            defer { try? FileManager.default.removeItem(at: newer.stagingRoot) }
+            let newerCandidate = InstallCandidate(try XCTUnwrap(newer.discovery.candidates.first))
+            XCTAssertEqual(newerCandidate.displayVersion, previewEntry.version)
+            XCTAssertEqual(newerCandidate.manifest.minHostVersion, previewEntry.minHostVersion)
+            XCTAssertTrue(SemanticVersionOrder.isNewer(previewEntry.minHostVersion, than: "0.7.45"))
+            XCTAssertThrowsError(try HeadlessInstaller.install(newerCandidate, into: tempDir, hostVersion: "0.7.45"))
+            let required = try XCTUnwrap(previewEntry.minHostVersion)
+            _ = try HeadlessInstaller.install(newerCandidate, into: tempDir, hostVersion: required)
+        }
+    }
 
     func testEnvironmentLocalPathWins() async throws {
         let file = try write(Self.validIndexJSON, name: "env-index.json")
@@ -431,7 +505,7 @@ final class RegistryTests: XCTestCase {
             .deletingLastPathComponent()
             .deletingLastPathComponent()
             .deletingLastPathComponent()
-            .appendingPathComponent("registry/index.json")
+            .appendingPathComponent("registry/preview.json")
         let (index, _) = try RegistryIndex.parse(Data(contentsOf: sample))
         let sensors = try XCTUnwrap(index.widgets.first { $0.id == "dev.barshelf.sensors" })
         XCTAssertEqual(sensors.permissions?.system, ["sensors"])

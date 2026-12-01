@@ -60,7 +60,11 @@
         },
         "version": {
           "$ref": "#/definitions/nonEmptyString",
-          "description": "Latest published version, display-only."
+          "description": "Version of the widget shown by this entry, used to offer updates."
+        },
+        "minHostVersion": {
+          "$ref": "#/definitions/nonEmptyString",
+          "description": "Minimum compatible BarShelf version of the package named by this entry."
         },
         "author": {
           "$ref": "#/definitions/nonEmptyString",

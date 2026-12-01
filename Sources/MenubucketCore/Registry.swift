@@ -313,7 +313,7 @@ extension RegistryIndex {
 
     /// Packs keep only widgets the index actually lists (once each, in
     /// order); a pack left empty, or without an id or name, is skipped.
-    private static func validatedPacks(
+    fileprivate static func validatedPacks(
         _ packs: [RegistryPack], known: Set<String>, warnings: inout [String]
     ) -> [RegistryPack] {
         var seenPacks: Set<String> = []
@@ -460,7 +460,7 @@ public final class RegistryClient: @unchecked Sendable {
     public static let environmentVariable = "BARSHELF_REGISTRY"
     public static let legacyEnvironmentVariable = "MENUBUCKET_REGISTRY"
 
-    /// Project-controlled canonical registry bundled in this repository.
+    /// Public registry endpoint shared with clients through BarShelf 0.7.45.
     public static let defaultRemoteIndexURL = URL(
         string: "https://raw.githubusercontent.com/Open330/barshelf/main/registry/index.json"
     )!
@@ -474,6 +474,8 @@ public final class RegistryClient: @unchecked Sendable {
         public var defaultRemoteURL: URL?
         /// Checked in order; the first existing file wins.
         public var bundledFallbacks: [URL]
+        /// Keep official packaged entries paired with the widgets in this build.
+        public var useBundledCatalogForPackagedWidgets: Bool
         public var cacheDirectory: URL
         public var cacheMaxAge: TimeInterval
         public var fetch: Fetcher
@@ -482,6 +484,7 @@ public final class RegistryClient: @unchecked Sendable {
             environment: [String: String] = ProcessInfo.processInfo.environment,
             defaultRemoteURL: URL? = RegistryClient.defaultRemoteIndexURL,
             bundledFallbacks: [URL] = [],
+            useBundledCatalogForPackagedWidgets: Bool = false,
             cacheDirectory: URL = RegistryClient.defaultCacheDirectory,
             cacheMaxAge: TimeInterval = 24 * 60 * 60,
             fetch: @escaping Fetcher = RegistryClient.urlSessionFetcher
@@ -489,6 +492,7 @@ public final class RegistryClient: @unchecked Sendable {
             self.environment = environment
             self.defaultRemoteURL = defaultRemoteURL
             self.bundledFallbacks = bundledFallbacks
+            self.useBundledCatalogForPackagedWidgets = useBundledCatalogForPackagedWidgets
             self.cacheDirectory = cacheDirectory
             self.cacheMaxAge = cacheMaxAge
             self.fetch = fetch
@@ -609,9 +613,10 @@ public final class RegistryClient: @unchecked Sendable {
         // 2. Default remote URL.
         if let remote = configuration.defaultRemoteURL {
             do {
-                return try await loadRemote(
+                let result = try await loadRemote(
                     remote, forceRefresh: forceRefresh, warnings: warnings
                 )
+                return usingBundledCatalogIfAvailable(result)
             } catch {
                 failures.append("\(remote.absoluteString): \(describe(error))")
                 warnings.append(
@@ -640,6 +645,29 @@ public final class RegistryClient: @unchecked Sendable {
         throw RegistryError.allSourcesFailed(
             failures.isEmpty ? ["no registry sources configured"] : failures
         )
+    }
+
+    private func usingBundledCatalogIfAvailable(_ result: LoadResult) -> LoadResult {
+        guard configuration.useBundledCatalogForPackagedWidgets else { return result }
+        for candidate in configuration.bundledFallbacks {
+            guard let (bundled, warnings) = try? Self.parseFile(candidate) else { continue }
+            // The installer takes the local package first. Use its entire
+            // entry so the description, permissions and version travel together.
+            // The live registry still supplies widgets installed from remote sources.
+            let online = result.index.widgets.filter { $0.install.bundled == nil }
+            let onlineByID = Dictionary(online.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            let bundledIDs = Set(bundled.widgets.map(\.id))
+            var index = bundled
+            index.widgets = bundled.widgets.compactMap { entry in
+                entry.install.bundled != nil ? entry : onlineByID[entry.id]
+            } + online.filter { !bundledIDs.contains($0.id) }
+            var combinedWarnings = result.warnings + warnings
+            index.packs = RegistryIndex.validatedPacks(
+                index.packs, known: Set(index.widgets.map(\.id)), warnings: &combinedWarnings
+            )
+            return LoadResult(index: index, source: result.source, warnings: combinedWarnings)
+        }
+        return result
     }
 
     private static func registryOverride(

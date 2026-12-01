@@ -97,6 +97,33 @@ final class GalleryModelTests: XCTestCase {
         }
     }
 
+    func testOfficialGalleryLoadsBuildCatalogForBundledWidgets() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("barshelf-gallery-catalog-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let sourceCatalog = try XCTUnwrap(GalleryModel.bundledCatalogURLs.last)
+        let published = try Data(contentsOf: sourceCatalog.deletingLastPathComponent()
+            .appendingPathComponent("index.json"))
+        let client = RegistryClient(configuration: .init(
+            environment: [:],
+            bundledFallbacks: [sourceCatalog],
+            useBundledCatalogForPackagedWidgets: true,
+            cacheDirectory: root.appendingPathComponent("cache"),
+            fetch: { _ in published }
+        ))
+        let model = GalleryModel(client: client, widgetsDirectory: root.appendingPathComponent("widgets"))
+        defer { model.onWindowHidden() }
+        model.onWindowShown()
+        try await waitUntil { model.hasLoaded }
+
+        let preview = try RegistryIndex.parse(Data(contentsOf: sourceCatalog)).index
+        let stable = try RegistryIndex.parse(published).index
+        XCTAssertEqual(model.entries.filter { $0.install.bundled != nil },
+                       preview.widgets.filter { $0.install.bundled != nil })
+        XCTAssertEqual(Set(model.entries.filter { $0.install.bundled == nil }.map(\.id)),
+                       Set(stable.widgets.filter { $0.install.bundled == nil }.map(\.id)))
+    }
+
     func testForcedRefreshShowsCachedRegistryNoticeAndClearFiltersResetsAll() async throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("barshelf-gallery-cache-\(UUID().uuidString)")

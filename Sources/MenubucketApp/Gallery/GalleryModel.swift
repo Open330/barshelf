@@ -95,10 +95,15 @@ final class GalleryModel: ObservableObject {
                 .appendingPathComponent("widgets", isDirectory: true)
     }
 
-    /// Default client: env override → project remote URL → bundled fallback.
-    /// Fallback candidates cover the packaged app (Resources/registry/) and
-    /// running from a source checkout (repo-root registry/).
+    /// The official gallery pairs each packaged widget with its build's metadata.
     nonisolated static func makeDefaultClient() -> RegistryClient {
+        RegistryClient(configuration: RegistryClient.Configuration(
+            bundledFallbacks: bundledCatalogURLs,
+            useBundledCatalogForPackagedWidgets: true
+        ))
+    }
+
+    nonisolated static var bundledCatalogURLs: [URL] {
         var fallbacks: [URL] = []
         if let resources = Bundle.main.resourceURL {
             fallbacks.append(
@@ -106,17 +111,14 @@ final class GalleryModel: ObservableObject {
             )
             fallbacks.append(resources.appendingPathComponent("index.json"))
         }
-        // Development: <repo>/Sources/MenubucketApp/GalleryView.swift → <repo>/registry/index.json
+        // A SwiftPM run from the checkout has no app bundle resources.
         let repoRoot = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()  // Gallery
             .deletingLastPathComponent()  // MenubucketApp
             .deletingLastPathComponent()  // Sources
             .deletingLastPathComponent()  // repo root
-        fallbacks.append(
-            repoRoot.appendingPathComponent("registry/index.json")
-        )
-        return RegistryClient(
-            configuration: RegistryClient.Configuration(bundledFallbacks: fallbacks)
-        )
+        fallbacks.append(repoRoot.appendingPathComponent("registry/preview.json"))
+        return fallbacks
     }
 
     var filteredEntries: [RegistryWidgetEntry] {

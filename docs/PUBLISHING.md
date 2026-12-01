@@ -167,7 +167,7 @@ URL 설치기는 권한을 자동 승인하지 않는다. 설치 확인 화면�
 절차 요약:
 
 1. `barshelf validate <위젯 디렉터리>`가 통과하고, 위 배포 전 체크리스트를 만족하는지 확인한다.
-2. 레지스트리 저장소의 `registry/index.json`에 entry를 추가하는 PR을 올린다. `id`는 `widget.json`의 `manifest.id`와 정확히 일치해야 하며, `install.url`은 이 문서의 설치 URL 형식([`docs/INSTALLING-WIDGETS.md`](INSTALLING-WIDGETS.md))을 그대로 쓴다.
+2. [레지스트리 운영 규약](REGISTRY.md)에 따라 entry를 추가하는 PR을 올린다. `id`는 `widget.json`의 `manifest.id`와 정확히 일치해야 하며, `install.url`은 이 문서의 설치 URL 형식([`docs/INSTALLING-WIDGETS.md`](INSTALLING-WIDGETS.md))을 그대로 쓴다.
 
 ```jsonc
 {

@@ -82,7 +82,7 @@ final class GalleryEntryTextTests: XCTestCase {
     func testEveryShippedRegistryEntryHasAppWords() throws {
         let index = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("registry/index.json")
+            .appendingPathComponent("registry/preview.json")
         let registry = try RegistryIndex.parse(Data(contentsOf: index)).index
         XCTAssertFalse(registry.widgets.isEmpty)
         for widget in registry.widgets {
@@ -99,7 +99,7 @@ final class GalleryEntryTextTests: XCTestCase {
     func testOfficialTitlesMatchTheShelfsNames() throws {
         let root = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let registry = try RegistryIndex.parse(Data(contentsOf: root.appendingPathComponent("registry/index.json"))).index
+        let registry = try RegistryIndex.parse(Data(contentsOf: root.appendingPathComponent("registry/preview.json"))).index
         var checked = 0
         for widget in registry.widgets {
             guard let bundled = widget.install.bundled else {

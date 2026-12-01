@@ -173,9 +173,13 @@ else
   echo "warning: sdk/mod.ts not found; script widgets will not run: ${SDK_DIR}" >&2
 fi
 
-# Bundled registry fallback (offline/dev gallery)
+# Stage the catalog paired with the source widgets. The public index at the
+# old URL is built for clients through v0.7.45.
 REGISTRY_DIR=${REGISTRY_DIR:-"${PROJECT_ROOT}/registry"}
-if [[ -d "${REGISTRY_DIR}" ]]; then
+if [[ "${REGISTRY_DIR}" == "${PROJECT_ROOT}/registry" ]]; then
+  mkdir -p "${RESOURCES_DIR}/registry"
+  cp "${PROJECT_ROOT}/registry/preview.json" "${RESOURCES_DIR}/registry/index.json"
+elif [[ -d "${REGISTRY_DIR}" ]]; then
   mkdir -p "${RESOURCES_DIR}/registry"
   rsync -a --delete "${REGISTRY_DIR}/" "${RESOURCES_DIR}/registry/"
 else

@@ -53,7 +53,10 @@ Deno.test("JSON Schemas compile and validate all widget and example fixtures and
   const registry = ajv.getSchema(`${base}registry-0.1.json`);
   assert(widget && workflow && registry, "missing widget, workflow, or registry validator");
 
-  const fixtures: Array<[string, Validate]> = [["../registry/index.json", registry]];
+  const fixtures: Array<[string, Validate]> = [
+    ["../registry/index.json", registry],
+    ["../registry/preview.json", registry],
+  ];
   for (const directory of ["../widgets/", "../examples/"]) {
     for await (const path of fixturePaths(directory)) {
       fixtures.push([path, path.endsWith("/widget.json") ? widget : workflow]);
