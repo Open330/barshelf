@@ -182,19 +182,23 @@ struct OnboardingShortcutScene: View {
 
     var body: some View {
         HStack(spacing: Spacing.m) {
-            Image(systemName: "keyboard")
-                .foregroundStyle(.secondary)
-            Text(verbatim: shortcut)
-                .font(.callout.weight(.semibold))
-                .padding(.horizontal, Spacing.xs)
-                .frame(minHeight: ControlMetrics.smallHeight)
-                .cardSurface(radius: Radius.control)
-            Image(systemName: "arrow.right")
-                .font(.callout.weight(.medium))
-                .foregroundStyle(.secondary)
+            if !shortcut.isEmpty {
+                Image(systemName: "keyboard")
+                    .foregroundStyle(.secondary)
+                Text(verbatim: shortcut)
+                    .font(.callout.weight(.semibold))
+                    .padding(.horizontal, Spacing.xs)
+                    .frame(minHeight: ControlMetrics.smallHeight)
+                    .cardSurface(radius: Radius.control)
+                Image(systemName: "arrow.right")
+                    .font(.callout.weight(.medium))
+                    .foregroundStyle(.secondary)
+            }
             OnboardingMark()
                 .frame(width: Spacing.xl, height: Spacing.xl)
                 .background(Color.accentColor.opacity(Fill.Wash.soft), in: RoundedRectangle(cornerRadius: Radius.control))
+            Text("BarShelf menu bar icon")
+                .font(.callout)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, Spacing.xs)
