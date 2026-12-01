@@ -14,7 +14,7 @@ You need an Apple Silicon Mac with macOS 14 or later. In the Apple menu, open **
 brew install --cask open330/tap/barshelf
 ```
 
-### Verify a ZIP download
+### Verify a ZIP download {#verify-download-en}
 
 Save the app ZIP and `SHA256SUMS` from the same release in the same folder. The [home installation section](/#install) links both files for the published build. Run the following commands if you saved the files in Downloads.
 

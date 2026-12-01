@@ -71,8 +71,8 @@ TITLES = {
 INTROS = {
     "aas-usage": (
         "[aas](https://github.com/Open330/aas) lets you use several Claude Code, Codex and other "
-        "coding-agent accounts side by side. This widget runs `aas usage --json` and shows every "
-        "account's 5-hour and 7-day quota — used, left, and when it resets — in the BarShelf popover."
+        "coding-agent accounts side by side. This widget runs `aas usage --json` and displays the usage "
+        "meters and reset times that the CLI returns for each account."
     ),
     "otpeek": (
         "[OTPeek](https://github.com/jiunbae/otpeek) is a cross-platform OTP authenticator with a "
@@ -185,12 +185,11 @@ def gallery_summaries(widgets: list[dict]) -> dict[str, tuple[str, str]]:
             raise ValueError(f"Missing Korean gallery summary for {widget_id}")
         summaries[widget_id] = key, translated
     result = {}
+    corrected = {"dev.barshelf.downloads-new", "dev.barshelf.aas-usage"}
     for widget in widgets:
         widget_id = widget["id"]
         en, ko = summaries.get(widget_id, ("", ""))
-        # The package catalog is immutable for a released bundle. The
-        # Downloads summary corrects its published description in both UIs.
-        result[widget_id] = (en if widget_id == "dev.barshelf.downloads-new" else widget["description"], ko)
+        result[widget_id] = (en if widget_id in corrected else widget["description"], ko)
     return result
 
 
@@ -324,12 +323,13 @@ def markdown(source: str, base: str) -> str:
                        + "</tr></thead><tbody>"
                        + "".join("<tr>" + "".join(f"<td>{inline(c, base)}</td>" for c in r) + "</tr>" for r in rest)
                        + "</tbody></table>")
-        elif m := re.match(r"^(#{1,6})\s+(.*)", stripped):
+        elif m := re.match(r"^(#{1,6})\s+(.*?)(?: \{#([a-z0-9-]+)\})?$", stripped):
             flush()
             level = len(m.group(1))
             if level > 1:  # the page renders its own h1
                 tag = "h2" if level == 2 else "h3"
-                out.append(f"<{tag}>{inline(m.group(2), base)}</{tag}>")
+                anchor = f' id="{m.group(3)}"' if m.group(3) else ""
+                out.append(f"<{tag}{anchor}>{inline(m.group(2), base)}</{tag}>")
         elif m := re.match(r"^([-*]|\d+\.)\s+(.*)", stripped):
             if para:
                 flush()
