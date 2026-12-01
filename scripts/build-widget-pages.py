@@ -34,6 +34,7 @@ REPO_URL = "https://github.com/Open330/barshelf"
 PACKAGE_URL = "https://raw.githubusercontent.com/Open330/barshelf/main/registry/packages"
 PREVIEWS = ROOT / "assets" / "widget-previews"
 GUIDES = ROOT / "docs" / "guides"
+DETAILS = GUIDES / "widget-details"
 STRINGS = json.loads((ROOT / "Localization" / "Localizable.xcstrings").read_text(encoding="utf-8"))["strings"]
 
 MIN_README_WORDS = 80
@@ -110,28 +111,17 @@ REQUIRES_KO = {
     "Tailscale app or tailscale CLI": "Tailscale 앱 또는 tailscale CLI",
 }
 
-PERMISSIONS_KO = {
-    "exec": "명령 실행",
-    "keychain": "키체인",
-    "network": "네트워크",
-    "notifications": "알림",
-    "quitApps": "앱 종료",
-    "readPaths": "파일 읽기",
-    "system": "시스템 정보 읽기",
-    "storage": "위젯 상태 저장",
-    "vault": "보관함 액세스",
-}
-
-PERMISSIONS_EN = {
-    "exec": "Run commands",
-    "keychain": "Keychain",
-    "network": "Network",
-    "notifications": "Notifications",
-    "quitApps": "Quit apps",
-    "readPaths": "Read files",
-    "system": "Read system data",
-    "storage": "Widget storage",
-    "vault": "Vault access",
+PERMISSION_LABELS = {
+    "exec": ("Run commands", "명령 실행"),
+    "env": ("Environment variables", "환경 변수"),
+    "keychain": ("Keychain", "키체인"),
+    "network": ("Network", "네트워크"),
+    "notifications": ("Notifications", "알림"),
+    "quitApps": ("Quit apps", "앱 종료"),
+    "readPaths": ("Read files", "파일 읽기"),
+    "system": ("Read system data", "시스템 정보 읽기"),
+    "storage": ("Widget storage", "위젯 상태 저장"),
+    "vault": ("Vault access", "보관함 액세스"),
 }
 
 def korean(key: str, fallback: str | None = None) -> str:
@@ -333,6 +323,7 @@ CSS = """
 --accent:#d85f4b;--max:1040px;--font:-apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;
 --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;color-scheme:light}
 *{box-sizing:border-box}
+html{scroll-padding-top:76px}
 [hidden],html[data-lang="en"] [data-copy="ko"],html[data-lang="ko"] [data-copy="en"]{display:none!important}
 [data-copy="ko"]{word-break:keep-all;overflow-wrap:anywhere}
 body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--font);line-height:1.6;-webkit-font-smoothing:antialiased}
@@ -366,7 +357,6 @@ h3{font-size:18px;margin:28px 0 8px}
 .head>*{min-width:0}
 .actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:26px}
 .body{max-width:760px}
-#install{scroll-margin-top:76px}
 code{font-family:var(--mono);font-size:.92em;background:rgba(17,19,21,.06);padding:1px 5px;border-radius:5px}
 pre{background:#111315;color:#f1efe9;padding:16px 18px;border-radius:12px;overflow-x:auto}
 pre code{background:none;padding:0;color:inherit}
@@ -402,40 +392,6 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:18px;align-items:center}
 footer a{text-decoration:none}
 @media (max-width:820px){.head{grid-template-columns:1fr}.nav a.link{display:none}}
 @media (max-width:420px){.nav-inner{gap:8px}.nav .btn{padding-inline:10px}}
-"""
-
-LANGUAGE_JS = """
-(() => {
-  const root = document.documentElement;
-  const title = document.querySelector("title");
-  const englishTitle = title.textContent;
-  const setLanguage = lang => {
-    root.lang = root.dataset.lang = lang;
-    title.textContent = lang === "ko" ? title.dataset.ko : englishTitle;
-    document.dispatchEvent(new Event("barshelf-language-change"));
-  };
-  const savedLanguage = () => {
-    try {
-      const saved = localStorage.getItem("barshelf-lang");
-      if (saved === "ko" || saved === "en") return saved;
-    } catch {}
-  };
-  const browserLanguage = /^ko(?:-|$)/i.test(navigator.language) ? "ko" : "en";
-  setLanguage(savedLanguage() || browserLanguage);
-  window.addEventListener("pageshow", event => {
-    const saved = savedLanguage();
-    if (event.persisted && saved && root.lang !== saved) setLanguage(saved);
-  });
-  document.addEventListener("DOMContentLoaded", () => {
-    const button = document.querySelector(".language");
-    button.hidden = false;
-    button.addEventListener("click", () => {
-      const lang = root.lang === "ko" ? "en" : "ko";
-      setLanguage(lang);
-      try { localStorage.setItem("barshelf-lang", lang); } catch {}
-    });
-  });
-})();
 """
 
 FILTER_JS = r"""
@@ -552,7 +508,7 @@ def document(*, title: str, title_ko: str, description: str, path: str, image: s
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title data-ko="{e(title_ko)}">{e(title)}</title>
-  <script>{LANGUAGE_JS}</script>
+  <script src="/site.js"></script>
   <meta name="description" content="{e(description)}" />
   <link rel="canonical" href="{url}" />
   <meta property="og:type" content="website" />
@@ -576,10 +532,10 @@ def document(*, title: str, title_ko: str, description: str, path: str, image: s
       <a class="brand" href="/"><img src="/icon-512.png" alt="" />BarShelf</a>
       <a class="link" href="/widgets/">{localized("Widgets")}</a>
       <a class="link" href="/guides/">{localized("Guides", "가이드")}</a>
-      <a class="link" href="{REPO_URL}/blob/main/docs/WIDGET-SPEC.md" rel="noopener">{localized("Build a widget", "위젯 만들기")}</a>
+      <a class="link" href="/guides/build-a-widget/">{localized("Build a widget", "위젯 만들기")}</a>
       <span class="spacer"></span>
-      <button class="language" type="button" hidden><span data-copy="en" lang="ko">한국어</span><span data-copy="ko" lang="en">English</span></button>
-      <a class="btn dark" href="{REPO_URL}/releases/latest" rel="noopener">{localized("Download")}</a>
+      <button class="language" type="button" data-language-toggle hidden><span data-copy="en" lang="ko">한국어</span><span data-copy="ko" lang="en">English</span></button>
+      <a class="btn dark" href="{REPO_URL}/releases/latest" rel="noopener" data-download>{localized("Download")}</a>
     </nav>
   </header>
   <main class="wrap" id="main-content" tabindex="-1">
@@ -606,8 +562,8 @@ def document(*, title: str, title_ko: str, description: str, path: str, image: s
 def permissions_of(perms: dict) -> str:
     parts = []
     for key, value in perms.items():
-        label = localized(PERMISSIONS_EN.get(key, key), PERMISSIONS_KO.get(key, key))
-        if value is True or (isinstance(value, dict) and value):
+        label = localized(*PERMISSION_LABELS.get(key, (key, key)))
+        if value is True or (key in {"storage", "vault"} and isinstance(value, dict)):
             parts.append(label)
         elif isinstance(value, list) and value:
             values = [v["command"] if isinstance(v, dict) else str(v) for v in value]
@@ -628,6 +584,7 @@ def install_block(widget: dict, archive_url: str | None) -> str:
     url = install.get("url", "")
     heading = f'<h2>{localized("Install")}</h2>'
     brew = "<pre><code>brew install --cask open330/tap/barshelf</code></pre>"
+    cli_guide = f'<a href="/guides/build-a-widget/">{localized("Get the separate BarShelf CLI", "별도 BarShelf CLI 설치하기")}</a>'
     if install.get("bundled"):
         instructions = localized(
             "Open the BarShelf icon in the menu bar, then choose ⋯ → Add Widget… and find the widget in the Gallery. "
@@ -641,13 +598,16 @@ def install_block(widget: dict, archive_url: str | None) -> str:
         package_label = localized("Download the widget package", "위젯 패키지 다운로드")
         app_label = localized("Download BarShelf for Mac", "Mac용 BarShelf 다운로드")
         package_hint = localized(
-            "For manual installation, pass the downloaded package to the barshelf install command.",
-            "수동으로 추가하려면 내려받은 파일을 barshelf install 명령에 전달하세요.",
+            "Run this command from the folder with the downloaded package. If the CLI is outside your PATH, use the full path to the extracted barshelf binary.",
+            "내려받은 패키지가 있는 폴더에서 아래 명령을 실행하세요. PATH에 CLI가 없다면 압축을 푼 barshelf 실행 파일의 전체 경로를 사용하세요.",
         )
+        filename = html.escape(pathlib.PurePosixPath(archive_url).name)
         return (
             f"{heading}\n<p>{instructions}</p>\n"
-            f'<p><a href="{html.escape(archive_url)}">{package_label}</a><br />{package_hint}</p>\n'
-            f'<p><a href="{REPO_URL}/releases/latest">{app_label}</a></p>\n'
+            f'<details><summary>{localized("Manual package installation", "패키지 수동 설치")}</summary>'
+            f'<p><a href="{html.escape(archive_url)}">{package_label}</a> · {cli_guide}</p>'
+            f'<p>{package_hint}</p><pre><code>barshelf install ./{filename}</code></pre></details>\n'
+            f'<p><a href="{REPO_URL}/releases/latest" data-download>{app_label}</a></p>\n'
             f"{brew}"
         )
     deep_link = html.escape(f"barshelf://install?url={quote(url, safe='')}")
@@ -662,7 +622,7 @@ def install_block(widget: dict, archive_url: str | None) -> str:
             '<pre><code>brew install open330/tap/aas</code></pre>\n'
         )
     return (
-        f"{heading}\n{prerequisite}<p>{instructions}</p>\n"
+        f"{heading}\n{prerequisite}<p>{instructions} {cli_guide}</p>\n"
         f"<pre><code>barshelf install {html.escape(url)}</code></pre>\n"
         f"<p>{localized('Don’t have BarShelf yet?', 'BarShelf가 아직 설치되어 있지 않나요?')}</p>\n"
         f"{brew}"
@@ -692,11 +652,11 @@ def widget_page(widget: dict, manifest: dict, readme: str, description_ko: str, 
         facts.append(("Widget version", html.escape(manifest["version"])))
         if minimum := manifest.get("minHostVersion"):
             facts.append(("Minimum BarShelf", html.escape(minimum)))
-    if manifest.get("statusItem"):
-        facts.append(("Menu Bar", localized("Can show its value live in the menu bar", "메뉴 막대에 현재 값을 표시할 수 있습니다.")))
+    if manifest.get("statusItem", {}).get("mode") not in (None, "none"):
+        facts.append(("Menu Bar", localized("Can show its reading in the menu bar", "메뉴 막대에 값을 표시할 수 있습니다.")))
     if interval := manifest.get("refresh", {}).get("interval"):
-        number, unit, unit_ko = (interval, "s", "초") if interval < 120 else (interval // 60, "min", "분")
-        facts.append(("Refresh", localized(f"Every {number} {unit} while visible", f"표시 중 {number}{unit_ko}마다")))
+        number, unit, unit_ko = (interval // 60, "min", "분") if interval % 60 == 0 else (interval, "s", "초")
+        facts.append(("Refresh", localized(f"Configured interval: {number} {unit}", f"설정된 간격 {number}{unit_ko}")))
     primary_url, primary_label = "#install", localized("Install", "설치 방법")
     install_note = ""
     if archive_url and (widget.get("collection") or "").lower() != "custom":
@@ -710,8 +670,8 @@ def widget_page(widget: dict, manifest: dict, readme: str, description_ko: str, 
         install_note = f'<p class="install-note">{handoff} <a href="#install">{guide}</a></p>'
     if slug == "weather":
         weather_setup = localized(
-            "Choose a city and allow access to Open-Meteo to show the local weather.",
-            "도시를 선택하고 Open-Meteo 연결을 허용하면 해당 지역의 날씨가 표시됩니다.",
+            "Set the place name, latitude and longitude, then allow access to Open-Meteo.",
+            "장소 이름, 위도, 경도를 설정하고 Open-Meteo 연결을 허용하세요.",
         )
         install_note += f'<p class="install-note">{weather_setup}</p>'
     facts_html = "".join(
@@ -728,8 +688,15 @@ def widget_page(widget: dict, manifest: dict, readme: str, description_ko: str, 
         body_md = widget["description"]
     lead_en_html = inline(lead, readme_base)
     lead_html = localized_html(lead_en_html, e(description_ko) if description_ko else lead_en_html)
-    readme = markdown(body_md, readme_base)
-    notes = f'<div lang="en">{readme}</div>' if readme else ""
+    en_path = DETAILS / f"{slug}.en.md"
+    ko_path = DETAILS / f"{slug}.ko.md"
+    en_notes = markdown(en_path.read_text(encoding="utf-8"), REPO_URL) if en_path.is_file() else markdown(body_md, readme_base)
+    if ko_path.is_file():
+        ko_notes = markdown(ko_path.read_text(encoding="utf-8"), REPO_URL)
+        notes = (f'<div data-copy="en" lang="en">{en_notes}</div>'
+                 f'<div data-copy="ko" lang="ko">{ko_notes}</div>')
+    else:
+        notes = f'<div lang="en">{en_notes}</div>' if en_notes else ""
     headline = TITLES.get(slug)
     title = f"{headline} — {name} · BarShelf" if headline else f"{name} widget for the macOS menu bar · BarShelf"
     body = f"""    <p class="crumbs"><a href="/">BarShelf</a> › <a href="/widgets/">{localized("Widgets")}</a> › {label}</p>
@@ -821,9 +788,9 @@ def index_page(widgets: list[dict], paged: set[str],
     <h1>{localized("BarShelf widgets", "BarShelf 위젯")}</h1>
     <p class="lead">{lead}</p>
     <div class="actions">
-      <a class="btn dark" href="{REPO_URL}/releases/latest" rel="noopener">{localized("Download BarShelf", "BarShelf 다운로드")}</a>
+      <a class="btn dark" href="{REPO_URL}/releases/latest" rel="noopener" data-download>{localized("Download BarShelf", "BarShelf 다운로드")}</a>
       <a class="btn line" href="/guides/">{localized("Read setup guides", "설정 가이드 보기")}</a>
-      <a class="btn line" href="{REPO_URL}/blob/main/docs/WIDGET-SPEC.md" rel="noopener">{localized("Build your own", "위젯 만들기")}</a>
+      <a class="btn line" href="/guides/build-a-widget/">{localized("Build your own", "위젯 만들기")}</a>
     </div>
     <div class="filters" role="search" hidden>
       <label><span>{localized("Search widgets")}</span><input type="search" autocomplete="off" /></label>
@@ -894,6 +861,7 @@ def build_guides(out: pathlib.Path) -> list[str]:
     hub = f"""    <p class="crumbs"><a href="/">BarShelf</a> › {localized(*label)}</p>
     <h1>{localized("BarShelf guides", "BarShelf 가이드")}</h1>
     <p class="lead">{localized(lead, "처음 설치부터 하루 일정, 작업 파일, 개발에 맞춘 선반 구성까지 따라 해 보세요. 가이드마다 추가할 위젯, 필요한 권한, 문제가 생겼을 때 확인할 항목을 안내합니다.")}</p>
+    <div class="actions"><a class="btn line" href="/widgets/">{localized("Browse widgets", "위젯 둘러보기")}</a></div>
     <ul class="guide-grid">{''.join(cards)}</ul>"""
     (directory / "index.html").write_text(document(
         title="BarShelf guides", title_ko="BarShelf 가이드",

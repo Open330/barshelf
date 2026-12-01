@@ -3,7 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>BarShelf — One icon for your whole Mac menu bar</title>
+  <title data-ko="BarShelf · Mac 메뉴 막대를 아이콘 하나에">BarShelf — One icon for your whole Mac menu bar</title>
+  <script src="/site.js"></script>
   <meta name="description" content="BarShelf tidies your Mac menu bar behind one icon — weather, calendar, battery, system stats, passwords and usage meters as native widgets — and brings in the tools that never had a menu bar app, from scripts to command-line tools." />
   <meta property="og:title" content="BarShelf — One icon for your whole Mac menu bar" />
   <meta property="og:description" content="One icon for your whole menu bar — and for everything that never had one." />
@@ -63,6 +64,8 @@
 
     [data-lang="en"] .ko { display: none !important; }
     [data-lang="ko"] .en { display: none !important; }
+    [hidden] { display: none !important; }
+    html { scroll-padding-top: 76px; }
     .ko { word-break: keep-all; overflow-wrap: break-word; }
 
     .wrap { width: min(var(--max), calc(100% - 40px)); margin: 0 auto; }
@@ -107,7 +110,7 @@
       position: fixed;
       top: 8px;
       left: 16px;
-      z-index: 20;
+      z-index: 31;
       padding: 8px 14px;
       border-radius: 8px;
       background: #fff;
@@ -121,26 +124,14 @@
       align-items: center;
       gap: 10px;
     }
-    .lang-toggle {
-      display: flex;
-      border: 1px solid rgba(255, 255, 255, 0.20);
-      border-radius: 8px;
-      overflow: hidden;
-      background: rgba(255, 255, 255, 0.08);
-    }
-    .lang-toggle button {
-      appearance: none;
+    .mobile-guides { display: none; }
+    .language {
+      min-height: 44px;
+      padding: 0 8px;
       border: 0;
-      min-width: 42px;
-      padding: 7px 10px;
-      color: rgba(255, 255, 255, 0.72);
+      color: inherit;
       background: transparent;
       cursor: pointer;
-      font: 680 12px/1 var(--mono);
-    }
-    .lang-toggle button[aria-pressed="true"] {
-      background: #fff;
-      color: #111315;
     }
     .nav-link {
       width: 34px;
@@ -651,6 +642,7 @@
 
     @media (max-width: 920px) {
       .links { display: none; }
+      .mobile-guides { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 8px; font-size: 15px; }
       .hero-grid { gap: 36px; }
       .proof-row, .grid-3, .model, .terminal-grid { grid-template-columns: 1fr 1fr; }
       .split { grid-template-columns: 1fr; }
@@ -663,6 +655,7 @@
       .brand img { width: 25px; height: 25px; }
       .nav-link { display: none; }
       .nav-actions > .btn { display: none; }
+      .nav-actions { gap: 6px; }
       .btn { min-height: 42px; padding: 0 14px; font-size: 14px; }
       .hero-grid { padding: 96px 0 48px; }
       .hero-shot { border-radius: 12px; }
@@ -693,10 +686,8 @@
         <a href="#install"><span class="en">Install</span><span class="ko">설치</span></a>
       </nav>
       <div class="nav-actions">
-        <div class="lang-toggle" role="group" aria-label="Language">
-          <button type="button" data-lang-btn="en" aria-pressed="true">EN</button>
-          <button type="button" data-lang-btn="ko" aria-pressed="false">KR</button>
-        </div>
+        <a class="mobile-guides" href="/guides/"><span class="en">Guides</span><span class="ko">가이드</span></a>
+        <button class="language" type="button" data-language-toggle hidden><span class="en" lang="ko">한국어</span><span class="ko" lang="en">English</span></button>
         <a class="nav-link" href="https://github.com/Open330/barshelf" rel="noopener" aria-label="GitHub">↗</a>
         <a class="btn primary" href="https://github.com/Open330/barshelf/releases/latest" rel="noopener" data-download>
           <span class="en">Download</span><span class="ko">다운로드</span>
@@ -932,6 +923,9 @@
             <div class="step"><b>2</b><div><h3 class="en">Display</h3><h3 class="ko">표시</h3><p class="en">A list, a grid, a table, one big number, a meter, or plain text.</p><p class="ko">목록, 격자, 표, 큰 숫자 하나, 미터, 텍스트 중에서 고릅니다.</p></div></div>
             <div class="step"><b>3</b><div><h3 class="en">Save</h3><h3 class="ko">저장</h3><p class="en">It goes straight into your shelf.</p><p class="ko">바로 선반에 들어갑니다.</p></div></div>
           </div>
+          <div class="hero-actions">
+            <a class="btn line" href="/guides/build-a-widget/"><span class="en">Follow the widget-building tutorial</span><span class="ko">첫 위젯 만들기 실습</span></a>
+          </div>
         </div>
         <div class="builder-shot reveal">
           <img src="shots/builder.png" width="2104" height="1444" loading="lazy" alt="The BarShelf window on Create: the widget builder's Source step, with command templates" />
@@ -967,6 +961,10 @@
             <p class="en">TypeScript widgets run out-of-process with host-mediated storage, secrets, timers, and exec.</p>
             <p class="ko">TypeScript 위젯은 별도 프로세스에서 실행되고, 저장소·비밀 값·타이머·명령 실행은 BarShelf를 거쳐 씁니다.</p>
           </article>
+        </div>
+        <div class="hero-actions reveal">
+          <a class="btn line" href="/guides/development-shelf/"><span class="en">Set up a development shelf</span><span class="ko">개발용 선반 구성하기</span></a>
+          <a class="btn line" href="/guides/build-a-widget/"><span class="en">Build a widget</span><span class="ko">위젯 만들기</span></a>
         </div>
         <div class="tile-gallery reveal">
           <figure><a href="widgets/otpeek/"><img src="shots/tile-otp.png" width="736" height="266" loading="lazy" alt="OTP Codes widget with countdown rings, real render" /></a><figcaption>otpeek</figcaption></figure>
@@ -1052,60 +1050,10 @@ barshelf pack ./my-widget</pre>
 
   <script>
     (function () {
-      var root = document.documentElement;
-      var langButtons = document.querySelectorAll("[data-lang-btn]");
-      function setLang(lang) {
-        root.setAttribute("data-lang", lang);
-        root.setAttribute("lang", lang);
-        for (var i = 0; i < langButtons.length; i += 1) {
-          langButtons[i].setAttribute("aria-pressed", langButtons[i].getAttribute("data-lang-btn") === lang ? "true" : "false");
-        }
-      }
-      function savedLanguage() {
-        try {
-          var saved = localStorage.getItem("barshelf-lang");
-          if (saved === "en" || saved === "ko") return saved;
-        } catch (e) {}
-      }
-      var browserLanguage = (navigator.language || "en").toLowerCase().indexOf("ko") === 0 ? "ko" : "en";
-      setLang(savedLanguage() || browserLanguage);
-      window.addEventListener("pageshow", function (event) {
-        if (!event.persisted) return;
-        var saved = savedLanguage();
-        if (saved && root.lang !== saved) setLang(saved);
-      });
-      for (var j = 0; j < langButtons.length; j += 1) {
-        langButtons[j].addEventListener("click", function () {
-          var lang = this.getAttribute("data-lang-btn");
-          setLang(lang);
-          try { localStorage.setItem("barshelf-lang", lang); } catch (e) {}
-        });
-      }
-
       var nav = document.getElementById("nav");
       function updateNav() { nav.classList.toggle("scrolled", window.scrollY > 8); }
       updateNav();
       window.addEventListener("scroll", updateNav, { passive: true });
-
-      // Download buttons: straight to the latest release's app zip, so a
-      // click downloads instead of opening a page of three files. The zip's
-      // name carries the version, hence the lookup; the release page stays
-      // the link if it fails.
-      if (window.fetch) {
-        fetch("https://api.github.com/repos/Open330/barshelf/releases/latest", { headers: { Accept: "application/vnd.github+json" } })
-          .then(function (r) { return r.ok ? r.json() : null; })
-          .then(function (release) {
-            if (!release || !release.assets) return;
-            var zip = null;
-            for (var a = 0; a < release.assets.length; a += 1) {
-              if (/^BarShelf-[0-9.]+-arm64\.zip$/.test(release.assets[a].name)) { zip = release.assets[a]; break; }
-            }
-            if (!zip || !/^https:\/\/github\.com\/Open330\/barshelf\/releases\/download\//.test(zip.browser_download_url)) return;
-            var links = document.querySelectorAll("a[data-download]");
-            for (var d = 0; d < links.length; d += 1) links[d].setAttribute("href", zip.browser_download_url);
-          })
-          .catch(function () {});
-      }
 
       var motion = window.matchMedia("(prefers-reduced-motion: reduce)");
       function load(video) {

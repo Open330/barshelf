@@ -1,14 +1,18 @@
 # Set up a development shelf
 
-Put three widgets on a Developer page so you can check GitHub’s service health, see the state of a local checkout, and find reviews waiting for you. Start with GitHub Status, then add Project Status and Developer Inbox as you set up their tools.
+Set up a Developer page to check GitHub’s service health, a local checkout, and reviews waiting for you. Start with GitHub Status, then add the cards whose data you want.
 
-## Add the widgets
+## Set up the Developer page
 
-Open the BarShelf popup and choose **Add Widget…**. Find each widget in the gallery, add it to your shelf, and review the requested access when prompted. See [Start here](/guides/start-here/) for the basic setup.
+1. Open the BarShelf popup and choose **Add Widget…**. Find **GitHub Status** in the gallery and add it. See [Start here](/guides/start-here/) for the basic setup.
+2. The three gallery widgets default to **Developer**. If the GitHub Status card is on another page, right-click it and choose **Move to Page → Developer**. If **Developer** is missing from that menu, choose **Move to Page → New Page…**, enter `Developer`, and click **Move**. Use the page dots at the bottom of the popup to open **Developer** when there are multiple pages.
+3. Add **Project Status** and **Developer Inbox** as needed. Move them to **Developer** if they appear elsewhere. Review each card’s permission request separately. Leaving Inbox unapproved still lets approved GitHub Status and Project Status cards work. GitHub Status can run without Deno or GitHub CLI. Project Status can read a local checkout while you’re offline.
 
 ### GitHub Status
 
 [GitHub Status](/widgets/github-status/) shows GitHub’s overall service status and unresolved incidents. It needs HTTPS access to `www.githubstatus.com` and works without a GitHub account. The incident alert is off by default. Turn it on in widget settings and allow notifications to get an alert when the status leaves OK.
+
+On the first successful refresh, look for the current service description and a status badge. When GitHub is healthy, the card shows **All Systems Operational** with an **OK** badge. BarShelf may ask for macOS notification access when you approve the card. You can decline the macOS prompt and still read the status on the card.
 
 If the card reports that you’re offline, reconnect and choose **Try Again**. If the service is rate-limiting requests, wait for the next refresh. Open the public status page from the card header to check the service directly.
 
@@ -16,10 +20,16 @@ If the card reports that you’re offline, reconnect and choose **Try Again**. I
 
 [Project Status](/widgets/project-status/) shows the current branch or detached commit, changed files, upstream counts as of the last fetch, and the latest commit. It needs Deno. In widget settings, use the **Project directory** picker to select your checkout. Its command permission covers three fixed `/usr/bin/git` calls that read status, the latest commit, and the `origin` URL.
 
+After selecting a checkout and granting access, look for its branch or detached commit and **Clean** or a changed-file count. A checkout with commits also shows the latest commit subject and short hash. A repository without an upstream can still load and shows **No upstream**.
+
 If the checkout moved or the card can’t find a Git repository, pick the checkout again. If Git needs Apple’s Command Line Tools, run `xcode-select --install` in Terminal, then choose **Try Again**.
 
 ### Developer Inbox
 
-[Developer Inbox](/widgets/developer-inbox/) shows review requests and unread GitHub notifications. It needs Deno and GitHub CLI (`gh`). Run `gh auth login` in Terminal, then approve the widget’s command permission for two fixed `gh` queries. They reuse your CLI session. Alerts for new review requests are off by default and need notification permission when enabled.
+[Developer Inbox](/widgets/developer-inbox/) shows review requests and unread GitHub notifications. It needs Deno and GitHub CLI (`gh`). Run `gh auth login` in Terminal, then approve the widget’s command permission for two fixed `gh` queries. They reuse your CLI session, so you can leave tokens out of the widget. Alerts for new review requests are off by default and need notification permission when enabled.
 
-If either script widget reports missing Deno, install it and retry. If Inbox can’t find `gh`, install GitHub CLI. If it reports a sign-in problem, run `gh auth login` again and choose **Try Again**. Reconnect if you’re offline, or wait for the next refresh if GitHub is rate-limiting requests. If you see **Partial results**, refresh to retry the failed query. If you denied access, open **Settings → Privacy** to change that widget’s decision. See [Permissions and troubleshooting](/guides/permissions-and-troubleshooting/).
+With the default settings, the first full refresh shows **Review requests** and **Unread** counts and lists any returned items. **Inbox zero** means both queries succeeded and returned no items. A **Partial results** banner means a query failed and the counts may be incomplete. Refresh to retry.
+
+If either script widget reports missing Deno, install it and retry. If Inbox can’t find `gh`, install GitHub CLI. If it reports a sign-in problem, run `gh auth login` again and choose **Try Again**. Reconnect if you’re offline, or wait for the next refresh if GitHub is rate-limiting requests. If you denied access, open **Settings → Privacy** to change that widget’s decision. For more recovery steps, see [Permissions and troubleshooting](/guides/permissions-and-troubleshooting/).
+
+To connect a public JSON service and choose what its card displays, try [Build a BarShelf widget](/guides/build-a-widget/).

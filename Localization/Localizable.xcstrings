@@ -7132,12 +7132,12 @@
         }
       }
     },
-    "How many files a folder has, and how many were added or removed since you last looked.": {
+    "How many files are in a folder and how many were modified since you last marked it as seen.": {
       "localizations": {
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "폴더의 파일 수와 마지막 확인 이후 추가·삭제된 파일 수를 보여 줍니다."
+            "value": "폴더의 전체 파일 수와 마지막으로 확인함을 표시한 뒤 수정된 파일 수를 보여 줍니다."
           }
         }
       }

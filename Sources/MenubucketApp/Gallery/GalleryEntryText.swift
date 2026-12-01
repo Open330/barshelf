@@ -198,7 +198,7 @@ enum GalleryEntryText {
         case "dev.barshelf.codex-reset":
             return String(localized: "An unofficial forecast of whether the Codex quota resets in the next 48 hours, as a 0–100 score.")
         case "dev.barshelf.downloads-new":
-            return String(localized: "How many files a folder has, and how many were added or removed since you last looked.")
+            return String(localized: "How many files are in a folder and how many were modified since you last marked it as seen.")
         case "dev.barshelf.github-status":
             return String(localized: "Whether GitHub is working normally, from its public status page.")
         case "dev.barshelf.clock":
