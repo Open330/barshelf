@@ -131,7 +131,7 @@ swift run barshelf-app screenshot assets/widget-previews
 
 ## 공개 목록과 번들 목록
 
-- BarShelf 0.7.45는 공개 URL을 고정해서 사용한다. `registry/index.json`의 번들 항목은 해당 릴리스 태그의 메타데이터와 일치해야 한다. 번들 사본이 없을 때는 같은 태그에서 만든 `registry/packages/v0.7.45/`의 위젯별 `.mbw`를 설치한다.
+- BarShelf 0.7.45는 공개 URL을 고정해서 사용한다. `registry/index.json`의 번들 항목은 해당 릴리스 태그의 메타데이터 및 `install.url`을 유지한다. 0.7.45 앱은 이 URL로 번역과 검색어를 연결한다. 같은 태그로 만든 `.mbw`는 `install.archiveURL`로 제공하며, 이 필드를 지원하는 앱은 번들 사본이 없을 때 해당 패키지를 설치한다. 웹 위젯 상세에서도 패키지를 내려받을 수 있다.
 - 새 빌드는 `registry/preview.json`을 앱 내부의 `Resources/registry/index.json`에 넣는다. 기본 갤러리는 이 목록에서 번들 위젯과 팩을 읽고, 외부 설치 항목은 공개 목록에서 읽는다. 온라인 목록을 가져올 수 없으면 번들 목록을 사용한다.
 - 번들 위젯을 업데이트할 때는 `widgets/<이름>/`과 `registry/preview.json`을 함께 수정한다. 외부 설치 항목은 0.7.45 호환성을 유지하면서 두 목록에 반영한다. `python3 scripts/check-release-versions.py`가 호스트 버전과 위젯 ID·버전·최소 호스트 버전, 공개 아카이브의 파일을 검사한다.
 

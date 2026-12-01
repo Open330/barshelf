@@ -243,7 +243,7 @@ def check_legacy_registry() -> list[str]:
                 continue
             widget_id = entry["id"]
             actual = bundled.pop(widget_id, None)
-            entry["install"]["url"] = f"{LEGACY_PACKAGE_URL}/{tag}/{slug}.mbw"
+            entry["install"]["archiveURL"] = f"{LEGACY_PACKAGE_URL}/{tag}/{slug}.mbw"
             if "readme" in entry:
                 entry["readme"] = entry["readme"].replace(
                     "https://github.com/Open330/barshelf/blob/main/",

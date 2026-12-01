@@ -172,7 +172,7 @@ def packaged_release(widget: dict) -> str | None:
         return None
     match = re.fullmatch(
         rf"{re.escape(PACKAGE_URL)}/(v[0-9]+\.[0-9]+\.[0-9]+)/{re.escape(bundled)}\.mbw",
-        install.get("url", ""),
+        install.get("archiveURL", ""),
     )
     return match[1] if match else None
 
@@ -557,7 +557,12 @@ def install_block(widget: dict) -> str:
             "If it needs permission, BarShelf asks before the widget runs.",
             "BarShelf에 포함된 위젯입니다. 팝업의 갤러리에서 추가하세요. 권한이 필요하면 실행 전에 BarShelf가 묻습니다.",
         )
-        return f"{heading}\n<p>{instructions}</p>\n{brew}"
+        archive_link = ""
+        if packaged_release(widget):
+            archive_url = html.escape(widget["install"]["archiveURL"])
+            label = localized("Download the widget package", "위젯 패키지 다운로드")
+            archive_link = f'<p><a href="{archive_url}">{label}</a></p>'
+        return f"{heading}\n<p>{instructions}</p>\n{brew}\n{archive_link}"
     deep_link = html.escape(f"barshelf://install?url={quote(url, safe='')}")
     instructions = localized_html(
         f'With BarShelf running, <a href="{deep_link}">install it in one click</a>, or from the terminal:',

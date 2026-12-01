@@ -147,12 +147,22 @@ public struct RegistryWidgetEntry: Codable, Equatable, Sendable {
         /// `Resources/widgets/`. When present and the directory exists, the
         /// gallery installs by local copy (no network) — same result as
         /// `HeadlessInstaller.install` (`~/…/widgets/<manifest.id>/`).
-        /// Missing/absent directory falls back to `url`.
+        /// A missing directory falls back to `downloadURL`.
         public var bundled: String?
+        /// An archive containing the exact widget version advertised by the entry.
+        public var archiveURL: String?
 
-        public init(url: String, bundled: String? = nil) {
+        public init(url: String, bundled: String? = nil, archiveURL: String? = nil) {
             self.url = url
             self.bundled = bundled
+            self.archiveURL = archiveURL
+        }
+
+        public var downloadURL: String {
+            guard let archiveURL, (try? WidgetInstallSource.parse(archiveURL).kind) == .archive else {
+                return url
+            }
+            return archiveURL
         }
     }
 

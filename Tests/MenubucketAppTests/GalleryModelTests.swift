@@ -10,7 +10,7 @@ final class GalleryModelTests: XCTestCase {
             .appendingPathComponent("barshelf-gallery-packs-\(UUID().uuidString)")
         let index = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("registry/index.json")
+            .appendingPathComponent("registry/preview.json")
         let client = RegistryClient(configuration: .init(
             environment: [RegistryClient.environmentVariable: index.path],
             defaultRemoteURL: nil

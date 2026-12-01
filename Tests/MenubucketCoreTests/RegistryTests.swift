@@ -300,7 +300,9 @@ final class RegistryTests: XCTestCase {
             let id = "dev.barshelf.\(slug)"
             let entry = try XCTUnwrap(stable.index.widgets.first { $0.id == id })
             XCTAssertEqual(entry.install.bundled, slug)
-            XCTAssertEqual(try WidgetInstallSource.parse(entry.install.url).kind, .archive)
+            XCTAssertEqual(try WidgetInstallSource.parse(entry.install.downloadURL).kind, .archive)
+            XCTAssertEqual(entry.install.downloadURL, entry.install.archiveURL)
+            XCTAssertNotEqual(entry.install.url, entry.install.downloadURL)
             XCTAssertFalse(SemanticVersionOrder.isNewer(entry.minHostVersion, than: "0.7.45"))
 
             let archive = root.appendingPathComponent("registry/packages/v0.7.45/\(slug).mbw")
