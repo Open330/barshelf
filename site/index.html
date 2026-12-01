@@ -157,6 +157,11 @@
     .btn.primary { background: #fff; color: #111315; }
     .btn.dark { background: var(--ink); color: #fff; }
     .btn.line { border-color: rgba(255, 255, 255, 0.28); color: #fff; background: rgba(255, 255, 255, 0.08); }
+    .video-toggle { margin: 8px; }
+    .video-toggle:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+    .video-toggle[hidden],
+    .video-toggle[data-playing] .play-label,
+    .video-toggle:not([data-playing]) .pause-label { display: none; }
     .gallery-more { margin: 28px 0 0; }
     .btn.light-line { border-color: var(--line-strong); background: transparent; color: var(--ink); }
 
@@ -626,6 +631,8 @@
       transition: opacity 520ms ease, transform 520ms ease;
     }
     .js .reveal.in { opacity: 1; transform: none; }
+    .js .film-frame:focus-within,
+    .js .showcase-media:focus-within { opacity: 1; transform: none; transition: none; }
     @media (prefers-reduced-motion: reduce) {
       .js .reveal { opacity: 1; transform: none; transition: none; }
     }
@@ -701,14 +708,19 @@
             <a class="btn primary" href="https://github.com/Open330/barshelf/releases/latest" rel="noopener" data-download>
               <span class="en">Download for macOS</span><span class="ko">macOS용 다운로드</span>
             </a>
+            <a class="btn line" href="widgets/"><span class="en">Browse widgets</span><span class="ko">위젯 둘러보기</span></a>
             <a class="btn line" href="https://github.com/Open330/barshelf" rel="noopener">GitHub</a>
           </div>
         </div>
         <figure class="hero-shot">
-          <video class="autoplay" muted loop playsinline preload="auto" poster="shots/hero-menubar.jpg" width="1440" height="900"
+          <button class="btn line video-toggle" type="button" aria-controls="hero-video" hidden>
+            <span class="play-label"><span class="en">Play menu bar demo</span><span class="ko">메뉴바 시연 재생</span></span>
+            <span class="pause-label"><span class="en">Pause menu bar demo</span><span class="ko">메뉴바 시연 일시정지</span></span>
+          </button>
+          <video id="hero-video" muted loop playsinline preload="none" poster="shots/hero-menubar.jpg" width="1440" height="900"
                  aria-label="BarShelf in the menu bar: the pointer runs across the widget chips, each growing to show its reading, then a click opens the System card and the arrow key moves it to Sensors and Keep Awake">
-            <source src="shots/hero-menubar.webm" type="video/webm" />
-            <source src="shots/hero-menubar.mp4" type="video/mp4" />
+            <source data-src="shots/hero-menubar.webm" type="video/webm" />
+            <source data-src="shots/hero-menubar.mp4" type="video/mp4" />
             <img src="shots/hero-menubar.jpg" width="1440" height="900" alt="BarShelf's System card open under its menu bar chip: CPU reading with its recent trend, memory, disk and the busiest apps" />
           </video>
         </figure>
@@ -734,7 +746,11 @@
           <p class="ko">목업이 아니라 앱의 실제 화면으로 만들었습니다. 클러스터, 카드, 선반, 명령 하나로 만든 위젯, 데스크톱과 독, 권한 카드까지.</p>
         </div>
         <div class="film-frame reveal">
-          <video class="autoplay" muted loop playsinline controls preload="none" poster="shots/film.jpg" width="1920" height="1080"
+          <button class="btn line video-toggle" type="button" aria-controls="film-video" hidden>
+            <span class="play-label"><span class="en">Play film</span><span class="ko">필름 재생</span></span>
+            <span class="pause-label"><span class="en">Pause film</span><span class="ko">필름 일시정지</span></span>
+          </button>
+          <video id="film-video" muted loop playsinline preload="none" poster="shots/film.jpg" width="1920" height="1080"
                  aria-label="BarShelf film: a crowded menu bar folds into one cluster; its chips show live readings and open native cards; the shelf is searched from the keyboard; a CLI's JSON becomes a widget; widgets sit on the desktop and in a dock that switches profiles; a widget asks for permission before it runs">
             <source data-src="shots/film.webm" type="video/webm" />
             <source data-src="shots/film.mp4" type="video/mp4" />
@@ -824,7 +840,11 @@
     <section id="showcase">
       <div class="wrap showcase-grid">
         <div class="showcase-media reveal">
-          <video class="autoplay" muted loop playsinline preload="none" poster="shots/popup-shelf.jpg" width="1440" height="900"
+          <button class="btn line video-toggle" type="button" aria-controls="shelf-video" hidden>
+            <span class="play-label"><span class="en">Play shelf demo</span><span class="ko">선반 시연 재생</span></span>
+            <span class="pause-label"><span class="en">Pause shelf demo</span><span class="ko">선반 시연 일시정지</span></span>
+          </button>
+          <video id="shelf-video" muted loop playsinline preload="none" poster="shots/popup-shelf.jpg" width="1440" height="900"
                  aria-label="BarShelf demo: a click on the menu bar icon opens the shelf on its Today page, a swipe moves to the System page, and Command-F searches the widgets for cpu">
             <source data-src="shots/popup-shelf.webm" type="video/webm" />
             <source data-src="shots/popup-shelf.mp4" type="video/mp4" />
@@ -1058,11 +1078,7 @@ barshelf pack ./my-widget</pre>
           .catch(function () {});
       }
 
-      // Product videos: the hero plays at once, the others when scrolled
-      // to (their files load only then). Reduce Motion keeps the posters,
-      // with controls to play by choice.
-      var videos = document.querySelectorAll("video.autoplay");
-      var still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      var motion = window.matchMedia("(prefers-reduced-motion: reduce)");
       function load(video) {
         var sources = video.querySelectorAll("source[data-src]");
         if (!sources.length) return;
@@ -1072,28 +1088,61 @@ barshelf pack ./my-widget</pre>
         }
         video.load();
       }
-      function play(video) { var p = video.play(); if (p && p.catch) p.catch(function () {}); }
-      for (var v = 0; v < videos.length; v += 1) {
-        if (still) {
-          // Nothing downloads until the viewer presses play.
-          videos[v].setAttribute("controls", "");
-          videos[v].setAttribute("preload", "none");
-          load(videos[v]);
+      document.querySelectorAll(".video-toggle").forEach(function (button) {
+        var video = document.getElementById(button.getAttribute("aria-controls"));
+        var userPaused = false;
+        var automaticPauses = 0;
+        var nearViewport = !("IntersectionObserver" in window);
+
+        function play() {
+          load(video);
+          if (video.id === "film-video") video.controls = true;
+          video.play().catch(function () {});
         }
-      }
-      if (!still) {
-        if ("IntersectionObserver" in window) {
-          var vo = new IntersectionObserver(function (entries) {
-            for (var q = 0; q < entries.length; q += 1) {
-              var video = entries[q].target;
-              if (entries[q].isIntersecting) { load(video); play(video); } else { video.pause(); }
+        function syncPlayback() {
+          if (motion.matches || !nearViewport) {
+            if (!video.paused) {
+              // The film's native controls also emit pause events.
+              automaticPauses += 1;
+              video.pause();
             }
-          }, { rootMargin: "200px 0px" });
-          for (var w = 0; w < videos.length; w += 1) vo.observe(videos[w]);
-        } else {
-          for (var x = 0; x < videos.length; x += 1) { load(videos[x]); play(videos[x]); }
+          } else if (!userPaused && video.paused) {
+            play();
+          }
         }
-      }
+
+        video.addEventListener("play", function () {
+          if (!video.paused) userPaused = false;
+          button.setAttribute("data-playing", "");
+        });
+        video.addEventListener("pause", function () {
+          if (automaticPauses) automaticPauses -= 1;
+          else userPaused = true;
+          button.removeAttribute("data-playing");
+        });
+        button.addEventListener("click", function () {
+          if (video.paused) {
+            userPaused = false;
+            play();
+          } else {
+            userPaused = true;
+            video.pause();
+          }
+        });
+        button.hidden = false;
+
+        if ("IntersectionObserver" in window) {
+          var observer = new IntersectionObserver(function (entries) {
+            nearViewport = entries[entries.length - 1].isIntersecting;
+            // Reduce Motion allows manually started videos to play.
+            if (!motion.matches) syncPlayback();
+          }, { rootMargin: "200px 0px" });
+          observer.observe(video);
+        } else if (!motion.matches) {
+          syncPlayback();
+        }
+        motion.addEventListener("change", syncPlayback);
+      });
 
       var items = document.querySelectorAll(".reveal");
       if ("IntersectionObserver" in window && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
