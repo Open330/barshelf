@@ -14,7 +14,7 @@ macOS 14 이상이 설치된 Apple Silicon Mac이 필요합니다. Apple 메뉴�
 brew install --cask open330/tap/barshelf
 ```
 
-### ZIP 다운로드 검증하기 {#verify-download-ko}
+### ZIP 다운로드 검증하기 {#verify-download}
 
 같은 릴리스에서 내려받은 앱 ZIP과 `SHA256SUMS`를 같은 폴더에 저장하세요. [홈의 설치 섹션](/#install)에서 공개판에 해당하는 두 파일을 받을 수 있습니다. 다운로드 폴더에 저장했다면 다음과 같이 실행하세요.
 

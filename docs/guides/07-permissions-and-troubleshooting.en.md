@@ -10,7 +10,7 @@ Use the app’s confirmation and widget status to decide what to allow and recov
 
 Review or change a decision in the BarShelf window under **Settings → Privacy**. **Revoke** stops an allowed widget until you approve it again. An update that adds or widens access asks again. An updated widget whose requests still fit inside the prior approval can keep that approval. macOS may also require separate system consent for specific actions, such as allowing automation for Calendar.
 
-## Restore access after denying it {#restore-access-en}
+## Restore access after denying it {#restore-access}
 
 1. Open the BarShelf window and choose **Settings → Privacy**. Find the widget under the denied entries and select **Allow**.
 2. From the widget card, you can also choose **Review Permissions → Allow**. Reopen the shelf afterward to check the first reading. macOS controls its own notification or Automation settings separately.

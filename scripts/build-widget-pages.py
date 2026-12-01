@@ -280,7 +280,7 @@ def inline(text: str, base: str) -> str:
     return "".join(out)
 
 
-def markdown(source: str, base: str) -> str:
+def markdown(source: str, base: str, *, heading_language: str = "en") -> str:
     lines = source.splitlines()
     out: list[str] = []
     para: list[str] = []
@@ -328,7 +328,10 @@ def markdown(source: str, base: str) -> str:
             level = len(m.group(1))
             if level > 1:  # the page renders its own h1
                 tag = "h2" if level == 2 else "h3"
-                anchor = f' id="{m.group(3)}"' if m.group(3) else ""
+                anchor = ""
+                if section := m.group(3):
+                    id_suffix = "-ko" if heading_language == "ko" else ""
+                    anchor = f' id="{section}{id_suffix}" data-guide-section="{section}" tabindex="-1"'
                 out.append(f"<{tag}{anchor}>{inline(m.group(2), base)}</{tag}>")
         elif m := re.match(r"^([-*]|\d+\.)\s+(.*)", stripped):
             if para:
@@ -417,8 +420,8 @@ border:1px solid #73777b;border-radius:8px;background:var(--panel);color:var(--i
 .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:10px;scroll-margin-top:80px;break-inside:avoid;margin:0 0 16px}
 .card h3{margin:0;font-size:18px}
 .card p{margin:0;color:#2c3033;font-size:15px}
-.card .more{margin-top:auto;font-weight:600;font-size:14px}
-.card img{border-radius:10px;border:1px solid var(--line)}
+.card .more{margin-top:auto;font-weight:600;font-size:14px;scroll-margin:8px}
+.card img{width:100%;border-radius:10px;border:1px solid var(--line)}
 .card-facts summary{cursor:pointer;font-weight:600;font-size:14px;line-height:32px}
 .card-facts .facts{grid-template-columns:1fr;gap:2px;margin:8px 0 0;font-size:14px}
 .card-facts dt:not(:first-child){margin-top:5px}
@@ -457,19 +460,30 @@ FILTER_JS = r"""
     section,
     cards: [...section.querySelectorAll(".card")].map(card => {
       const terms = normalize(card.dataset.search);
-      return {card, terms, compact: terms.replace(/\s+/g, "")};
+      return {card, detail: card.querySelector(".more"), terms, compact: terms.replace(/\s+/g, "")};
     }),
   }));
-  const total = sections.reduce((count, {cards}) => count + cards.length, 0);
+  const cards = sections.flatMap(section => section.cards);
+  const anchoredCard = () => cards.find(({card}) => "#" + card.id === location.hash);
+  const searchTokens = () => normalize(search.value).trim().split(/\s+/).filter(Boolean);
+  const matchesSearch = ({terms, compact}, tokens) => tokens.every(token => terms.includes(token) ||
+    (/[가-힣]/.test(token) && compact.includes(token)));
+  const syncDetailLinks = params => {
+    const query = new URLSearchParams();
+    if (search.value.trim()) query.set("q", params.get("q"));
+    if (category.value) query.set("category", category.value);
+    const queryString = query.toString();
+    for (const {detail} of cards) detail.search = queryString;
+  };
   const updateResults = () => {
-    const tokens = normalize(search.value).trim().split(/\s+/).filter(Boolean);
+    const tokens = searchTokens();
     let count = 0;
     for (const {section, cards} of sections) {
       const inCategory = !category.value || category.value === section.dataset.category;
       let sectionCount = 0;
-      for (const {card, terms, compact} of cards) {
-        card.hidden = !inCategory || !tokens.every(token => terms.includes(token) ||
-          (/[가-힣]/.test(token) && compact.includes(token)));
+      for (const entry of cards) {
+        const {card} = entry;
+        card.hidden = !inCategory || !matchesSearch(entry, tokens);
         if (!card.hidden) sectionCount++;
       }
       section.hidden = sectionCount === 0;
@@ -479,7 +493,7 @@ FILTER_JS = r"""
     const scope = [search.value.trim(), category.value && category.selectedOptions[0].textContent].filter(Boolean);
     const context = scope.join(" · ");
     const matches = count
-      ? (ko ? `위젯 ${total}개 중 ${count}개` : `${count} of ${total} widgets`)
+      ? (ko ? `위젯 ${cards.length}개 중 ${count}개` : `${count} of ${cards.length} widgets`)
       : (ko ? "일치하는 위젯 없음" : "No matching widgets");
     const message = context ? `${matches} · ${context}` : matches;
     if (status.textContent !== message) status.textContent = message;
@@ -493,20 +507,33 @@ FILTER_JS = r"""
     updateResults();
   };
   const restoreFilters = () => {
-    const params = new URLSearchParams(location.search);
+    const url = new URL(location.href);
+    const params = url.searchParams;
     const selected = params.get("category");
     search.value = params.get("q") ?? "";
     category.value = categories.has(selected) ? selected : "";
-    rememberFilters();
+    const target = anchoredCard();
+    if (target) {
+      // A shared card link can contain filters that would hide its target.
+      if (!matchesSearch(target, searchTokens())) {
+        search.value = "";
+        params.delete("q");
+      }
+      if (category.value && category.value !== target.card.closest("[data-category]").dataset.category) {
+        category.value = "";
+        params.delete("category");
+      }
+      if (url.href !== location.href) history.replaceState(history.state, "", url);
+    }
+    syncDetailLinks(params);
     updateResults();
   };
   const restoreCardFocus = () => {
-    const card = document.getElementById(location.hash.slice(1));
-    const detail = card?.querySelector(".more");
-    if (detail && !card.hidden) {
-      card.scrollIntoView();
-      detail.focus({preventScroll: true});
-    }
+    const target = anchoredCard();
+    if (!target || target.card.hidden) return;
+    target.card.scrollIntoView();
+    target.detail.focus({preventScroll: true});
+    target.detail.scrollIntoView({block: "nearest", inline: "nearest"});
   };
   const saveFilters = method => {
     const url = new URL(location.href);
@@ -514,12 +541,10 @@ FILTER_JS = r"""
       if (value) url.searchParams.set(key, value);
       else url.searchParams.delete(key);
     }
-    if (url.href !== location.href) history[method](history.state, "", url);
-    rememberFilters();
     updateResults();
-  };
-  const rememberFilters = () => {
-    try { sessionStorage.setItem("barshelf-gallery-query", location.search); } catch {}
+    if (anchoredCard()?.card.hidden) url.hash = "";
+    if (url.href !== location.href) history[method](history.state, "", url);
+    syncDetailLinks(url.searchParams);
   };
   search.addEventListener("input", () => saveFilters("replaceState"));
   category.addEventListener("change", () => saveFilters("pushState"));
@@ -534,12 +559,15 @@ FILTER_JS = r"""
     category.focus();
   });
   document.addEventListener("barshelf-language-change", localizeFilters);
-  window.addEventListener("popstate", restoreFilters);
-  window.addEventListener("pageshow", restoreFilters);
+  const restoreGalleryLocation = () => {
+    restoreFilters();
+    requestAnimationFrame(restoreCardFocus);
+  };
+  window.addEventListener("popstate", restoreGalleryLocation);
+  window.addEventListener("pageshow", restoreGalleryLocation);
   restoreFilters();
   filters.hidden = false;
   localizeFilters();
-  requestAnimationFrame(restoreCardFocus);
 })();
 """
 
@@ -811,8 +839,8 @@ def widget_page(widget: dict, manifest: dict, readme: str, descriptions: tuple[s
     en_notes = markdown(en_path.read_text(encoding="utf-8"), REPO_URL) if en_path.is_file() else markdown(body_md, readme_base)
     if ko_path.is_file():
         ko_notes = markdown(ko_path.read_text(encoding="utf-8"), REPO_URL)
-        notes = (f'<div data-copy="en" lang="en">{en_notes}</div>'
-                 f'<div data-copy="ko" lang="ko">{ko_notes}</div>')
+        notes = (f'<div data-widget-guide data-copy="en" lang="en">{en_notes}</div>'
+                 f'<div data-widget-guide data-copy="ko" lang="ko">{ko_notes}</div>')
     else:
         notes = (f'<h2 data-copy="ko" lang="ko">제작자 참고 문서 (영어)</h2><div lang="en">{en_notes}</div>'
                  if en_notes else "")
@@ -888,7 +916,14 @@ def index_page(widgets: list[dict], previews: set[str],
             search = e(" ".join((name, ko_name, description, ko_description, slug, category, ko_category,
                                  requirements, ko_requirements, automation, "widget widgets 위젯",
                                  *aliases.get(w["id"], ()), *w.get("tags", ()))))
-            thumb = (f'<img src="{slug}/preview.png" alt="" loading="lazy" />' if slug in previews else "")
+            thumb = ""
+            if slug in previews and (preview := preview_of(slug)):
+                # Reserve the thumbnail's space using the PNG IHDR dimensions.
+                with preview.open("rb") as image:
+                    header = image.read(24)
+                width = int.from_bytes(header[16:20], "big")
+                height = int.from_bytes(header[20:24], "big")
+                thumb = f'<img src="{slug}/preview.png" width="{width}" height="{height}" alt="" loading="lazy" />'
             action = localized("Details", "자세히 보기")
             link = (f'<a class="more" href="{slug}/" aria-labelledby="{slug}-action {slug}-name">'
                     f'<span id="{slug}-action">{action}</span> <span aria-hidden="true">→</span></a>')
@@ -977,7 +1012,7 @@ def build_guides(out: pathlib.Path) -> list[str]:
     <h1>{headline}</h1>
     <p class="lead">{intro}</p>
     <div class="body guide-body" data-copy="en" lang="en">{markdown(body, REPO_URL)}</div>
-    <div class="body guide-body" data-copy="ko" lang="ko">{markdown(body_ko, REPO_URL)}</div>
+    <div class="body guide-body" data-copy="ko" lang="ko">{markdown(body_ko, REPO_URL, heading_language="ko")}</div>
     <div class="guide-next">
       <a href="/guides/">{localized("All guides", "모든 가이드")}</a>
       <a href="/widgets/">{localized("Browse widgets", "위젯 둘러보기")}</a>

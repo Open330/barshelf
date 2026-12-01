@@ -38,7 +38,7 @@ The endpoint returned HTTP 200 and JSON when checked. The excerpt below shows th
 
 - If **Fetch preview** fails, check the exact HTTPS URL and your connection, then run the curl command again. An HTTP error or an HTML sign-in page cannot supply the expected JSON. For a timeout or HTTP 429, wait before retrying.
 - If the fetch succeeds but the value is blank, check the path. To practice, temporarily enter `status.descripton` and watch the value disappear from the preview. Restore `status.description` before creating the card.
-- If the preview works but the saved card is waiting for approval, check the card’s prompt. If you denied it, select **Allow** for the widget in **Settings → Privacy**, then use the card’s **Refresh** action. [Permissions and troubleshooting](/guides/permissions-and-troubleshooting/#restore-access-en)
+- If the preview works but the saved card is waiting for approval, check the card’s prompt. If you denied it, select **Allow** for the widget in **Settings → Privacy**, then use the card’s **Refresh** action. [Permissions and troubleshooting](/guides/permissions-and-troubleshooting/#restore-access)
 
 ### Services that require sign-in
 

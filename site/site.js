@@ -2,20 +2,22 @@
   const root = document.documentElement;
   const title = document.querySelector("title");
   const englishTitle = title.textContent;
-  const syncSectionLink = lang => {
-    const section = location.hash.match(/^#([a-z0-9-]+)-(en|ko)$/);
-    if (!section || section[2] === lang) return;
-    const id = `${section[1]}-${lang}`;
-    const heading = document.getElementById(id);
-    if (heading) {
-      history.replaceState(history.state, "", `#${id}`);
+  const visitGuideSection = ({focus = false} = {}) => {
+    const hash = location.hash.slice(1);
+    if (!hash) return;
+    const sections = document.querySelectorAll(`.guide-body[data-copy="${root.lang}"] [data-guide-section]`);
+    for (const heading of sections) {
+      const section = heading.dataset.guideSection;
+      if (![section, `${section}-en`, `${section}-ko`].includes(hash)) continue;
+      if (hash !== section) history.replaceState(history.state, "", `#${section}`);
+      if (focus) heading.focus({preventScroll: true});
       heading.scrollIntoView();
+      break;
     }
   };
   const setLanguage = lang => {
     root.lang = root.dataset.lang = lang;
     title.textContent = lang === "ko" ? title.dataset.ko : englishTitle;
-    syncSectionLink(lang);
     document.dispatchEvent(new Event("barshelf-language-change"));
   };
   const savedLanguage = () => {
@@ -27,12 +29,19 @@
   const browserLanguage = /^ko(?:-|$)/i.test(navigator.language) ? "ko" : "en";
   setLanguage(savedLanguage() || browserLanguage);
   window.addEventListener("pageshow", event => {
+    if (!event.persisted) {
+      requestAnimationFrame(() => visitGuideSection({focus: true}));
+      return;
+    }
     const saved = savedLanguage();
-    if (event.persisted && saved && root.lang !== saved) setLanguage(saved);
+    if (saved && root.lang !== saved) {
+      setLanguage(saved);
+      visitGuideSection();
+    }
   });
 
   const addCopyButtons = () => {
-    for (const code of document.querySelectorAll(".guide-body pre, pre[data-copy-code]")) {
+    for (const code of document.querySelectorAll(".guide-body pre, [data-widget-guide] pre, pre[data-copy-code]")) {
       const controls = document.createElement("div");
       controls.className = "code-copy";
       const button = document.createElement("button");
@@ -77,19 +86,25 @@
   };
 
   document.addEventListener("DOMContentLoaded", () => {
-    syncSectionLink(root.lang);
     const button = document.querySelector("[data-language-toggle]");
     button.hidden = false;
-    button.addEventListener("click", () => {
+    button.addEventListener("click", event => {
       const lang = root.lang === "ko" ? "en" : "ko";
       setLanguage(lang);
+      visitGuideSection({focus: event.detail === 0});
       try { localStorage.setItem("barshelf-lang", lang); } catch {}
     });
     addCopyButtons();
-    try {
-      const query = sessionStorage.getItem("barshelf-gallery-query") || "";
-      for (const link of document.querySelectorAll("[data-gallery-back]")) link.search = query;
-    } catch {}
+    window.addEventListener("hashchange", () => visitGuideSection({focus: true}));
+    const params = new URLSearchParams(location.search);
+    const galleryQuery = new URLSearchParams();
+    for (const key of ["q", "category"]) {
+      const value = params.get(key);
+      if (value) galleryQuery.set(key, value);
+    }
+    for (const link of document.querySelectorAll("[data-gallery-back]")) {
+      if (link.hash) link.search = galleryQuery.toString();
+    }
 
   });
 })();
