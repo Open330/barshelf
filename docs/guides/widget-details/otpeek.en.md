@@ -14,6 +14,8 @@ security add-generic-password \
 
 Use the BarShelf button under **Install** on this page. The web installer and package download use the same pinned .mbw. The app’s own gallery follows the publisher’s main branch. When installing from the app gallery, review its own permission prompt. On first run, review the requested access in BarShelf. The widget uses `otpeek` to list accounts and read codes, and BarShelf supplies the vault password from Keychain to the CLI. The **Show service icons** setting is on by default. It can send a service domain inferred from an account’s issuer or name to `www.google.com` to fetch its icon. Switch off **Show service icons** in widget settings to keep showing codes without icon lookups. [Pinned widget manifest](https://github.com/Open330/barshelf/blob/30e609d8ca438677f15cbe21867b8d30e892a3f5/Tests/fixtures/otpeek.widget.json) · [v0.7.45 OTP adapter](https://github.com/Open330/barshelf/blob/v0.7.45/Sources/MenubucketCore/OtpeekAdapter.swift)
 
+The package uses the published [BarShelf widget schema](/schema/widget-0.1.json). The publisher’s app-gallery manifest still points to its older schema hostname. Use this schema for either manifest.
+
 ## Install from the local manifest
 
 Save the [same pinned manifest](https://raw.githubusercontent.com/Open330/barshelf/30e609d8ca438677f15cbe21867b8d30e892a3f5/Tests/fixtures/otpeek.widget.json) as `widget.json` in a new folder named `otpeek-widget`. From its parent folder, run `barshelf install ./otpeek-widget`. If you extracted the CLI into a separate folder, use the full path to that executable. Review the app’s permissions after installation. [CLI setup](/guides/cli/)

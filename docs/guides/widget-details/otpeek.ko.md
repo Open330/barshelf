@@ -14,6 +14,8 @@ security add-generic-password \
 
 이 페이지의 **설치 방법**에서 BarShelf로 설치하는 버튼을 누르세요. 웹 설치 버튼과 패키지 다운로드는 같은 고정 .mbw를 사용합니다. 앱 안의 갤러리는 제작자의 main 브랜치를 사용합니다. 앱 갤러리에서 설치할 때는 해당 설치 화면의 권한을 확인하세요. 첫 실행 시 BarShelf에서 위젯의 접근 요청을 확인하세요. 위젯은 `otpeek`으로 계정 목록과 코드를 조회하고, BarShelf는 키체인에서 읽은 보관함 비밀번호를 CLI에 전달합니다. **Show service icons**는 기본으로 켜져 있습니다. 서비스 아이콘을 표시할 때 계정의 발급처나 이름에서 추정한 도메인을 `www.google.com`으로 보낼 수 있습니다. 위젯 설정에서 **Show service icons**를 끄면 아이콘을 조회하지 않고 코드만 확인할 수 있습니다. [고정된 위젯 매니페스트](https://github.com/Open330/barshelf/blob/30e609d8ca438677f15cbe21867b8d30e892a3f5/Tests/fixtures/otpeek.widget.json) · [v0.7.45 OTP 어댑터](https://github.com/Open330/barshelf/blob/v0.7.45/Sources/MenubucketCore/OtpeekAdapter.swift)
 
+이 패키지는 [공개 BarShelf 위젯 스키마](/schema/widget-0.1.json)를 사용합니다. 제작자의 앱 갤러리 매니페스트에는 이전 스키마 호스트가 남아 있습니다. 두 매니페스트의 스키마 검증에는 여기 연결한 스키마를 사용하세요.
+
 ## 로컬 매니페스트로 설치하기
 
 [같은 고정 매니페스트](https://raw.githubusercontent.com/Open330/barshelf/30e609d8ca438677f15cbe21867b8d30e892a3f5/Tests/fixtures/otpeek.widget.json)를 새 폴더 `otpeek-widget` 안에 `widget.json`이라는 이름으로 저장하세요. 상위 폴더에서 `barshelf install ./otpeek-widget`을 실행합니다. CLI를 다른 폴더에 압축 해제했다면 실행 파일의 전체 경로를 사용하세요. 설치 뒤 앱에서 권한을 확인합니다. [CLI 설치 안내](/guides/cli/)

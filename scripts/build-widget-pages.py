@@ -30,7 +30,8 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 SITE_URL = "https://barshelf.jiun.dev"
 REPO_URL = "https://github.com/Open330/barshelf"
 RELEASED_VERSION = (ROOT / "RELEASED_VERSION").read_text(encoding="utf-8").strip()
-APP_DOWNLOAD_URL = f"{REPO_URL}/releases/download/v{RELEASED_VERSION}/BarShelf-{RELEASED_VERSION}-arm64.zip"
+RELEASE_ASSETS_URL = f"{REPO_URL}/releases/download/v{RELEASED_VERSION}"
+APP_DOWNLOAD_URL = f"{RELEASE_ASSETS_URL}/BarShelf-{RELEASED_VERSION}-arm64.zip"
 PACKAGE_URL = "https://raw.githubusercontent.com/Open330/barshelf/main/registry/packages"
 PACKAGE_REVISIONS = {"v0.7.45": "8b32913a9c179751e4864ed5699bd82548b8ca01"}
 PREVIEWS = ROOT / "assets" / "widget-previews"
@@ -1024,8 +1025,10 @@ def build(out: pathlib.Path) -> list[str]:
         # Keep the standalone HTML's release-page fallback. The built site's
         # buttons point directly to the recorded signed release, like Gallery.
         home = homepage.read_text(encoding="utf-8")
-        release_link = rf'href="{re.escape(REPO_URL)}/releases/(?:latest|download/[^"]+)"(?=[^>]*\bdata-download\b)'
-        homepage.write_text(re.sub(release_link, f'href="{APP_DOWNLOAD_URL}"', home), encoding="utf-8")
+        for attr, url in (("data-download", APP_DOWNLOAD_URL), ("data-checksums", f"{RELEASE_ASSETS_URL}/SHA256SUMS")):
+            release_link = rf'href="{re.escape(REPO_URL)}/releases/(?:latest|download/[^"]+)"(?=[^>]*\b{attr}\b)'
+            home = re.sub(release_link, f'href="{url}"', home)
+        homepage.write_text(home, encoding="utf-8")
     registry = json.loads((ROOT / "registry" / "index.json").read_text())
     widgets = [web_entry(w) for w in registry.get("widgets", registry)]
     files = {slug_of(w): widget_files(w) for w in widgets}
