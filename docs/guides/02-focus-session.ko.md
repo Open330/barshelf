@@ -4,7 +4,7 @@ BarShelf 팝업의 오늘과 집중 타이머를 열고 한 번에 끝낼 수 �
 
 ## 세션 시간을 잴 방법 고르기
 
-- **BarShelf의 집중 타이머를 사용하려면 Deno가 필요합니다.** Deno가 없고 이미 Homebrew를 쓰고 있다면 터미널에서 `brew install deno`를 실행하세요. Homebrew가 없다면 [Deno 공식 설치 안내](https://docs.deno.com/runtime/getting_started/installation/#download-and-install)의 셸 설치 방법을 따르세요. `deno --version`으로 설치를 확인한 뒤, 카드에 여전히 Deno가 없다고 표시되면 **새로고침**을 누르세요.
+- **BarShelf의 집중 타이머를 사용하려면 Deno가 필요합니다.** Deno가 없고 이미 Homebrew를 쓰고 있다면 터미널에서 `brew install deno`를 실행하세요. Homebrew가 없다면 [Deno 공식 설치 안내](https://docs.deno.com/runtime/getting_started/installation/#download-and-install)의 셸 설치 방법을 따르세요. `deno --version`으로 설치를 확인한 뒤, 카드에 Deno가 없다는 메시지가 남아 있으면 메시지의 **다시 시도**를 누르세요.
 - **BarShelf에서 위젯 실행을 승인하세요.** 집중 타이머의 권한 카드에는 이 위젯이 요청하는 알림 권한이 표시됩니다. **허용**해야 타이머를 실행할 수 있습니다. 이 카드에서 거부하면 위젯이 실행되지 않습니다.
 - **macOS 알림을 받을지 선택하세요.** 별도로 표시되는 macOS 승인 창은 BarShelf 앱 전체의 알림을 제어합니다. 세션이 끝날 때 알림을 받고 싶다면 허용하세요. 이 창에서 거부해도 카드에서 **완료** 상태와 오늘의 완료 횟수를 확인할 수 있습니다.
 - **Deno 설치나 위젯 승인 없이 바로 시작할 수도 있습니다.** Mac에서 **시계 → 타이머**를 열어 25분을 설정하고, 세션을 마치면 메모에 기록하세요. 날짜는 BarShelf의 오늘 위젯에서 확인할 수 있습니다. [Mac의 시계에서 타이머 설정하기](https://support.apple.com/guide/clock-mac/set-timers-apdw3d5aebf9/mac)

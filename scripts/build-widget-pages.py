@@ -34,6 +34,7 @@ PACKAGE_REVISIONS = {"v0.7.45": "8b32913a9c179751e4864ed5699bd82548b8ca01"}
 PREVIEWS = ROOT / "assets" / "widget-previews"
 GUIDES = ROOT / "docs" / "guides"
 DETAILS = GUIDES / "widget-details"
+GALLERY_TEXT = ROOT / "Sources" / "MenubucketApp" / "Gallery" / "GalleryEntryText.swift"
 STRINGS = json.loads((ROOT / "Localization" / "Localizable.xcstrings").read_text(encoding="utf-8"))["strings"]
 OTPEEK_REVISION = "ef3bb736580478a8ca8309442b7fb2082c0f51c8"
 
@@ -168,8 +169,7 @@ def localized(en: str, ko: str | None = None) -> str:
 def gallery_summaries(widgets: list[dict]) -> dict[str, tuple[str, str]]:
     # Native GalleryEntryText pairs each widget ID with its catalog key. Read
     # just this literal switch so a summary edit updates both galleries.
-    source = ROOT / "Sources" / "MenubucketApp" / "Gallery" / "GalleryEntryText.swift"
-    summary = source.read_text(encoding="utf-8").partition("static func summary(forID")[2]
+    summary = GALLERY_TEXT.read_text(encoding="utf-8").partition("static func summary(forID")[2]
     switch = summary.partition("\n    }")[0]
     cases = re.findall(r'case "([^"]+)":', switch)
     pairs = re.findall(r'case "([^"]+)":\s*return String\(localized: "([^"]+)"\)', switch)
@@ -808,6 +808,12 @@ def widget_page(widget: dict, manifest: dict, readme: str, descriptions: tuple[s
 def index_page(widgets: list[dict], previews: set[str],
                manifests: dict[str, dict], summaries: dict[str, tuple[str, str]]) -> str:
     e = html.escape
+    aliases = {
+        widget_id: re.findall(r'"([^"]+)"', terms)
+        for widget_id, terms in re.findall(
+            r'"([^"]+)": Official\([^\n]*?keywords: \[([^\]]*)\]', GALLERY_TEXT.read_text(encoding="utf-8")
+        )
+    }
     groups: dict[str, list[dict]] = {}
     for w in widgets:
         groups.setdefault(category_of(w), []).append(w)
@@ -828,7 +834,8 @@ def index_page(widgets: list[dict], previews: set[str],
             ko_requirements = REQUIRES_KO.get(requirements, requirements)
             automation = "macOS Automation 자동화 " + " ".join(AUTOMATION_APPS[slug]) if slug in AUTOMATION_APPS else ""
             search = e(" ".join((name, ko_name, description, ko_description, slug, category, ko_category,
-                                 requirements, ko_requirements, automation, "widget widgets 위젯")))
+                                 requirements, ko_requirements, automation, "widget widgets 위젯",
+                                 *aliases.get(w["id"], ()), *w.get("tags", ()))))
             thumb = (f'<img src="{slug}/preview.png" alt="" loading="lazy" />' if slug in previews else "")
             action = localized("Details", "자세히 보기")
             link = (f'<a class="more" href="{slug}/" aria-labelledby="{slug}-action {slug}-name">'

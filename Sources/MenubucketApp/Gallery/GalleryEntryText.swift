@@ -133,7 +133,7 @@ enum GalleryEntryText {
         "dev.barshelf.aas-usage": Official(installURL: "https://github.com/Open330/aas/tree/main/widgets/barshelf-aas-usage", keywords: ["usage", "quota", "claude", "codex", "사용량", "한도"]),
         "dev.barshelf.aas-alerts": Official(installURL: "https://github.com/Open330/aas/tree/main/widgets/barshelf-aas-alerts", keywords: ["alerts", "notifications", "usage", "quota", "claude", "codex", "알림", "사용량", "한도"]),
         "dev.barshelf.tend-watch": Official(installURL: "https://github.com/Open330/tend/tree/main/widgets/tend-watch", keywords: ["agents", "monitor", "tend", "muxa", "에이전트", "모니터링"]),
-        "dev.barshelf.otpeek": Official(installURL: "https://github.com/jiunbae/otpeek/tree/main/widgets/otpeek", keywords: ["otp", "2fa", "one-time code", "authenticator", "인증", "인증 코드", "일회용 비밀번호", "보안"]),
+        "dev.barshelf.otpeek": Official(installURL: "https://github.com/jiunbae/otpeek/tree/main/widgets/otpeek", keywords: ["otp", "2fa", "two-factor", "one-time code", "authenticator", "인증", "인증 코드", "일회용 비밀번호", "보안"]),
         "dev.barshelf.codex-reset": Official(installURL: repo + "codex-reset", keywords: ["codex", "quota", "reset", "한도", "초기화"], names: ["ko": "Codex 초기화"]),
         "dev.barshelf.downloads-new": Official(installURL: repo + "downloads-new", keywords: ["downloads", "new files", "다운로드", "새 파일", "파일"], names: ["ko": "다운로드"]),
         "dev.barshelf.github-status": Official(installURL: repo + "github-status", keywords: ["github", "outage", "status", "깃허브", "장애", "상태"], names: ["ko": "GitHub 상태"]),

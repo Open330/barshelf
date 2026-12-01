@@ -26,13 +26,14 @@
     :root {
       --ink: #111315;
       --ink-2: #2c3033;
-      --muted: #676d72;
+      --muted: #595e64;
       --paper: #f5f3ef;
       --paper-2: #ebe7df;
       --panel: #ffffff;
       --line: rgba(17, 19, 21, 0.12);
       --line-strong: rgba(17, 19, 21, 0.22);
       --accent: #d85f4b;
+      --accent-text: #9e3c30;
       --blue: #2f6f88;
       --green: #58745c;
       --gold: #aa7a2b;
@@ -79,14 +80,14 @@
       inset: 0 0 auto 0;
       z-index: 30;
       border-bottom: 1px solid rgba(255, 255, 255, 0.12);
-      background: rgba(12, 13, 14, 0.52);
+      background: rgba(12, 13, 14, 0.92);
       color: #fff;
       backdrop-filter: blur(18px) saturate(150%);
       -webkit-backdrop-filter: blur(18px) saturate(150%);
       transition: background 180ms ease, border-color 180ms ease;
     }
     .nav.scrolled {
-      background: rgba(12, 13, 14, 0.88);
+      background: rgba(12, 13, 14, 0.96);
       border-bottom-color: rgba(255, 255, 255, 0.16);
     }
     .nav-inner {
@@ -266,7 +267,7 @@
       margin-bottom: 34px;
     }
     .label {
-      color: var(--accent);
+      color: var(--accent-text);
       font: 760 12px/1 var(--mono);
       text-transform: uppercase;
       letter-spacing: 0;
@@ -350,6 +351,9 @@
 
     .feature:nth-child(4) mark { background: var(--accent); }
     .feature:nth-child(5) mark { background: var(--gold); }
+    .feature:nth-child(4) mark,
+    .feature:nth-child(5) mark,
+    .practice-item:nth-child(4) b { color: var(--ink); }
 
     /* The film: a dark screening band, the video at full width. */
     .film {
@@ -370,6 +374,22 @@
       width: 100%;
       height: auto;
       aspect-ratio: 16 / 9;
+    }
+    .film-transcript {
+      margin-top: 20px;
+      max-width: 760px;
+    }
+    .film-transcript summary {
+      min-height: 44px;
+      cursor: pointer;
+      font-weight: 650;
+    }
+    .film-transcript li + li { margin-top: 8px; }
+    #showcase a.btn.line,
+    #builder a.btn.line,
+    #model a.btn.line {
+      color: var(--ink);
+      border-color: rgba(17, 19, 21, 0.28);
     }
 
     .band {
@@ -545,7 +565,7 @@
     }
     .model-item small {
       font: 760 12px/1 var(--mono);
-      color: var(--accent);
+      color: var(--accent-text);
       text-transform: uppercase;
     }
     .model-item h3 {
@@ -570,6 +590,7 @@
       background: #0f1113;
       color: #fff;
     }
+    .install .label { color: #ff9584; }
     .install .section-head p { color: rgba(255, 255, 255, 0.62); }
     .terminal-grid {
       display: grid;
@@ -592,7 +613,8 @@
     .terminal pre {
       margin: 0;
       padding: 18px;
-      overflow-x: auto;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
       color: #d7ddd8;
       font: 520 13px/1.8 var(--mono);
     }
@@ -773,6 +795,25 @@
             <img src="shots/film.jpg" width="1920" height="1080" loading="lazy" alt="A frame of the BarShelf film: the System card open under the menu bar cluster" />
           </video>
         </div>
+        <details class="film-transcript">
+          <summary><span class="en">Read the film scene by scene</span><span class="ko">필름 장면별 설명 읽기</span></summary>
+          <ol class="en">
+            <li>“Menu bar chaos?” and “Fold it.” A row of menu bar items folds into the BarShelf cluster.</li>
+            <li>“Glance.” Hover over the System chip to read CPU at 25%. “Click.” Open a card to see readings such as the CPU temperature and its trend.</li>
+            <li>“Search. Swipe. Arrow keys.” Open the shelf, swipe between the Today and System pages, and search for <code>cpu</code>. The result list includes CPU and individual performance cores.</li>
+            <li>“CLI to widget.” The Terminal runs <code>aas usage --json</code>. The output includes an account and its usage. A workflow reads that output and the widget displays usage meters with reset times.</li>
+            <li>“Desktop and Dock.” Weather, Battery and Today sit on the desktop. The Dock can switch to a profile such as Home.</li>
+            <li>“Asks first.” The Keep Awake card lists the command it runs and the PowerDisplayGuard folder it reads. Choose <strong>Deny</strong> or <strong>Allow</strong>. The film ends with the Homebrew install command.</li>
+          </ol>
+          <ol class="ko">
+            <li>여러 아이콘이 늘어선 메뉴 막대를 보여 준 뒤 BarShelf 아이콘 하나로 모읍니다.</li>
+            <li>시스템 위젯에 포인터를 올려 CPU 사용률 25%를 읽습니다. 카드를 열면 CPU 온도와 변화 추이 같은 자세한 값이 보입니다.</li>
+            <li>선반을 열고 옆으로 쓸어넘겨 오늘 페이지와 시스템 페이지 사이를 이동합니다. <code>cpu</code>를 검색하면 CPU 전체와 개별 성능 코어가 나오고, 화살표 키로 결과를 고를 수 있습니다.</li>
+            <li>터미널에서 <code>aas usage --json</code>을 실행하면 계정과 사용량이 출력됩니다. 워크플로가 이 출력을 읽고 위젯은 사용량 막대와 초기화 시간을 표시합니다.</li>
+            <li>날씨, 배터리, 오늘 위젯을 데스크톱에 배치합니다. Dock에서는 Home처럼 미리 설정한 프로필을 전환할 수 있습니다.</li>
+            <li>잠자기 방지 카드가 실행할 명령과 읽을 PowerDisplayGuard 폴더를 보여 줍니다. 여기서 <strong>거부</strong> 또는 <strong>허용</strong>을 선택합니다. 마지막에는 Homebrew 설치 명령이 표시됩니다.</li>
+          </ol>
+        </details>
       </div>
     </section>
 

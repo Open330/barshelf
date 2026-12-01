@@ -1,6 +1,6 @@
 ## Bitwarden CLI 준비하기
 
-BarShelf v0.7.45 카탈로그에 포함된 Bitwarden 위젯 **0.5.2**는 **BarShelf 0.7.30 이상**이 필요합니다. Bitwarden CLI를 설치하세요. Homebrew를 사용한다면 `brew install bitwarden-cli`로 설치할 수 있습니다. 터미널에서 `bw --version`이 응답하는지 확인한 다음 `bw login`을 한 번 실행하고 화면 안내를 따르세요. [Bitwarden CLI 안내](https://bitwarden.com/help/cli/) ·
+BarShelf v0.7.45 카탈로그에 포함된 Bitwarden 위젯 **0.5.2**는 **BarShelf 0.7.30 이상**이 필요합니다. Bitwarden CLI를 설치하세요. Homebrew를 사용한다면 `brew install bitwarden-cli`로 설치할 수 있습니다. 터미널에서 `bw --version`으로 CLI가 설치됐는지 확인하세요. 로그인은 위젯 카드에서 진행합니다. 터미널에 이미 로그인되어 있다면 그 프로필의 서버와 이메일을 제안값으로 불러올 수 있습니다. [Bitwarden CLI 안내](https://bitwarden.com/help/cli/)
 
 ## 설치하고 BarShelf에서 로그인하기
 
