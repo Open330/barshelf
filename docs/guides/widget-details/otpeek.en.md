@@ -12,7 +12,7 @@ security add-generic-password \
   -a otpeek-vault-password -w
 ```
 
-Use the BarShelf button under **Install** on this page. It installs the `widgets/otpeek` folder from commit `ef3bb736580478a8ca8309442b7fb2082c0f51c8`. On first run, review the requested access in BarShelf. The widget uses `otpeek` to list accounts and read codes, and BarShelf supplies the vault password from Keychain to the CLI. The pinned manifest also declares access to `www.google.com` for service icons. [Pinned widget manifest](https://github.com/jiunbae/otpeek/blob/ef3bb736580478a8ca8309442b7fb2082c0f51c8/widgets/otpeek/widget.json) · [v0.7.45 OTP adapter](https://github.com/Open330/barshelf/blob/v0.7.45/Sources/MenubucketCore/OtpeekAdapter.swift)
+Use the BarShelf button under **Install** on this page. It installs the `widgets/otpeek` folder from commit `ef3bb736580478a8ca8309442b7fb2082c0f51c8`. On first run, review the requested access in BarShelf. The widget uses `otpeek` to list accounts and read codes, and BarShelf supplies the vault password from Keychain to the CLI. The **Show service icons** setting is on by default. It can send a service domain inferred from an account’s issuer or name to `www.google.com` to fetch its icon. Switch off **Show service icons** in widget settings to keep showing codes without icon lookups. [Pinned widget manifest](https://github.com/jiunbae/otpeek/blob/ef3bb736580478a8ca8309442b7fb2082c0f51c8/widgets/otpeek/widget.json) · [v0.7.45 OTP adapter](https://github.com/Open330/barshelf/blob/v0.7.45/Sources/MenubucketCore/OtpeekAdapter.swift)
 
 ## If codes do not appear
 

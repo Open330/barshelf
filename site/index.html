@@ -729,7 +729,7 @@
             <span class="en" lang="en">BarShelf in the menu bar: the pointer runs across the widget chips, each growing to show its reading, then a click opens the System card and the arrow key moves it to Sensors and Keep Awake</span>
             <span class="ko" lang="ko">메뉴 막대의 위젯을 가리키면 현재 값이 펼쳐집니다. 시스템 위젯을 눌러 카드를 열고 화살표 키로 센서와 잠자기 방지 카드로 이동합니다.</span>
           </span>
-          <video id="hero-video" muted loop playsinline preload="none" poster="shots/hero-menubar.jpg" width="1440" height="900"
+          <video id="hero-video" aria-hidden="true" muted loop playsinline preload="none" poster="shots/hero-menubar.jpg" width="1440" height="900"
                  aria-labelledby="hero-video-description">
             <source data-src="shots/hero-menubar.webm" type="video/webm" />
             <source data-src="shots/hero-menubar.mp4" type="video/mp4" />
@@ -766,7 +766,7 @@
             <span class="en" lang="en">BarShelf film: a crowded menu bar folds into one cluster; its chips show live readings and open native cards; the shelf is searched from the keyboard; a CLI's JSON becomes a widget; widgets sit on the desktop and in a dock that switches profiles; a widget asks for permission before it runs</span>
             <span class="ko" lang="ko">복잡한 메뉴 막대를 아이콘 하나에 모읍니다. 위젯의 현재 값을 보고 카드를 열며, 키보드로 선반을 검색합니다. 명령줄에서 나온 JSON으로 위젯을 만들고, 데스크톱과 Dock에 위젯을 표시합니다. 위젯은 필요한 권한을 요청한 뒤 실행됩니다.</span>
           </span>
-          <video id="film-video" muted loop playsinline preload="none" poster="shots/film.jpg" width="1920" height="1080"
+          <video id="film-video" aria-hidden="true" muted loop playsinline preload="none" poster="shots/film.jpg" width="1920" height="1080"
                  aria-labelledby="film-video-description">
             <source data-src="shots/film.webm" type="video/webm" />
             <source data-src="shots/film.mp4" type="video/mp4" />
@@ -864,7 +864,7 @@
             <span class="en" lang="en">BarShelf demo: a click on the menu bar icon opens the shelf on its Today page, a swipe moves to the System page, and Command-F searches the widgets for cpu</span>
             <span class="ko" lang="ko">메뉴 막대의 BarShelf 아이콘을 눌러 오늘 페이지를 엽니다. 옆으로 쓸어넘겨 시스템 페이지로 이동한 뒤 Command-F로 CPU를 검색합니다.</span>
           </span>
-          <video id="shelf-video" muted loop playsinline preload="none" poster="shots/popup-shelf.jpg" width="1440" height="900"
+          <video id="shelf-video" aria-hidden="true" muted loop playsinline preload="none" poster="shots/popup-shelf.jpg" width="1440" height="900"
                  aria-labelledby="shelf-video-description">
             <source data-src="shots/popup-shelf.webm" type="video/webm" />
             <source data-src="shots/popup-shelf.mp4" type="video/mp4" />
@@ -1082,6 +1082,10 @@ barshelf pack ./my-widget</pre>
       }
       document.querySelectorAll(".video-toggle").forEach(function (button) {
         var video = document.getElementById(button.getAttribute("aria-controls"));
+        video.addEventListener("loadedmetadata", function () {
+          video.removeAttribute("aria-hidden");
+          if (video.id === "film-video") video.controls = true;
+        });
         video.addEventListener("play", function () {
           button.setAttribute("data-playing", "");
         });
@@ -1091,7 +1095,6 @@ barshelf pack ./my-widget</pre>
         button.addEventListener("click", function () {
           if (video.paused) {
             load(video);
-            if (video.id === "film-video") video.controls = true;
             video.play().catch(function () {});
           } else {
             video.pause();

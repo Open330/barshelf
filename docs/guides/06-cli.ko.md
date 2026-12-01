@@ -35,4 +35,6 @@ tar -xzf "$HOME/Downloads/$archive"
 
 ## 선택 사항으로 설치하고 테스트하기
 
-이 확인 단계에는 [BarShelf v0.7.45 앱 ZIP](https://github.com/Open330/barshelf/releases/download/v0.7.45/BarShelf-0.7.45-arm64.zip)을 사용하세요. 같은 디렉터리에서 `./barshelf install ./hello-shelf.mbw`를 실행하세요. 설치를 확인하기 전에 권한 요약을 살펴보세요. 처음 설치에 성공하면 `done: 1 installed, 0 failed`가 표시됩니다. BarShelf 팝업에서 **Hello Shelf**를 찾아 접근을 요청할 때 선언된 폴더 읽기 권한을 허용하세요. 카드를 새로고침해 다운로드 폴더의 최근 파일이나 파일이 없다는 안내가 표시되는지 확인하세요. 이렇게 설치된 위젯의 실제 표시 결과를 확인할 수 있습니다.
+이 확인 단계에는 [BarShelf v0.7.45 앱 ZIP](https://github.com/Open330/barshelf/releases/download/v0.7.45/BarShelf-0.7.45-arm64.zip)을 사용하세요. 같은 디렉터리에서 `./barshelf install ./hello-shelf.mbw`를 실행하세요. 터미널에서 직접 실행하면 권한 요약이 표시되고 설치 여부를 묻습니다. 비대화형 입력에서는 권한 요약을 출력한 뒤 설치를 진행합니다. 위젯 실행 권한은 설치 후 BarShelf에서 별도로 묻습니다. 처음 설치에 성공하면 `done: 1 installed, 0 failed`가 표시됩니다. BarShelf 팝업에서 **Hello Shelf**를 찾아 접근을 요청할 때 선언된 폴더 읽기 권한을 허용하세요. 카드를 새로고침해 다운로드 폴더의 최근 파일이나 파일이 없다는 안내가 표시되는지 확인하세요. 이렇게 설치된 위젯의 실제 표시 결과를 확인할 수 있습니다.
+
+[위젯 빌더의 공개 JSON 실습으로 돌아가기](/guides/build-a-widget/).

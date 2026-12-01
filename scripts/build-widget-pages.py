@@ -30,6 +30,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 SITE_URL = "https://barshelf.jiun.dev"
 REPO_URL = "https://github.com/Open330/barshelf"
 PACKAGE_URL = "https://raw.githubusercontent.com/Open330/barshelf/main/registry/packages"
+PACKAGE_REVISIONS = {"v0.7.45": "8b32913a9c179751e4864ed5699bd82548b8ca01"}
 PREVIEWS = ROOT / "assets" / "widget-previews"
 GUIDES = ROOT / "docs" / "guides"
 DETAILS = GUIDES / "widget-details"
@@ -611,9 +612,12 @@ def permissions_of(perms: dict) -> str:
 
 def bundled_archive(widget: dict, manifest: dict) -> str | None:
     version = widget.get("version")
-    if (packaged_release(widget) and version and manifest.get("id") == widget["id"]
+    release = packaged_release(widget)
+    if (release and version and manifest.get("id") == widget["id"]
             and manifest.get("version") == version):
-        return widget["install"]["archiveURL"]
+        url = widget["install"]["archiveURL"]
+        revision = PACKAGE_REVISIONS.get(release)
+        return url.replace("/main/registry/packages/", f"/{revision}/registry/packages/", 1) if revision else url
     return None
 
 
@@ -733,6 +737,12 @@ def widget_page(widget: dict, manifest: dict, readme: str, descriptions: tuple[s
             "장소 이름, 위도, 경도를 설정하고 Open-Meteo 연결을 허용하세요.",
         )
         install_note += f'<p class="install-note">{weather_setup}</p>'
+    elif slug == "otpeek":
+        privacy_note = localized(
+            "Service icons are on by default and can send an inferred service domain to Google. Turn off Show service icons in widget settings to use codes without icon lookups.",
+            "서비스 아이콘은 기본으로 켜져 있으며 추정한 서비스 도메인을 Google에 보낼 수 있습니다. 위젯 설정에서 Show service icons를 끄면 아이콘 조회 없이 코드를 확인할 수 있습니다.",
+        )
+        install_note += f'<p class="install-note">{privacy_note}</p>'
     ref = packaged_release(widget) or "main"
     readme_base = f"{REPO_URL}/blob/{ref}/widgets/{slug}"
     # An external widget's intro reads better than its terse registry line, so
