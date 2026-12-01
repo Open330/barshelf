@@ -27,10 +27,12 @@
       controls.className = "code-copy";
       const button = document.createElement("button");
       button.type = "button";
+      const firstLine = code.textContent.trim().split("\n", 1)[0];
       const feedback = document.createElement("span");
       feedback.setAttribute("role", "status");
       const setCopyLanguage = () => {
         button.textContent = root.lang === "ko" ? "코드 복사" : "Copy code";
+        button.setAttribute("aria-label", `${button.textContent} · ${firstLine}`);
         feedback.textContent = "";
       };
       setCopyLanguage();

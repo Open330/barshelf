@@ -633,7 +633,12 @@ def install_facts(widget: dict, manifest: dict, archive_url: str | None) -> list
     version = metadata.get("version")
     minimum = metadata.get("minHostVersion")
     permission_label = localized("Permissions") if archive_url else localized("Registry permissions", "목록에 공개된 권한")
-    if source := widget.get("webManifest"):
+    source = widget.get("webManifest")
+    if archive_url:
+        release = packaged_release(widget)
+        bundled = widget["install"]["bundled"]
+        source = f"{REPO_URL}/blob/{release}/widgets/{bundled}/widget.json"
+    if source:
         label = localized("Permissions from pinned manifest", "고정 매니페스트에 선언된 권한")
         permission_label = f'<a href="{html.escape(source)}" rel="noopener">{label}</a>'
     facts = [
