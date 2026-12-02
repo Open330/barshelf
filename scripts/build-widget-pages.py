@@ -377,7 +377,7 @@ img{display:block;max-width:100%;height:auto}
 .skip-link:focus{transform:none}
 .brand{display:flex;align-items:center;gap:10px;font-weight:700;text-decoration:none}
 .brand img{width:28px;height:28px;border-radius:7px}
-.nav a.link{display:inline-flex;align-items:center;min-height:44px;color:var(--muted);text-decoration:none;font-size:15px}
+.nav a.link{display:inline-flex;align-items:center;min-height:44px;color:var(--ink);text-decoration:none;font-size:15px}
 .language{min-height:44px;padding:0 8px;border:0;background:none;color:var(--ink);font:inherit;cursor:pointer}
 .spacer{flex:1}
 .btn{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:10px;font-weight:600;text-decoration:none;border:1px solid transparent}
