@@ -26,7 +26,7 @@ aas CLI를 설치한 뒤 사용량을 볼 코딩 에이전트 계정을 설정�
 
 ## 고정된 두 파일 검증하기
 
-고정된 [widget.json](https://raw.githubusercontent.com/Open330/aas/c94786d63e4353686ebb51b49ebb768a5bab5e5b/widgets/barshelf-aas-usage/widget.json)과 [workflow.json](https://raw.githubusercontent.com/Open330/aas/c94786d63e4353686ebb51b49ebb768a5bab5e5b/widgets/barshelf-aas-usage/workflow.json)을 원래 파일명 그대로 같은 폴더에 저장하세요. 매니페스트의 `entry.main`은 `workflow.json`을 가리킵니다. [v0.7.45 CLI](/guides/cli/)의 압축을 푼 디렉터리에서 다음 명령으로 두 파일을 내려받아 검증할 수 있습니다.
+고정된 [widget.json](https://raw.githubusercontent.com/Open330/aas/c94786d63e4353686ebb51b49ebb768a5bab5e5b/widgets/barshelf-aas-usage/widget.json)과 [workflow.json](https://raw.githubusercontent.com/Open330/aas/c94786d63e4353686ebb51b49ebb768a5bab5e5b/widgets/barshelf-aas-usage/workflow.json)을 원래 파일명 그대로 같은 폴더에 저장하세요. 매니페스트의 `entry.main`은 `workflow.json`을 가리킵니다. [독립 CLI](/guides/cli/)의 압축을 푼 디렉터리에서 다음 명령으로 두 파일을 내려받아 검증할 수 있습니다.
 
 ```sh
 mkdir -p aas-usage

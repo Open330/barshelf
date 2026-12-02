@@ -26,7 +26,7 @@ Run `aas usage --json` to check `worstRemainingPct` and the account’s `cached`
 
 ## Validate the two pinned files
 
-Save the pinned [widget.json](https://raw.githubusercontent.com/Open330/aas/c94786d63e4353686ebb51b49ebb768a5bab5e5b/widgets/barshelf-aas-usage/widget.json) and [workflow.json](https://raw.githubusercontent.com/Open330/aas/c94786d63e4353686ebb51b49ebb768a5bab5e5b/widgets/barshelf-aas-usage/workflow.json) in the same folder with those exact filenames. The manifest’s `entry.main` points to `workflow.json`. To download and check them, run this from the directory where you extracted the [v0.7.45 CLI](/guides/cli/).
+Save the pinned [widget.json](https://raw.githubusercontent.com/Open330/aas/c94786d63e4353686ebb51b49ebb768a5bab5e5b/widgets/barshelf-aas-usage/widget.json) and [workflow.json](https://raw.githubusercontent.com/Open330/aas/c94786d63e4353686ebb51b49ebb768a5bab5e5b/widgets/barshelf-aas-usage/workflow.json) in the same folder with those exact filenames. The manifest’s `entry.main` points to `workflow.json`. To download and check them, run this from the directory where you extracted the [standalone CLI](/guides/cli/).
 
 ```sh
 mkdir -p aas-usage
