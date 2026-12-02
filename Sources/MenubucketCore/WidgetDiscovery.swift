@@ -183,11 +183,10 @@ public enum WidgetDiscovery {
                     ))
                     return
                 }
-                let version = (try? JSONDecoder().decode(VersionProbe.self, from: data))?.version
                 result.candidates.append(Candidate(
                     directory: directory,
                     manifest: manifest,
-                    displayVersion: version,
+                    displayVersion: displayVersion(in: data),
                     relativePath: relative
                 ))
             } catch {
@@ -248,6 +247,10 @@ public enum WidgetDiscovery {
             return context.debugDescription
         }
         return error.localizedDescription
+    }
+
+    static func displayVersion(in data: Data) -> String? {
+        (try? JSONDecoder().decode(VersionProbe.self, from: data))?.version
     }
 
     private struct VersionProbe: Decodable {

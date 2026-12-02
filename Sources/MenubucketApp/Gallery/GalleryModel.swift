@@ -689,29 +689,11 @@ final class GalleryModel: ObservableObject {
             guard !Task.isCancelled else {
                 return InstalledState(ids: installed, versions: versions)
             }
-            guard let directory = packages[entry.id]?.directory else { continue }
+            guard let package = packages[entry.id] else { continue }
             installed.insert(entry.id)
-            if let version = installedVersion(inWidgetDirectory: directory) {
-                versions[entry.id] = version
-            }
+            versions[entry.id] = package.version
         }
         return InstalledState(ids: installed, versions: versions)
-    }
-
-    /// Reads the top-level `version` string from an installed widget's
-    /// `widget.json` (the `Manifest` decoder deliberately ignores this field).
-    private nonisolated static func installedVersion(
-        inWidgetDirectory directory: URL
-    ) -> String? {
-        let manifestURL = directory.appendingPathComponent("widget.json")
-        guard let data = try? Data(contentsOf: manifestURL),
-              let probe = try? JSONDecoder().decode(VersionProbe.self, from: data)
-        else { return nil }
-        return probe.version
-    }
-
-    private struct VersionProbe: Decodable {
-        let version: String?
     }
 
     deinit {
