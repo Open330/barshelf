@@ -130,17 +130,17 @@ enum GalleryEntryText {
         "dev.barshelf.recent-files-grid": Official(installURL: "https://github.com/jiunbae/stashbar", keywords: ["downloads", "thumbnails", "최근 파일", "파일", "다운로드", "썸네일"], names: ["ko": "최근 파일"]),
         "dev.menubucket.stashbar-recent-files": Official(installURL: "https://github.com/jiunbae/stashbar", keywords: ["recent", "folder", "최근 파일", "파일", "폴더", "썸네일"]),
         "dev.barshelf.battery-meter": Official(installURL: repo + "battery-meter", keywords: ["battery", "charge", "power", "배터리", "충전", "전원"], names: ["ko": "배터리"]),
-        "dev.barshelf.aas-usage": Official(installURL: "https://github.com/Open330/aas/tree/main/widgets/barshelf-aas-usage", keywords: ["usage", "quota", "claude", "codex", "사용량", "한도"]),
+        "dev.barshelf.aas-usage": Official(installURL: "https://github.com/Open330/aas/tree/main/widgets/barshelf-aas-usage", keywords: ["usage", "usage limit", "quota", "claude", "codex", "클로드", "코덱스", "사용량", "한도", "할당량"]),
         "dev.barshelf.aas-alerts": Official(installURL: "https://github.com/Open330/aas/tree/main/widgets/barshelf-aas-alerts", keywords: ["alerts", "notifications", "usage", "quota", "claude", "codex", "알림", "사용량", "한도"]),
         "dev.barshelf.tend-watch": Official(installURL: "https://github.com/Open330/tend/tree/main/widgets/tend-watch", keywords: ["agents", "monitor", "tend", "muxa", "에이전트", "모니터링"]),
-        "dev.barshelf.otpeek": Official(installURL: "https://github.com/jiunbae/otpeek/tree/main/widgets/otpeek", keywords: ["otp", "2fa", "one-time code", "authenticator", "인증", "인증 코드", "일회용 비밀번호", "보안"]),
+        "dev.barshelf.otpeek": Official(installURL: "https://github.com/jiunbae/otpeek/tree/main/widgets/otpeek", keywords: ["otp", "totp", "time-based one-time password", "2fa", "two-factor authentication", "one-time code", "authenticator app", "인증", "2단계 인증", "2차 인증", "이중 인증", "인증 코드", "일회용 비밀번호", "일회용 암호", "보안"]),
         "dev.barshelf.codex-reset": Official(installURL: repo + "codex-reset", keywords: ["codex", "quota", "reset", "한도", "초기화"], names: ["ko": "Codex 초기화"]),
         "dev.barshelf.downloads-new": Official(installURL: repo + "downloads-new", keywords: ["downloads", "new files", "다운로드", "새 파일", "파일"], names: ["ko": "다운로드"]),
         "dev.barshelf.github-status": Official(installURL: repo + "github-status", keywords: ["github", "outage", "status", "깃허브", "장애", "상태"], names: ["ko": "GitHub 상태"]),
         "dev.barshelf.clock": Official(installURL: repo + "clock", keywords: ["clock", "time", "시계", "시간"], names: ["ko": "시계"]),
         "dev.barshelf.system": Official(installURL: repo + "system", keywords: ["cpu", "memory", "ram", "disk", "시스템", "메모리", "디스크", "저장 공간"], names: ["ko": "시스템"]),
         "dev.barshelf.sensors": Official(installURL: repo + "sensors", keywords: ["temperature", "fan", "power", "센서", "온도", "팬", "전력"], names: ["ko": "센서"]),
-        "dev.barshelf.weather": Official(installURL: repo + "weather", keywords: ["weather", "temperature", "forecast", "날씨", "기온", "온도", "일기예보"], names: ["ko": "날씨"]),
+        "dev.barshelf.weather": Official(installURL: repo + "weather", keywords: ["weather", "current temperature", "forecast", "날씨", "현재 기온", "온도", "일기예보"], names: ["ko": "날씨"]),
         "dev.barshelf.calendar": Official(installURL: repo + "calendar", keywords: ["calendar", "month", "달력", "캘린더", "월"], names: ["ko": "달력"]),
         "dev.barshelf.exchange": Official(installURL: repo + "exchange", keywords: ["exchange rate", "currency", "dollar", "won", "usd", "krw", "환율", "달러", "원화"], names: ["ko": "환율"]),
         "dev.barshelf.network": Official(installURL: repo + "network", keywords: ["network", "internet", "speed", "ip", "wi-fi", "네트워크", "인터넷", "속도", "와이파이"], names: ["ko": "네트워크"]),
@@ -160,14 +160,14 @@ enum GalleryEntryText {
         "dev.barshelf.homebrew-updates": Official(installURL: repo + "homebrew-updates", keywords: ["homebrew", "brew", "updates", "outdated", "홈브루", "업데이트", "패키지", "캐스크"], names: ["ko": "Homebrew 업데이트"]),
         "dev.barshelf.quick-note": Official(installURL: repo + "quick-note", keywords: ["note", "memo", "sticky", "reminder", "메모", "노트", "포스트잇", "리마인더"], names: ["ko": "빠른 메모"]),
         "dev.barshelf.github-actions": Official(installURL: repo + "github-actions", keywords: ["github", "actions", "ci", "build", "workflow", "빌드", "깃허브", "액션"], names: ["ko": "GitHub Actions 빌드"]),
-        "dev.barshelf.site-monitor": Official(installURL: repo + "site-monitor", keywords: ["uptime", "monitor", "ping", "latency", "website", "업타임", "사이트", "응답 시간"], names: ["ko": "사이트 모니터"]),
+        "dev.barshelf.site-monitor": Official(installURL: repo + "site-monitor", keywords: ["uptime", "monitoring", "ping", "latency", "website status", "site availability", "downtime", "outage", "업타임", "웹사이트 상태", "웹사이트 모니터링", "웹사이트 장애", "가동 시간", "응답 시간"], names: ["ko": "사이트 모니터"]),
         "dev.barshelf.docker": Official(installURL: repo + "docker", keywords: ["docker", "containers", "orbstack", "compose", "도커", "컨테이너"], names: ["ko": "Docker 컨테이너"]),
         "dev.barshelf.tailscale": Official(installURL: repo + "tailscale", keywords: ["tailscale", "vpn", "tailnet", "network", "exit node", "테일스케일", "네트워크", "기기"], names: ["ko": "Tailscale 네트워크"]),
         "dev.barshelf.kubernetes": Official(installURL: repo + "kubernetes", keywords: ["kubernetes", "k8s", "kubectl", "pods", "cluster", "쿠버네티스", "파드", "클러스터"], names: ["ko": "Kubernetes 파드"]),
-        "dev.barshelf.bitwarden": Official(installURL: repo + "bitwarden", keywords: ["bitwarden", "password", "vault", "sync", "비트워든", "비밀번호", "보관함"], names: ["ko": "Bitwarden 보관함"]),
+        "dev.barshelf.bitwarden": Official(installURL: repo + "bitwarden", keywords: ["bitwarden", "password manager", "vault", "sync", "비트워든", "비밀번호 관리자", "암호 관리", "보관함"], names: ["ko": "Bitwarden 보관함"]),
         "dev.barshelf.world-clock": Official(installURL: repo + "world-clock", keywords: ["world clock", "time zone", "timezone", "cities", "세계 시계", "시간대", "시차"], names: ["ko": "세계 시계"]),
         "dev.barshelf.countdown": Official(installURL: repo + "countdown", keywords: ["countdown", "d-day", "days left", "anniversary", "디데이", "카운트다운", "기념일", "남은 날"], names: ["ko": "디데이"]),
-        "dev.barshelf.air-quality": Official(installURL: repo + "air-quality", keywords: ["air quality", "pm2.5", "fine dust", "aqi", "미세먼지", "초미세먼지", "대기질", "공기"], names: ["ko": "미세먼지"]),
+        "dev.barshelf.air-quality": Official(installURL: repo + "air-quality", keywords: ["air quality", "air pollution", "pm2.5", "fine dust", "aqi", "미세먼지", "초미세먼지", "대기질", "공기질", "대기 오염"], names: ["ko": "미세먼지"]),
         "dev.barshelf.crypto": Official(installURL: repo + "crypto", keywords: ["crypto", "bitcoin", "ethereum", "coin price", "암호화폐", "비트코인", "코인", "시세"], names: ["ko": "암호화폐"]),
         "dev.barshelf.hacker-news": Official(installURL: repo + "hacker-news", keywords: ["hacker news", "hn", "tech news", "ycombinator", "해커 뉴스", "해커뉴스", "기술 뉴스", "뉴스"], names: ["ko": "해커 뉴스"]),
         "dev.barshelf.break-reminder": Official(installURL: repo + "break-reminder", keywords: ["break", "stand up", "eye rest", "reminder", "휴식", "스트레칭", "눈 휴식", "알림"], names: ["ko": "휴식 알림"]),
@@ -198,7 +198,7 @@ enum GalleryEntryText {
         case "dev.barshelf.codex-reset":
             return String(localized: "An unofficial forecast of whether the Codex quota resets in the next 48 hours, as a 0–100 score.")
         case "dev.barshelf.downloads-new":
-            return String(localized: "How many files a folder has, and how many were added or removed since you last looked.")
+            return String(localized: "Counts current files modified since you last marked the folder as seen or manually refreshed the card.")
         case "dev.barshelf.github-status":
             return String(localized: "Whether GitHub is working normally, from its public status page.")
         case "dev.barshelf.clock":

@@ -1214,7 +1214,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "시작·일시 정지·초기화할 수 있는 집중 타이머입니다. 종료 시 알림을 보냅니다. Deno가 필요합니다."
+            "value": "시작·일시 정지·재설정할 수 있는 집중 타이머입니다. 종료 시 알림을 보냅니다. Deno가 필요합니다."
           }
         }
       }
@@ -4681,6 +4681,16 @@
         }
       }
     },
+    "Counts current files modified since you last marked the folder as seen or manually refreshed the card.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "마지막으로 확인함을 표시하거나 카드를 수동으로 새로고침한 뒤 수정된 폴더 내 파일 수를 보여 줍니다."
+          }
+        }
+      }
+    },
     "Counts down to one or two dates and shows D-12, D-day or D+3 with the days left; the menu bar shows the D-label. Can notify you on the day.": {
       "localizations": {
         "ko": {
@@ -7128,16 +7138,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "각 위젯의 최근 새로고침 결과입니다."
-          }
-        }
-      }
-    },
-    "How many files a folder has, and how many were added or removed since you last looked.": {
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "폴더의 파일 수와 마지막 확인 이후 추가·삭제된 파일 수를 보여 줍니다."
           }
         }
       }

@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - "site/**"
+      - "RELEASED_VERSION"
+      - "docs/guides/**"
       - "schema/**"
       - "registry/**"
       - "widgets/**"
