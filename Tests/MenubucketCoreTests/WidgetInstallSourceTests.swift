@@ -105,10 +105,26 @@ final class WidgetInstallSourceTests: XCTestCase {
     }
 
     func testGitHubReleaseAssetZipParsesAsArchive() throws {
-        let source = try WidgetInstallSource.parse(
-            "https://github.com/alice/repo/releases/download/v1.0/widget.zip"
-        )
+        let input = "https://github.com/alice/repo/releases/download/v1.0/widget.zip"
+        let source = try WidgetInstallSource.parse(input)
         XCTAssertEqual(source.kind, .archive)
+        XCTAssertEqual(source.downloadCandidates.map(\.absoluteString), [input])
+    }
+
+    func testGitHubArchiveFilePageDownloadsRawBytesThroughDeepLink() throws {
+        let filePage = "https://github.com/alice/widgets/blob/feature/clock/Small%20Clock.mbw?token=a%2Fb"
+        let raw = "https://github.com/alice/widgets/raw/feature/clock/Small%20Clock.mbw?token=a%2Fb"
+        let source = try WidgetInstallSource.parse(filePage)
+        XCTAssertEqual(source.downloadCandidates.map(\.absoluteString), [raw])
+        XCTAssertEqual(source.displayName, "Small Clock.mbw")
+
+        let encoded = try XCTUnwrap(filePage.addingPercentEncoding(withAllowedCharacters: .alphanumerics))
+        XCTAssertEqual(try WidgetInstallSource.parse("barshelf://install?url=\(encoded)"), source)
+    }
+
+    func testArchiveWithBlobInPathOnAnotherHostKeepsOriginalURL() throws {
+        let input = "https://example.com/alice/repo/blob/main/widget.zip"
+        XCTAssertEqual(try WidgetInstallSource.parse(input).downloadCandidates.map(\.absoluteString), [input])
     }
 
     func testArchiveURLKeepsQueryString() throws {

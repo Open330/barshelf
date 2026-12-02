@@ -603,7 +603,8 @@ struct OnboardingView: View {
             VStack(spacing: 0) {
                 ForEach(shown) { widget in
                     switchRow(isOn: Binding(
-                        get: { runtime.menuBarWidgetIDs.contains(widget.id) },
+                        // A widget waiting for permission can already be selected.
+                        get: { runtime.prefs.menuBarPlacement(for: widget.manifest, widgetID: widget.id).enabled },
                         set: { value in
                             addError = nil
                             runtime.updateMenuBarPlacement(for: widget.id) { $0.enabled = value }
