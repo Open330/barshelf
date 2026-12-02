@@ -6,7 +6,7 @@ import MenubucketCore
 
 final class OnboardingPermissionTests: XCTestCase {
     @MainActor
-    func testTodayOnlyMenuBarOffersAndAddsBundledSystem() async throws {
+    private func onboardingFixture(widget name: String) throws -> (WidgetRuntime, URL) {
         let fm = FileManager.default
         let support = WidgetRuntime.applicationSupportDirectory
         guard let home = ProcessInfo.processInfo.environment["CFFIXED_USER_HOME"],
@@ -17,26 +17,18 @@ final class OnboardingPermissionTests: XCTestCase {
         else {
             throw XCTSkip("run with CFFIXED_USER_HOME set to a disposable barshelf-quality-home-* directory")
         }
-        let todayID = "dev.barshelf.today"
-        let systemID = "dev.barshelf.system"
-        let installDir = WidgetInstallFlow.widgetsInstallDirectory
-        guard !WidgetInstallFlow.isInstalled(id: systemID) else {
-            throw XCTSkip("run in a fresh disposable home without System installed")
-        }
-        let systemDestination = try HeadlessInstaller.installDestination(for: systemID, in: installDir)
         let directory = fm.temporaryDirectory.appendingPathComponent("barshelf-onboarding-\(UUID().uuidString)")
         let cwd = fm.currentDirectoryPath
-        defer {
+        addTeardownBlock {
             _ = fm.changeCurrentDirectoryPath(cwd)
             try? fm.removeItem(at: directory)
-            try? fm.removeItem(at: systemDestination)
         }
         let widgets = directory.appendingPathComponent("widgets")
         try fm.createDirectory(at: widgets, withIntermediateDirectories: true)
-        let todaySource = try XCTUnwrap(WidgetInstallFlow.bundledWidgetDirectory(named: "today"))
-        try fm.copyItem(at: todaySource, to: widgets.appendingPathComponent("today"))
+        let source = try XCTUnwrap(WidgetInstallFlow.bundledWidgetDirectory(named: name))
+        try fm.copyItem(at: source, to: widgets.appendingPathComponent(name))
         guard fm.changeCurrentDirectoryPath(directory.path) else {
-            return XCTFail("Could not switch to the Today-only fixture")
+            throw CocoaError(.fileReadUnknown, userInfo: [NSFilePathErrorKey: directory.path])
         }
         _ = NSApplication.shared
 
@@ -44,7 +36,22 @@ final class OnboardingPermissionTests: XCTestCase {
         let permissions = PermissionStore(fileURL: directory.appendingPathComponent("permissions.json"))
         let runtime = WidgetRuntime(appPrefs: appPrefs, permissionStore: permissions,
                                     sharedShelf: SharedShelfPublisher(container: nil))
+        return (runtime, directory)
+    }
+
+    @MainActor
+    func testTodayOnlyMenuBarOffersAndAddsBundledSystem() async throws {
+        let fm = FileManager.default
+        let (runtime, directory) = try onboardingFixture(widget: "today")
+        let todayID = "dev.barshelf.today"
+        let systemID = "dev.barshelf.system"
+        let installDir = WidgetInstallFlow.widgetsInstallDirectory
+        guard !WidgetInstallFlow.isInstalled(id: systemID) else {
+            throw XCTSkip("run in a fresh disposable home without System installed")
+        }
+        let systemDestination = try HeadlessInstaller.installDestination(for: systemID, in: installDir)
         defer {
+            try? fm.removeItem(at: systemDestination)
             runtime.prefs.setMenuBarPlacements([todayID: nil, systemID: nil])
             runtime.prefs.setOverride(group: nil, order: nil, for: systemID)
         }
@@ -56,23 +63,10 @@ final class OnboardingPermissionTests: XCTestCase {
         let todayPlacement = runtime.prefs.menuBarPlacements[todayID]
         XCTAssertNil(OnboardingView.systemMenuBarOffer(in: runtime, hostVersion: "0.7.45"))
         let offer = try XCTUnwrap(OnboardingView.systemMenuBarOffer(in: runtime))
-        let enhancedUI = Selector(("accessibilitySetValue:forAttribute:"))
-        _ = NSApp.perform(enhancedUI, with: NSNumber(value: true), with: "AXEnhancedUserInterface")
-        defer { _ = NSApp.perform(enhancedUI, with: NSNumber(value: false), with: "AXEnhancedUserInterface") }
         var openPopup: Bool?
-        let host = NSHostingView(rootView: OnboardingView(runtime: runtime, appPrefs: appPrefs, startAt: .menuBar) {
-            openPopup = $0
-        })
-        let window = NSWindow(
-            contentRect: NSRect(x: -10_000, y: -10_000, width: 560, height: 560),
-            styleMask: .borderless, backing: .buffered, defer: false
-        )
-        window.isReleasedWhenClosed = false
-        window.contentView = host
-        window.orderFrontRegardless()
-        defer { window.close() }
+        let host = hostMenuBarStep(runtime) { openPopup = $0 }
 
-        XCTAssertTrue(pressButton("Skip Setup", in: host))
+        XCTAssertTrue(pressControl("Skip Setup", in: host))
         XCTAssertEqual(openPopup, true)
         XCTAssertFalse(WidgetInstallFlow.isInstalled(id: systemID))
         XCTAssertEqual(runtime.menuBarWidgetIDs, [todayID])
@@ -85,7 +79,7 @@ final class OnboardingPermissionTests: XCTestCase {
         XCTAssertNotNil(OnboardingView.systemMenuBarOffer(in: runtime))
         try fm.removeItem(at: systemDestination)
 
-        XCTAssertTrue(pressButton("Add System", in: host))
+        XCTAssertTrue(pressControl("Add System", in: host))
         XCTAssertTrue(WidgetInstallFlow.isInstalled(id: systemID))
         XCTAssertEqual(Set(runtime.menuBarCandidates.map(\.id)), [todayID, systemID])
         XCTAssertEqual(runtime.menuBarWidgetIDs, [todayID, systemID])
@@ -107,9 +101,50 @@ final class OnboardingPermissionTests: XCTestCase {
         XCTAssertEqual(runtime.menuBarWidgetIDs, [todayID])
     }
 
+    @MainActor
+    func testPendingWeatherMenuBarChoiceCanBeUndoneBeforeAllowing() throws {
+        let (runtime, _) = try onboardingFixture(widget: "weather")
+        let weather = try XCTUnwrap(runtime.menuBarCandidates.first { $0.id == OnboardingView.weatherID })
+        let original = runtime.prefs.menuBarPlacements[weather.id]
+        defer { runtime.setMenuBarPlacement(original, for: weather.id) }
+        runtime.setMenuBarPlacement(nil, for: weather.id)
+        let host = hostMenuBarStep(runtime)
+
+        XCTAssertTrue(pressControl(weather.displayName, in: host))
+        XCTAssertEqual(runtime.prefs.menuBarPlacements[weather.id]?.enabled, true)
+        XCTAssertFalse(runtime.menuBarWidgetIDs.contains(weather.id))
+
+        XCTAssertTrue(pressControl("Back", in: host))
+        XCTAssertTrue(pressControl("Continue", in: host))
+        XCTAssertTrue(pressControl(weather.displayName, in: host))
+        XCTAssertEqual(runtime.prefs.menuBarPlacements[weather.id]?.enabled, false)
+        XCTAssertEqual(runtime.permissionStore.status(for: weather.manifest), .pending)
+    }
+
+    @MainActor
+    private func hostMenuBarStep(_ runtime: WidgetRuntime, finish: @escaping (Bool) -> Void = { _ in }) -> NSView {
+        let enhancedUI = Selector(("accessibilitySetValue:forAttribute:"))
+        _ = NSApp.perform(enhancedUI, with: NSNumber(value: true), with: "AXEnhancedUserInterface")
+        let host = NSHostingView(rootView: OnboardingView(
+            runtime: runtime, appPrefs: runtime.appPrefs, startAt: .menuBar, finish: finish
+        ))
+        let window = NSWindow(
+            contentRect: NSRect(x: -10_000, y: -10_000, width: 560, height: 560),
+            styleMask: .borderless, backing: .buffered, defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        window.orderFrontRegardless()
+        addTeardownBlock { @MainActor in
+            window.close()
+            _ = NSApp.perform(enhancedUI, with: NSNumber(value: false), with: "AXEnhancedUserInterface")
+        }
+        return host
+    }
+
     /// SwiftUI exposes these nodes to AX by selector.
     @MainActor
-    private func pressButton(_ title: String, in host: NSView) -> Bool {
+    private func pressControl(_ title: String, in host: NSView) -> Bool {
         let children = #selector(NSAccessibilityProtocol.accessibilityChildren)
         let press = #selector(NSAccessibilityButton.accessibilityPerformPress)
         typealias Press = @convention(c) (AnyObject, Selector) -> Bool
@@ -117,8 +152,10 @@ final class OnboardingPermissionTests: XCTestCase {
             guard depth < 40, let object = element as? NSObject else { return nil }
             for attribute in ["accessibilityLabel", "accessibilityTitle"] {
                 let selector = Selector(attribute)
+                // A switch can include its reading or permission hint after its name.
                 if object.responds(to: press), object.responds(to: selector),
-                   object.perform(selector)?.takeUnretainedValue() as? String == title { return object }
+                   let label = object.perform(selector)?.takeUnretainedValue() as? String,
+                   label == title || label.hasPrefix(title + ", ") { return object }
             }
             let descendants = object.responds(to: children)
                 ? object.perform(children)?.takeUnretainedValue() as? [Any] ?? []
