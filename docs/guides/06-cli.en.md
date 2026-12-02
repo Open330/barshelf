@@ -1,22 +1,22 @@
 # Install the BarShelf CLI and package a widget
 
-Set up the standalone v0.7.45 CLI, scaffold a workflow, and validate the .mbw package you create.
+Set up the standalone v0.7.46 CLI, scaffold a workflow, and validate the .mbw package you create.
 
 ## Install the standalone CLI
 
-On an Apple Silicon Mac with macOS 14 or later, download [barshelf-cli-0.7.45-arm64.tar.gz](https://github.com/Open330/barshelf/releases/download/v0.7.45/barshelf-cli-0.7.45-arm64.tar.gz). Save it in `~/Downloads`, or adjust the archive path below. Extract it into a fresh temporary directory and run `./barshelf` from there.
+On an Apple Silicon Mac with macOS 14 or later, download [barshelf-cli-0.7.46-arm64.tar.gz](https://github.com/Open330/barshelf/releases/download/v0.7.46/barshelf-cli-0.7.46-arm64.tar.gz). Save it in `~/Downloads`, or adjust the archive path below. Extract it into a fresh temporary directory and run `./barshelf` from there.
 
 ```sh
 practice_dir="$(mktemp -d)"
 cd "$practice_dir"
-archive=barshelf-cli-0.7.45-arm64.tar.gz
+archive=barshelf-cli-0.7.46-arm64.tar.gz
 tar -xzf "$HOME/Downloads/$archive"
 ./barshelf --version
 ```
 
 ## Create and package a workflow
 
-After you see `barshelf 0.7.45`, run these commands in the same directory.
+After you see `barshelf 0.7.46`, run these commands in the same directory.
 
 ```sh
 ./barshelf new hello-shelf --kind workflow
@@ -35,7 +35,7 @@ To use `barshelf` from another folder in this Terminal session, run `export PATH
 
 ## Optionally install and test
 
-For this check, use the [BarShelf v0.7.45 app ZIP](https://github.com/Open330/barshelf/releases/download/v0.7.45/BarShelf-0.7.45-arm64.zip). Run `./barshelf install ./hello-shelf.mbw` from the same directory. In an interactive Terminal, review the permission summary before confirming. With non-interactive input, the CLI prints the summary and proceeds. BarShelf asks for widget access separately after installation. A fresh install reports `done: 1 installed, 0 failed`. Find **Hello Shelf** in the BarShelf popup and allow its declared folder access when prompted. Refresh the card to check that it shows recent Downloads files or the empty state. This last check confirms what the installed widget actually displays.
+For this check, use the [BarShelf v0.7.46 app ZIP](https://github.com/Open330/barshelf/releases/download/v0.7.46/BarShelf-0.7.46-arm64.zip). Run `./barshelf install ./hello-shelf.mbw` from the same directory. In an interactive Terminal, review the permission summary before confirming. With non-interactive input, the CLI prints the summary and proceeds. BarShelf asks for widget access separately after installation. A fresh install reports `done: 1 installed, 0 failed`. Find **Hello Shelf** in the BarShelf popup and allow its declared folder access when prompted. Refresh the card to check that it shows recent Downloads files or the empty state. This last check confirms what the installed widget actually displays.
 
 [Recover a denied BarShelf permission](/guides/permissions-and-troubleshooting/#restore-access).
 
