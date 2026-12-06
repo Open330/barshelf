@@ -1017,6 +1017,8 @@ array or object literals (`coalesce(x, [])` is an error); for "no list", test
 (`ko`, `en`, etc.). Use it only for fixed display vocabulary produced by
 transforms; preserve user/provider data and action identifiers. Missing or
 unknown language should retain the original text for older hosts.
+From 0.7.47, `date.relative` follows `widget.locale` itself ("5분 전" in Korean,
+"5m ago" otherwise), so do not wrap it in your own translation.
 Built-in expression functions: `string`, `concat`, `now`, `count`,
 `coalesce`, `date.relative`, `date.ms`, `date.clock`, `duration.short`, `file.basename`, `file.extension`, `text.truncate`,
 `if`, `and`, `or`, `not`, comparisons and arithmetic, plus (BarShelf 0.3.11+)
