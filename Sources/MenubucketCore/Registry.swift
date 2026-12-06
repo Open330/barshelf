@@ -219,7 +219,7 @@ public enum SemanticVersionOrder {
     static func compare(_ lhs: String, _ rhs: String) -> ComparisonResult {
         let left = Parsed(lhs)
         let right = Parsed(rhs)
-        let core = compareIdentifiers(left.core, right.core, padding: .number(0))
+        let core = compareIdentifiers(left.core, right.core, padding: .number("0"))
         guard core == .orderedSame else { return core }
         switch (left.preRelease.isEmpty, right.preRelease.isEmpty) {
         case (true, true): return .orderedSame
@@ -242,6 +242,11 @@ public enum SemanticVersionOrder {
             guard let r else { return .orderedDescending }
             switch (l, r) {
             case let (.number(a), .number(b)) where a != b:
+                // Digit strings without leading zeros: the longer is larger,
+                // and equal lengths order like text (no Int overflow).
+                if a.count != b.count {
+                    return a.count < b.count ? .orderedAscending : .orderedDescending
+                }
                 return a < b ? .orderedAscending : .orderedDescending
             case let (.text(a), .text(b)) where a != b:
                 return a < b ? .orderedAscending : .orderedDescending
@@ -258,12 +263,14 @@ public enum SemanticVersionOrder {
     }
 
     private enum Component: Equatable {
-        case number(Int)
+        /// Digits only, leading zeros removed ("0" stays "0").
+        case number(String)
         case text(String)
 
         init(_ part: Substring) {
-            if let value = Int(part) {
-                self = .number(value)
+            if !part.isEmpty, part.allSatisfy({ $0.isASCII && $0.isNumber }) {
+                let digits = part.drop { $0 == "0" }
+                self = .number(digits.isEmpty ? "0" : String(digits))
             } else {
                 self = .text(String(part))
             }

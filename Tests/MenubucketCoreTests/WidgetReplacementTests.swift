@@ -53,6 +53,11 @@ final class WidgetReplacementTests: XCTestCase {
         XCTAssertEqual(SemanticVersionOrder.compare("v0.7.47", "0.7.47"), .orderedSame)
         XCTAssertEqual(SemanticVersionOrder.compare("0.7", "0.7.0"), .orderedSame)
         XCTAssertEqual(SemanticVersionOrder.compare("1.0.0+build.9", "1.0.0+build.1"), .orderedSame)
+        XCTAssertTrue(SemanticVersionOrder.isNewer("1.2.3--1", than: "1.2.3-0"),
+                      "-1 is a text identifier, which ranks above any number")
+        XCTAssertTrue(SemanticVersionOrder.isNewer("1.0.0-99999999999999999999", than: "1.0.0-9223372036854775807"),
+                      "numbers past Int.max still compare as numbers")
+        XCTAssertEqual(SemanticVersionOrder.compare("0.07.1", "0.7.1"), .orderedSame)
         XCTAssertTrue(SemanticVersionOrder.isNewer("0.7.47", than: "0.7.47-dirty"),
                       "a dev build sorts before its release, as before")
     }
