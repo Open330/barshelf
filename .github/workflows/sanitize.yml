@@ -1,10 +1,12 @@
 name: Thread Sanitizer
 
-# Core's tests under TSan, weekly and on demand. Too slow for every change
-# (the instrumented build is separate and the tests run several times
-# slower), but a data race in Core reaches the app, the CLI and the widget
-# runtime at once, and strict concurrency checking only proves what the type
-# system can see.
+# Every test target under TSan, weekly and on demand. Too slow for every
+# change (the instrumented build is separate and the tests run several times
+# slower), but strict concurrency checking only proves what the type system
+# can see. A race in Core reaches the app, the CLI and the widget runtime at
+# once; the app and CLI tests cover the AppKit, URLSession and async code
+# Core never touches (a race in the app tests' search fake went unseen while
+# this job ran Core alone).
 on:
   schedule:
     - cron: "17 3 * * 1" # Mondays 03:17 UTC
@@ -16,7 +18,7 @@ permissions:
 
 jobs:
   tsan:
-    name: Core tests (thread sanitizer)
+    name: Tests (thread sanitizer)
     runs-on: macos-26
     timeout-minutes: 60
     steps:
@@ -31,4 +33,4 @@ jobs:
         run: |
           quality_test_home=$(mktemp -d "${RUNNER_TEMP}/barshelf-quality-home-XXXXXX")
           CFFIXED_USER_HOME="$quality_test_home" \
-            swift test --sanitize=thread --scratch-path .build-tsan --filter MenubucketCoreTests
+            swift test --sanitize=thread --scratch-path .build-tsan
