@@ -94,7 +94,7 @@ public enum BundledWidgetRefresher {
         // Scan, compare, replace and record under one lock, so an install
         // from the command line can neither change files between the scan and
         // the replace nor have its ledger record overwritten by this pass.
-        return withLedgerLock(for: userWidgetsDirectory, onlyIfLedgerExists: false) {
+        return withLedgerLock(for: userWidgetsDirectory) {
             refreshHoldingLock(bundledRoot: bundledRoot, userWidgetsDirectory: userWidgetsDirectory)
         }
     }
@@ -217,32 +217,39 @@ public enum BundledWidgetRefresher {
     /// without the lock one of them could drop the other's record, and a
     /// dropped install record is exactly what makes a widget look hand-edited.
     ///
-    /// With `onlyIfLedgerExists` (installs), nothing is locked or created
-    /// until the refresher has made a ledger: before that there is nothing to
-    /// race over. If the lock file cannot be opened, `body` runs unlocked
-    /// rather than blocking an install.
+    /// Waits at most `timeout` (holders keep it for one directory swap, a few
+    /// milliseconds), then runs `body` unlocked: a stopped `barshelf install`
+    /// must not hang the app's launch on the main thread. If the lock file
+    /// cannot be opened, `body` also runs unlocked rather than failing.
     public static func withLedgerLock<T>(
         for userWidgetsDirectory: URL,
-        onlyIfLedgerExists: Bool = true,
+        timeout: TimeInterval = 2,
         _ body: () throws -> T
     ) rethrows -> T {
-        let ledger = ledgerURL(for: userWidgetsDirectory)
-        if onlyIfLedgerExists, !FileManager.default.fileExists(atPath: ledger.path) {
-            return try body()
-        }
-        let lockPath = lockURL(for: userWidgetsDirectory).path
+        let lockURL = lockURL(for: userWidgetsDirectory)
         try? FileManager.default.createDirectory(
-            at: ledger.deletingLastPathComponent(), withIntermediateDirectories: true
+            at: lockURL.deletingLastPathComponent(), withIntermediateDirectories: true
         )
-        let descriptor = open(lockPath, O_RDWR | O_CREAT | O_CLOEXEC, 0o644)
+        let descriptor = open(lockURL.path, O_RDWR | O_CREAT | O_CLOEXEC, 0o644)
         guard descriptor >= 0 else { return try body() }
         defer { close(descriptor) }
-        while flock(descriptor, LOCK_EX) != 0, errno == EINTR {}
-        defer { flock(descriptor, LOCK_UN) }
+        let deadline = Date().addingTimeInterval(timeout)
+        var locked = false
+        while true {
+            if flock(descriptor, LOCK_EX | LOCK_NB) == 0 {
+                locked = true
+                break
+            }
+            guard errno == EWOULDBLOCK || errno == EINTR, Date() < deadline else { break }
+            usleep(10_000)
+        }
+        defer { if locked { flock(descriptor, LOCK_UN) } }
         return try body()
     }
 
-    /// Whether another holder has the ledger lock right now (tests).
+    /// Whether another holder has the ledger lock right now (tests). On
+    /// Darwin two `open`s of one file conflict under `flock` even in the same
+    /// process, which is what lets a test observe its own lock.
     static func ledgerLockIsHeld(for userWidgetsDirectory: URL) -> Bool {
         let descriptor = open(lockURL(for: userWidgetsDirectory).path, O_RDWR | O_CLOEXEC)
         guard descriptor >= 0 else { return false }

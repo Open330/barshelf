@@ -454,15 +454,25 @@ final class BundledWidgetRefresherTests: XCTestCase {
         XCTAssertFalse(BundledWidgetRefresher.ledgerLockIsHeld(for: userWidgetsDir))
     }
 
-    func testInstallsTakeNoLockBeforeTheLedgerExists() throws {
+    /// The first launch after an upgrade creates the ledger; an install
+    /// running at that moment must already be serialized with it.
+    func testInstallsLockBeforeTheLedgerExists() throws {
         try FileManager.default.createDirectory(at: userWidgetsDir, withIntermediateDirectories: true)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: ledgerURL.path))
         let heldInside = BundledWidgetRefresher.withLedgerLock(for: userWidgetsDir) {
             BundledWidgetRefresher.ledgerLockIsHeld(for: userWidgetsDir)
         }
-        XCTAssertFalse(heldInside)
-        XCTAssertFalse(FileManager.default.fileExists(
-            atPath: BundledWidgetRefresher.lockURL(for: userWidgetsDir).path
-        ), "no lock file beside a widgets folder the app has never refreshed")
+        XCTAssertTrue(heldInside)
+    }
+
+    /// A holder that never lets go (a stopped `barshelf install`) delays the
+    /// next one by the timeout, then lets it run instead of hanging it.
+    func testAStuckHolderDoesNotBlockForever() throws {
+        try FileManager.default.createDirectory(at: userWidgetsDir, withIntermediateDirectories: true)
+        let ran = BundledWidgetRefresher.withLedgerLock(for: userWidgetsDir) {
+            BundledWidgetRefresher.withLedgerLock(for: userWidgetsDir, timeout: 0.05) { true }
+        }
+        XCTAssertTrue(ran)
     }
 
     /// A body that throws still releases the lock.
