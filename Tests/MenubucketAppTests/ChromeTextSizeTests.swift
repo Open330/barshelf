@@ -282,6 +282,9 @@ final class ChromeTextSizeTests: XCTestCase {
             let stacked = height(label, width: 140, size: size) + height(button, width: 140, size: size)
                 + Spacing.xxs + 1
             XCTAssertLessThanOrEqual(narrow, stacked, "label whole above the button at \(size)")
+            // The button under the label keeps its label on one line.
+            XCTAssertLessThanOrEqual(narrow, height(label, width: 140, size: size) + oneLine + Spacing.xxs + 1,
+                                     "button on one line at \(size)")
         }
     }
 
@@ -350,6 +353,31 @@ final class ChromeTextSizeTests: XCTestCase {
                 }
                 XCTAssertGreaterThan(right, Int(width) - 6, "trailing part at the edge at \(size): \(json)")
             }
+            // The one-line layout is the one chosen.
+            XCTAssertEqual(height(try node(json), width: width, size: .standard),
+                           height(try node(json), width: 900, size: .standard), accuracy: 1, "one line: \(json)")
+        }
+    }
+
+    /// A hidden part takes no room, and no spacing, in a row's whole or
+    /// word-safe layout.
+    @MainActor
+    func testHiddenPartsTakeNoSpacingInActionRows() throws {
+        let a = try node(#"{"type":"text","text":"Name"}"#)
+        let b = try node(#"{"type":"button","title":"Open","action":{"type":"refresh"}}"#)
+        let hiddenText = try node(#"{"type":"text","text":"Secret","hidden":true}"#)
+        let hiddenButton = try node(#"{"type":"button","title":"Gone","hidden":true,"action":{"type":"refresh"}}"#)
+        func ideal(_ nodes: [UINode], whole: Bool, wordSafe: Bool) -> CGFloat {
+            NSHostingController(rootView: HStack(spacing: 8) {
+                NodeChildrenView(nodes: nodes, textsWhole: whole, textsWordSafe: wordSafe, buttonsWhole: true)
+            }.fixedSize()).sizeThatFits(in: CGSize(width: 1000, height: 1000)).width
+        }
+        for (whole, wordSafe) in [(true, false), (false, true)] {
+            let plain = ideal([a, b], whole: whole, wordSafe: wordSafe)
+            XCTAssertEqual(ideal([a, hiddenText, b], whole: whole, wordSafe: wordSafe), plain, accuracy: 0.5,
+                           "hidden text, whole \(whole)")
+            XCTAssertEqual(ideal([a, hiddenButton, b], whole: whole, wordSafe: wordSafe), plain, accuracy: 0.5,
+                           "hidden button, whole \(whole)")
         }
     }
 
