@@ -189,11 +189,14 @@ enum WidgetInstallFlow {
     /// Copies a validated candidate into the install directory.
     /// Returns `true` when an existing install was replaced (update).
     @discardableResult
-    static func install(candidate: WidgetDiscovery.Candidate) throws -> Bool {
+    static func install(
+        candidate: WidgetDiscovery.Candidate,
+        expecting: HeadlessInstaller.Expectation = .anything
+    ) throws -> Bool {
         let isUpdate = isInstalled(id: candidate.manifest.id)
         try HeadlessInstaller.install(
             InstallCandidate(candidate), into: widgetsInstallDirectory,
-            hostVersion: WidgetRuntime.hostVersion
+            hostVersion: WidgetRuntime.hostVersion, expecting: expecting
         )
         return isUpdate
     }
@@ -234,6 +237,11 @@ enum WidgetInstallFlow {
                 cause: String(localized: "Something that isn’t this widget is already at \(path). BarShelf left it exactly as it was."),
                 fix: String(localized: "Move or rename it in Finder, then install again."),
                 detail: nil)
+        case .changedSinceConfirmation:
+            return Failure(
+                cause: String(localized: "Another install changed this widget while you were deciding, so BarShelf didn’t replace it."),
+                fix: String(localized: "Install it again to see the version that’s there now."),
+                detail: error.localizedDescription)
         case let .needsNewerHost(reason):
             // Core's reason names the version ("Needs BarShelf 0.8.0 or
             // later …"); keep it, so a pack list or onboarding says which.
@@ -692,7 +700,9 @@ final class WidgetInstaller {
                 existing = current
             }
             do {
-                try WidgetInstallFlow.install(candidate: candidate)
+                // Replace only the copy the alert showed: the check runs
+                // under the install lock, after this loop's last look.
+                try WidgetInstallFlow.install(candidate: candidate, expecting: .installed(existing))
                 let description = WidgetInstallFlow.describe(candidate)
                 installed.append(
                     replacement == .update
