@@ -441,7 +441,9 @@ public enum HeadlessInstaller {
     /// `expecting` is what a person approved replacing. When given, the copy
     /// on disk is checked against it under the same lock as the swap, so an
     /// install that landed in between (the CLI, another window) is never
-    /// replaced without being shown (`changedSinceConfirmation`).
+    /// replaced without being shown (`changedSinceConfirmation`). The check
+    /// compares folder, version and link, not contents: another build under
+    /// the same version number passes it.
     public static func install(
         _ candidate: InstallCandidate, into widgetsDir: URL, hostVersion: String?,
         expecting: Expectation = .anything

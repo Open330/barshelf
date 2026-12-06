@@ -137,7 +137,9 @@ final class WidgetReplacementTests: XCTestCase {
         XCTAssertThrowsError(try HeadlessInstaller.install(
             try stagedKeepAwake(version: "2.0.0", in: root), into: widgets, hostVersion: nil,
             expecting: .installed(nil)
-        ))
+        )) { error in
+            XCTAssertEqual(error as? HeadlessInstallError, .changedSinceConfirmation(id))
+        }
         XCTAssertEqual(HeadlessInstaller.installedPackages(in: widgets)[id]?.version, "3.0.0")
     }
 }
