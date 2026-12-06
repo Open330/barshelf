@@ -106,6 +106,7 @@
                 "type": "vstack",
                 "spacing": 0,
                 "desktopRole": "item",
+                "widthFill": true,
                 "children": [
                   {
                     "type": "text",
@@ -139,6 +140,7 @@
                 "type": "vstack",
                 "spacing": 0,
                 "desktopRole": "item",
+                "widthFill": true,
                 "children": [
                   {
                     "type": "text",
