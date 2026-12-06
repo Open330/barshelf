@@ -10,12 +10,20 @@ private final class RemoteImageURLProtocol: URLProtocol {
     nonisolated(unsafe) static var body = Data()
     nonisolated(unsafe) static var delay: TimeInterval = 0.03
     nonisolated(unsafe) static var advertisedContentLength: Int?
-    nonisolated(unsafe) static var requests: [URL] = []
-    nonisolated(unsafe) static var activeRequests = 0
-    nonisolated(unsafe) static var peakActiveRequests = 0
-    nonisolated(unsafe) static var stoppedRequests = 0
+    nonisolated(unsafe) private static var _requests: [URL] = []
+    nonisolated(unsafe) private static var _activeRequests = 0
+    nonisolated(unsafe) private static var _peakActiveRequests = 0
+    nonisolated(unsafe) private static var _stoppedRequests = 0
     nonisolated(unsafe) static var stalledPath: String?
     private static let stateLock = NSLock()
+
+    // The loader writes these on its own threads, so tests read them under
+    // the same lock.
+    static var requests: [URL] { stateLock.withLock { _requests } }
+    static var activeRequests: Int { stateLock.withLock { _activeRequests } }
+    static var peakActiveRequests: Int { stateLock.withLock { _peakActiveRequests } }
+    static var stoppedRequests: Int { stateLock.withLock { _stoppedRequests } }
+
     private var finished = false
 
     override class func canInit(with request: URLRequest) -> Bool { true }
@@ -24,9 +32,9 @@ private final class RemoteImageURLProtocol: URLProtocol {
     override func startLoading() {
         let url = request.url ?? URL(string: "https://images.example.test/missing")!
         Self.stateLock.lock()
-        Self.requests.append(url)
-        Self.activeRequests += 1
-        Self.peakActiveRequests = max(Self.peakActiveRequests, Self.activeRequests)
+        Self._requests.append(url)
+        Self._activeRequests += 1
+        Self._peakActiveRequests = max(Self._peakActiveRequests, Self._activeRequests)
         let statusCode = Self.statusCode
         let body = Self.body
         let delay = Self.delay
@@ -39,7 +47,7 @@ private final class RemoteImageURLProtocol: URLProtocol {
             guard !self.finished else { Self.stateLock.unlock(); return }
             if !stalled {
                 self.finished = true
-                Self.activeRequests -= 1
+                Self._activeRequests -= 1
             }
             Self.stateLock.unlock()
             let response = HTTPURLResponse(
@@ -58,10 +66,10 @@ private final class RemoteImageURLProtocol: URLProtocol {
 
     override func stopLoading() {
         Self.stateLock.lock()
-        Self.stoppedRequests += 1
+        Self._stoppedRequests += 1
         if !finished {
             finished = true
-            Self.activeRequests -= 1
+            Self._activeRequests -= 1
         }
         Self.stateLock.unlock()
     }
@@ -72,10 +80,10 @@ private final class RemoteImageURLProtocol: URLProtocol {
         self.body = body
         delay = 0.03
         advertisedContentLength = nil
-        requests = []
-        activeRequests = 0
-        peakActiveRequests = 0
-        stoppedRequests = 0
+        _requests = []
+        _activeRequests = 0
+        _peakActiveRequests = 0
+        _stoppedRequests = 0
         stalledPath = nil
         stateLock.unlock()
     }
@@ -318,6 +326,7 @@ final class RemoteImageRetryTests: XCTestCase {
         })
         wait(for: [failed], timeout: 10)
         XCTAssertEqual(RemoteImageURLProtocol.requests.count, 1)
+        waitUntil { RemoteImageURLProtocol.stoppedRequests > 0 }
         XCTAssertGreaterThan(RemoteImageURLProtocol.stoppedRequests, 0)
     }
 

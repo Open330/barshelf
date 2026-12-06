@@ -1,10 +1,12 @@
 name: Thread Sanitizer
 
-# Core's tests under TSan, weekly and on demand. Too slow for every change
-# (the instrumented build is separate and the tests run several times
-# slower), but a data race in Core reaches the app, the CLI and the widget
-# runtime at once, and strict concurrency checking only proves what the type
-# system can see.
+# Every test target under TSan, weekly and on demand. Too slow for every
+# change (the instrumented build is separate and the tests run several times
+# slower), but strict concurrency checking only proves what the type system
+# can see. A race in Core reaches the app, the CLI and the widget runtime at
+# once; the app and CLI tests cover the AppKit, URLSession and async code
+# Core never touches (a race in the app tests' search fake went unseen while
+# this job ran Core alone).
 on:
   schedule:
     - cron: "17 3 * * 1" # Mondays 03:17 UTC
@@ -16,7 +18,7 @@ permissions:
 
 jobs:
   tsan:
-    name: Core tests (thread sanitizer)
+    name: Tests (thread sanitizer)
     runs-on: macos-26
     timeout-minutes: 60
     steps:
@@ -24,11 +26,28 @@ jobs:
       - uses: maxim-lobanov/setup-xcode@v1
         with:
           xcode-version: "26.6.0"
+      - name: Build for TSan
+        run: swift build --build-tests --sanitize=thread --scratch-path .build-tsan
+      # The instrumented run takes a few minutes. A stalled test is sampled so
+      # it shows in the log, and the job fails instead of holding the runner
+      # until the job timeout.
       - name: swift test --sanitize=thread
         env:
           # Stop at the first report, with the stacks in the log.
           TSAN_OPTIONS: halt_on_error=1:second_deadlock_stack=1
         run: |
           quality_test_home=$(mktemp -d "${RUNNER_TEMP}/barshelf-quality-home-XXXXXX")
+          trap 'rm -rf "$quality_test_home"' EXIT
           CFFIXED_USER_HOME="$quality_test_home" \
-            swift test --sanitize=thread --scratch-path .build-tsan --filter MenubucketCoreTests
+            swift test --sanitize=thread --scratch-path .build-tsan --skip-build &
+          pid=$! waited=0
+          while kill -0 "$pid" 2>/dev/null; do
+            if [ "$waited" -ge 900 ]; then
+              echo "::error::swift test stalled for 15 minutes; sampling xctest"
+              for x in $(pgrep -x xctest); do sample "$x" 5 2>/dev/null | head -120; done
+              pkill -x xctest; kill "$pid" 2>/dev/null; wait "$pid" 2>/dev/null
+              exit 124
+            fi
+            sleep 5; waited=$((waited + 5))
+          done
+          wait "$pid"
