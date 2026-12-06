@@ -38,6 +38,9 @@ final class PlaceSearchModel: ObservableObject {
     var language = WidgetLocalization.appLanguage
 
     private var task: Task<Void, Never>?
+    /// The last search a cancel stopped, kept only so tests can wait for it
+    /// to drop its late answer (`waitForDroppedSearch`).
+    private var dropped: Task<Void, Never>?
     /// Bumped by every search and every cancel: an answer is shown only if
     /// nothing has happened since it was asked for.
     private var generation = 0
@@ -73,6 +76,7 @@ final class PlaceSearchModel: ObservableObject {
     /// Stops a search under way and clears what was shown.
     func cancel() {
         task?.cancel()
+        if let task { dropped = task }
         task = nil
         generation += 1
         state = .idle
@@ -88,6 +92,12 @@ final class PlaceSearchModel: ObservableObject {
     /// The search under way, for tests to wait on.
     func waitForSearch() async {
         await task?.value
+    }
+
+    /// The last stopped search, for tests to wait on after answering it
+    /// late: once this returns, its answer has been dropped or shown.
+    func waitForDroppedSearch() async {
+        await dropped?.value
     }
 }
 
