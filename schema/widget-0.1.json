@@ -592,9 +592,13 @@
           }
         },
         "lookup": {
-          "description": "A lookup the host offers for this setting. `place` on the place-name string setting beside `lat`/`lon` settings: a city search that fills all three.",
+          "description": "A lookup the host offers for this setting. `place` on the place-name string setting beside `lat`/`lon` settings: a city search that fills all three. `app` on a string setting: an app chooser (open and installed apps, or the Applications folder) that stores the app's bundle ID.",
           "type": "string",
-          "enum": ["place"]
+          "enum": ["place", "app"]
+        },
+        "labelKey": {
+          "description": "With `lookup: app`: the key of the string setting the chosen app's name is written to.",
+          "type": "string"
         },
         "optionsSource": {
           "description": "Options the host appends to an enum's own, read from this Mac. `system.sensors` lists every readable hardware sensor as `key:<KEY>`, which a `system` source's `sensors` param reads on its own.",

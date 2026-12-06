@@ -498,6 +498,10 @@ sharing) the BarShelf mark.
   beside `lat` and `lon` settings: the settings pane then offers a city search
   that fills all three (the name in the app's language), and a default place
   name with a `localizations` entry is shown translated on the card.
+  For an app to open, give the `string` setting `"lookup": "app"`: the pane
+  shows the app's icon and name with a chooser (open apps, installed apps,
+  the Applications folder) and stores its bundle ID for an `openApp` action.
+  Add `"labelKey": "<key>"` to also write the app's name to that setting.
   Settings are per widget *instance*, so a user
   can duplicate a widget and have each copy show a different reading.
 - `status.prefix` is the short word drawn **before** the value — `CPU` in

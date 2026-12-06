@@ -3,8 +3,8 @@
   "schemaVersion": 1,
   "id": "dev.barshelf.reminders",
   "name": "Reminders",
-  "description": "Shows how many reminders are open and the next three with their due dates; since 0.3 that means reading their titles and due dates, not only the count, so it asks for permission again.",
-  "version": "0.3.1",
+  "description": "Shows how many reminders are open and the next three with their due dates. To do that it reads their titles and due dates, not only the count, so it may ask for permission again.",
+  "version": "0.3.2",
   "icon": "checklist",
   "bucket": {
     "group": "Everyday",
@@ -60,7 +60,7 @@
       "Open Reminders": "미리 알림 열기",
       "Nothing left to do": "남은 미리 알림이 없습니다",
       "Reminders you add show up here, the soonest first.": "추가한 미리 알림이 마감이 가까운 순서로 여기에 나타납니다.",
-      "Shows how many reminders are open and the next three with their due dates; since 0.3 that means reading their titles and due dates, not only the count, so it asks for permission again.": "열린 미리 알림 개수와 마감이 가까운 세 개를 보여 줍니다. 0.3부터는 개수뿐 아니라 제목과 마감일도 읽으므로 권한을 다시 묻습니다."
+      "Shows how many reminders are open and the next three with their due dates. To do that it reads their titles and due dates, not only the count, so it may ask for permission again.": "열린 미리 알림 개수와 마감이 가까운 세 개를 보여 줍니다. 이를 위해 개수뿐 아니라 제목과 마감일도 읽으므로 권한을 다시 물을 수 있습니다."
     }
   },
   "minHostVersion": "0.7.32",

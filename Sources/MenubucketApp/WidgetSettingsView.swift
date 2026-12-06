@@ -1657,6 +1657,12 @@ struct WidgetSettingsView: View {
                     }
                 }
             }
+        case _ where entry.looksUpApp:
+            AppSettingChooser(title: title, value: stringBinding(key)) { app in
+                if let labelKey = entry.labelKey, labelKey != key {
+                    values[labelKey] = .string(app.name)
+                }
+            }
         default: // "string"
             LabeledContent(title) {
                 TextField(title, text: stringBinding(key))

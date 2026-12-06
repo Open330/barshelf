@@ -329,6 +329,12 @@ struct WidgetCardView: View {
                 // stops with "failed to produce diagnostic".
                 onRefresh: usesHeaderControls || placement == .menuBar ? nil : { retry() }
             )
+            if hint == nil, snapshot.updatedAt == nil {
+                // Like a pinned card (above): the reading's outline while it
+                // waits, so every card waiting for its first refresh looks
+                // the same and none jumps from one line to a full card.
+                CardSkeleton()
+            }
         }
     }
 

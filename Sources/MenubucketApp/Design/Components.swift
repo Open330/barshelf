@@ -419,21 +419,23 @@ struct EmptyStateView<Action: View>: View {
     var size: Size = .inline
     @ViewBuilder var action: Action
 
+    // Chrome fonts: the system's sizes in a window, and the popup's text
+    // size inside it (the ⌘F sheet's "Type to search", an empty page).
     var body: some View {
         VStack(spacing: size == .page ? Spacing.s : Spacing.stack) {
             if let symbol {
                 Image(systemName: symbol)
-                    .font(size == .page ? .largeTitle : .title2)
+                    .chromeFont(size == .page ? .largeTitle : .title2)
                     .foregroundStyle(.tertiary)
                     .accessibilityHidden(true)
             }
             Text(title)
-                .font(size == .page ? .title3.weight(.semibold) : .callout.weight(.semibold))
+                .chromeFont(size == .page ? .title3 : .callout, weight: .semibold)
                 .multilineTextAlignment(.center)
                 .accessibilityAddTraits(.isHeader)
             if let message {
                 Text(message)
-                    .font(size == .page ? .callout : .caption)
+                    .chromeFont(size == .page ? .callout : .caption)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)

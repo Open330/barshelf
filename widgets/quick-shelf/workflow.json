@@ -25,6 +25,7 @@
               "name": "macwindow"
             },
             "size": 18,
+            "width": 24,
             "tint": "accent"
           },
           {
@@ -60,6 +61,7 @@
               "name": "calendar"
             },
             "size": 18,
+            "width": 24,
             "tint": "accent"
           },
           {
@@ -98,6 +100,7 @@
                   "name": "star.square.fill"
                 },
                 "size": 18,
+                "width": 24,
                 "tint": "accent"
               },
               {
@@ -142,6 +145,7 @@
                   "name": "folder.fill"
                 },
                 "size": 18,
+                "width": 24,
                 "tint": "accent"
               },
               {
@@ -183,6 +187,7 @@
               "name": "square.grid.3x3.fill"
             },
             "size": 18,
+            "width": 24,
             "tint": "accent"
           },
           {
@@ -221,6 +226,7 @@
                   "name": "globe"
                 },
                 "size": 18,
+                "width": 24,
                 "tint": "accent"
               },
               {

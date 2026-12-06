@@ -89,6 +89,11 @@ public struct UINode: Codable, Equatable {
     /// (sun, cloud, snow) lines up. Not the glyph's size, which `size` sets.
     /// Ignored unless a positive, finite number up to 200.
     public var height: Double?
+    /// On an SF Symbol `image`: the width of the box the symbol is drawn in,
+    /// in points before the text-size step, so the text after a column of
+    /// symbols of different widths (a window, a calendar, a star) starts at
+    /// one x. Ignored unless a positive, finite number up to 200.
+    public var width: Double?
 
     /// SF Symbol name (button / empty / banner leading icon).
     public var icon: String?
@@ -187,6 +192,7 @@ public struct UINode: Codable, Equatable {
         min: Double? = nil,
         max: Double? = nil,
         height: Double? = nil,
+        width: Double? = nil,
         icon: String? = nil,
         action: NodeAction? = nil,
         padding: Double? = nil,
@@ -231,6 +237,7 @@ public struct UINode: Codable, Equatable {
         self.min = min
         self.max = max
         self.height = height
+        self.width = width
         self.icon = icon
         self.action = action
         self.padding = padding
