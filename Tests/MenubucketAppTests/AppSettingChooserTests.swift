@@ -107,4 +107,36 @@ final class AppSettingChooserTests: XCTestCase {
             XCTAssertNil(pattern.firstMatch(in: text, range: range), "\(name) names a version in its copy")
         }
     }
+
+    /// Quick Shelf's app label follows the chosen app, named as this Mac
+    /// names it, until the person types a name of their own.
+    func testUnsetAppLabelFollowsTheChosenApp() throws {
+        let manifest = try Manifest.decode(from: Data(contentsOf: root.appendingPathComponent("widgets/quick-shelf/widget.json")))
+        let merged: [String: JSONValue] = ["appIdentifier": .string("com.apple.Notes"), "appName": .string("Notes")]
+        let names = { (value: String) -> String? in value == "com.apple.Notes" ? "메모" : nil }
+        XCTAssertEqual(WidgetPrefs.appLabelDefaults(for: manifest, merged: merged, stored: [:], appName: names),
+                       ["appName": .string("메모")])
+        XCTAssertEqual(WidgetPrefs.appLabelDefaults(for: manifest, merged: merged, stored: ["appName": .string("")], appName: names),
+                       ["appName": .string("메모")])
+        XCTAssertTrue(WidgetPrefs.appLabelDefaults(
+            for: manifest, merged: merged, stored: ["appName": .string("Jots")], appName: names
+        ).isEmpty, "a name the person typed stays")
+        XCTAssertTrue(WidgetPrefs.appLabelDefaults(
+            for: manifest, merged: ["appIdentifier": .string("dev.example.gone")], stored: [:], appName: names
+        ).isEmpty, "no app on this Mac: the manifest's default stays")
+    }
+
+    /// "Custom name" is empty while the label only follows the app,
+    /// including the app name choosing an app used to store.
+    func testCustomNameIsEmptyWhileTheLabelFollowsTheApp() {
+        XCTAssertEqual(ChoosableApp.customName(stored: nil, defaultLabel: "Notes", appName: "메모"), "")
+        XCTAssertEqual(ChoosableApp.customName(stored: "Notes", defaultLabel: "Notes", appName: "메모"), "")
+        XCTAssertEqual(ChoosableApp.customName(stored: "Safari", defaultLabel: "Notes", appName: "Safari"), "")
+        XCTAssertEqual(ChoosableApp.customName(stored: "Jots", defaultLabel: "Notes", appName: "메모"), "Jots")
+    }
+
+    /// The card's city prompt says "Settings…" at every width.
+    func testCityPromptSettingsButtonHasOneLabel() {
+        XCTAssertEqual(CityPromptView.settingsTitle, String(localized: "Settings…"))
+    }
 }

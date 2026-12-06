@@ -731,15 +731,6 @@ package final class WidgetBuilderModel: ObservableObject {
         }
     }
 
-    package var previewMinHeight: CGFloat {
-        switch size.uppercased() {
-        case "XS": return 56
-        case "S": return 78
-        case "L": return 160
-        default: return 110
-        }
-    }
-
     private static let placeholderJSON: JSONValue = .object([
         "message": .string("Paste valid JSON to preview"),
     ])

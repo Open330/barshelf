@@ -409,7 +409,11 @@ enum HubScreenshotMode {
         model.step = .details
         let builder = render(WidgetBuilderView(model: model, appPrefs: prefs),
                              size: NSSize(width: 840, height: 680), name: "developer-path-create-details", to: dir)
-        return waiting && shelf && popover && builder
+        // Half Width: the preview card at half the shelf, beside its row's outline.
+        model.size = "S"
+        let half = render(WidgetBuilderView(model: model, appPrefs: prefs),
+                          size: NSSize(width: 840, height: 680), name: "developer-path-create-details-half", to: dir)
+        return waiting && shelf && popover && builder && half
     }
 
     @MainActor

@@ -94,6 +94,10 @@ struct WidgetCardView: View {
     /// A card's title is one line at every text size.
     static let titleLineLimit = 1
 
+    /// The least a card that fits its content is tall, so a short widget
+    /// does not read as broken.
+    static let fitFloor: CGFloat = 56
+
     /// How far a title may shrink before it truncates: not at Default, a
     /// little at larger sizes, where a half-width card is narrow for them,
     /// and never down to the size below (Large × 0.9 stays above Default).
@@ -865,7 +869,7 @@ struct WidgetCardView: View {
             } else {
                 // Fit-to-content, but never collapse below a row-like floor so
                 // short widgets don't read as broken.
-                content.frame(minHeight: 56, alignment: .topLeading)
+                content.frame(minHeight: WidgetCardView.fitFloor, alignment: .topLeading)
             }
         }
     }

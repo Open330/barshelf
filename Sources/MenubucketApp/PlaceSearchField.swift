@@ -94,21 +94,24 @@ final class PlaceSearchModel: ObservableObject {
 /// The City row of a widget's settings: the current place, a search field,
 /// and the matches as a list to pick from.
 struct PlaceSearchField: View {
-    /// What a search sends, and to whom: the full host where there is room
-    /// (the settings pane), the service's name inside a card, where a
-    /// half-width column broke the host as "open- / meteo.com".
+    /// What a search sends, and to whom: the service's name inside a card,
+    /// at every card width (a half-width column broke the host as "open- /
+    /// meteo.com", and one card naming two things by width read as two
+    /// services); the full host only in the settings pane's detail.
     static func disclosure(inCard: Bool) -> String {
         let recipient = inCard ? PlaceSearch.serviceName : PlaceSearch.host
         return String(localized: "Search sends the name you type and your language to \(recipient). BarShelf does not use your location.")
     }
 
-    private var disclosureText: String { Self.disclosure(inCard: textSize != nil) }
+    private var disclosureText: String { Self.disclosure(inCard: inCard) }
 
     /// The place the widget shows now.
     let current: String
     /// The "City" row with the current place; off where the place is said
     /// already (the card's prompt).
     var showsCurrent = true
+    /// In a card (the city prompt) rather than the settings pane.
+    var inCard = false
     let choose: (GeocodedPlace) -> Void
 
     @StateObject private var model: PlaceSearchModel
@@ -118,11 +121,12 @@ struct PlaceSearchField: View {
 
     /// - Parameter model: a model to show (renders); a fresh one otherwise.
     init(
-        current: String, showsCurrent: Bool = true, model: PlaceSearchModel? = nil,
+        current: String, showsCurrent: Bool = true, inCard: Bool = false, model: PlaceSearchModel? = nil,
         choose: @escaping (GeocodedPlace) -> Void
     ) {
         self.current = current
         self.showsCurrent = showsCurrent
+        self.inCard = inCard
         self.choose = choose
         _model = StateObject(wrappedValue: model ?? PlaceSearchModel())
     }
@@ -275,7 +279,8 @@ struct CityPromptView: View {
             Label("Choose your city", systemImage: "mappin.and.ellipse")
                 .cardFont(.callout, weight: .medium)
                 .accessibilityAddTraits(.isHeader)
-            PlaceSearchField(current: defaultPlace ?? "", showsCurrent: false, model: searchModel, choose: choose)
+            PlaceSearchField(current: defaultPlace ?? "", showsCurrent: false, inCard: true,
+                             model: searchModel, choose: choose)
             if let defaultPlace, !defaultPlace.isEmpty, !defaultIsLocal {
                 // Said on its own line, so the button stays short.
                 Text("Default: \(defaultPlace)")
@@ -291,9 +296,9 @@ struct CityPromptView: View {
                 // Narrow: one under the other, each on one line.
                 VStack(alignment: .leading, spacing: Spacing.xs) { otherChoices(wraps: false) }
                 // Narrower still (a half-width card at a larger text size):
-                // "Settings…" instead of "Open Settings…", and a label free
-                // to wrap within the card rather than push past its edge.
-                VStack(alignment: .leading, spacing: Spacing.xs) { otherChoices(wraps: true, short: true) }
+                // a label free to wrap within the card rather than push
+                // past its edge.
+                VStack(alignment: .leading, spacing: Spacing.xs) { otherChoices(wraps: true) }
             }
             .controlSize(.small)
         }
@@ -305,7 +310,7 @@ struct CityPromptView: View {
     }
 
     @ViewBuilder
-    private func otherChoices(wraps: Bool, short: Bool = false) -> some View {
+    private func otherChoices(wraps: Bool) -> some View {
         if let defaultPlace, !defaultPlace.isEmpty {
             choice(defaultIsLocal ? String(localized: "Keep \(defaultPlace)") : String(localized: "Keep Default"),
                    style: .secondary, wraps: wraps, action: keepDefault)
@@ -315,10 +320,12 @@ struct CityPromptView: View {
             choice(String(localized: "Use Saved Location"), style: .secondary, wraps: wraps, action: continueAnyway)
         }
         // Settings has the same search first and the name and coordinates
-        // to type in below it.
-        choice(short ? String(localized: "Settings…") : String(localized: "Open Settings…"),
-               style: .plain, wraps: wraps, action: openSettings)
+        // to type in below it. One label at every width: "Settings…", which
+        // fits a half-width card at the largest text size.
+        choice(Self.settingsTitle, style: .plain, wraps: wraps, action: openSettings)
     }
+
+    static var settingsTitle: String { String(localized: "Settings…") }
 
     private func choice(
         _ title: String, style: GlassButtonStyle.Role, wraps: Bool, action: @escaping () -> Void

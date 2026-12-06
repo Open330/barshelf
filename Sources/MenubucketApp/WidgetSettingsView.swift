@@ -293,7 +293,11 @@ struct WidgetSettingsView: View {
         } else {
             let coordinates = entries.filter { Self.isCoordinate($0) }
             let placeEntry = Self.placeSearchEntry(entries)
-            ForEach(entries.filter { !Self.isCoordinate($0) && $0.key != placeEntry?.key }, id: \.key) { entry in
+            // An app's label is offered under its chooser ("Custom name").
+            let appLabels = Set(entries.compactMap { Self.appLabelKey(of: $0, in: entries) })
+            ForEach(entries.filter {
+                !Self.isCoordinate($0) && $0.key != placeEntry?.key && !appLabels.contains($0.key ?? "")
+            }, id: \.key) { entry in
                 row(for: entry, key: entry.key ?? "")
             }
             // Raw latitude and longitude are rarely what anyone edits, and
@@ -1668,10 +1672,16 @@ struct WidgetSettingsView: View {
                 }
             }
         case _ where entry.looksUpApp:
-            AppSettingChooser(title: title, value: stringBinding(key)) { app in
-                if let labelKey = Self.appLabelKey(of: entry, in: entries) {
-                    values[labelKey] = .string(app.name)
-                }
+            let labelEntry = Self.appLabelKey(of: entry, in: entries).flatMap { labelKey in
+                entries.first { $0.key == labelKey }
+            }
+            AppSettingChooser(
+                title: title, value: stringBinding(key),
+                customName: labelEntry.map { customNameBinding($0, appKey: key) }
+            ) { _ in
+                // A new app: its label follows it again (the manifest's
+                // default stores nothing; the card names the app).
+                if let labelKey = labelEntry?.key { values[labelKey] = labelEntry?.defaultValue }
             }
         default: // "string"
             LabeledContent(title) {
@@ -1724,6 +1734,24 @@ struct WidgetSettingsView: View {
             }.value
             sensorOptions = list
         }
+    }
+
+    /// An app's label as a "Custom name": empty while it follows the app,
+    /// and emptied back to the manifest's default, which stores nothing.
+    private func customNameBinding(_ label: Manifest.Setting, appKey: String) -> Binding<String> {
+        let key = label.key ?? ""
+        return Binding(
+            get: {
+                ChoosableApp.customName(
+                    stored: values[key]?.stringValue, defaultLabel: label.defaultValue?.stringValue,
+                    appName: ChoosableApp.displayName(for: values[appKey]?.stringValue ?? "")
+                )
+            },
+            set: { text in
+                let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                values[key] = trimmed.isEmpty ? label.defaultValue : .string(text)
+            }
+        )
     }
 
     private func stringBinding(_ key: String) -> Binding<String> {

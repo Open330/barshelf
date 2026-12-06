@@ -35,6 +35,23 @@ struct ChoosableApp: Identifiable, Equatable, @unchecked Sendable {
         ActionRouter.applicationURL(for: value).flatMap { ChoosableApp(url: $0, iconSize: iconSize) }
     }
 
+    /// The name of the app a stored value names, in the app's language
+    /// ("메모" for Notes on a Korean Mac), without loading its icon: a row
+    /// label that follows the chosen app. Nil when this Mac has no such app.
+    static func displayName(for value: String) -> String? {
+        guard !value.isEmpty, let url = ActionRouter.applicationURL(for: value) else { return nil }
+        return (FileManager.default.displayName(atPath: url.path) as NSString).deletingPathExtension
+    }
+
+    /// What a "Custom name" field shows for a stored label: nothing when the
+    /// label only follows the app (unset, the manifest's default, or the
+    /// app's own name, which choosing an app used to store).
+    static func customName(stored: String?, defaultLabel: String?, appName: String?) -> String {
+        let label = (stored ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !label.isEmpty, label != defaultLabel, label != appName else { return "" }
+        return label
+    }
+
     /// The folders apps live in, top level only (and Utilities).
     static let searchFolders: [URL] = [
         URL(fileURLWithPath: "/Applications"),
@@ -86,8 +103,12 @@ struct ChoosableApp: Identifiable, Equatable, @unchecked Sendable {
 struct AppSettingChooser: View {
     let title: String
     @Binding var value: String
+    /// The row's own name for the app, when the widget has one (`labelKey`):
+    /// empty follows the app. Offered under "Custom name", closed until set.
+    var customName: Binding<String>?
     /// Called with the chosen app, after `value` is set.
     var onChoose: (ChoosableApp) -> Void = { _ in }
+    @State private var customNameExpanded = false
 
     /// The stored value as resolved, and the value it was resolved for:
     /// until they match, nothing is said about the app (no "not on this
@@ -97,6 +118,28 @@ struct AppSettingChooser: View {
     @State private var running: [ChoosableApp] = []
 
     var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.xxs) {
+            chooserRow
+            if let customName {
+                DisclosureGroup("Custom name", isExpanded: $customNameExpanded) {
+                    TextField(resolvedAppName ?? "", text: customName)
+                        .textFieldStyle(.roundedBorder)
+                        .accessibilityLabel("Custom name for \(title)")
+                        .padding(.top, Spacing.xxs)
+                }
+                .font(.callout)
+                .onAppear { customNameExpanded = !customName.wrappedValue.isEmpty }
+            }
+        }
+    }
+
+    /// The chosen app's name, once looked up: the custom name's placeholder.
+    private var resolvedAppName: String? {
+        guard let resolved, resolved.value == value else { return nil }
+        return resolved.app?.name
+    }
+
+    private var chooserRow: some View {
         LabeledContent(title) {
             HStack(spacing: Spacing.xs) {
                 current

@@ -356,7 +356,8 @@ public enum WidgetBuilderScaffold {
             bodyNode = try body(
                 display: spec.display, arrayPath: arrayPath,
                 objectPath: "sources.data", rowAction: spec.rowAction,
-                secondary: spec.listSecondary, trailing: spec.listTrailing
+                secondary: spec.listSecondary, trailing: spec.listTrailing,
+                cardSize: spec.size
             )
 
         case let .httpJSON(url, headers):
@@ -368,7 +369,8 @@ public enum WidgetBuilderScaffold {
             bodyNode = try body(
                 display: spec.display, arrayPath: arrayPath,
                 objectPath: "sources.data", rowAction: spec.rowAction,
-                secondary: spec.listSecondary, trailing: spec.listTrailing
+                secondary: spec.listSecondary, trailing: spec.listTrailing,
+                cardSize: spec.size
             )
 
         case let .staticJSON(value):
@@ -381,7 +383,8 @@ public enum WidgetBuilderScaffold {
             bodyNode = try body(
                 display: spec.display, arrayPath: arrayPath,
                 objectPath: "sources.data", rowAction: spec.rowAction,
-                secondary: spec.listSecondary, trailing: spec.listTrailing
+                secondary: spec.listSecondary, trailing: spec.listTrailing,
+                cardSize: spec.size
             )
 
         case let .folder(path, limit):
@@ -455,7 +458,8 @@ public enum WidgetBuilderScaffold {
     private static func body(
         display: Display, arrayPath: String, objectPath: String,
         rowAction: RowAction = .none,
-        secondary: String? = nil, trailing: String? = nil
+        secondary: String? = nil, trailing: String? = nil,
+        cardSize: String = "M"
     ) throws -> [String: Any] {
         switch display {
         case let .list(field):
@@ -529,8 +533,11 @@ public enum WidgetBuilderScaffold {
             ]
 
         case let .value(valuePath, caption):
+            // The card's one reading, drawn as every hero number is: from
+            // 20 pt up a text with a digit takes the metric face.
             var children: [[String: Any]] = [
-                ["type": "text", "role": "title", "text": "${string(\(objectPath).\(valuePath))}", "monospacedDigit": true],
+                ["type": "text", "role": "title", "text": "${string(\(objectPath).\(valuePath))}",
+                 "size": valueHeroSize(cardSize), "monospacedDigit": true],
             ]
             if let caption {
                 children.append(["type": "text", "role": "caption", "text": caption])
@@ -544,6 +551,16 @@ public enum WidgetBuilderScaffold {
 
         case .text:
             return ["type": "text", "role": "body", "text": "${string(\(objectPath))}"]
+        }
+    }
+
+    /// A value display's size by card size: the design system's metric
+    /// sizes (34 full width, 26 half width), and a strip's one line smaller.
+    static func valueHeroSize(_ cardSize: String) -> Int {
+        switch cardSize.uppercased() {
+        case "XS": return 22
+        case "S": return 26
+        default: return 34
         }
     }
 

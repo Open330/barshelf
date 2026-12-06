@@ -4879,6 +4879,26 @@
         }
       }
     },
+    "Custom name": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "사용자 지정 이름"
+          }
+        }
+      }
+    },
+    "Custom name for %@": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@의 사용자 지정 이름"
+          }
+        }
+      }
+    },
     "Custom: %@": {
       "localizations": {
         "ko": {
@@ -10651,6 +10671,7 @@
       }
     },
     "Open Settings…": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {

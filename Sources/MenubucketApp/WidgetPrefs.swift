@@ -474,7 +474,29 @@ final class WidgetPrefs: ObservableObject {
         where stored[key] == nil {
             merged[key] = value
         }
+        // An app's label the person never set names the chosen app as this
+        // Mac does, in the app's language ("메모"), not the manifest's "Notes".
+        for (key, value) in Self.appLabelDefaults(for: manifest, merged: merged, stored: stored) {
+            merged[key] = value
+        }
         return .object(merged)
+    }
+
+    /// For each app chooser with a `labelKey` whose label is unset (or
+    /// empty): the chosen app's name, when this Mac has the app.
+    static func appLabelDefaults(
+        for manifest: Manifest, merged: [String: JSONValue], stored: [String: JSONValue],
+        appName: (String) -> String? = ChoosableApp.displayName(for:)
+    ) -> [String: JSONValue] {
+        let entries = manifest.settings ?? []
+        var labels: [String: JSONValue] = [:]
+        for entry in entries where entry.looksUpApp {
+            guard let key = entry.key, let labelKey = WidgetSettingsView.appLabelKey(of: entry, in: entries),
+                  (stored[labelKey]?.stringValue ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                  let name = appName(merged[key]?.stringValue ?? "") else { continue }
+            labels[labelKey] = .string(name)
+        }
+        return labels
     }
 
     // MARK: - Persistence
