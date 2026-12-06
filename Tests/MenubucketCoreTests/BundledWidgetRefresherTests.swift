@@ -349,6 +349,34 @@ final class BundledWidgetRefresherTests: XCTestCase {
         XCTAssertEqual(try body(ofInstalled: "dev.barshelf.system"), "v071")
     }
 
+    func testRecordingAnInstallLeavesOtherRecordsAlone() throws {
+        for (name, id) in [("system", "dev.barshelf.system"), ("sensors", "dev.barshelf.sensors")] {
+            try writeWidget(into: bundledDir, directoryName: name, id: id, version: "0.6.0")
+            try writeWidget(into: userWidgetsDir, directoryName: id, id: id, version: "0.6.0")
+        }
+        XCTAssertFalse(refresh().didRefresh)
+        let before = try String(contentsOf: ledgerURL, encoding: .utf8)
+
+        // Sensors is edited by hand; System is reinstalled.
+        try Data("hand edited".utf8).write(
+            to: userWidgetsDir.appendingPathComponent("dev.barshelf.sensors/workflow.json")
+        )
+        let system = try writeWidget(
+            into: userWidgetsDir, directoryName: "dev.barshelf.system",
+            id: "dev.barshelf.system", version: "0.6.0", body: "reinstalled"
+        )
+        BundledWidgetRefresher.recordInstall(of: system, in: userWidgetsDir)
+        XCTAssertNotEqual(try String(contentsOf: ledgerURL, encoding: .utf8), before)
+
+        for (name, id) in [("system", "dev.barshelf.system"), ("sensors", "dev.barshelf.sensors")] {
+            try writeWidget(into: bundledDir, directoryName: name, id: id, version: "0.7.0", body: "next")
+        }
+        let outcome = refresh()
+        XCTAssertEqual(outcome.refreshed.map(\.id), ["dev.barshelf.system"])
+        XCTAssertEqual(outcome.skippedLocallyModified, ["dev.barshelf.sensors"],
+                       "the hand edit stays protected")
+    }
+
     func testRecordingAnInstallNeedsAnExistingLedger() throws {
         let installed = try writeWidget(
             into: userWidgetsDir, directoryName: "dev.barshelf.system",

@@ -167,6 +167,12 @@ public enum BundledWidgetRefresher {
     /// longer matched it, so every later launch took them for a hand edit and
     /// the widget never received another bundled update.
     ///
+    /// An install replaces the whole directory, so this gives up no hand
+    /// edit the install had not already overwritten. A package installed on
+    /// purpose under a bundled id (a fork kept at the same version) is
+    /// treated like any other install: a newer bundled version replaces it,
+    /// as it already did for a fork at any other version.
+    ///
     /// Only an existing ledger is updated. The refresher creates it on the
     /// first launch with a bundled widget installed, and until then it has no
     /// records to go stale.
