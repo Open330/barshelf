@@ -771,11 +771,16 @@ limited sentence ends in "…" mid-word. Numbers keep their units when text
 wraps ("3 h", "2.4 MB", "Nov 28"), and Korean breaks only between words.
 
 In a card, a row of exactly text, `spacer`, text (an optional leading image
-is allowed, but no action) moves its value under the label when the two do
-not fit side by side, so the value is never cut. At the default text size a
-row whose label or value has `lineLimit: 1` keeps one line and truncates,
-so a list stays even. To have a list's value move under instead (a due
-date), leave `lineLimit` off the value. BarShelf 0.7.47.
+is allowed; a tap action only when the label has `lineLimit: 1`) moves its
+value under the label when the two do not fit side by side, so the value is
+never cut. At the default text size a row whose value has `lineLimit: 1`
+keeps one line, so a list stays even: the label gives way and the value
+stays whole (as long as the label keeps a third of the row). To have a
+list's value move under instead (a due date), leave `lineLimit` off the
+value; a label wrapped beside its value that would still be cut moves the
+value under too. A `spacer` takes only the
+room the parts beside it leave, and " · " stays with the words on both sides
+when text wraps. BarShelf 0.7.47.
 
 ### Image
 

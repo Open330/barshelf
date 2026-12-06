@@ -463,10 +463,19 @@ final class ChromeTextSizeTests: XCTestCase {
         // A list row held to one line keeps it at Default (a container,
         // a process) and moves its value under only at a larger size.
         let list = try node(#"{"type":"hstack","children":[{"type":"text","text":"postgres-primary","lineLimit":1},{"type":"spacer"},{"type":"text","text":"Up 3 hours","lineLimit":1}]}"#)
-        XCTAssertNil(NodeView.rowSplit(list, textSize: .standard))
-        XCTAssertNotNil(NodeView.rowSplit(list, textSize: .large))
+        XCTAssertEqual(NodeView.rowSplit(list, textSize: .standard)?.oneLine, true)
+        XCTAssertEqual(NodeView.rowSplit(list, textSize: .large)?.oneLine, false)
         let titleOnly = try node(#"{"type":"hstack","children":[{"type":"text","text":"AirPods Pro","lineLimit":1},{"type":"spacer"},{"type":"text","text":"82%"}]}"#)
-        XCTAssertNil(NodeView.rowSplit(titleOnly, textSize: .standard))
+        XCTAssertEqual(NodeView.rowSplit(titleOnly, textSize: .standard)?.oneLine, false,
+                       "only a value held to one line holds the row to it")
+        // A tapped row whose label is held to one line (a shortcut in a
+        // list) is a label–value row too; other tapped rows are not.
+        let shortcut = try node(#"{"type":"hstack","action":{"type":"refresh"},"children":[{"type":"image","source":{"kind":"sfSymbol","name":"star"}},{"type":"text","text":"Notes","lineLimit":1},{"type":"spacer"},{"type":"text","text":"Favorite app"}]}"#)
+        XCTAssertEqual(NodeView.rowSplit(shortcut, textSize: .standard)?.oneLine, false)
+        XCTAssertEqual(NodeView.rowSplit(row, textSize: .standard)?.oneLine, false)
+        // A `switch` that chose nothing (Homebrew's "pinned" badge) is no part.
+        let switched = try node(#"{"type":"hstack","children":[{"type":"text","text":"cloudflared","lineLimit":1},{"type":"none"},{"type":"spacer"},{"type":"text","text":"2026.11.2 → 2026.11.29","lineLimit":1}]}"#)
+        XCTAssertEqual(NodeView.rowSplit(switched, textSize: .standard)?.trailing.map(\.text), ["2026.11.2 → 2026.11.29"])
         let split = try XCTUnwrap(NodeView.rowSplit(row, textSize: .extraLarge))
         XCTAssertEqual(split.mark.map(\.type), ["image"])
         XCTAssertEqual(split.leading.map(\.text), ["Pay rent"])
@@ -531,7 +540,7 @@ final class ChromeTextSizeTests: XCTestCase {
         let nbsp = "\u{00A0}"
         let wj = "\u{2060}"
         XCTAssertEqual(TextGlue.keepingValuesWhole("82% · 3 h 10 min left"),
-                       "82%\(nbsp)· 3\(nbsp)h 10\(nbsp)min left")
+                       "82%\(nbsp)·\(nbsp)3\(nbsp)h 10\(nbsp)min left")
         XCTAssertEqual(TextGlue.keepingValuesWhole("2.4 MB"), "2.4\(nbsp)MB")
         XCTAssertEqual(TextGlue.keepingValuesWhole("Took longer than 20 seconds."), "Took longer than 20\(nbsp)seconds.")
         XCTAssertEqual(TextGlue.keepingValuesWhole("-3 °C"), "-3\(nbsp)°C")
@@ -542,13 +551,54 @@ final class ChromeTextSizeTests: XCTestCase {
                        ["3\(wj)시\(wj)간", "10\(wj)분", "남\(wj)음"])
         XCTAssertEqual(TextGlue.keepingValuesWhole(TextGlue.keepingValuesWhole("3시간 10분")),
                        TextGlue.keepingValuesWhole("3시간 10분"), "drawing a glued text again changes nothing")
-        XCTAssertEqual(TextGlue.keepingValuesWhole("Overdue · Nov 28"), "Overdue\(nbsp)· Nov\(nbsp)28")
+        XCTAssertEqual(TextGlue.keepingValuesWhole("Overdue · Nov 28"), "Overdue\(nbsp)·\(nbsp)Nov\(nbsp)28")
+        // A separator never ends a line either ("µg/m³ · / Good").
+        XCTAssertEqual(TextGlue.keepingValuesWhole("12 µg/m³ · Good"), "12\(nbsp)µg/m³\(nbsp)·\(nbsp)Good")
+        XCTAssertEqual(WordSafeText.words(TextGlue.keepingValuesWhole("US AQI 47 · EU AQI 46 · 04:00")),
+                       ["US", "AQI", "47\(nbsp)·\(nbsp)EU", "AQI", "46\(nbsp)·\(nbsp)04:00"])
+        XCTAssertEqual(TextGlue.keepingValuesWhole("지남 · 11월 28일"),
+                       "지\(wj)남\(nbsp)·\(nbsp)11\(wj)월 28\(wj)일")
         XCTAssertEqual(TextGlue.keepingValuesWhole("Took 20 tries"), "Took 20\(nbsp)tries", "only a month joins the number after it")
         XCTAssertEqual(TextGlue.keepingValuesWhole("Open Reminders once, then try again."),
                        "Open Reminders once, then try again.")
         XCTAssertEqual(TextGlue.keepingValuesWhole("Pay rent"), "Pay rent")
         XCTAssertEqual(WordSafeText.words(TextGlue.keepingValuesWhole("3 h 10 min left")),
                        ["3\(nbsp)h", "10\(nbsp)min", "left"], "a word-safe row measures \"3 h\" as one word")
+    }
+
+    /// The ways of putting a " · " text on lines: one line first, then a
+    /// line break in place of a separator, the latest first.
+    func testSeparatedTextVariants() {
+        XCTAssertEqual(SeparatedText.variants("µg/m³ · Good"), ["µg/m³ · Good", "µg/m³\nGood"])
+        XCTAssertEqual(SeparatedText.variants("US AQI 47 · EU AQI 46 · 04:00"), [
+            "US AQI 47 · EU AQI 46 · 04:00",
+            "US AQI 47 · EU AQI 46\n04:00",
+            "US AQI 47\nEU AQI 46 · 04:00",
+            "US AQI 47\nEU AQI 46\n04:00",
+        ])
+        XCTAssertNil(SeparatedText.variants("Pay rent"))
+        XCTAssertNil(SeparatedText.variants("a · b · c · d · e · f"), "too many ways to try")
+        XCTAssertNil(SeparatedText.variants("Line one\nLine two · more"))
+    }
+
+    /// A " · " text that does not fit breaks where a separator was, and
+    /// draws no separator at the end of a line ("µg/m³ · / Good"), nor
+    /// breaks inside a unit ("µg/ / m³ · Good").
+    @MainActor
+    func testSeparatorsNeverEndALine() throws {
+        func pixels(_ text: String, width: CGFloat) throws -> Data {
+            let json = #"{"type":"text","role":"caption","text":""# + text + #""}"#
+            let renderer = ImageRenderer(content: ViewTreeRenderer(node: try node(json))
+                .environment(\.cardTextSize, .standard)
+                .environment(\.colorScheme, .light)
+                .frame(width: width, alignment: .leading)
+                .background(Color.white))
+            renderer.scale = 2
+            return try XCTUnwrap(NSBitmapImageRep(cgImage: try XCTUnwrap(renderer.cgImage)).tiffRepresentation)
+        }
+        XCTAssertEqual(try pixels("µg/m³ · Good", width: 50), try pixels(#"µg/m³\nGood"#, width: 50))
+        XCTAssertNotEqual(try pixels("µg/m³ · Good", width: 200), try pixels(#"µg/m³\nGood"#, width: 200),
+                          "one line when it fits")
     }
 
     /// Which layout a label–value row takes for its width.
@@ -563,6 +613,95 @@ final class ChromeTextSizeTests: XCTestCase {
         XCTAssertEqual(LabelValueRow.mode(available: 120, label: 55, value: 95, spacing: 8, labelMayTruncate: true), .stacked)
         // At a larger size the label is never cut to keep one line.
         XCTAssertEqual(LabelValueRow.mode(available: 300, label: 320, value: 60, spacing: 8, labelMayTruncate: false), .stacked)
+        // A row held to one line keeps it; the label gives way.
+        XCTAssertEqual(LabelValueRow.mode(available: 120, label: 150, value: 60, spacing: 8, labelMayTruncate: true,
+                                          mayStack: false), .labelTruncates)
+        // Its value stays whole, unless the label would keep under a third.
+        XCTAssertEqual(LabelValueRow.oneLineValueWidth(available: 150, label: 160, value: 60, spacing: 6), 60)
+        XCTAssertEqual(LabelValueRow.oneLineValueWidth(available: 150, label: 40, value: 300, spacing: 6), 104)
+        XCTAssertEqual(LabelValueRow.oneLineValueWidth(available: 150, label: 160, value: 300, spacing: 6), 94)
+    }
+
+    /// A search field gives up its trailing inset before it gets too
+    /// narrow to type in ("Fin" in a half-width Quick Shelf).
+    func testSearchFieldKeepsRoomToType() {
+        XCTAssertEqual(TrailingInset.contentWidth(for: 320, inset: 72, minimum: 140), 248)
+        XCTAssertEqual(TrailingInset.contentWidth(for: 180, inset: 72, minimum: 140), 140)
+        XCTAssertEqual(TrailingInset.contentWidth(for: 100, inset: 72, minimum: 140), 100)
+    }
+
+    /// A tapped shortcut row in a half-width card puts its kind under its
+    /// name rather than "No…  Fa-vorite app".
+    @MainActor
+    func testTappedListRowsStackRatherThanCutBoth() throws {
+        let row = try node(#"{"type":"hstack","spacing":8,"action":{"type":"refresh"},"children":[{"type":"image","source":{"kind":"sfSymbol","name":"star.square.fill"},"size":18,"width":24},{"type":"text","text":"Notes","role":"body","lineLimit":1},{"type":"spacer"},{"type":"text","text":"Favorite app","role":"caption","foreground":"warning"}]}"#)
+        let alone = try XCTUnwrap(try orangeInk(try node(#"{"type":"text","text":"Favorite app","role":"caption","foreground":"warning"}"#), width: 300))
+        let inRow = try XCTUnwrap(try orangeInk(row, width: 100))
+        XCTAssertEqual(inRow.count, alone.count, accuracy: 2, "the kind is drawn whole, on one line")
+        XCTAssertGreaterThan(height(row, width: 100, size: .standard), height(row, width: 300, size: .standard) * 1.5,
+                             "under the name")
+    }
+
+    /// The leftmost and rightmost columns of a rendered row's orange ink
+    /// (a `warning` text), on white.
+    @MainActor
+    private func orangeInk(_ node: UINode, width: CGFloat, size: AppPreferences.CardTextSize = .standard) throws -> ClosedRange<Int>? {
+        let renderer = ImageRenderer(content: ViewTreeRenderer(node: node)
+            .environment(\.cardTextSize, size)
+            .environment(\.colorScheme, .light)
+            .frame(width: width, alignment: .leading)
+            .background(Color.white))
+        renderer.scale = 2
+        let rep = NSBitmapImageRep(cgImage: try XCTUnwrap(renderer.cgImage))
+        var low = Int.max, high = Int.min
+        for y in 0..<rep.pixelsHigh {
+            for x in 0..<rep.pixelsWide {
+                guard let c = rep.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB),
+                      c.redComponent - c.blueComponent > 0.35 else { continue }
+                low = min(low, x); high = max(high, x)
+            }
+        }
+        return low <= high ? low...high : nil
+    }
+
+    /// At Default a list row held to one line keeps its value whole and
+    /// cuts the label instead: "Up 3 h…" beside a container name before.
+    @MainActor
+    func testOneLineRowsCutTheLabelNotTheValue() throws {
+        let value = #"{"type":"text","text":"Up 3 hours (healthy)","role":"caption","foreground":"warning","lineLimit":1}"#
+        let row = try node(#"{"type":"hstack","children":[{"type":"text","text":"postgres-primary-replica-eu-west","role":"body","lineLimit":1},{"type":"spacer"},"# + value + #"]}"#)
+        let alone = try XCTUnwrap(try orangeInk(try node(#"{"type":"hstack","children":[{"type":"spacer"},"# + value + #"]}"#), width: 200))
+        let inRow = try XCTUnwrap(try orangeInk(row, width: 200))
+        XCTAssertEqual(inRow.count, alone.count, accuracy: 2, "the value is drawn whole")
+        XCTAssertEqual(height(row, width: 200, size: .standard), height(row, width: 900, size: .standard), accuracy: 1,
+                       "and the row keeps one line")
+    }
+
+    /// A spacer takes only what the parts beside it leave, so a caption
+    /// held to one line beside it is not cut with room to spare
+    /// (Listening Ports' "pid 38430 · this Mac o…").
+    @MainActor
+    func testSpacersDoNotCutTheirNeighbours() throws {
+        let caption = #"{"type":"text","text":"pid 38430 · this Mac only","role":"caption","foreground":"warning","lineLimit":1}"#
+        let row = try node(#"{"type":"hstack","spacing":8,"children":[{"type":"text","text":"32222","role":"code","lineLimit":1},{"type":"vstack","spacing":1,"children":[{"type":"text","text":"OrbStack Helper","lineLimit":1},"# + caption + #"]},{"type":"spacer"},{"type":"button","title":"Open","hidden":true,"action":{"type":"refresh"}}]}"#)
+        // The row has room for all of it; the spacer used to be offered
+        // half of what the port number left.
+        let alone = try XCTUnwrap(try orangeInk(try node(caption), width: 240))
+        let inRow = try XCTUnwrap(try orangeInk(row, width: 240))
+        XCTAssertEqual(inRow.count, alone.count, accuracy: 2, "the caption is drawn whole")
+    }
+
+    /// A reminder whose title would be cut beside its due date ("Confirm
+    /// the / dentist an…  Tomorrow") puts the date under the title, like
+    /// the rows above it, instead.
+    @MainActor
+    func testLabelsThatWouldBeCutBesideTheirValueStack() throws {
+        let long = try node(#"{"type":"hstack","children":[{"type":"text","text":"Confirm the dentist appointment","lineLimit":2},{"type":"spacer"},{"type":"text","text":"Tomorrow","role":"caption"}]}"#)
+        let short = try node(#"{"type":"hstack","children":[{"type":"text","text":"Confirm the dentist","lineLimit":2},{"type":"spacer"},{"type":"text","text":"Tomorrow","role":"caption"}]}"#)
+        let line = height(try node(#"{"type":"text","text":"Confirm"}"#), width: 300, size: .standard)
+        XCTAssertGreaterThan(height(long, width: 150, size: .standard), line * 2.5, "title on two lines, the date under it")
+        // A title that wraps whole beside the date stays beside it.
+        XCTAssertLessThan(height(short, width: 150, size: .standard), line * 2.5)
     }
 
     /// At Default in a half-width card a reminder's due date is drawn
