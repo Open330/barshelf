@@ -779,9 +779,23 @@ enum HubScreenshotMode {
         let timeout = ErrorExplainer.describing(WorkflowSourceFailure(
             kind: .timeout, message: "timed out after 20000 ms", timeoutMs: 20000
         )).value
+        // Explanatory sentences that a `lineLimit` used to cut at XL and
+        // half width ("…never se…", "µg/m³ · Go…").
+        let lastSync = ISO8601DateFormatter().string(from: Date().addingTimeInterval(-20 * 86_400))
+        let bitwarden: [String: JSONValue] = [
+            "bw": .object(["installed": .bool(true), "ok": .bool(true), "status": .string("locked"),
+                           "lastSync": .string(lastSync), "serverUrl": .string("https://vault.example.com")]),
+            "vault": .object(["state": .string("locked")]),
+        ]
+        let air: [String: JSONValue] = ["air": .object([
+            "current": .object(["time": .string("2026-12-07T19:00"), "pm2_5": .number(6), "pm10": .number(6),
+                                "us_aqi": .number(47), "european_aqi": .number(46)]),
+        ])]
         let samples: [(name: String, folder: String, sources: [String: JSONValue], errors: [String: JSONValue])] = [
             ("reminders", "reminders", reminders, [:]),
             ("weather", "weather", weather, [:]),
+            ("bitwarden", "bitwarden", bitwarden, [:]),
+            ("air-quality", "air-quality", air, [:]),
             ("reminders-timeout", "reminders", [:], ["data": timeout]),
         ]
         var ok = true
@@ -824,6 +838,11 @@ enum HubScreenshotMode {
                     .background(Fill.card, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
                     .environment(\.cardTextSize, size)
                     .padding(RootView.cardGap)
+                    // At its own height, as the popup's scroll view lays a
+                    // card out: proposed exactly its fitting height, a
+                    // card whose buttons stack (`ViewThatFits`) cut its
+                    // headline ("Reminders didn't…") in this render only.
+                    .fixedSize(horizontal: false, vertical: true)
                     let height = NSHostingView(rootView: card).fittingSize.height
                     ok = render(card, size: NSSize(width: width + 2 * RootView.cardGap, height: max(height, 120)),
                                 name: "everyday-\(name)-\(size.rawValue)-\(label)", to: dir) && ok
@@ -839,7 +858,8 @@ enum HubScreenshotMode {
     /// long label beside an action and a tappable label–value row (one line
     /// when it fits; else the label wraps only between words, and the value
     /// or action moves under it when even that does not fit), and a plain
-    /// label–value row (may wrap at a larger size); and a tapped row whose
+    /// label–value row (its value under the label when they do not fit,
+    /// never split from its unit); and a tapped row whose
     /// label fills (`widthFill`), so its badge sits at the trailing edge.
     @MainActor
     private static func renderRowFixtures(to dir: URL) -> Bool {
@@ -847,11 +867,17 @@ enum HubScreenshotMode {
         {"type":"vstack","spacing":8,"children":[
           {"type":"hstack","children":[{"type":"text","text":"Connected to the office network"},{"type":"spacer"},{"type":"button","title":"Reconnect now","action":{"type":"refresh"}}]},
           {"type":"hstack","action":{"type":"refresh"},"children":[{"type":"image","source":{"kind":"sfSymbol","name":"doc"}},{"type":"text","text":"Quarterly report.pdf"},{"type":"spacer"},{"type":"text","text":"2.4 MB"}]},
-          {"type":"hstack","children":[{"type":"text","text":"Battery"},{"type":"spacer"},{"type":"text","text":"82% · 3 h 10 min left"}]},
+          {"type":"hstack","children":[{"type":"text","text":"BATTERY_LABEL"},{"type":"spacer"},{"type":"text","text":"BATTERY_VALUE"}]},
           {"type":"hstack","action":{"type":"refresh"},"children":[{"type":"image","source":{"kind":"sfSymbol","name":"checkmark.seal.fill"}},{"type":"text","text":"All good","widthFill":true},{"type":"badge","text":"OK","tone":"good"}]}
         ]}
         """#
-        guard let node = try? JSONDecoder().decode(UINode.self, from: Data(json.utf8)) else {
+        // A value with units never breaks between a number and its unit
+        // ("3 / h 10 / min left" before); Korean writes them unspaced.
+        let korean = WidgetLocalization.appLanguage == "ko"
+        let localized = json
+            .replacingOccurrences(of: "BATTERY_LABEL", with: korean ? "배터리" : "Battery")
+            .replacingOccurrences(of: "BATTERY_VALUE", with: korean ? "82% · 3시간 10분 남음" : "82% · 3 h 10 min left")
+        guard let node = try? JSONDecoder().decode(UINode.self, from: Data(localized.utf8)) else {
             print("everyday: the row fixture did not decode")
             return false
         }
@@ -864,6 +890,7 @@ enum HubScreenshotMode {
                 .background(Fill.card, in: RoundedRectangle(cornerRadius: Radius.card, style: .continuous))
                 .environment(\.cardTextSize, size)
                 .padding(RootView.cardGap)
+                .fixedSize(horizontal: false, vertical: true)
             let height = NSHostingView(rootView: card).fittingSize.height
             ok = render(card, size: NSSize(width: width + 2 * RootView.cardGap, height: max(height, 80)),
                         name: "everyday-rows-\(size.rawValue)-half", to: dir) && ok

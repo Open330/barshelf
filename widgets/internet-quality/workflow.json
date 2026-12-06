@@ -163,8 +163,7 @@
         "type": "text",
         "text": "${if(transforms.pingOk, concat(if(transforms.ko, '흔들림 ', 'Jitter '), string(round(coalesce(transforms.jitter, 0))), if(transforms.ko, ' ms · 손실 ', ' ms · loss '), string(round(transforms.loss)), '%'), if(transforms.ko, '핑에 응답이 없습니다', 'Pings got no answer'))} · ${transforms.host}",
         "role": "caption",
-        "foreground": "secondary",
-        "lineLimit": 1
+        "foreground": "secondary"
       },
       {
         "type": "divider"
@@ -229,8 +228,7 @@
                 "type": "text",
                 "text": "${transforms.rating} · ${transforms.rpm} RPM · tested ${transforms.testedAgo}",
                 "role": "caption",
-                "foreground": "secondary",
-                "lineLimit": 1
+                "foreground": "secondary"
               }
             ]
           },

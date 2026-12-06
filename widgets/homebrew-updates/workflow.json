@@ -118,8 +118,7 @@
                     "type": "text",
                     "text": "${transforms.summary}",
                     "role": "caption",
-                    "foreground": "secondary",
-                    "lineLimit": 2
+                    "foreground": "secondary"
                   }
                 ]
               }

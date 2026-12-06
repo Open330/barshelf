@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "id": "dev.barshelf.world-clock",
   "name": "World Clock",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "minHostVersion": "0.7.21",
   "icon": "globe",
   "bucket": {

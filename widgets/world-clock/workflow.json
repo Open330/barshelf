@@ -216,7 +216,6 @@
         "text": "Dimmed outside working hours (${string(settings.workStart)}:00–${string(settings.workEnd)}:00) and on weekends",
         "role": "caption",
         "foreground": "tertiary",
-        "lineLimit": 1,
         "desktopRole": "hide"
       }
     ]

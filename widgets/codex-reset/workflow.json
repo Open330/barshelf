@@ -114,8 +114,7 @@
             "type": "text",
             "text": "Last reset ${transforms.since} · ${transforms.alertNote}",
             "role": "caption",
-            "foreground": "secondary",
-            "lineLimit": 2
+            "foreground": "secondary"
           }
         ]
       },
@@ -134,7 +133,6 @@
             "text": "${errors.api.message}",
             "role": "caption",
             "foreground": "tertiary",
-            "lineLimit": 2,
             "desktopRole": "hide"
           },
           {
@@ -173,7 +171,6 @@
             "text": "${errors.api.message}",
             "role": "caption",
             "foreground": "tertiary",
-            "lineLimit": 2,
             "desktopRole": "hide"
           },
           {
@@ -212,7 +209,6 @@
             "text": "${errors.api.message}",
             "role": "caption",
             "foreground": "tertiary",
-            "lineLimit": 2,
             "desktopRole": "hide"
           },
           {
@@ -252,7 +248,6 @@
           "text": "${errors.api.message}",
           "role": "caption",
           "foreground": "tertiary",
-          "lineLimit": 2,
           "desktopRole": "hide"
         },
         {

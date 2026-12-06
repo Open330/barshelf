@@ -230,7 +230,8 @@ final class ChromeTextSizeTests: XCTestCase {
     }
 
     /// Offered less than its widest word, a word-safe text takes the
-    /// word's width rather than cutting it.
+    /// word's width rather than cutting it (or a third of its line, so a
+    /// sentence is never a column of single words).
     @MainActor
     func testWordSafeTextNeverGoesUnderItsLongestWord() throws {
         let text = try node(#"{"type":"text","text":"Connected to the office network"}"#)
@@ -246,10 +247,23 @@ final class ChromeTextSizeTests: XCTestCase {
             NodeView(node: text)
         }
         XCTAssertGreaterThan(word, 20)
-        XCTAssertEqual(width(safe, proposed: 10), word, accuracy: 1)
-        let wrapped = width(safe, proposed: word + 30)
-        XCTAssertGreaterThanOrEqual(wrapped, word - 0.5, "wraps between words")
-        XCTAssertLessThanOrEqual(wrapped, word + 30.5)
+        let line = width(NodeView(node: text).fixedSize(), proposed: 1000)
+        // The narrowest it goes: its widest word, or a third of its line
+        // (about three lines), whichever is wider.
+        let floor = max(word, (line / WordSafeText.maximumLines).rounded(.up))
+        XCTAssertEqual(width(safe, proposed: 10), floor, accuracy: 1)
+        let wrapped = width(safe, proposed: floor + 30)
+        XCTAssertGreaterThanOrEqual(wrapped, floor - 0.5, "wraps between words")
+        XCTAssertLessThanOrEqual(wrapped, floor + 30.5)
+        // A sentence keeps a few lines rather than a word a line.
+        let sentence = try node(#"{"type":"text","text":"BarShelf asks for your master password and keeps only the session."}"#)
+        let sentenceProbes = try XCTUnwrap(WordSafeText.probes(for: sentence))
+        let sentenceSafe = WordSafeText {
+            ZStack { ForEach(sentenceProbes.indices, id: \.self) { NodeView(node: sentenceProbes[$0]).fixedSize() } }.hidden()
+            NodeView(node: sentence)
+        }
+        let sentenceLine = width(NodeView(node: sentence).fixedSize(), proposed: 1000)
+        XCTAssertGreaterThanOrEqual(width(sentenceSafe, proposed: 10), sentenceLine / 3 - 1)
         // A filled text takes the whole offer, past its one line.
         let filled = try node(#"{"type":"text","text":"Connected to the office network","widthFill":true}"#)
         let filledSafe = WordSafeText {
@@ -257,9 +271,8 @@ final class ChromeTextSizeTests: XCTestCase {
             NodeView(node: filled)
         }
         XCTAssertEqual(width(filledSafe, proposed: 900), 900, accuracy: 1)
-        XCTAssertEqual(width(filledSafe, proposed: 10), word, accuracy: 1)
+        XCTAssertEqual(width(filledSafe, proposed: 10), floor, accuracy: 1)
         // A whole text keeps its line; filled, it grows past it.
-        let line = width(NodeView(node: text).fixedSize(), proposed: 1000)
         XCTAssertEqual(width(WholeText { NodeView(node: text) }, proposed: 10), line, accuracy: 1)
         XCTAssertEqual(width(WholeText { NodeView(node: text) }, proposed: 900), line, accuracy: 1)
         XCTAssertEqual(width(WholeText { NodeView(node: filled) }, proposed: 900), 900, accuracy: 1)
@@ -438,12 +451,15 @@ final class ChromeTextSizeTests: XCTestCase {
         try JSONDecoder().decode(UINode.self, from: Data(json.utf8))
     }
 
-    /// Rows with a label, a spacer and a value may wrap at a larger size;
-    /// a leading mark stays beside them. Columns and Default never wrap.
+    /// Rows with a label, a spacer and a value may wrap in a card at every
+    /// size; a leading mark stays beside them. Columns, and rows outside a
+    /// card (a gallery tile), never wrap.
     @MainActor
     func testWhichRowsMayWrap() throws {
         let row = try node(#"{"type":"hstack","children":[{"type":"image","source":{"kind":"sfSymbol","name":"circle"}},{"type":"text","text":"Pay rent"},{"type":"spacer"},{"type":"text","text":"Overdue · Nov 28"}]}"#)
-        XCTAssertNil(NodeView.rowSplit(row, textSize: .standard))
+        XCTAssertNil(NodeView.rowSplit(row, textSize: nil))
+        XCTAssertEqual(NodeView.rowSplit(row, textSize: .standard)?.trailing.map(\.text), ["Overdue · Nov 28"],
+                       "a half-width Reminders row read \"Pay…  Overd…\" at Default")
         let split = try XCTUnwrap(NodeView.rowSplit(row, textSize: .extraLarge))
         XCTAssertEqual(split.mark.map(\.type), ["image"])
         XCTAssertEqual(split.leading.map(\.text), ["Pay rent"])
@@ -499,5 +515,84 @@ final class ChromeTextSizeTests: XCTestCase {
         XCTAssertEqual(height(row, width: 140), oneLine, accuracy: 1, "a short row fits and stays one line")
         XCTAssertGreaterThan(height(long, width: 140), oneLine * 1.5, "a long one stacks when narrow")
         XCTAssertEqual(height(long, width: 900), oneLine, accuracy: 1, "and not when wide")
+    }
+
+    /// A value keeps its unit when the text wraps: "82% · 3 / h 10 / min
+    /// left" split a battery row. Korean units are written without a space
+    /// and break only between words.
+    func testValuesKeepTheirUnits() {
+        let nbsp = "\u{00A0}"
+        XCTAssertEqual(TextGlue.keepingValuesWhole("82% · 3 h 10 min left"),
+                       "82%\(nbsp)· 3\(nbsp)h 10\(nbsp)min left")
+        XCTAssertEqual(TextGlue.keepingValuesWhole("2.4 MB"), "2.4\(nbsp)MB")
+        XCTAssertEqual(TextGlue.keepingValuesWhole("Took longer than 20 seconds."), "Took longer than 20\(nbsp)seconds.")
+        XCTAssertEqual(TextGlue.keepingValuesWhole("-3 °C"), "-3\(nbsp)°C")
+        XCTAssertEqual(TextGlue.keepingValuesWhole("3시간 10분 남음"), "3시간 10분 남음")
+        XCTAssertEqual(TextGlue.keepingValuesWhole("Open Reminders once, then try again."),
+                       "Open Reminders once, then try again.")
+        XCTAssertEqual(TextGlue.keepingValuesWhole("Pay rent"), "Pay rent")
+        XCTAssertEqual(WordSafeText.words(TextGlue.keepingValuesWhole("3 h 10 min left")),
+                       ["3\(nbsp)h", "10\(nbsp)min", "left"], "a word-safe row measures \"3 h\" as one word")
+    }
+
+    /// Which layout a label–value row takes for its width.
+    func testLabelValueRowModes() {
+        // Fits: one line.
+        XCTAssertEqual(LabelValueRow.mode(available: 300, label: 60, value: 80, spacing: 8, labelMayTruncate: true), .oneLine)
+        // A long title beside a short due date in a full-width card at
+        // Default: the title gives way, the due date stays whole.
+        XCTAssertEqual(LabelValueRow.mode(available: 300, label: 320, value: 60, spacing: 8, labelMayTruncate: true), .labelTruncates)
+        // Half width: "Pay rent" would keep 3 letters beside "Overdue ·
+        // Nov 28", so the due date moves under it.
+        XCTAssertEqual(LabelValueRow.mode(available: 120, label: 55, value: 95, spacing: 8, labelMayTruncate: true), .stacked)
+        // At a larger size the label is never cut to keep one line.
+        XCTAssertEqual(LabelValueRow.mode(available: 300, label: 320, value: 60, spacing: 8, labelMayTruncate: false), .stacked)
+    }
+
+    /// At Default in a half-width card a reminder's due date is drawn
+    /// whole, under its title, instead of "Pay…  Overd…".
+    @MainActor
+    func testStandardHalfWidthRowKeepsItsValueWhole() throws {
+        let json = #"{"type":"hstack","children":[{"type":"image","source":{"kind":"sfSymbol","name":"circle"}},{"type":"text","text":"Pay rent","lineLimit":1},{"type":"spacer"},{"type":"text","text":"Overdue · Nov 28","lineLimit":1}]}"#
+        let row = try node(json)
+        func height(_ width: CGFloat) -> CGFloat {
+            NSHostingView(rootView: ViewTreeRenderer(node: row)
+                .environment(\.cardTextSize, .standard)
+                .frame(width: width)).fittingSize.height
+        }
+        let wide = height(320)
+        XCTAssertGreaterThan(height(130), wide * 1.5, "the due date moves under the title")
+        XCTAssertEqual(height(600), wide, accuracy: 1)
+    }
+
+    /// Explanatory text in the bundled widgets wraps instead of being cut
+    /// at XL or in a half-width card ("…never se…", "µg/m³ · Go…"):
+    /// sentences and error details carry no `lineLimit`. List labels (a
+    /// name, a file, a title in a list) may.
+    func testBundledSentencesAreNotCut() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let widgets = root.appendingPathComponent("widgets")
+        var cut: [String] = []
+        func walk(_ value: Any, _ widget: String) {
+            if let object = value as? [String: Any] {
+                if object["type"] as? String == "text", object["lineLimit"] != nil, let text = object["text"] as? String {
+                    let literal = text.replacingOccurrences(of: #"\$\{[^}]*\}"#, with: "", options: .regularExpression)
+                    let sentence = literal.split(separator: " ").count >= 4
+                        || literal.hasSuffix(".") || text.contains("errors.") || text.contains("errorText")
+                        || text.hasPrefix("µg/m³")
+                    if sentence { cut.append("\(widget): \(text)") }
+                }
+                object.values.forEach { walk($0, widget) }
+            } else if let array = value as? [Any] {
+                array.forEach { walk($0, widget) }
+            }
+        }
+        for name in try FileManager.default.contentsOfDirectory(atPath: widgets.path).sorted() {
+            let file = widgets.appendingPathComponent(name).appendingPathComponent("workflow.json")
+            guard let data = try? Data(contentsOf: file) else { continue }
+            walk(try JSONSerialization.jsonObject(with: data), name)
+        }
+        XCTAssertEqual(cut, [], "explanatory text with a lineLimit")
     }
 }

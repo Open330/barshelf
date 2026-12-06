@@ -126,8 +126,7 @@
             "type": "text",
             "text": "per 1 ${transforms.base} · ${transforms.updated}",
             "role": "caption",
-            "foreground": "secondary",
-            "lineLimit": 1
+            "foreground": "secondary"
           }
         ]
       },
@@ -146,7 +145,6 @@
             "text": "${errors.data.message}",
             "role": "caption",
             "foreground": "tertiary",
-            "lineLimit": 2,
             "desktopRole": "hide"
           },
           {
@@ -185,7 +183,6 @@
             "text": "${errors.data.message}",
             "role": "caption",
             "foreground": "tertiary",
-            "lineLimit": 2,
             "desktopRole": "hide"
           },
           {
@@ -224,7 +221,6 @@
             "text": "${errors.data.message}",
             "role": "caption",
             "foreground": "tertiary",
-            "lineLimit": 2,
             "desktopRole": "hide"
           },
           {
@@ -263,7 +259,6 @@
             "text": "${errors.data.message}",
             "role": "caption",
             "foreground": "tertiary",
-            "lineLimit": 2,
             "desktopRole": "hide"
           },
           {
@@ -303,7 +298,6 @@
           "text": "${errors.data.message}",
           "role": "caption",
           "foreground": "tertiary",
-          "lineLimit": 2,
           "desktopRole": "hide"
         },
         {

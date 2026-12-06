@@ -178,7 +178,6 @@
                 "text": "${coalesce(sources.ts.error, '')}",
                 "role": "caption",
                 "foreground": "tertiary",
-                "lineLimit": 2,
                 "hidden": "${eq(coalesce(sources.ts.error, ''), '')}"
               },
               {

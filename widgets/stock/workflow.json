@@ -174,7 +174,6 @@
             "text": "${errors.data.message}",
             "role": "caption",
             "foreground": "tertiary",
-            "lineLimit": 2,
             "desktopRole": "hide"
           },
           {
@@ -213,7 +212,6 @@
             "text": "${errors.data.message}",
             "role": "caption",
             "foreground": "tertiary",
-            "lineLimit": 2,
             "desktopRole": "hide"
           },
           {
@@ -252,7 +250,6 @@
             "text": "${errors.data.message}",
             "role": "caption",
             "foreground": "tertiary",
-            "lineLimit": 2,
             "desktopRole": "hide"
           },
           {
@@ -291,7 +288,6 @@
             "text": "${errors.data.message}",
             "role": "caption",
             "foreground": "tertiary",
-            "lineLimit": 2,
             "desktopRole": "hide"
           },
           {
@@ -331,7 +327,6 @@
           "text": "${errors.data.message}",
           "role": "caption",
           "foreground": "tertiary",
-          "lineLimit": 2,
           "desktopRole": "hide"
         },
         {

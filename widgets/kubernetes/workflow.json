@@ -519,15 +519,13 @@
                       {
                         "type": "text",
                         "text": "Sign in to the cluster again",
-                        "role": "body",
-                        "lineLimit": 2
+                        "role": "body"
                       },
                       {
                         "type": "text",
                         "text": "The credentials in your kubeconfig expired. Its exec plugin needs a fresh login; run the command in Terminal, then try again.",
                         "role": "caption",
-                        "foreground": "secondary",
-                        "lineLimit": 3
+                        "foreground": "secondary"
                       }
                     ]
                   }
@@ -568,8 +566,7 @@
                 "type": "text",
                 "text": "${transforms.errorText}",
                 "role": "caption",
-                "foreground": "tertiary",
-                "lineLimit": 2
+                "foreground": "tertiary"
               }
             ]
           },
@@ -598,15 +595,13 @@
                       {
                         "type": "text",
                         "text": "kubectl isn’t installed",
-                        "role": "body",
-                        "lineLimit": 2
+                        "role": "body"
                       },
                       {
                         "type": "text",
                         "text": "Install kubectl (Homebrew: brew install kubectl), then try again.",
                         "role": "caption",
-                        "foreground": "secondary",
-                        "lineLimit": 3
+                        "foreground": "secondary"
                       }
                     ]
                   }
@@ -662,15 +657,13 @@
                       {
                         "type": "text",
                         "text": "You’re offline",
-                        "role": "body",
-                        "lineLimit": 2
+                        "role": "body"
                       },
                       {
                         "type": "text",
                         "text": "The cluster status comes back when this Mac is online again.",
                         "role": "caption",
-                        "foreground": "secondary",
-                        "lineLimit": 3
+                        "foreground": "secondary"
                       }
                     ]
                   }
@@ -703,15 +696,13 @@
                       {
                         "type": "text",
                         "text": "The cluster didn’t answer in time",
-                        "role": "body",
-                        "lineLimit": 2
+                        "role": "body"
                       },
                       {
                         "type": "text",
                         "text": "It may be busy or behind a VPN that isn’t connected.",
                         "role": "caption",
-                        "foreground": "secondary",
-                        "lineLimit": 3
+                        "foreground": "secondary"
                       }
                     ]
                   }
@@ -735,8 +726,7 @@
                 "type": "text",
                 "text": "${transforms.errorText}",
                 "role": "caption",
-                "foreground": "tertiary",
-                "lineLimit": 2
+                "foreground": "tertiary"
               }
             ]
           },
@@ -765,15 +755,13 @@
                       {
                         "type": "text",
                         "text": "Can’t reach the cluster",
-                        "role": "body",
-                        "lineLimit": 2
+                        "role": "body"
                       },
                       {
                         "type": "text",
                         "text": "Is it running, and is this the right context? Set one in the widget settings.",
                         "role": "caption",
-                        "foreground": "secondary",
-                        "lineLimit": 3
+                        "foreground": "secondary"
                       }
                     ]
                   }
@@ -797,8 +785,7 @@
                 "type": "text",
                 "text": "${transforms.errorText}",
                 "role": "caption",
-                "foreground": "tertiary",
-                "lineLimit": 2
+                "foreground": "tertiary"
               }
             ]
           }
@@ -828,15 +815,13 @@
                     {
                       "type": "text",
                       "text": "kubectl couldn’t list the pods",
-                      "role": "body",
-                      "lineLimit": 2
+                      "role": "body"
                     },
                     {
                       "type": "text",
                       "text": "Check the context and namespace in the widget settings.",
                       "role": "caption",
-                      "foreground": "secondary",
-                      "lineLimit": 3
+                      "foreground": "secondary"
                     }
                   ]
                 }
@@ -860,8 +845,7 @@
               "type": "text",
               "text": "${transforms.errorText}",
               "role": "caption",
-              "foreground": "tertiary",
-              "lineLimit": 2
+              "foreground": "tertiary"
             }
           ]
         }

@@ -151,7 +151,6 @@
                     "text": "${transforms.headline}",
                     "role": "body",
                     "monospacedDigit": true,
-                    "lineLimit": 2,
                     "widthFill": true,
                     "foreground": "${if(gt(transforms.newCount, 0), 'good', 'secondary')}"
                   },
