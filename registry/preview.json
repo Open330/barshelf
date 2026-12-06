@@ -1342,7 +1342,7 @@
       "accent": "green",
       "name": "Air Quality",
       "description": "PM2.5 and PM10 for any latitude/longitude from Open-Meteo (no key), graded on the Korean scale, with US/EU AQI and a notification when PM2.5 gets bad.",
-      "version": "0.2.3",
+      "version": "0.2.4",
       "author": "barshelf",
       "icon": "aqi.medium",
       "kind": "workflow",
