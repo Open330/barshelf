@@ -585,7 +585,8 @@ final class ChromeTextSizeTests: XCTestCase {
     /// Explanatory text in the bundled widgets wraps instead of being cut
     /// at XL or in a half-width card ("…never se…", "µg/m³ · Go…"):
     /// sentences and error details carry no `lineLimit`. List labels (a
-    /// name, a file, a title in a list) may.
+    /// name, a file, a title in a list) may, and so may a raw detail line
+    /// under a plain-language message when its tooltip holds the whole text.
     func testBundledSentencesAreNotCut() throws {
         let root = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -593,7 +594,10 @@ final class ChromeTextSizeTests: XCTestCase {
         var cut: [String] = []
         func walk(_ value: Any, _ widget: String) {
             if let object = value as? [String: Any] {
-                if object["type"] as? String == "text", object["lineLimit"] != nil, let text = object["text"] as? String {
+                // A capped raw detail whose whole text is its tooltip (a
+                // plain-language message is shown above it) may be cut.
+                let fullTextInHelp = (object["help"] as? String) == (object["text"] as? String)
+                if object["type"] as? String == "text", object["lineLimit"] != nil, !fullTextInHelp, let text = object["text"] as? String {
                     let literal = text.replacingOccurrences(of: #"\$\{[^}]*\}"#, with: "", options: .regularExpression)
                     let sentence = literal.split(separator: " ").count >= 4
                         || literal.hasSuffix(".") || text.contains("errors.") || text.contains("errorText")
