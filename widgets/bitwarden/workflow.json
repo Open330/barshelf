@@ -31,7 +31,7 @@
     },
     "state": {
       "use": "assign",
-      "from": "if(eq(sources.bw.installed, false), 'missing', if(ne(coalesce(sources.vault.state, ''), ''), if(eq(sources.vault.state, 'unlocked'), 'unlocked', if(eq(coalesce(sources.vault.account, ''), 'signedOut'), 'unauthenticated', 'locked')), if(transforms.ok, sources.bw.status, 'error')))"
+      "from": "if(eq(sources.bw.installed, false), 'missing', if(ne(string(coalesce(sources.vault.state, '')), ''), if(eq(sources.vault.state, 'unlocked'), 'unlocked', if(eq(coalesce(sources.vault.account, ''), 'signedOut'), 'unauthenticated', 'locked')), if(transforms.ok, sources.bw.status, 'error')))"
     },
     "stateWord": {
       "use": "assign",

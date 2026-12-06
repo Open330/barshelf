@@ -115,7 +115,7 @@
                   {
                     "type": "button",
                     "icon": "arrow.up.forward.app",
-                    "hidden": "${or(not(proc.isApp), eq(coalesce(proc.bundleID, ''), ''))}",
+                    "hidden": "${or(not(proc.isApp), eq(string(coalesce(proc.bundleID, '')), ''))}",
                     "action": {
                       "type": "openApp",
                       "value": "${coalesce(proc.bundleID, '')}"

@@ -101,6 +101,7 @@ final class DeveloperWidgetFailureTests: XCTestCase {
             ("exit", #"Error from server (Forbidden): pods is forbidden: User "dev" cannot list resource "pods" in API group "" in the namespace "default""#,
              "No access to these pods"),
             ("exit", #"error: context "staging" does not exist"#, "Context not found"),
+            ("exit", #"error: context "forbidden-lab" does not exist"#, "Context not found"),
             ("exit", #"error: no context exists with the name: "staging""#, "Context not found"),
             ("exit", "The connection to the server localhost:8080 was refused - did you specify the right host or port?",
              "No cluster set up"),
@@ -127,6 +128,28 @@ final class DeveloperWidgetFailureTests: XCTestCase {
             errors: ["pods": failure("exit", message: "error: the server has asked for the client to provide credentials")]
         )
         XCTAssertEqual(credentials.statusTooltip, "prod: Sign in again")
+
+        // With every namespace on, "choose another namespace" is no fix.
+        let forbidden = failure("exit", message: #"Error from server (Forbidden): pods is forbidden: User "dev" cannot list resource "pods" at the cluster scope"#)
+        let all = try strings(evaluate("kubernetes", sources: ["context": .string("prod"), "pods": .null],
+                                       errors: ["pods": forbidden], settings: ["allNamespaces": .bool(true)]).viewTree)
+        XCTAssertTrue(all.contains { $0.hasPrefix("Your account can’t list pods in every namespace.") }, "\(all)")
+        XCTAssertFalse(all.contains { $0.contains("Choose another namespace") })
+    }
+
+    /// kubectl prints klog lines before its own error; the message the card
+    /// shows is kubectl's, not the log header.
+    func testExecFailureMessageSkipsKlogLines() {
+        let stderr = """
+        E1207 03:08:25.014244   90502 memcache.go:381] "Couldn't get current server API group list" err="the server has asked for the client to provide credentials"
+        E1207 03:08:25.114244   90502 memcache.go:381] "Couldn't get current server API group list" err="the server has asked for the client to provide credentials"
+        error: You must be logged in to the server (the server has asked for the client to provide credentials)
+        """
+        XCTAssertEqual(WorkflowSourceFailure.clip(stderr),
+                       "error: You must be logged in to the server (the server has asked for the client to provide credentials)")
+        XCTAssertEqual(WorkflowSourceFailure.clip(#"W0102 15:04:05.000000 123 loader.go:45] config not found"#),
+                       "config not found", "only klog lines: the first, without its header")
+        XCTAssertEqual(WorkflowSourceFailure.clip("plain error\nmore"), "plain error")
     }
 
     private func findText(_ node: UINode, _ text: String) -> UINode? {

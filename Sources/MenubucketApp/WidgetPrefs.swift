@@ -497,7 +497,9 @@ final class WidgetPrefs: ObservableObject {
 
     /// For each setting with a `labelKey` whose label is unset (empty, or
     /// the manifest's own default): the name it follows
-    /// (`followedName(of:value:)`), when there is one.
+    /// (`followedName(of:value:)`), when there is one. A website left at
+    /// the manifest's own address keeps the manifest's name for it
+    /// ("GitHub", not "github.com").
     static func followedLabelDefaults(
         for manifest: Manifest, merged: [String: JSONValue], stored: [String: JSONValue],
         name: (Manifest.Setting, String) -> String? = followedName(of:value:)
@@ -508,12 +510,35 @@ final class WidgetPrefs: ObservableObject {
             guard let key = entry.key, let labelKey = WidgetSettingsView.followedLabelKey(of: entry, in: entries)
             else { continue }
             let label = (stored[labelKey]?.stringValue ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            let labelDefault = entries.first { $0.key == labelKey }?.defaultValue?.stringValue
-            guard label.isEmpty || label == labelDefault,
-                  let followed = name(entry, merged[key]?.stringValue ?? "") else { continue }
+            let labelEntry = entries.first { $0.key == labelKey }
+            let value = merged[key]?.stringValue ?? ""
+            guard label.isEmpty || label == labelEntry?.defaultValue?.stringValue,
+                  manifestLabel(of: entry, label: labelEntry, value: value) == nil,
+                  // A website or folder with nothing to name it by shows
+                  // its address (the workflow's fallback), never another
+                  // site's default name.
+                  let followed = name(entry, value) ?? (entry.looksUpApp || value.isEmpty ? nil : "") else { continue }
             labels[labelKey] = .string(followed)
         }
         return labels
+    }
+
+    /// The manifest's own label for a website still at the manifest's own
+    /// address ("GitHub" for https://github.com); nil otherwise. An app's or
+    /// folder's default label is not kept: their names follow the app's
+    /// language ("메모", "다운로드"), a brand name does not.
+    nonisolated static func manifestLabel(of entry: Manifest.Setting, label: Manifest.Setting?, value: String) -> String? {
+        guard !entry.looksUpApp, entry.type != "directory",
+              let address = entry.defaultValue?.stringValue, !address.isEmpty,
+              value.trimmingCharacters(in: .whitespacesAndNewlines) == address,
+              let name = label?.defaultValue?.stringValue, !name.isEmpty else { return nil }
+        return name
+    }
+
+    /// What an unset label shows: the manifest's name for its own website,
+    /// else the name it follows.
+    nonisolated static func followedLabel(of entry: Manifest.Setting, label: Manifest.Setting?, value: String) -> String? {
+        manifestLabel(of: entry, label: label, value: value) ?? followedName(of: entry, value: value)
     }
 
     /// The name a row label follows while the person gives none: a chosen
@@ -526,8 +551,8 @@ final class WidgetPrefs: ObservableObject {
         return siteName(value)
     }
 
-    /// A folder's name as Finder shows it, in the app's language: a
-    /// system folder (Downloads, Documents, Applications) by macOS's own
+    /// A folder's name as Finder shows it, in the app's language: one of
+    /// macOS's own folders (~/Downloads, /Applications) by macOS's own
     /// names for it ("다운로드"), which `displayName` gives only in the
     /// Mac's language; a folder this Mac lacks, its last path component.
     nonisolated static func folderName(
@@ -537,9 +562,7 @@ final class WidgetPrefs: ObservableObject {
         guard !trimmed.isEmpty else { return nil }
         let expanded = ((trimmed as NSString).expandingTildeInPath as NSString).standardizingPath
         let last = (expanded as NSString).lastPathComponent
-        let parent = (expanded as NSString).deletingLastPathComponent
-        if parent == NSHomeDirectory() || parent == "/",
-           let name = systemFolderNames(language)[last] {
+        if isSystemFolder(expanded), let name = systemFolderNames(language)[last] {
             return name
         }
         guard FileManager.default.fileExists(atPath: expanded) else {
@@ -548,26 +571,45 @@ final class WidgetPrefs: ObservableObject {
         return FileManager.default.displayName(atPath: expanded)
     }
 
-    /// macOS's names for its own folders in one language ("Downloads" →
-    /// "다운로드"), from the system's folder localizations.
-    nonisolated static func systemFolderNames(_ language: String) -> [String: String] {
-        let bundle = URL(fileURLWithPath: "/System/Library/CoreServices/SystemFolderLocalizations")
-        let candidates = [language, language.split(separator: "-").first.map(String.init) ?? language, "en"]
-        for candidate in candidates {
-            let table = bundle.appendingPathComponent("\(candidate).lproj/SystemFolderLocalizations.strings")
-            if let names = NSDictionary(contentsOf: table) as? [String: String] { return names }
-        }
-        return [:]
+    /// The folders macOS itself names, at their own places only: a
+    /// "Downloads" folder inside a project is just "Downloads".
+    nonisolated static func isSystemFolder(_ path: String) -> Bool {
+        let home = NSHomeDirectory()
+        let inHome = ["Desktop", "Documents", "Downloads", "Movies", "Music", "Pictures", "Public", "Library", "Applications"]
+        let atRoot = ["Applications", "Library", "System", "Users"]
+        return inHome.contains { path == (home as NSString).appendingPathComponent($0) }
+            || atRoot.contains { path == "/" + $0 }
     }
 
-    /// A web address's host without "www." ("github.com"), typed with or
-    /// without its scheme. Nil for anything that is not a web address.
+    nonisolated(unsafe) private static let folderNameTables = NSCache<NSString, NSDictionary>()
+
+    /// macOS's names for its own folders in one language ("Downloads" →
+    /// "다운로드"), from the system's folder localizations: the closest one
+    /// it has (zh-Hans → zh_CN, en-KR → en). Read once per language.
+    nonisolated static func systemFolderNames(_ language: String) -> [String: String] {
+        if let cached = folderNameTables.object(forKey: language as NSString) as? [String: String] { return cached }
+        var names: [String: String] = [:]
+        if let bundle = Bundle(path: "/System/Library/CoreServices/SystemFolderLocalizations"),
+           let localization = Bundle.preferredLocalizations(from: bundle.localizations, forPreferences: [language]).first,
+           let table = bundle.path(forResource: "SystemFolderLocalizations", ofType: "strings",
+                                   inDirectory: nil, forLocalization: localization),
+           let loaded = NSDictionary(contentsOfFile: table) as? [String: String] {
+            names = loaded
+        }
+        folderNameTables.setObject(names as NSDictionary, forKey: language as NSString)
+        return names
+    }
+
+    /// A web address's host without "www." ("github.com"), with its port
+    /// when it has one ("localhost:3000"), typed with or without its
+    /// scheme. Nil for anything that is not a web address.
     nonisolated static func siteName(_ value: String) -> String? {
         let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, !trimmed.contains(" ") else { return nil }
         let url = trimmed.contains("://") ? URL(string: trimmed) : URL(string: "https://" + trimmed)
-        guard let host = url?.host, host.contains("."), !host.isEmpty else { return nil }
-        return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
+        guard let url, let host = url.host, !host.isEmpty else { return nil }
+        let name = host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
+        return url.port.map { "\(name):\($0)" } ?? name
     }
 
     // MARK: - Persistence

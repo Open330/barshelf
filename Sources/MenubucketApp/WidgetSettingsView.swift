@@ -1691,7 +1691,7 @@ struct WidgetSettingsView: View {
         if let labelEntry = followedLabelEntry(of: entry) {
             CustomNameField(
                 title: title,
-                placeholder: WidgetPrefs.followedName(of: entry, value: values[key]?.stringValue ?? "") ?? "",
+                placeholder: WidgetPrefs.followedLabel(of: entry, label: labelEntry, value: values[key]?.stringValue ?? "") ?? "",
                 name: customNameBinding(labelEntry, following: entry)
             )
         }
@@ -1779,13 +1779,13 @@ struct WidgetSettingsView: View {
             get: {
                 ChoosableApp.customName(
                     stored: values[key]?.stringValue, defaultLabel: label.defaultValue?.stringValue,
-                    appName: WidgetPrefs.followedName(of: entry, value: values[followedKey]?.stringValue ?? "")
+                    appName: WidgetPrefs.followedLabel(of: entry, label: label, value: values[followedKey]?.stringValue ?? "")
                 )
             },
             set: { text in
                 let name = ChoosableApp.committedCustomName(
                     text, defaultLabel: label.defaultValue?.stringValue,
-                    appName: WidgetPrefs.followedName(of: entry, value: values[followedKey]?.stringValue ?? "")
+                    appName: WidgetPrefs.followedLabel(of: entry, label: label, value: values[followedKey]?.stringValue ?? "")
                 )
                 values[key] = name.map { .string($0) } ?? label.defaultValue
             }
@@ -1980,6 +1980,13 @@ struct WidgetSettingsView: View {
         }
     }
 
+    /// A folder path as the file system resolves it (`~`, `..`, links),
+    /// so choosing the folder already set is not a new choice.
+    static func resolvedFolder(_ path: String) -> String {
+        URL(fileURLWithPath: (path as NSString).expandingTildeInPath)
+            .standardizedFileURL.resolvingSymlinksInPath().path
+    }
+
     private func chooseDirectory(for key: String) {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
@@ -1988,7 +1995,8 @@ struct WidgetSettingsView: View {
         if hostDirectoryKeys.contains(key), let root = widget.manifest.permissions?.readPaths?.first {
             panel.directoryURL = URL(fileURLWithPath: (root as NSString).expandingTildeInPath)
         }
-        if panel.runModal() == .OK, let url = panel.url, values[key]?.stringValue != url.path {
+        if panel.runModal() == .OK, let url = panel.url,
+           Self.resolvedFolder(values[key]?.stringValue ?? "") != Self.resolvedFolder(url.path) {
             values[key] = .string(url.path)
             // Another folder: its row label follows it again, as for an app.
             if let entry = entries.first(where: { $0.key == key }), let label = followedLabelEntry(of: entry),

@@ -20,6 +20,7 @@ Korean forms marked "not".
 | allow | 허용 | 허락 | Granting a widget a permission. |
 | item | 항목 | 아이템 | A menu bar item, a Dock item, a vault item. |
 | Dock styles: Classic, Cards | 클래식, 카드 | Shelf | The two looks of the BarShelf Dock. |
+| pod (Kubernetes) | 파드 | Pod, 포드 | Kubernetes's own Korean term, in the Kubernetes widget's copy. |
 
 Internal names (workflow, manifest, transform, registry, instance, exit codes,
 widget IDs) stay out of everyday copy. They are fine in the Create page, the

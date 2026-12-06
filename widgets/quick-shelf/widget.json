@@ -59,7 +59,7 @@
       "key": "siteName",
       "title": "Favorite website label",
       "type": "string",
-      "default": ""
+      "default": "GitHub"
     }
   ],
   "appearance": {

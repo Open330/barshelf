@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "id": "dev.barshelf.top-processes",
   "name": "Top Processes",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "minHostVersion": "0.7.13",
   "icon": "cpu.fill",
   "bucket": {

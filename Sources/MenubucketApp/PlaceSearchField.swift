@@ -326,7 +326,9 @@ struct CityPromptView: View {
         // Settings has the same search first and the name and coordinates
         // to type in below it. "Open Settings…" where it fits on one line;
         // "Settings…" fits a half-width card at the largest text size.
-        choice(Self.settingsTitle(short: shortSettings), style: .plain, wraps: wraps, action: openSettings)
+        // One name for VoiceOver at every width: the full one.
+        choice(Self.settingsTitle(short: shortSettings), style: .plain, wraps: wraps,
+               accessibilityLabel: Self.settingsTitle(short: false), action: openSettings)
     }
 
     static func settingsTitle(short: Bool) -> String {
@@ -334,7 +336,8 @@ struct CityPromptView: View {
     }
 
     private func choice(
-        _ title: String, style: GlassButtonStyle.Role, wraps: Bool, action: @escaping () -> Void
+        _ title: String, style: GlassButtonStyle.Role, wraps: Bool, accessibilityLabel: String? = nil,
+        action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
             Text(title)
@@ -344,6 +347,7 @@ struct CityPromptView: View {
         .buttonStyle(.glass(style))
         .cardFont(.callout)
         .fixedSize(horizontal: !wraps, vertical: false)
+        .accessibilityLabel(Text(verbatim: accessibilityLabel ?? title))
     }
 }
 

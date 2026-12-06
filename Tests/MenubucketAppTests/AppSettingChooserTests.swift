@@ -147,6 +147,16 @@ final class AppSettingChooserTests: XCTestCase {
         ]
         let labels = WidgetPrefs.followedLabelDefaults(for: manifest, merged: merged, stored: [:])
         XCTAssertEqual(labels["siteName"], .string("example.org"))
+        // The manifest's own website keeps the manifest's name for it.
+        let github = WidgetPrefs.followedLabelDefaults(
+            for: manifest, merged: ["siteURL": .string("https://github.com")], stored: [:]
+        )
+        XCTAssertNil(github["siteName"], "the manifest's “GitHub” stays")
+        // Nothing to name a site by: its address, not another site's name.
+        let odd = WidgetPrefs.followedLabelDefaults(
+            for: manifest, merged: ["siteURL": .string("not a site")], stored: [:]
+        )
+        XCTAssertEqual(odd["siteName"], .string(""))
         XCTAssertEqual(labels["folderName"], WidgetPrefs.folderName(downloads).map(JSONValue.string),
                        "Finder's name, in the app's language (다운로드)")
         XCTAssertNotNil(labels["folderName"])
@@ -160,6 +170,8 @@ final class AppSettingChooserTests: XCTestCase {
     func testFollowedNamesForFoldersAndSites() {
         XCTAssertEqual(WidgetPrefs.siteName("https://github.com"), "github.com")
         XCTAssertEqual(WidgetPrefs.siteName("www.apple.com/kr"), "apple.com")
+        XCTAssertEqual(WidgetPrefs.siteName("http://intranet"), "intranet")
+        XCTAssertEqual(WidgetPrefs.siteName("http://localhost:3000/app"), "localhost:3000")
         XCTAssertNil(WidgetPrefs.siteName(""))
         XCTAssertNil(WidgetPrefs.siteName("not a site"))
         XCTAssertEqual(WidgetPrefs.folderName("/nonexistent-\(UUID().uuidString)/Projects"), "Projects")
@@ -168,6 +180,17 @@ final class AppSettingChooserTests: XCTestCase {
         XCTAssertEqual(WidgetPrefs.folderName("~/Downloads", language: "ko"), "다운로드")
         XCTAssertEqual(WidgetPrefs.folderName("~/Downloads/", language: "en"), "Downloads")
         XCTAssertEqual(WidgetPrefs.folderName("/Applications", language: "ko"), "응용 프로그램")
+        // Only macOS's own folders, at their own places.
+        XCTAssertEqual(WidgetPrefs.folderName("/nonexistent-\(UUID().uuidString)/Downloads", language: "ko"), "Downloads")
+        XCTAssertEqual(WidgetPrefs.folderName("~/Projects/Downloads", language: "ko"), "Downloads")
+        // Script and region variants find the closest table macOS has.
+        let simplified = WidgetPrefs.systemFolderNames("zh-Hans")["Downloads"]
+        XCTAssertNotNil(simplified)
+        XCTAssertEqual(simplified, WidgetPrefs.systemFolderNames("zh_CN")["Downloads"])
+        XCTAssertEqual(WidgetPrefs.systemFolderNames("en-KR")["Downloads"], "Downloads")
+        // Choosing the folder already set (another spelling of it) is not a new choice.
+        XCTAssertEqual(WidgetSettingsView.resolvedFolder("~/Downloads/"),
+                       WidgetSettingsView.resolvedFolder(NSHomeDirectory() + "/Downloads"))
         // Only an app chooser, a folder or a plain text setting follows; a
         // place search keeps its own default.
         let place = Manifest.Setting(key: "place", type: "string", lookup: "place", labelKey: "name")

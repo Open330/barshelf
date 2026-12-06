@@ -153,7 +153,7 @@
     },
     "alertTitle": {
       "use": "assign",
-      "from": "if(transforms.ko, concat(transforms.nsLabel, ': 준비되지 않은 Pod ', string(transforms.stuckCount), '개'), concat(string(transforms.stuckCount), if(eq(transforms.stuckCount, 1), ' pod', ' pods'), ' not ready in ', transforms.nsLabel))"
+      "from": "if(transforms.ko, concat(transforms.nsLabel, ': 준비되지 않은 파드 ', string(transforms.stuckCount), '개'), concat(string(transforms.stuckCount), if(eq(transforms.stuckCount, 1), ' pod', ' pods'), ' not ready in ', transforms.nsLabel))"
     },
     "alertBody": {
       "use": "assign",
@@ -173,7 +173,7 @@
     },
     "problem": {
       "use": "assign",
-      "from": "if(eq(transforms.failKind, 'ok'), 'ok', if(eq(transforms.failKind, 'notFound'), 'notFound', if(eq(transforms.failKind, 'offline'), 'offline', if(or(eq(transforms.failKind, 'auth'), contains(transforms.errorText, 'provide credentials'), contains(transforms.errorText, 'must be logged in'), contains(transforms.errorText, 'Unauthorized')), 'auth', if(contains(transforms.errorText, 'orbidden'), 'forbidden', if(or(contains(transforms.errorText, 'no context exists'), and(contains(transforms.errorText, 'context \"'), contains(transforms.errorText, 'does not exist'))), 'noContext', if(or(contains(transforms.errorText, 'localhost:8080'), contains(transforms.errorText, 'no configuration has been provided'), contains(transforms.errorText, 'current-context is not set')), 'noConfig', if(eq(transforms.failKind, 'timeout'), 'timeout', if(or(eq(transforms.failKind, 'unreachable'), contains(transforms.errorText, 'Unable to connect'), contains(transforms.errorText, 'no route to host'), contains(transforms.errorText, 'connection refused')), 'unreachable', 'other')))))))))"
+      "from": "if(eq(transforms.failKind, 'ok'), 'ok', if(eq(transforms.failKind, 'notFound'), 'notFound', if(eq(transforms.failKind, 'offline'), 'offline', if(or(eq(transforms.failKind, 'auth'), contains(transforms.errorText, 'provide credentials'), contains(transforms.errorText, 'must be logged in'), contains(transforms.errorText, 'Unauthorized')), 'auth', if(or(contains(transforms.errorText, 'no context exists'), and(contains(transforms.errorText, 'context \"'), contains(transforms.errorText, 'does not exist'))), 'noContext', if(or(contains(transforms.errorText, '(Forbidden)'), contains(transforms.errorText, 'is forbidden')), 'forbidden', if(or(contains(transforms.errorText, 'localhost:8080'), contains(transforms.errorText, 'no configuration has been provided'), contains(transforms.errorText, 'current-context is not set')), 'noConfig', if(eq(transforms.failKind, 'timeout'), 'timeout', if(or(eq(transforms.failKind, 'unreachable'), contains(transforms.errorText, 'Unable to connect'), contains(transforms.errorText, 'no route to host'), contains(transforms.errorText, 'connection refused')), 'unreachable', 'other')))))))))"
     },
     "signInCommand": {
       "use": "assign",
@@ -598,10 +598,21 @@
                         "role": "body"
                       },
                       {
-                        "type": "text",
-                        "text": "Your account can’t list pods here. Choose another namespace in the widget settings, or ask for access.",
-                        "role": "caption",
-                        "foreground": "secondary"
+                        "switch": "${if(transforms.allNs, 'all', 'one')}",
+                        "cases": {
+                          "all": {
+                            "type": "text",
+                            "role": "caption",
+                            "foreground": "secondary",
+                            "text": "Your account can’t list pods in every namespace. Turn off Every namespace in the widget settings, or ask for access."
+                          },
+                          "one": {
+                            "type": "text",
+                            "role": "caption",
+                            "foreground": "secondary",
+                            "text": "Your account can’t list pods in this namespace. Choose another namespace in the widget settings, or ask for access."
+                          }
+                        }
                       }
                     ]
                   }

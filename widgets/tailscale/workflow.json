@@ -178,7 +178,7 @@
                 "text": "${coalesce(sources.ts.error, '')}",
                 "role": "caption",
                 "foreground": "tertiary",
-                "hidden": "${eq(coalesce(sources.ts.error, ''), '')}"
+                "hidden": "${eq(string(coalesce(sources.ts.error, '')), '')}"
               },
               {
                 "type": "button",

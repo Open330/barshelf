@@ -126,7 +126,7 @@
         }
       },
       {
-        "switch": "${ne(coalesce(settings.folderPath, ''), '')}",
+        "switch": "${ne(string(coalesce(settings.folderPath, '')), '')}",
         "cases": {
           "true": {
             "type": "hstack",
@@ -150,7 +150,7 @@
               },
               {
                 "type": "text",
-                "text": "${if(eq(coalesce(settings.folderName, ''), ''), settings.folderPath, settings.folderName)}",
+                "text": "${coalesce(settings.folderName, settings.folderPath)}",
                 "role": "body",
                 "lineLimit": 1
               },
@@ -207,7 +207,7 @@
         ]
       },
       {
-        "switch": "${ne(coalesce(settings.siteURL, ''), '')}",
+        "switch": "${ne(string(coalesce(settings.siteURL, '')), '')}",
         "cases": {
           "true": {
             "type": "hstack",
@@ -231,7 +231,7 @@
               },
               {
                 "type": "text",
-                "text": "${if(eq(coalesce(settings.siteName, ''), ''), settings.siteURL, settings.siteName)}",
+                "text": "${coalesce(settings.siteName, settings.siteURL)}",
                 "role": "body",
                 "lineLimit": 1
               },

@@ -29,7 +29,7 @@
     },
     "st": {
       "use": "assign",
-      "from": "coalesce(sources.data.state, '')"
+      "from": "string(coalesce(sources.data.state, ''))"
     },
     "detail": {
       "use": "assign",
@@ -53,7 +53,7 @@
     },
     "time": {
       "use": "assign",
-      "from": "if(or(eq(coalesce(sources.data.time, ''), ''), eq(sources.data.time, '0:00')), '', if(eq(transforms.phase, 'charging'), sources.data.time, if(eq(transforms.phase, 'discharging'), sources.data.time, '')))"
+      "from": "if(or(eq(string(coalesce(sources.data.time, '')), ''), eq(sources.data.time, '0:00')), '', if(eq(transforms.phase, 'charging'), sources.data.time, if(eq(transforms.phase, 'discharging'), sources.data.time, '')))"
     },
     "timeLabel": {
       "use": "assign",
