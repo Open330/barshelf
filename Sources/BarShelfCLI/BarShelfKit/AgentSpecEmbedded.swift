@@ -510,6 +510,8 @@ sharing) the BarShelf mark.
   the Applications folder) and stores its bundle ID for an `openApp` action.
   Add `"labelKey": "<key>"` to name a string setting as the app's label: unset, it shows the chosen
   app's name in the app's language, and settings offer it as an optional "Custom name" under the chooser.
+  The same `labelKey` works on a `directory` setting (the folder's name as Finder shows it, "다운로드")
+  and on a website address (its host, "github.com"); give the label an empty default.
   Settings are per widget *instance*, so a user
   can duplicate a widget and have each copy show a different reading.
 - `status.prefix` is the short word drawn **before** the value — `CPU` in

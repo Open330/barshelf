@@ -83,7 +83,7 @@
     },
     "vaultError": {
       "use": "assign",
-      "from": "coalesce(sources.vault.error, '')"
+      "from": "string(coalesce(sources.vault.error, ''))"
     },
     "rows": {
       "use": "assign",
@@ -100,6 +100,10 @@
     "unlocking": {
       "use": "assign",
       "from": "eq(coalesce(sources.vault.state, ''), 'unlocking')"
+    },
+    "canSignOut": {
+      "use": "assign",
+      "from": "and(not(transforms.unlocking), not(transforms.signedOut), ne(transforms.state, 'missing'), ne(transforms.state, 'error'), ne(transforms.state, 'unauthenticated'))"
     },
     "signedOut": {
       "use": "assign",
@@ -355,29 +359,6 @@
                       "default": {
                         "type": "none"
                       }
-                    },
-                    {
-                      "type": "hstack",
-                      "spacing": 6,
-                      "children": [
-                        {
-                          "type": "text",
-                          "text": "Unlocking happens in BarShelf's own prompt. This widget never sees a password.",
-                          "role": "caption",
-                          "foreground": "tertiary",
-                          "widthFill": true
-                        },
-                        {
-                          "type": "button",
-                          "title": "Sign Out…",
-                          "icon": "rectangle.portrait.and.arrow.right",
-                          "hidden": "${transforms.unlocking}",
-                          "action": {
-                            "type": "vaultSignOut"
-                          },
-                          "accessibilityLabel": "Sign out of Bitwarden in BarShelf"
-                        }
-                      ]
                     }
                   ]
                 }
@@ -385,38 +366,30 @@
             ]
           },
           {
-            "switch": "${if(eq(transforms.vaultError, ''), 'none', 'error')}",
-            "cases": {
-              "none": {
-                "type": "spacer"
-              },
-              "error": {
-                "type": "text",
-                "text": "${transforms.vaultError}",
-                "role": "caption",
-                "foreground": "secondary"
-              }
-            }
-          },
-          {
             "switch": "${if(transforms.unlocking, 'busy', if(transforms.signedOut, 'signin', if(transforms.touchReady, 'touch', 'password')))}",
             "cases": {
               "busy": {
-                "type": "hstack",
-                "spacing": 8,
+                "type": "vstack",
+                "spacing": 6,
                 "children": [
                   {
-                    "type": "image",
-                    "source": {
-                      "kind": "sfSymbol",
-                      "name": "hourglass"
-                    },
-                    "foreground": "secondary"
-                  },
-                  {
-                    "type": "text",
-                    "text": "Unlocking…",
-                    "role": "headline"
+                    "type": "hstack",
+                    "spacing": 8,
+                    "children": [
+                      {
+                        "type": "image",
+                        "source": {
+                          "kind": "sfSymbol",
+                          "name": "hourglass"
+                        },
+                        "foreground": "secondary"
+                      },
+                      {
+                        "type": "text",
+                        "text": "Unlocking…",
+                        "role": "headline"
+                      }
+                    ]
                   },
                   {
                     "type": "text",
@@ -427,17 +400,30 @@
                 ]
               },
               "signin": {
-                "type": "hstack",
-                "spacing": 8,
+                "type": "vstack",
+                "spacing": 6,
                 "children": [
                   {
-                    "type": "button",
-                    "title": "Sign In",
-                    "icon": "person.crop.circle.badge.checkmark",
-                    "style": "borderedProminent",
-                    "action": {
-                      "type": "vaultUnlock"
-                    }
+                    "type": "text",
+                    "text": "${transforms.vaultError}",
+                    "role": "caption",
+                    "foreground": "warning",
+                    "hidden": "${eq(transforms.vaultError, '')}"
+                  },
+                  {
+                    "type": "hstack",
+                    "spacing": 8,
+                    "children": [
+                      {
+                        "type": "button",
+                        "title": "Sign In",
+                        "icon": "person.crop.circle.badge.checkmark",
+                        "style": "borderedProminent",
+                        "action": {
+                          "type": "vaultUnlock"
+                        }
+                      }
+                    ]
                   },
                   {
                     "type": "text",
@@ -448,41 +434,99 @@
                 ]
               },
               "touch": {
-                "type": "hstack",
-                "spacing": 8,
+                "type": "vstack",
+                "spacing": 6,
                 "children": [
                   {
-                    "type": "button",
-                    "title": "Unlock with Touch ID",
-                    "icon": "touchid",
-                    "style": "borderedProminent",
-                    "action": {
-                      "type": "vaultUnlock"
-                    }
+                    "type": "text",
+                    "text": "${transforms.vaultError}",
+                    "role": "caption",
+                    "foreground": "warning",
+                    "hidden": "${eq(transforms.vaultError, '')}"
                   },
                   {
-                    "type": "button",
-                    "title": "Use Password",
-                    "style": "bordered",
-                    "action": {
-                      "type": "vaultUnlock",
-                      "value": "password"
-                    }
+                    "type": "hstack",
+                    "spacing": 8,
+                    "children": [
+                      {
+                        "type": "button",
+                        "title": "Unlock with Touch ID",
+                        "icon": "touchid",
+                        "style": "borderedProminent",
+                        "action": {
+                          "type": "vaultUnlock"
+                        }
+                      },
+                      {
+                        "type": "button",
+                        "title": "Use Password",
+                        "style": "bordered",
+                        "action": {
+                          "type": "vaultUnlock",
+                          "value": "password"
+                        }
+                      },
+                      {
+                        "type": "spacer"
+                      },
+                      {
+                        "type": "button",
+                        "title": "Sign Out…",
+                        "icon": "rectangle.portrait.and.arrow.right",
+                        "hidden": "${not(transforms.canSignOut)}",
+                        "action": {
+                          "type": "vaultSignOut"
+                        },
+                        "accessibilityLabel": "Sign out of Bitwarden in BarShelf"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "text",
+                    "text": "Unlocking happens in BarShelf's own prompt. This widget never sees a password.",
+                    "role": "caption",
+                    "foreground": "secondary"
                   }
                 ]
               },
               "password": {
-                "type": "hstack",
-                "spacing": 8,
+                "type": "vstack",
+                "spacing": 6,
                 "children": [
                   {
-                    "type": "button",
-                    "title": "Unlock",
-                    "icon": "lock.open",
-                    "style": "borderedProminent",
-                    "action": {
-                      "type": "vaultUnlock"
-                    }
+                    "type": "text",
+                    "text": "${transforms.vaultError}",
+                    "role": "caption",
+                    "foreground": "warning",
+                    "hidden": "${eq(transforms.vaultError, '')}"
+                  },
+                  {
+                    "type": "hstack",
+                    "spacing": 8,
+                    "children": [
+                      {
+                        "type": "button",
+                        "title": "Unlock",
+                        "icon": "lock.open",
+                        "style": "borderedProminent",
+                        "action": {
+                          "type": "vaultUnlock"
+                        }
+                      },
+                      {
+                        "type": "spacer"
+                      },
+                      {
+                        "type": "button",
+                        "title": "Sign Out…",
+                        "icon": "rectangle.portrait.and.arrow.right",
+                        "hidden": "${not(transforms.canSignOut)}",
+                        "action": {
+                          "type": "vaultSignOut"
+                        },
+                        "accessibilityLabel": "Sign out of Bitwarden in BarShelf"
+                      }
+                    ]
                   },
                   {
                     "type": "text",

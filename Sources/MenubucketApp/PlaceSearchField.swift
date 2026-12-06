@@ -273,9 +273,6 @@ struct CityPromptView: View {
     /// When there is no default to keep: go on with the location as stored.
     var continueAnyway: (() -> Void)?
     let openSettings: () -> Void
-    /// On a card, where width varies: one short label, "Settings…", at
-    /// every width. Onboarding has room for "Open Settings…".
-    var inCard = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.xs) {
@@ -291,17 +288,21 @@ struct CityPromptView: View {
                     .cardSecondaryInk()
                     .fixedSize(horizontal: false, vertical: true)
             }
+            // The same steps wherever the prompt is (a card, onboarding):
+            // the width alone picks the layout and the settings label.
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: Spacing.xs) {
-                    otherChoices(wraps: false)
+                    otherChoices(wraps: false, shortSettings: false)
                     Spacer(minLength: 0)
                 }
                 // Narrow: one under the other, each on one line.
-                VStack(alignment: .leading, spacing: Spacing.xs) { otherChoices(wraps: false) }
-                // Narrower still (a half-width card at a larger text size):
-                // a label free to wrap within the card rather than push
-                // past its edge.
-                VStack(alignment: .leading, spacing: Spacing.xs) { otherChoices(wraps: true) }
+                VStack(alignment: .leading, spacing: Spacing.xs) { otherChoices(wraps: false, shortSettings: false) }
+                // Narrower (a half-width card at a larger text size): the
+                // short "Settings…" rather than a wrapped "Open Settings…".
+                VStack(alignment: .leading, spacing: Spacing.xs) { otherChoices(wraps: false, shortSettings: true) }
+                // Narrower still: a label free to wrap within the card
+                // rather than push past its edge.
+                VStack(alignment: .leading, spacing: Spacing.xs) { otherChoices(wraps: true, shortSettings: true) }
             }
             .controlSize(.small)
         }
@@ -313,7 +314,7 @@ struct CityPromptView: View {
     }
 
     @ViewBuilder
-    private func otherChoices(wraps: Bool) -> some View {
+    private func otherChoices(wraps: Bool, shortSettings: Bool) -> some View {
         if let defaultPlace, !defaultPlace.isEmpty {
             choice(defaultIsLocal ? String(localized: "Keep \(defaultPlace)") : String(localized: "Keep Default"),
                    style: .secondary, wraps: wraps, action: keepDefault)
@@ -323,13 +324,13 @@ struct CityPromptView: View {
             choice(String(localized: "Use Saved Location"), style: .secondary, wraps: wraps, action: continueAnyway)
         }
         // Settings has the same search first and the name and coordinates
-        // to type in below it. On a card one label at every width:
-        // "Settings…", which fits a half-width card at the largest text size.
-        choice(Self.settingsTitle(inCard: inCard), style: .plain, wraps: wraps, action: openSettings)
+        // to type in below it. "Open Settings…" where it fits on one line;
+        // "Settings…" fits a half-width card at the largest text size.
+        choice(Self.settingsTitle(short: shortSettings), style: .plain, wraps: wraps, action: openSettings)
     }
 
-    static func settingsTitle(inCard: Bool) -> String {
-        inCard ? String(localized: "Settings…") : String(localized: "Open Settings…")
+    static func settingsTitle(short: Bool) -> String {
+        short ? String(localized: "Settings…") : String(localized: "Open Settings…")
     }
 
     private func choice(

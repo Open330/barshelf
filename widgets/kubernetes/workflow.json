@@ -2,7 +2,7 @@
   "$schema": "https://barshelf.jiun.dev/schema/workflow-0.1.json",
   "schemaVersion": 1,
   "kind": "workflow",
-  "_comment": "Pods in one namespace (or all of them) of a kubectl context: the one set in the widget, else kubectl's current context. kubectl's go-template output builds one small JSON array (name, namespace, phase, ready, highest restart count, waiting reason, node, created), so no secrets or specs reach BarShelf. `--context \"\"` is kubectl's own default (the current context). Both sources are optional (BarShelf 0.7.32): a cluster that can't be reached, lapsed credentials (an exec plugin such as `aws eks get-token` asking for a new login) or a missing kubectl read as errors.pods, which the card names with a fix instead of printing kubectl's stderr. A pod is a problem when it is not Succeeded, not terminating and not ready; the alert counts only problems in pods older than the 'ignore younger than' setting, so a fresh rollout does not notify. It measures pod age, not how long a pod has been unready. A failed refresh is no reading (null) for the alert.",
+  "_comment": "Pods in one namespace (or all of them) of a kubectl context: the one set in the widget, else kubectl's current context. kubectl's go-template output builds one small JSON array (name, namespace, phase, ready, highest restart count, waiting reason, node, created), so no secrets or specs reach BarShelf. `--context \"\"` is kubectl's own default (the current context). Both sources are optional (BarShelf 0.7.32): a cluster that can't be reached, lapsed credentials (an exec plugin such as `aws eks get-token` asking for a new login) or a missing kubectl read as errors.pods, which the card names with a fix instead of printing kubectl's stderr. kubectl's own words refine that (transforms.problem): asked for credentials or Unauthorized is a sign-in, Forbidden is no access, a missing context or kubeconfig (kubectl falling back to localhost:8080) says so; the raw line stays as a two-line detail. A pod is a problem when it is not Succeeded, not terminating and not ready; the alert counts only problems in pods older than the 'ignore younger than' setting, so a fresh rollout does not notify. It measures pod age, not how long a pod has been unready. A failed refresh is no reading (null) for the alert.",
   "sources": {
     "context": {
       "use": "exec",
@@ -171,6 +171,10 @@
       "use": "assign",
       "from": "string(coalesce(errors.pods.message, ''))"
     },
+    "problem": {
+      "use": "assign",
+      "from": "if(eq(transforms.failKind, 'ok'), 'ok', if(eq(transforms.failKind, 'notFound'), 'notFound', if(eq(transforms.failKind, 'offline'), 'offline', if(or(eq(transforms.failKind, 'auth'), contains(transforms.errorText, 'provide credentials'), contains(transforms.errorText, 'must be logged in'), contains(transforms.errorText, 'Unauthorized')), 'auth', if(contains(transforms.errorText, 'orbidden'), 'forbidden', if(or(contains(transforms.errorText, 'no context exists'), and(contains(transforms.errorText, 'context \"'), contains(transforms.errorText, 'does not exist'))), 'noContext', if(or(contains(transforms.errorText, 'localhost:8080'), contains(transforms.errorText, 'no configuration has been provided'), contains(transforms.errorText, 'current-context is not set')), 'noConfig', if(eq(transforms.failKind, 'timeout'), 'timeout', if(or(eq(transforms.failKind, 'unreachable'), contains(transforms.errorText, 'Unable to connect'), contains(transforms.errorText, 'no route to host'), contains(transforms.errorText, 'connection refused')), 'unreachable', 'other')))))))))"
+    },
     "signInCommand": {
       "use": "assign",
       "from": "if(contains(transforms.errorText, 'aws'), 'aws sso login', if(contains(transforms.errorText, 'gcloud'), 'gcloud auth login', if(or(contains(transforms.errorText, 'kubelogin'), contains(transforms.errorText, 'azure')), 'az login', '')))"
@@ -185,7 +189,7 @@
     },
     "failWord": {
       "use": "assign",
-      "from": "if(transforms.ko, switch(transforms.failKind, 'auth', '다시 로그인 필요', 'notFound', 'kubectl 없음', 'offline', '오프라인', 'timeout', '응답 없음', 'unreachable', '클러스터에 연결할 수 없음', 'kubectl 오류'), switch(transforms.failKind, 'auth', 'Sign in again', 'notFound', 'kubectl not found', 'offline', 'Offline', 'timeout', 'No answer', 'unreachable', 'Cluster unreachable', 'kubectl failed'))"
+      "from": "if(transforms.ko, switch(transforms.problem, 'auth', '다시 로그인 필요', 'forbidden', '권한 없음', 'noContext', '컨텍스트 없음', 'noConfig', '클러스터 설정 없음', 'notFound', 'kubectl 없음', 'offline', '오프라인', 'timeout', '응답 없음', 'unreachable', '클러스터에 연결할 수 없음', 'kubectl 오류'), switch(transforms.problem, 'auth', 'Sign in again', 'forbidden', 'No access', 'noContext', 'Context not found', 'noConfig', 'No cluster set up', 'notFound', 'kubectl not found', 'offline', 'Offline', 'timeout', 'No answer', 'unreachable', 'Cluster unreachable', 'kubectl failed'))"
     },
     "emptyText": {
       "use": "assign",
@@ -227,7 +231,7 @@
         ]
       },
       {
-        "switch": "${transforms.failKind}",
+        "switch": "${transforms.problem}",
         "cases": {
           "ok": {
             "type": "vstack",
@@ -523,7 +527,7 @@
                       },
                       {
                         "type": "text",
-                        "text": "The credentials in your kubeconfig expired. Its exec plugin needs a fresh login; run the command in Terminal, then try again.",
+                        "text": "The cluster asked for credentials kubectl doesn’t have, or they expired. Sign in again in Terminal, then try again.",
                         "role": "caption",
                         "foreground": "secondary"
                       }
@@ -545,6 +549,61 @@
                       "value": "${transforms.signInCommand}",
                       "toast": "Copied"
                     }
+                  },
+                  {
+                    "type": "button",
+                    "title": "Try Again",
+                    "icon": "arrow.clockwise",
+                    "action": {
+                      "type": "refresh"
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": "${transforms.errorText}",
+                "role": "caption",
+                "foreground": "tertiary",
+                "lineLimit": 2,
+                "help": "${transforms.errorText}"
+              }
+            ]
+          },
+          "forbidden": {
+            "type": "vstack",
+            "spacing": 8,
+            "children": [
+              {
+                "type": "hstack",
+                "spacing": 8,
+                "children": [
+                  {
+                    "type": "image",
+                    "source": {
+                      "kind": "sfSymbol",
+                      "name": "hand.raised"
+                    },
+                    "size": 22,
+                    "tint": "warning"
+                  },
+                  {
+                    "type": "vstack",
+                    "spacing": 2,
+                    "widthFill": true,
+                    "children": [
+                      {
+                        "type": "text",
+                        "text": "No access to these pods",
+                        "role": "body"
+                      },
+                      {
+                        "type": "text",
+                        "text": "Your account can’t list pods here. Choose another namespace in the widget settings, or ask for access.",
+                        "role": "caption",
+                        "foreground": "secondary"
+                      }
+                    ]
                   }
                 ]
               },
@@ -566,7 +625,131 @@
                 "type": "text",
                 "text": "${transforms.errorText}",
                 "role": "caption",
-                "foreground": "tertiary"
+                "foreground": "tertiary",
+                "lineLimit": 2,
+                "help": "${transforms.errorText}"
+              }
+            ]
+          },
+          "noContext": {
+            "type": "vstack",
+            "spacing": 8,
+            "children": [
+              {
+                "type": "hstack",
+                "spacing": 8,
+                "children": [
+                  {
+                    "type": "image",
+                    "source": {
+                      "kind": "sfSymbol",
+                      "name": "questionmark.folder"
+                    },
+                    "size": 22,
+                    "tint": "warning"
+                  },
+                  {
+                    "type": "vstack",
+                    "spacing": 2,
+                    "widthFill": true,
+                    "children": [
+                      {
+                        "type": "text",
+                        "text": "Context not found",
+                        "role": "body"
+                      },
+                      {
+                        "type": "text",
+                        "text": "Your kubeconfig has no context by this name. Choose another in the widget settings, or leave it empty for kubectl’s current one.",
+                        "role": "caption",
+                        "foreground": "secondary"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "hstack",
+                "spacing": 6,
+                "children": [
+                  {
+                    "type": "button",
+                    "title": "Try Again",
+                    "icon": "arrow.clockwise",
+                    "action": {
+                      "type": "refresh"
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": "${transforms.errorText}",
+                "role": "caption",
+                "foreground": "tertiary",
+                "lineLimit": 2,
+                "help": "${transforms.errorText}"
+              }
+            ]
+          },
+          "noConfig": {
+            "type": "vstack",
+            "spacing": 8,
+            "children": [
+              {
+                "type": "hstack",
+                "spacing": 8,
+                "children": [
+                  {
+                    "type": "image",
+                    "source": {
+                      "kind": "sfSymbol",
+                      "name": "square.stack.3d.up.slash"
+                    },
+                    "size": 22,
+                    "tint": "warning"
+                  },
+                  {
+                    "type": "vstack",
+                    "spacing": 2,
+                    "widthFill": true,
+                    "children": [
+                      {
+                        "type": "text",
+                        "text": "No cluster set up",
+                        "role": "body"
+                      },
+                      {
+                        "type": "text",
+                        "text": "kubectl has no kubeconfig to use. Add a cluster (Docker Desktop, OrbStack or your cloud’s CLI can), then try again.",
+                        "role": "caption",
+                        "foreground": "secondary"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "hstack",
+                "spacing": 6,
+                "children": [
+                  {
+                    "type": "button",
+                    "title": "Try Again",
+                    "icon": "arrow.clockwise",
+                    "action": {
+                      "type": "refresh"
+                    }
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": "${transforms.errorText}",
+                "role": "caption",
+                "foreground": "tertiary",
+                "lineLimit": 2,
+                "help": "${transforms.errorText}"
               }
             ]
           },
@@ -726,7 +909,9 @@
                 "type": "text",
                 "text": "${transforms.errorText}",
                 "role": "caption",
-                "foreground": "tertiary"
+                "foreground": "tertiary",
+                "lineLimit": 2,
+                "help": "${transforms.errorText}"
               }
             ]
           },
@@ -785,7 +970,9 @@
                 "type": "text",
                 "text": "${transforms.errorText}",
                 "role": "caption",
-                "foreground": "tertiary"
+                "foreground": "tertiary",
+                "lineLimit": 2,
+                "help": "${transforms.errorText}"
               }
             ]
           }
@@ -845,7 +1032,9 @@
               "type": "text",
               "text": "${transforms.errorText}",
               "role": "caption",
-              "foreground": "tertiary"
+              "foreground": "tertiary",
+              "lineLimit": 2,
+              "help": "${transforms.errorText}"
             }
           ]
         }
@@ -855,7 +1044,7 @@
   "status": {
     "label": "${if(transforms.failed, '—', if(eq(transforms.active, 0), '—', transforms.readyText))}",
     "icon": "${if(transforms.failed, 'exclamationmark.triangle', 'square.stack.3d.up.fill')}",
-    "tint": "${if(eq(transforms.failKind, 'auth'), 'warning', if(transforms.failed, '', if(gt(count(transforms.problems), 0), 'warning', '')))}",
+    "tint": "${if(eq(transforms.problem, 'auth'), 'warning', if(transforms.failed, '', if(gt(count(transforms.problems), 0), 'warning', '')))}",
     "tooltip": "${if(transforms.failed, concat(transforms.context, ': ', transforms.failWord), concat(transforms.context, ' · ', transforms.nsLabel, ': ', transforms.readyText, if(transforms.ko, ' 준비됨', ' ready')))}"
   },
   "alerts": {

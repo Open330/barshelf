@@ -474,41 +474,100 @@ final class WidgetPrefs: ObservableObject {
         where stored[key] == nil {
             merged[key] = value
         }
-        // An app's label the person never set names the chosen app as this
-        // Mac does, in the app's language ("메모"), not the manifest's "Notes".
-        for (key, value) in Self.appLabelDefaults(for: manifest, merged: merged, stored: stored) {
+        // A row label the person never set follows what the row opens, named
+        // as this Mac names it, in the app's language: the app ("메모", not
+        // the manifest's "Notes"), the folder ("다운로드"), the site's host.
+        for (key, value) in Self.followedLabelDefaults(for: manifest, merged: merged, stored: stored) {
             merged[key] = value
         }
         return .object(merged)
     }
 
-    /// `effectiveSettings` with an unset app label named after its app, for
-    /// a command or script widget: the app's name is the setting's meaning,
-    /// unlike a place's translated name.
-    func appLabelSettings(for manifest: Manifest, widgetID: String? = nil) -> JSONValue {
+    /// `effectiveSettings` with an unset row label named after what it
+    /// opens, for a command or script widget: the app's or folder's name is
+    /// the setting's meaning, unlike a place's translated name.
+    func followedLabelSettings(for manifest: Manifest, widgetID: String? = nil) -> JSONValue {
         var merged = effectiveSettings(for: manifest, widgetID: widgetID).objectValue ?? [:]
         let stored = settings(for: widgetID ?? manifest.id)
-        for (key, value) in Self.appLabelDefaults(for: manifest, merged: merged, stored: stored) {
+        for (key, value) in Self.followedLabelDefaults(for: manifest, merged: merged, stored: stored) {
             merged[key] = value
         }
         return .object(merged)
     }
 
-    /// For each app chooser with a `labelKey` whose label is unset (or
-    /// empty): the chosen app's name, when this Mac has the app.
-    static func appLabelDefaults(
+    /// For each setting with a `labelKey` whose label is unset (empty, or
+    /// the manifest's own default): the name it follows
+    /// (`followedName(of:value:)`), when there is one.
+    static func followedLabelDefaults(
         for manifest: Manifest, merged: [String: JSONValue], stored: [String: JSONValue],
-        appName: (String) -> String? = ChoosableApp.displayName(for:)
+        name: (Manifest.Setting, String) -> String? = followedName(of:value:)
     ) -> [String: JSONValue] {
         let entries = manifest.settings ?? []
         var labels: [String: JSONValue] = [:]
-        for entry in entries where entry.looksUpApp {
-            guard let key = entry.key, let labelKey = WidgetSettingsView.appLabelKey(of: entry, in: entries),
-                  (stored[labelKey]?.stringValue ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-                  let name = appName(merged[key]?.stringValue ?? "") else { continue }
-            labels[labelKey] = .string(name)
+        for entry in entries {
+            guard let key = entry.key, let labelKey = WidgetSettingsView.followedLabelKey(of: entry, in: entries)
+            else { continue }
+            let label = (stored[labelKey]?.stringValue ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let labelDefault = entries.first { $0.key == labelKey }?.defaultValue?.stringValue
+            guard label.isEmpty || label == labelDefault,
+                  let followed = name(entry, merged[key]?.stringValue ?? "") else { continue }
+            labels[labelKey] = .string(followed)
         }
         return labels
+    }
+
+    /// The name a row label follows while the person gives none: a chosen
+    /// app's name, a folder's name as Finder shows it (in the app's
+    /// language: "다운로드"), a website's host ("github.com"). Nil when there
+    /// is nothing to name (no such app, an empty value).
+    nonisolated static func followedName(of entry: Manifest.Setting, value: String) -> String? {
+        if entry.looksUpApp { return ChoosableApp.displayName(for: value) }
+        if entry.type == "directory" { return folderName(value) }
+        return siteName(value)
+    }
+
+    /// A folder's name as Finder shows it, in the app's language: a
+    /// system folder (Downloads, Documents, Applications) by macOS's own
+    /// names for it ("다운로드"), which `displayName` gives only in the
+    /// Mac's language; a folder this Mac lacks, its last path component.
+    nonisolated static func folderName(
+        _ path: String, language: String = WidgetLocalization.appLanguage
+    ) -> String? {
+        let trimmed = path.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        let expanded = ((trimmed as NSString).expandingTildeInPath as NSString).standardizingPath
+        let last = (expanded as NSString).lastPathComponent
+        let parent = (expanded as NSString).deletingLastPathComponent
+        if parent == NSHomeDirectory() || parent == "/",
+           let name = systemFolderNames(language)[last] {
+            return name
+        }
+        guard FileManager.default.fileExists(atPath: expanded) else {
+            return last.isEmpty || last == "/" ? nil : last
+        }
+        return FileManager.default.displayName(atPath: expanded)
+    }
+
+    /// macOS's names for its own folders in one language ("Downloads" →
+    /// "다운로드"), from the system's folder localizations.
+    nonisolated static func systemFolderNames(_ language: String) -> [String: String] {
+        let bundle = URL(fileURLWithPath: "/System/Library/CoreServices/SystemFolderLocalizations")
+        let candidates = [language, language.split(separator: "-").first.map(String.init) ?? language, "en"]
+        for candidate in candidates {
+            let table = bundle.appendingPathComponent("\(candidate).lproj/SystemFolderLocalizations.strings")
+            if let names = NSDictionary(contentsOf: table) as? [String: String] { return names }
+        }
+        return [:]
+    }
+
+    /// A web address's host without "www." ("github.com"), typed with or
+    /// without its scheme. Nil for anything that is not a web address.
+    nonisolated static func siteName(_ value: String) -> String? {
+        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, !trimmed.contains(" ") else { return nil }
+        let url = trimmed.contains("://") ? URL(string: trimmed) : URL(string: "https://" + trimmed)
+        guard let host = url?.host, host.contains("."), !host.isEmpty else { return nil }
+        return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
     }
 
     // MARK: - Persistence

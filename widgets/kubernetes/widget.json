@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "id": "dev.barshelf.kubernetes",
   "name": "Kubernetes",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "minHostVersion": "0.7.32",
   "icon": "square.stack.3d.up.fill",
   "bucket": {
@@ -135,7 +135,6 @@
       "Context (empty: kubectl’s current)": "컨텍스트 (비우면 kubectl 현재 컨텍스트)",
       "Every namespace": "모든 네임스페이스",
       "Sign in to the cluster again": "클러스터에 다시 로그인하세요",
-      "The credentials in your kubeconfig expired. Its exec plugin needs a fresh login; run the command in Terminal, then try again.": "kubeconfig의 자격 증명이 만료되었습니다. exec 플러그인이 새로 로그인해야 합니다. 터미널에서 명령을 실행한 뒤 다시 시도하세요.",
       "Copy ${transforms.signInCommand}": "${transforms.signInCommand} 복사",
       "Try Again": "다시 시도",
       "kubectl isn’t installed": "kubectl이 설치되어 있지 않음",
@@ -148,7 +147,14 @@
       "Can’t reach the cluster": "클러스터에 연결할 수 없음",
       "Is it running, and is this the right context? Set one in the widget settings.": "클러스터가 실행 중이고 컨텍스트가 맞는지 확인하세요. 위젯 설정에서 지정할 수 있습니다.",
       "kubectl couldn’t list the pods": "kubectl이 Pod 목록을 가져오지 못함",
-      "Check the context and namespace in the widget settings.": "위젯 설정에서 컨텍스트와 네임스페이스를 확인하세요."
+      "Check the context and namespace in the widget settings.": "위젯 설정에서 컨텍스트와 네임스페이스를 확인하세요.",
+      "The cluster asked for credentials kubectl doesn’t have, or they expired. Sign in again in Terminal, then try again.": "클러스터가 요구한 자격 증명이 kubectl에 없거나 만료되었습니다. 터미널에서 다시 로그인한 뒤 다시 시도하세요.",
+      "No access to these pods": "이 Pod를 볼 권한 없음",
+      "Your account can’t list pods here. Choose another namespace in the widget settings, or ask for access.": "이 계정으로는 여기의 Pod 목록을 볼 수 없습니다. 위젯 설정에서 다른 네임스페이스를 고르거나 권한을 요청하세요.",
+      "Context not found": "컨텍스트를 찾을 수 없음",
+      "Your kubeconfig has no context by this name. Choose another in the widget settings, or leave it empty for kubectl’s current one.": "kubeconfig에 이 이름의 컨텍스트가 없습니다. 위젯 설정에서 다른 컨텍스트를 고르거나, 비워 두고 kubectl의 현재 컨텍스트를 쓰세요.",
+      "No cluster set up": "설정된 클러스터 없음",
+      "kubectl has no kubeconfig to use. Add a cluster (Docker Desktop, OrbStack or your cloud’s CLI can), then try again.": "kubectl이 쓸 kubeconfig가 없습니다. 클러스터를 추가한 뒤(Docker Desktop, OrbStack, 클라우드 CLI로 가능) 다시 시도하세요."
     }
   }
 }

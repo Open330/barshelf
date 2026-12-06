@@ -293,8 +293,9 @@ struct WidgetSettingsView: View {
         } else {
             let coordinates = entries.filter { Self.isCoordinate($0) }
             let placeEntry = Self.placeSearchEntry(entries)
-            // An app's label is offered under its chooser ("Custom name").
-            let appLabels = Set(entries.compactMap { Self.appLabelKey(of: $0, in: entries) })
+            // A row's label is offered under what it follows ("Custom name"):
+            // the app chooser, the folder, the website.
+            let appLabels = Set(entries.compactMap { Self.followedLabelKey(of: $0, in: entries) })
             ForEach(entries.filter {
                 !Self.isCoordinate($0) && $0.key != placeEntry?.key && !appLabels.contains($0.key ?? "")
             }, id: \.key) { entry in
@@ -335,10 +336,14 @@ struct WidgetSettingsView: View {
 
     static let placeKey = "place"
 
-    /// The setting an app chooser writes the chosen app's name to: its
-    /// `labelKey`, when that names another text setting of the widget.
-    static func appLabelKey(of entry: Manifest.Setting, in entries: [Manifest.Setting]) -> String? {
-        guard let labelKey = entry.labelKey, labelKey != entry.key,
+    /// The text setting that labels a row opening what `entry` names (an
+    /// app chooser, a folder, a website address): its `labelKey`, when
+    /// that names another text setting of the widget. Unset, the label
+    /// follows the app, folder or site (`WidgetPrefs.followedName`).
+    static func followedLabelKey(of entry: Manifest.Setting, in entries: [Manifest.Setting]) -> String? {
+        let followable = entry.looksUpApp || entry.type == "directory"
+            || ((entry.type == nil || entry.type == "string") && entry.lookup == nil)
+        guard followable, let labelKey = entry.labelKey, labelKey != entry.key,
               let label = entries.first(where: { $0.key == labelKey }),
               label.type == nil || label.type == "string", !label.looksUpApp else { return nil }
         return labelKey
@@ -1647,47 +1652,74 @@ struct WidgetSettingsView: View {
                 .frame(maxWidth: entry.optionsSource == nil ? 180 : 220, alignment: .leading)
             }
         case "directory":
-            LabeledContent(title) {
-                VStack(alignment: .leading, spacing: Spacing.xxs) {
-                    HStack {
-                        TextField("~/path", text: stringBinding(key))
-                            .textFieldStyle(.roundedBorder)
-                            .accessibilityLabel(title)
-                        Button("Choose…") { chooseDirectory(for: key) }
-                            .controlSize(.small)
-                    }
-                    let roots = hostDirectoryKeys.contains(key) ? widget.manifest.permissions?.readPaths ?? [] : []
-                    if !roots.isEmpty {
-                        let allowed = roots.joined(separator: ", ")
-                        settingsHint(String(localized: "Allowed folders: \(allowed)"))
-                        if !DirectorySettingPolicy.allows(values[key]?.stringValue ?? "", roots: roots) {
-                            Label("This folder wasn’t saved. Choose a folder inside the allowed folders.", systemImage: "exclamationmark.triangle")
-                                .font(.caption)
-                                .foregroundStyle(StatusTone.warning.color)
-                                .fixedSize(horizontal: false, vertical: true)
-                            Button("Use Allowed Folder") { values[key] = .string(roots[0]) }
-                                .controlSize(.small)
-                        }
-                    }
-                }
+            VStack(alignment: .leading, spacing: Spacing.xxs) {
+                directoryRow(key: key, title: title)
+                customNameField(for: entry, key: key, title: title)
             }
         case _ where entry.looksUpApp:
-            let labelEntry = Self.appLabelKey(of: entry, in: entries).flatMap { labelKey in
-                entries.first { $0.key == labelKey }
-            }
+            let labelEntry = followedLabelEntry(of: entry)
             AppSettingChooser(
                 title: title, value: stringBinding(key),
-                customName: labelEntry.map { customNameBinding($0, appKey: key) }
+                customName: labelEntry.map { customNameBinding($0, following: entry) }
             ) { _ in
                 // A new app: its label follows it again (the manifest's
                 // default stores nothing; the card names the app).
                 if let labelKey = labelEntry?.key { values[labelKey] = labelEntry?.defaultValue }
             }
         default: // "string"
-            LabeledContent(title) {
-                TextField(title, text: stringBinding(key))
-                    .textFieldStyle(.roundedBorder)
-                    .labelsHidden()
+            VStack(alignment: .leading, spacing: Spacing.xxs) {
+                LabeledContent(title) {
+                    TextField(title, text: stringBinding(key))
+                        .textFieldStyle(.roundedBorder)
+                        .labelsHidden()
+                }
+                customNameField(for: entry, key: key, title: title)
+            }
+        }
+    }
+
+    /// The label setting `entry`'s row follows (`followedLabelKey`).
+    private func followedLabelEntry(of entry: Manifest.Setting) -> Manifest.Setting? {
+        Self.followedLabelKey(of: entry, in: entries).flatMap { labelKey in
+            entries.first { $0.key == labelKey }
+        }
+    }
+
+    /// "Custom name" under a folder or website whose row label follows it.
+    @ViewBuilder
+    private func customNameField(for entry: Manifest.Setting, key: String, title: String) -> some View {
+        if let labelEntry = followedLabelEntry(of: entry) {
+            CustomNameField(
+                title: title,
+                placeholder: WidgetPrefs.followedName(of: entry, value: values[key]?.stringValue ?? "") ?? "",
+                name: customNameBinding(labelEntry, following: entry)
+            )
+        }
+    }
+
+    private func directoryRow(key: String, title: String) -> some View {
+        LabeledContent(title) {
+            VStack(alignment: .leading, spacing: Spacing.xxs) {
+                HStack {
+                    TextField("~/path", text: stringBinding(key))
+                        .textFieldStyle(.roundedBorder)
+                        .accessibilityLabel(title)
+                    Button("Choose…") { chooseDirectory(for: key) }
+                        .controlSize(.small)
+                }
+                let roots = hostDirectoryKeys.contains(key) ? widget.manifest.permissions?.readPaths ?? [] : []
+                if !roots.isEmpty {
+                    let allowed = roots.joined(separator: ", ")
+                    settingsHint(String(localized: "Allowed folders: \(allowed)"))
+                    if !DirectorySettingPolicy.allows(values[key]?.stringValue ?? "", roots: roots) {
+                        Label("This folder wasn’t saved. Choose a folder inside the allowed folders.", systemImage: "exclamationmark.triangle")
+                            .font(.caption)
+                            .foregroundStyle(StatusTone.warning.color)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Button("Use Allowed Folder") { values[key] = .string(roots[0]) }
+                            .controlSize(.small)
+                    }
+                }
             }
         }
     }
@@ -1736,22 +1768,24 @@ struct WidgetSettingsView: View {
         }
     }
 
-    /// An app's label as a "Custom name": empty while it follows the app.
-    /// Written when the field commits; nothing, the default or the app's own
-    /// name goes back to the manifest's default, which stores nothing.
-    private func customNameBinding(_ label: Manifest.Setting, appKey: String) -> Binding<String> {
+    /// A row's label as a "Custom name": empty while it follows its app,
+    /// folder or site. Written when the field commits; nothing, the default
+    /// or the followed name itself goes back to the manifest's default,
+    /// which stores nothing.
+    private func customNameBinding(_ label: Manifest.Setting, following entry: Manifest.Setting) -> Binding<String> {
         let key = label.key ?? ""
+        let followedKey = entry.key ?? ""
         return Binding(
             get: {
                 ChoosableApp.customName(
                     stored: values[key]?.stringValue, defaultLabel: label.defaultValue?.stringValue,
-                    appName: ChoosableApp.displayName(for: values[appKey]?.stringValue ?? "")
+                    appName: WidgetPrefs.followedName(of: entry, value: values[followedKey]?.stringValue ?? "")
                 )
             },
             set: { text in
                 let name = ChoosableApp.committedCustomName(
                     text, defaultLabel: label.defaultValue?.stringValue,
-                    appName: ChoosableApp.displayName(for: values[appKey]?.stringValue ?? "")
+                    appName: WidgetPrefs.followedName(of: entry, value: values[followedKey]?.stringValue ?? "")
                 )
                 values[key] = name.map { .string($0) } ?? label.defaultValue
             }
@@ -1954,8 +1988,13 @@ struct WidgetSettingsView: View {
         if hostDirectoryKeys.contains(key), let root = widget.manifest.permissions?.readPaths?.first {
             panel.directoryURL = URL(fileURLWithPath: (root as NSString).expandingTildeInPath)
         }
-        if panel.runModal() == .OK, let url = panel.url {
+        if panel.runModal() == .OK, let url = panel.url, values[key]?.stringValue != url.path {
             values[key] = .string(url.path)
+            // Another folder: its row label follows it again, as for an app.
+            if let entry = entries.first(where: { $0.key == key }), let label = followedLabelEntry(of: entry),
+               let labelKey = label.key {
+                values[labelKey] = label.defaultValue
+            }
         }
     }
 }

@@ -90,6 +90,53 @@ final class DeveloperWidgetFailureTests: XCTestCase {
         XCTAssertNil(alert(output, "notReady")?.active, "a failed read is no reading")
     }
 
+    /// kubectl's own words, which the host files under `exit`, name the
+    /// failure and its fix: a request for credentials is a sign-in, not "check
+    /// your context"; the raw line is a capped detail, never the headline.
+    func testKubernetesMapsCommonKubectlFailuresToPlainWords() throws {
+        let cases: [(kind: String, stderr: String, headline: String)] = [
+            ("exit", #"E1207 03:08:25.014244 90502 memcache.go:381] "Couldn't get current server API group list" err="the server has asked for the client to provide credentials""#,
+             "Sign in to the cluster again"),
+            ("auth", "error: You must be logged in to the server (Unauthorized)", "Sign in to the cluster again"),
+            ("exit", #"Error from server (Forbidden): pods is forbidden: User "dev" cannot list resource "pods" in API group "" in the namespace "default""#,
+             "No access to these pods"),
+            ("exit", #"error: context "staging" does not exist"#, "Context not found"),
+            ("exit", #"error: no context exists with the name: "staging""#, "Context not found"),
+            ("exit", "The connection to the server localhost:8080 was refused - did you specify the right host or port?",
+             "No cluster set up"),
+            ("unreachable", "Unable to connect to the server: dial tcp 10.0.0.1:443: connect: connection refused",
+             "Can’t reach the cluster"),
+            ("exit", "error: something new went wrong", "kubectl couldn’t list the pods"),
+        ]
+        for (kind, stderr, headline) in cases {
+            let output = try evaluate(
+                "kubernetes", sources: ["context": .string("prod"), "pods": .null],
+                errors: ["pods": failure(kind, message: stderr)]
+            )
+            let shown = try strings(output.viewTree)
+            XCTAssertTrue(shown.contains(headline), "\(stderr): \(shown)")
+            if headline != "kubectl couldn’t list the pods" {
+                XCTAssertFalse(shown.contains("Check the context and namespace in the widget settings."), stderr)
+            }
+            let detail = try XCTUnwrap(findText(output.viewTree, stderr), "the raw line is still there: \(stderr)")
+            XCTAssertEqual(detail.lineLimit, 2, "the raw detail is capped: \(stderr)")
+            XCTAssertEqual(detail.foreground, "tertiary")
+        }
+        let credentials = try evaluate(
+            "kubernetes", sources: ["context": .string("prod"), "pods": .null],
+            errors: ["pods": failure("exit", message: "error: the server has asked for the client to provide credentials")]
+        )
+        XCTAssertEqual(credentials.statusTooltip, "prod: Sign in again")
+    }
+
+    private func findText(_ node: UINode, _ text: String) -> UINode? {
+        if node.type == "text", node.text == text { return node }
+        for child in node.children ?? [] {
+            if let found = findText(child, text) { return found }
+        }
+        return nil
+    }
+
     func testKubernetesMissingKubectlLinksToTheInstall() throws {
         let output = try evaluate(
             "kubernetes", sources: ["context": .null, "pods": .null],

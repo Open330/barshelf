@@ -129,10 +129,6 @@ struct AppSettingChooser: View {
     /// Called with the chosen app, after `value` is set, when it is another
     /// app than before (picking the same one again changes nothing).
     var onChoose: (ChoosableApp) -> Void = { _ in }
-    @State private var customNameExpanded = false
-    /// The custom name as typed, kept here while the field is edited.
-    @State private var customNameDraft = ""
-    @FocusState private var customNameFocused: Bool
 
     /// The stored value as resolved, and the value it was resolved for:
     /// until they match, nothing is said about the app (no "not on this
@@ -145,39 +141,9 @@ struct AppSettingChooser: View {
         VStack(alignment: .leading, spacing: Spacing.xxs) {
             chooserRow
             if let customName {
-                DisclosureGroup("Custom name", isExpanded: $customNameExpanded) {
-                    TextField(resolvedAppName ?? "", text: $customNameDraft)
-                        .textFieldStyle(.roundedBorder)
-                        .focused($customNameFocused)
-                        .onSubmit { commitCustomName(customName) }
-                        .accessibilityLabel("Custom name for \(title)")
-                        .padding(.top, Spacing.xxs)
-                }
-                .font(.callout)
-                .onAppear { showCustomName(customName.wrappedValue) }
-                // Another widget's settings, or the name reset by a new app.
-                .onChange(of: customName.wrappedValue) { _, stored in
-                    if !customNameFocused { showCustomName(stored) }
-                }
-                .onChange(of: customNameFocused) { _, focused in
-                    if !focused { commitCustomName(customName) }
-                }
-                .onDisappear { commitCustomName(customName) }
+                CustomNameField(title: title, placeholder: resolvedAppName ?? "", name: customName)
             }
         }
-    }
-
-    private func showCustomName(_ stored: String) {
-        customNameDraft = stored
-        customNameExpanded = !stored.isEmpty
-    }
-
-    /// Writes the typed name, then shows it as stored (empty when it only
-    /// names the app).
-    private func commitCustomName(_ binding: Binding<String>) {
-        guard customNameDraft != binding.wrappedValue else { return }
-        binding.wrappedValue = customNameDraft
-        customNameDraft = binding.wrappedValue
     }
 
     /// The chosen app's name, once looked up: the custom name's placeholder.
@@ -292,5 +258,54 @@ struct AppSettingChooser: View {
         panel.directoryURL = URL(fileURLWithPath: "/Applications")
         guard panel.runModal() == .OK, let url = panel.url, let app = ChoosableApp(url: url) else { return }
         choose(app)
+    }
+}
+
+/// A row label's optional "Custom name" (a setting's `labelKey`), under
+/// the app, folder or website the label otherwise follows: closed while
+/// empty, its placeholder the name it follows. Read as stored; written
+/// only when the field commits (Return, leaving it, closing settings), so
+/// typing "Safari Work" or composing "메모" is not cut short.
+struct CustomNameField: View {
+    let title: String
+    let placeholder: String
+    @Binding var name: String
+    @State private var expanded = false
+    /// The name as typed, kept here while the field is edited.
+    @State private var draft = ""
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        DisclosureGroup("Custom name", isExpanded: $expanded) {
+            TextField(placeholder, text: $draft)
+                .textFieldStyle(.roundedBorder)
+                .focused($focused)
+                .onSubmit(commit)
+                .accessibilityLabel("Custom name for \(title)")
+                .padding(.top, Spacing.xxs)
+        }
+        .font(.callout)
+        .onAppear { show(name) }
+        // Another widget's settings, or the name reset by a new choice.
+        .onChange(of: name) { _, stored in
+            if !focused { show(stored) }
+        }
+        .onChange(of: focused) { _, isFocused in
+            if !isFocused { commit() }
+        }
+        .onDisappear(perform: commit)
+    }
+
+    private func show(_ stored: String) {
+        draft = stored
+        expanded = !stored.isEmpty
+    }
+
+    /// Writes the typed name, then shows it as stored (empty when it only
+    /// repeats the name the label follows).
+    private func commit() {
+        guard draft != name else { return }
+        name = draft
+        draft = name
     }
 }

@@ -684,6 +684,12 @@ enum HubScreenshotMode {
             ok = render(WidgetSettingsView(widget: widget, runtime: runtime, page: .general),
                         size: NSSize(width: 640, height: 760), name: "inspector-general", to: dir) && ok
         }
+        // Quick Shelf's options: the app, folder and website each with an
+        // optional Custom name under them, no plain "label" fields.
+        if let widget = runtime.widgets.first(where: { $0.id == "dev.barshelf.quick-shelf" }) {
+            ok = render(WidgetSettingsView(widget: widget, runtime: runtime, page: .general),
+                        size: NSSize(width: 640, height: 760), name: "inspector-quick-shelf", to: dir) && ok
+        }
         if firstRunFailed { return 3 }
         return ok ? 0 : 1
     }
@@ -800,6 +806,8 @@ enum HubScreenshotMode {
             ("weather", "weather", weather, [:]),
             ("bitwarden", "bitwarden", bitwarden, [:]),
             ("air-quality", "air-quality", air, [:]),
+            // Its app, folder and website rows named as this Mac names them.
+            ("quick-shelf", "quick-shelf", [:], [:]),
             ("reminders-timeout", "reminders", [:], ["data": timeout]),
         ]
         var ok = true

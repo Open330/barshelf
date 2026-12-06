@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "id": "dev.barshelf.quick-shelf",
   "name": "Quick Shelf",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "minHostVersion": "0.7.47",
   "icon": "square.grid.2x2.fill",
   "bucket": {
@@ -36,28 +36,30 @@
       "default": "Notes"
     },
     {
+      "key": "folderPath",
+      "title": "Favorite folder",
+      "type": "directory",
+      "default": "~/Downloads",
+      "labelKey": "folderName"
+    },
+    {
       "key": "folderName",
       "title": "Favorite folder label",
       "type": "string",
-      "default": "Downloads"
+      "default": ""
     },
     {
-      "key": "folderPath",
-      "title": "Favorite folder path",
-      "type": "directory",
-      "default": "~/Downloads"
+      "key": "siteURL",
+      "title": "Favorite website",
+      "type": "string",
+      "default": "https://github.com",
+      "labelKey": "siteName"
     },
     {
       "key": "siteName",
       "title": "Favorite website label",
       "type": "string",
-      "default": "GitHub"
-    },
-    {
-      "key": "siteURL",
-      "title": "Favorite website URL",
-      "type": "string",
-      "default": "https://github.com"
+      "default": ""
     }
   ],
   "appearance": {
@@ -69,9 +71,7 @@
       "Quick Shelf": "빠른 선반",
       "Favorite app label": "즐겨 쓰는 앱 이름",
       "Favorite folder label": "즐겨 쓰는 폴더 이름",
-      "Favorite folder path": "즐겨 쓰는 폴더 경로",
       "Favorite website label": "즐겨 쓰는 웹사이트 이름",
-      "Favorite website URL": "즐겨 쓰는 웹사이트 URL",
       "Find a shortcut": "바로가기 찾기",
       "App": "앱",
       "Calendar": "캘린더",
@@ -79,7 +79,9 @@
       "Folder": "폴더",
       "Applications": "응용 프로그램",
       "Website": "웹사이트",
-      "Open apps, folders, and websites": "앱, 폴더, 웹사이트 열기"
+      "Open apps, folders, and websites": "앱, 폴더, 웹사이트 열기",
+      "Favorite folder": "즐겨 쓰는 폴더",
+      "Favorite website": "즐겨 쓰는 웹사이트"
     }
   }
 }
