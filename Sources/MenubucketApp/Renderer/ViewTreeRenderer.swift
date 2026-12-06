@@ -45,6 +45,20 @@ private struct WidgetCardScrollsKey: EnvironmentKey {
     static let defaultValue = false
 }
 
+private struct ButtonLabelsStayOneLineKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// Buttons keep their label on one line, its type shrinking back at
+    /// most to the Default size when the card is too narrow, rather than
+    /// wrapping it ("Reconnect / now"): a row's stacked fallback.
+    var buttonLabelsStayOneLine: Bool {
+        get { self[ButtonLabelsStayOneLineKey.self] }
+        set { self[ButtonLabelsStayOneLineKey.self] = newValue }
+    }
+}
+
 extension EnvironmentValues {
     /// A fixed "now" for host-side clocks (countdowns). Only recorded
     /// demos set it (`landing-media`), so a frame shows the moment its data
@@ -184,8 +198,9 @@ private func identified(_ nodes: [UINode]) -> [IdentifiedNode] {
 
 struct NodeChildrenView: View {
     let nodes: [UINode]
-    /// Texts among these keep their full one-line width (a row already
-    /// chosen because all of it fits).
+    /// Texts among these keep at least their full one-line width (a row
+    /// already chosen because all of it fits); a `widthFill` text still
+    /// takes the room left over (see `WholeText`).
     var textsWhole = false
     /// Texts among these may wrap between words but are never offered
     /// less than their widest word (see `WordSafeText`).
@@ -197,14 +212,20 @@ struct NodeChildrenView: View {
     var body: some View {
         ForEach(identified(nodes)) { item in
             child(item.node)
-                .fixedSize(horizontal: (textsWhole && item.node.type == "text")
-                    || (buttonsWhole && item.node.type == "button"), vertical: false)
+                .fixedSize(horizontal: buttonsWhole && item.node.type == "button" && item.node.hidden != true,
+                           vertical: false)
         }
     }
 
     @ViewBuilder
     private func child(_ node: UINode) -> some View {
-        if textsWordSafe, node.type == "text", let probes = WordSafeText.probes(for: node) {
+        // A hidden part stays an empty view: wrapped in a layout it would
+        // become a zero-size part the stack still spaces around.
+        if node.hidden == true {
+            NodeView(node: node)
+        } else if textsWhole, node.type == "text" {
+            WholeText { NodeView(node: node) }
+        } else if textsWordSafe, node.type == "text", let probes = WordSafeText.probes(for: node) {
             WordSafeText {
                 ZStack {
                     ForEach(Array(probes.enumerated()), id: \.offset) { _, probe in
@@ -218,6 +239,24 @@ struct NodeChildrenView: View {
         } else {
             NodeView(node: node)
         }
+    }
+}
+
+/// A text that never goes under its one-line width, like
+/// `.fixedSize(horizontal: true, vertical: false)`, but that still grows
+/// past it when it fills (`widthFill`): a fixed size would pull a filled
+/// label in to its words and the badge or button after it with it.
+struct WholeText: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let text = subviews.first else { return .zero }
+        let ideal = text.sizeThatFits(ProposedViewSize(width: nil, height: proposal.height))
+        guard let proposed = proposal.width else { return ideal }
+        let width = max(ideal.width, text.sizeThatFits(ProposedViewSize(width: proposed, height: proposal.height)).width)
+        return CGSize(width: width, height: text.sizeThatFits(ProposedViewSize(width: width, height: proposal.height)).height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: bounds.height))
     }
 }
 
@@ -269,7 +308,9 @@ struct WordSafeText: Layout {
         let full = subviews[1].sizeThatFits(.unspecified).width
         let word = min(subviews[0].sizeThatFits(.unspecified).width, full)
         guard let proposed else { return word }
-        return max(min(proposed, full), word)
+        // What the text takes of the offer: up to its one line, or all of
+        // it when it fills (`widthFill`).
+        return max(subviews[1].sizeThatFits(ProposedViewSize(width: proposed, height: nil)).width, word)
     }
 }
 
@@ -280,6 +321,7 @@ struct NodeView: View {
     @Environment(\.localFileReadPaths) private var localFileReadPaths
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.cardTextSize) private var textSize
+    @Environment(\.buttonLabelsStayOneLine) private var buttonLabelsStayOneLine
 
     /// Custom accent color, or nil when the widget uses the system accent.
     private var accentOverride: Color? { appearance.accentColor }
@@ -522,6 +564,7 @@ struct NodeView: View {
                             HStack(alignment: .firstTextBaseline, spacing: spacing) {
                                 NodeChildrenView(nodes: split.trailing)
                             }
+                            .environment(\.buttonLabelsStayOneLine, true)
                         }
                     }
                 }
@@ -837,12 +880,17 @@ struct NodeView: View {
         // room: "Open / Reminders").
         ViewThatFits(in: .horizontal) {
             buttonCore(lineLimit: 1).fixedSize(horizontal: true, vertical: true)
-            buttonCore(lineLimit: Typography.cardScale(textSize) > 1 ? 2 : 1)
-                .fixedSize(horizontal: false, vertical: true)
+            if buttonLabelsStayOneLine {
+                buttonCore(lineLimit: 1, minimumScale: 1 / Typography.cardScale(textSize))
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                buttonCore(lineLimit: Typography.cardScale(textSize) > 1 ? 2 : 1)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 
-    private func buttonCore(lineLimit: Int) -> some View {
+    private func buttonCore(lineLimit: Int, minimumScale: CGFloat = 1) -> some View {
         Button {
             if let action = node.action {
                 actionContext.perform(action, node.title ?? node.text)
@@ -855,6 +903,7 @@ struct NodeView: View {
                 if let title = node.title ?? node.text {
                     Text(title)
                         .lineLimit(lineLimit)
+                        .minimumScaleFactor(minimumScale)
                 }
             }
         }
