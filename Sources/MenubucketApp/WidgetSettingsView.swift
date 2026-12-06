@@ -331,6 +331,15 @@ struct WidgetSettingsView: View {
 
     static let placeKey = "place"
 
+    /// The setting an app chooser writes the chosen app's name to: its
+    /// `labelKey`, when that names another text setting of the widget.
+    static func appLabelKey(of entry: Manifest.Setting, in entries: [Manifest.Setting]) -> String? {
+        guard let labelKey = entry.labelKey, labelKey != entry.key,
+              let label = entries.first(where: { $0.key == labelKey }),
+              label.type == nil || label.type == "string", !label.looksUpApp else { return nil }
+        return labelKey
+    }
+
     /// Whether a save gives a place widget its location: it changed a
     /// coordinate, and latitude and longitude now form a valid pair.
     static func answersPlacePrompt(
@@ -1656,6 +1665,12 @@ struct WidgetSettingsView: View {
                                 .controlSize(.small)
                         }
                     }
+                }
+            }
+        case _ where entry.looksUpApp:
+            AppSettingChooser(title: title, value: stringBinding(key)) { app in
+                if let labelKey = Self.appLabelKey(of: entry, in: entries) {
+                    values[labelKey] = .string(app.name)
                 }
             }
         default: // "string"

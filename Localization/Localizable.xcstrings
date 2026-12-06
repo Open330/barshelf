@@ -2143,6 +2143,16 @@
         }
       }
     },
+    "Applications": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "응용 프로그램"
+          }
+        }
+      }
+    },
     "Apply Now": {
       "localizations": {
         "ko": {
@@ -3611,6 +3621,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "칩을 겹치지 않고 나란히 놓습니다."
+          }
+        }
+      }
+    },
+    "Choose %@": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 선택"
           }
         }
       }
@@ -10590,6 +10610,16 @@
         }
       }
     },
+    "Open Now": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "열려 있는 앱"
+          }
+        }
+      }
+    },
     "Open Privacy to see what each widget asks for": {
       "localizations": {
         "ko": {
@@ -16200,6 +16230,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "이 Lua 파일에는 지원되는 탐색 프로필 밖의 보조 로직이나 API가 있습니다. 아무것도 가져오지 않았습니다. 사용자 지정 로직에는 JavaScript 확장을 사용하세요. docs/AUTOMATION.md를 참고하세요."
+          }
+        }
+      }
+    },
+    "This app isn’t on this Mac.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 Mac에 없는 앱입니다."
           }
         }
       }

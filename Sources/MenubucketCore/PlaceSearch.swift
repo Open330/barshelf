@@ -47,6 +47,11 @@ public enum PlaceSearch {
     /// The service's host, as named to the person before a lookup.
     public static let host = "geocoding-api.open-meteo.com"
 
+    /// The service as a person knows it, for text with little room (a
+    /// half-width card): "Open‑Meteo", its hyphen non-breaking (U+2011) so
+    /// a line never ends at "Open-". The settings pane names the full host.
+    public static let serviceName = "Open\u{2011}Meteo"
+
     /// How many places a search returns.
     public static let resultLimit = 8
 

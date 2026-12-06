@@ -311,7 +311,7 @@ enum HubScreenshotMode {
             print("g4: menu bar said \"\(outcome.message(for: widget.displayName))\"")
             RunLoop.main.run(until: Date().addingTimeInterval(0.5))
             _ = render(MenuBarPage(appPrefs: prefs, runtime: runtime),
-                       size: NSSize(width: 640, height: 900), name: "g4-4-menubar-settings-preview", to: dir)
+                       size: settingsPageShotSize, name: "g4-4-menubar-settings-preview", to: dir)
             return outcome == .shown
         }
         step("move it to another page", clicks: "⋯, Move to Page, New Page…, name it, Create (4 clicks + typing)") {
@@ -623,7 +623,7 @@ enum HubScreenshotMode {
             // Settings ▸ Menu Bar's preview, drawn by the menu bar renderer;
             // not a capture of the live status item.
             ok = render(MenuBarPage(appPrefs: prefs, runtime: runtime),
-                        size: NSSize(width: 640, height: 900), name: "first-run-menubar-settings-preview", to: dir) && ok
+                        size: settingsPageShotSize, name: "first-run-menubar-settings-preview", to: dir) && ok
         }
         // Settings ▸ Menu Bar in both layouts, and a widget's own Menu Bar
         // page as a chip, with a few widgets that need no approval in the bar.
@@ -642,19 +642,19 @@ enum HubScreenshotMode {
             prefs.update { $0.menuBarLayout = layout }
             RunLoop.main.run(until: Date().addingTimeInterval(0.3))
             ok = render(MenuBarPage(appPrefs: prefs, runtime: runtime),
-                        size: NSSize(width: 640, height: 900), name: "settings-menubar-\(layout.rawValue)", to: dir) && ok
+                        size: settingsPageShotSize, name: "settings-menubar-\(layout.rawValue)", to: dir) && ok
             if layout == .cluster {
                 ok = render(MenuBarPage(appPrefs: prefs, runtime: runtime, previewsChipInspector: true),
-                            size: NSSize(width: 640, height: 900), name: "settings-menubar-cluster-selected", to: dir) && ok
+                            size: settingsPageShotSize, name: "settings-menubar-cluster-selected", to: dir) && ok
                 ok = render(MenuBarPage(appPrefs: prefs, runtime: runtime, previewsChipDrag: true),
-                            size: NSSize(width: 640, height: 900), name: "settings-menubar-cluster-dragging", to: dir) && ok
+                            size: settingsPageShotSize, name: "settings-menubar-cluster-dragging", to: dir) && ok
                 if filter == "chip-editing",
                    let chip = MenuBarController.clusterChips(for: runtime.menuBar.entries).first,
                    let widget = runtime.widgets.first(where: { $0.id == chip.widgetID }) {
                     let placement = runtime.prefs.menuBarPlacement(for: widget.manifest, widgetID: widget.id)
                     runtime.updateMenuBarPlacement(for: widget.id) { $0.icon = "🔥" }
                     ok = render(MenuBarPage(appPrefs: prefs, runtime: runtime, previewsChipInspector: true),
-                                size: NSSize(width: 640, height: 900), name: "settings-menubar-cluster-custom", to: dir) && ok
+                                size: settingsPageShotSize, name: "settings-menubar-cluster-custom", to: dir) && ok
                     runtime.setMenuBarPlacement(placement, for: widget.id)
                 }
                 ok = render(HubView(runtime: runtime, appPrefs: prefs, model: HubModel(tab: .menuBar)),
@@ -868,6 +868,13 @@ enum HubScreenshotMode {
         }
         return ok
     }
+
+    /// A settings page on its own, at the size of the content area beside
+    /// the sidebar when the BarShelf window opens (1040 × 720,
+    /// `HubWindowController`). Pages are top-aligned, as macOS settings
+    /// are, so a short page leaves room below it there too; a 640 × 900
+    /// shot made that room look larger than any window shows it.
+    static let settingsPageShotSize = NSSize(width: 848, height: 720)
 
     @MainActor
     private static func render<Content: View>(_ view: Content, size: NSSize, name: String, to dir: URL) -> Bool {

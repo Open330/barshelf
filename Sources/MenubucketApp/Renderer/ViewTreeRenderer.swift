@@ -365,7 +365,7 @@ struct NodeView: View {
         node.children?.first(where: { $0.hidden != true })?.type == "empty"
     }
 
-    /// An image's `height`: the box an SF Symbol is drawn in, in points,
+    /// An image's `height` or `width`: the box an SF Symbol is drawn in, in points,
     /// before the text-size step. Anything not a positive, finite number
     /// up to 200 pt is ignored.
     static func symbolBoxHeight(_ height: Double?) -> CGFloat? {
@@ -749,8 +749,12 @@ struct NodeView: View {
                               * Typography.widgetScale(textSize, compact: compact)))
                 .foregroundColor(nodeColor(node.tint ?? node.foreground, accent: accentOverride) ?? .primary)
                 // A `height` gives every symbol in a row the same box, so
-                // a tall cloud and a round sun sit on one line.
-                .frame(height: Self.symbolBoxHeight(node.height).map { $0 * Typography.widgetScale(textSize, compact: compact) })
+                // a tall cloud and a round sun sit on one line; a `width`
+                // does the same for a column, so the text after it lines up.
+                .frame(
+                    width: Self.symbolBoxHeight(node.width).map { $0 * Typography.widgetScale(textSize, compact: compact) },
+                    height: Self.symbolBoxHeight(node.height).map { $0 * Typography.widgetScale(textSize, compact: compact) }
+                )
         } else if let source = node.source,
                   source.kind == "fileIcon" || source.kind == "fileThumbnail",
                   let path = source.path {

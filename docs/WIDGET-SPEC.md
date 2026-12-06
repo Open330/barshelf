@@ -279,6 +279,8 @@ Workflow DSL 상세 계약은 [`docs/WORKFLOW.md`](WORKFLOW.md)를 따른다.
 
 지원 타입은 `string`, `integer`, `boolean`, `enum`, `directory`다. `number`, `select`, `path`는 기존 manifest 호환을 위해 계속 디코딩할 수 있다.
 
+`string` 설정의 `lookup`은 호스트가 주는 입력 도우미다. `"place"`는 도시 검색으로 장소 이름과 `lat`/`lon` 설정을 함께 채운다. `"app"`(0.7.47)은 앱 선택기(열린 앱, 설치된 앱, 응용 프로그램 폴더)를 보여 주고 고른 앱의 번들 ID를 저장한다. 이를 쓰는 위젯은 `minHostVersion`을 `0.7.47` 이상으로 선언한다. `"labelKey"`에 다른 문자열 설정의 키를 주면 고른 앱의 이름을 그 설정에도 쓴다. `lookup`을 모르는 호스트는 일반 텍스트 필드를 보여 준다.
+
 ## 팝업 UX 계약
 
 | 기능 | 계약 |
@@ -437,7 +439,7 @@ VoiceOver가 같은 이름을 두 번 읽지 않도록 그 이미지는 접근�
 
 `source.kind`는 `sfSymbol`, `fileIcon`, `fileThumbnail`, `url`, `brand`, `monogram`을 사용할 수 있다.
 
-`sfSymbol` 이미지의 `height`는 심볼을 그리는 상자의 높이(pt)다. 글리프 크기를 정하는 `size`와 다르다. 모양이 다른 심볼(해, 구름, 눈)을 한 줄에 늘어놓을 때 같은 높이를 주면 아래 글자의 위치가 맞는다. 카드 글자 크기 단계만큼 함께 커진다. 0 이하, 200 초과, 숫자가 아닌 값은 무시한다.
+`sfSymbol` 이미지의 `height`는 심볼을 그리는 상자의 높이(pt)다. 글리프 크기를 정하는 `size`와 다르다. 모양이 다른 심볼(해, 구름, 눈)을 한 줄에 늘어놓을 때 같은 높이를 주면 아래 글자의 위치가 맞는다. 카드 글자 크기 단계만큼 함께 커진다. 0 이하, 200 초과, 숫자가 아닌 값은 무시한다. `width`(0.7.47)는 같은 상자의 너비다. 목록의 행마다 폭이 다른 심볼(창, 캘린더, 별)을 앞에 둘 때 같은 너비를 주면 뒤의 글자가 같은 x에서 시작한다. 규칙은 `height`와 같다. 숫자가 아닌 `height`·`width`(예: `"fill"`)는 뷰 트리를 실패시키지 않고 무시한다. `width`를 쓰는 위젯은 `minHostVersion`을 `0.7.47` 이상으로 선언한다.
 
 파일 썸네일은 호스트 썸네일 서비스가 해석한다. `fileThumbnail`은 캐시 무효화를 위해 `path`와 `modifiedAt`을 함께 제공한다. 이 경로는 반드시 승인된 `permissions.readPaths` 안에 있어야 한다.
 
