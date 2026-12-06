@@ -669,14 +669,28 @@ final class WidgetInstaller {
         var installedIDs: [String] = []
         var failed: [String] = discovery.failures.map(WidgetInstallFlow.describeSkipped)
 
-        for candidate in discovery.candidates {
-            let existing = HeadlessInstaller.installedPackages(
-                in: WidgetInstallFlow.widgetsInstallDirectory
-            )[candidate.manifest.id]
-            let replacement = HeadlessInstaller.Replacement(
-                installed: existing, incomingVersion: candidate.displayVersion
-            )
-            guard confirmInstall(candidate, existing: existing, replacement: replacement) else { continue }
+        candidates: for candidate in discovery.candidates {
+            func installedCopy() -> HeadlessInstaller.InstalledPackage? {
+                HeadlessInstaller.installedPackages(
+                    in: WidgetInstallFlow.widgetsInstallDirectory
+                )[candidate.manifest.id]
+            }
+            var existing = installedCopy()
+            var replacement: HeadlessInstaller.Replacement
+            // Ask again when another install (the CLI, a second window)
+            // changed the copy while the alert was open, so the answer always
+            // covers the version that will be replaced.
+            while true {
+                replacement = HeadlessInstaller.Replacement(
+                    installed: existing, incomingVersion: candidate.displayVersion
+                )
+                guard confirmInstall(candidate, existing: existing, replacement: replacement) else {
+                    continue candidates
+                }
+                let current = installedCopy()
+                if current == existing { break }
+                existing = current
+            }
             do {
                 try WidgetInstallFlow.install(candidate: candidate)
                 let description = WidgetInstallFlow.describe(candidate)
@@ -763,6 +777,14 @@ final class WidgetInstaller {
             cancel.keyEquivalent = "\r"
             let replace = alert.addButton(withTitle: String(localized: "Install Older Version"))
             replace.keyEquivalent = ""
+            // Return now belongs to Cancel, which takes away its Escape
+            // shortcut; keep Escape cancelling as in every other alert.
+            let escape = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+                guard event.keyCode == 53, event.window === alert.window else { return event }
+                NSApp.stopModal(withCode: .alertFirstButtonReturn)
+                return nil
+            }
+            defer { escape.map(NSEvent.removeMonitor) }
             return alert.runModal() == .alertSecondButtonReturn
         }
         alert.addButton(withTitle: replacement == .update ? String(localized: "Update") : String(localized: "Install"))

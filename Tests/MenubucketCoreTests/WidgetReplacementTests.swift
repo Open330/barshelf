@@ -33,4 +33,28 @@ final class WidgetReplacementTests: XCTestCase {
         XCTAssertEqual(HeadlessInstaller.Replacement(installed: installed(nil), incomingVersion: "0.3.0"), .update)
         XCTAssertEqual(HeadlessInstaller.Replacement(installed: installed("0.3.0"), incomingVersion: nil), .update)
     }
+
+    func testOlderPreReleaseOfTheInstalledVersionIsADowngrade() {
+        XCTAssertEqual(HeadlessInstaller.Replacement(installed: installed("1.2.3"), incomingVersion: "1.2.3-1"), .downgrade)
+    }
+
+    func testBuildMetadataDoesNotMakeAVersionOlder() {
+        XCTAssertEqual(HeadlessInstaller.Replacement(installed: installed("1.2.3+4"), incomingVersion: "1.2.3"), .update)
+    }
+
+    func testVersionOrderFollowsSemanticVersioningPrecedence() {
+        // The example chain from semver.org, item 11.
+        let chain = ["1.0.0-alpha", "1.0.0-alpha.1", "1.0.0-alpha.beta", "1.0.0-beta",
+                     "1.0.0-beta.2", "1.0.0-beta.11", "1.0.0-rc.1", "1.0.0"]
+        for (older, newer) in zip(chain, chain.dropFirst()) {
+            XCTAssertTrue(SemanticVersionOrder.isNewer(newer, than: older), "\(newer) > \(older)")
+            XCTAssertFalse(SemanticVersionOrder.isNewer(older, than: newer), "\(older) < \(newer)")
+        }
+        XCTAssertEqual(SemanticVersionOrder.compare("v0.7.47", "0.7.47"), .orderedSame)
+        XCTAssertEqual(SemanticVersionOrder.compare("0.7", "0.7.0"), .orderedSame)
+        XCTAssertEqual(SemanticVersionOrder.compare("1.0.0+build.9", "1.0.0+build.1"), .orderedSame)
+        XCTAssertTrue(SemanticVersionOrder.isNewer("0.7.47", than: "0.7.47-dirty"),
+                      "a dev build sorts before its release, as before")
+    }
 }
+
