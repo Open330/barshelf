@@ -323,35 +323,88 @@ struct WordSafeText: Layout {
 }
 
 /// Keeps a value with its unit when a widget's text wraps: "3 h 10 min"
-/// may break between "3 h" and "10 min", never between "3" and "h", and a
-/// " · " separator never starts a line. Only how the text is drawn
-/// changes (no-break spaces); what the widget wrote, and what VoiceOver
-/// reads, stays the same.
+/// may break between "3 h" and "10 min", never between "3" and "h"; "Nov
+/// 28" stays together; and a " · " separator never starts a line. Korean
+/// breaks only between words: macOS otherwise breaks between any two
+/// Hangul syllables ("3시간 10 / 분", "초미세 / 먼지"). Only how the
+/// text is drawn changes (no-break spaces and word joiners); what the
+/// widget wrote, and what VoiceOver reads, stays the same.
 enum TextGlue {
     static let noBreakSpace: Character = "\u{00A0}"
+    static let wordJoiner: Character = "\u{2060}"
 
     /// The spaces a line may break at: every white space but the no-break
     /// ones (U+00A0, U+2007, U+202F, U+2060).
     static let breakingSpaces: CharacterSet = CharacterSet.whitespacesAndNewlines
         .subtracting(CharacterSet(charactersIn: "\u{00A0}\u{2007}\u{202F}\u{2060}"))
 
+    /// Month names a day number follows ("Nov 28", "December 3").
+    private static let months: Set<String> = [
+        "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "sept", "oct", "nov", "dec",
+        "january", "february", "march", "april", "june", "july", "august", "september",
+        "october", "november", "december",
+    ]
+
     static func keepingValuesWhole(_ text: String) -> String {
-        guard text.contains(" ") else { return text }
-        var characters = Array(text)
-        for index in characters.indices where characters[index] == " " && index > 0 && index + 1 < characters.count {
-            let before = characters[index - 1]
-            let after = characters[index + 1]
-            if (before.isNumber && joinsANumber(after)) || after == "·" {
-                characters[index] = noBreakSpace
+        guard text.contains(" ") || text.unicodeScalars.contains(where: isHangul) else { return text }
+        let characters = Array(text)
+        var out: [Character] = []
+        out.reserveCapacity(characters.count + 4)
+        for (index, character) in characters.enumerated() {
+            let before = index > 0 ? characters[index - 1] : nil
+            let after = index + 1 < characters.count ? characters[index + 1] : nil
+            if character == " ", let before, let after,
+               (before.isNumber && joinsANumber(after)) || after == "·"
+                || (after.isNumber && endsWithMonth(characters, before: index)) {
+                out.append(noBreakSpace)
+                continue
             }
+            // "3시간", "10분", "초미세먼지": no break inside a Korean word or
+            // between a number and the unit written right after it.
+            if let before, isHangul(character), isHangul(before) || before.isNumber {
+                out.append(wordJoiner)
+            }
+            out.append(character)
         }
-        return String(characters)
+        return String(out)
     }
 
     /// What may follow a number as its unit: a word ("h", "min", "MB",
     /// "seconds", "시간") or a sign ("°", "%", "µg").
     private static func joinsANumber(_ character: Character) -> Bool {
         character.isLetter || "°%‰µ′″".contains(character)
+    }
+
+    private static func isHangul(_ character: Character) -> Bool {
+        character.unicodeScalars.count == 1 && character.unicodeScalars.first.map(isHangul) == true
+    }
+
+    private static func isHangul(_ scalar: Unicode.Scalar) -> Bool {
+        (0xAC00...0xD7A3).contains(scalar.value)
+    }
+
+    /// Whether the word ending just before `index` is a month name.
+    private static func endsWithMonth(_ characters: [Character], before index: Int) -> Bool {
+        var start = index
+        while start > 0, characters[start - 1].isLetter { start -= 1 }
+        guard start < index, start == 0 || !characters[start - 1].isLetter else { return false }
+        return months.contains(String(characters[start..<index]).lowercased())
+    }
+}
+
+/// VoiceOver reads a text as the widget wrote it, not with the no-break
+/// spaces and word joiners `TextGlue` draws it with. A widget's own
+/// accessibility label, applied around the node, still wins.
+struct SpokenAsWritten: ViewModifier {
+    let node: UINode
+
+    func body(content: Content) -> some View {
+        let text = node.text ?? ""
+        if node.effectiveAccessibilityLabel == nil, TextGlue.keepingValuesWhole(text) != text {
+            content.accessibilityLabel(Text(verbatim: text))
+        } else {
+            content
+        }
     }
 }
 
@@ -628,6 +681,13 @@ struct NodeView: View {
         var mark: [UINode] = []
         if children.first?.type == "image" { mark = [children.removeFirst()] }
         guard children.map(\.type) == ["text", "spacer", "text"] else { return nil }
+        // At Default a list row held to one line (a process, a container,
+        // a device: `lineLimit` 1 on its label or value) keeps that line
+        // and truncates, so the list stays even. A larger size still moves
+        // its value under the label rather than cut it.
+        if Typography.cardScale(textSize) == 1, children[0].lineLimit == 1 || children[2].lineLimit == 1 {
+            return nil
+        }
         return (mark, [children[0]], [children[2]])
     }
 
@@ -863,6 +923,7 @@ struct NodeView: View {
             styledText(overrideColor: .white)
                 .lineLimit(lineLimit)
                 .minimumScaleFactor(minimumScale)
+                .modifier(SpokenAsWritten(node: node))
                 .padding(Spacing.xxs + 1)
                 .background(Circle().fill(fillColor))
         } else {
@@ -870,6 +931,7 @@ struct NodeView: View {
                 .lineLimit(lineLimit)
                 .minimumScaleFactor(minimumScale)
                 .fixedSize(horizontal: false, vertical: true)
+                .modifier(SpokenAsWritten(node: node))
         }
     }
 

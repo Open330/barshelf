@@ -87,7 +87,7 @@
                         "type": "text",
                         "text": "${r.title}",
                         "role": "body",
-                        "lineLimit": 1
+                        "lineLimit": 2
                       },
                       {
                         "type": "spacer"
@@ -96,7 +96,6 @@
                         "type": "text",
                         "text": "${if(eq(r.kind, 'none'), '', switch(r.kind, 'overdue', concat(if(transforms.ko, '지남 · ', 'Overdue · '), r.date), 'today', concat(if(transforms.ko, '오늘', 'Today'), if(eq(r.time, ''), '', concat(' ', r.time))), 'tomorrow', concat(if(transforms.ko, '내일', 'Tomorrow'), if(eq(r.time, ''), '', concat(' ', r.time))), r.date))}",
                         "role": "caption",
-                        "lineLimit": 1,
                         "foreground": "${if(eq(r.kind, 'overdue'), 'warning', 'secondary')}",
                         "monospacedDigit": true
                       }

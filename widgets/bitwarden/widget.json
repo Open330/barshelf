@@ -4,7 +4,7 @@
   "id": "dev.barshelf.bitwarden",
   "name": "Bitwarden",
   "version": "0.5.3",
-  "minHostVersion": "0.7.30",
+  "minHostVersion": "0.7.47",
   "icon": "lock.shield.fill",
   "bucket": {
     "group": "Security",

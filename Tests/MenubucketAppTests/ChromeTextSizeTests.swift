@@ -460,6 +460,13 @@ final class ChromeTextSizeTests: XCTestCase {
         XCTAssertNil(NodeView.rowSplit(row, textSize: nil))
         XCTAssertEqual(NodeView.rowSplit(row, textSize: .standard)?.trailing.map(\.text), ["Overdue · Nov 28"],
                        "a half-width Reminders row read \"Pay…  Overd…\" at Default")
+        // A list row held to one line keeps it at Default (a container,
+        // a process) and moves its value under only at a larger size.
+        let list = try node(#"{"type":"hstack","children":[{"type":"text","text":"postgres-primary","lineLimit":1},{"type":"spacer"},{"type":"text","text":"Up 3 hours","lineLimit":1}]}"#)
+        XCTAssertNil(NodeView.rowSplit(list, textSize: .standard))
+        XCTAssertNotNil(NodeView.rowSplit(list, textSize: .large))
+        let titleOnly = try node(#"{"type":"hstack","children":[{"type":"text","text":"AirPods Pro","lineLimit":1},{"type":"spacer"},{"type":"text","text":"82%"}]}"#)
+        XCTAssertNil(NodeView.rowSplit(titleOnly, textSize: .standard))
         let split = try XCTUnwrap(NodeView.rowSplit(row, textSize: .extraLarge))
         XCTAssertEqual(split.mark.map(\.type), ["image"])
         XCTAssertEqual(split.leading.map(\.text), ["Pay rent"])
@@ -518,16 +525,25 @@ final class ChromeTextSizeTests: XCTestCase {
     }
 
     /// A value keeps its unit when the text wraps: "82% · 3 / h 10 / min
-    /// left" split a battery row. Korean units are written without a space
-    /// and break only between words.
+    /// left" split a battery row, and "3시간 10 / 분 남음" its Korean
+    /// value, since macOS breaks between any two Hangul syllables.
     func testValuesKeepTheirUnits() {
         let nbsp = "\u{00A0}"
+        let wj = "\u{2060}"
         XCTAssertEqual(TextGlue.keepingValuesWhole("82% · 3 h 10 min left"),
                        "82%\(nbsp)· 3\(nbsp)h 10\(nbsp)min left")
         XCTAssertEqual(TextGlue.keepingValuesWhole("2.4 MB"), "2.4\(nbsp)MB")
         XCTAssertEqual(TextGlue.keepingValuesWhole("Took longer than 20 seconds."), "Took longer than 20\(nbsp)seconds.")
         XCTAssertEqual(TextGlue.keepingValuesWhole("-3 °C"), "-3\(nbsp)°C")
-        XCTAssertEqual(TextGlue.keepingValuesWhole("3시간 10분 남음"), "3시간 10분 남음")
+        XCTAssertEqual(TextGlue.keepingValuesWhole("3시간 10분 남음"),
+                       "3\(wj)시\(wj)간 10\(wj)분 남\(wj)음", "breaks only between words")
+        XCTAssertEqual(TextGlue.keepingValuesWhole("초미세먼지"), "초\(wj)미\(wj)세\(wj)먼\(wj)지")
+        XCTAssertEqual(WordSafeText.words(TextGlue.keepingValuesWhole("3시간 10분 남음")),
+                       ["3\(wj)시\(wj)간", "10\(wj)분", "남\(wj)음"])
+        XCTAssertEqual(TextGlue.keepingValuesWhole(TextGlue.keepingValuesWhole("3시간 10분")),
+                       TextGlue.keepingValuesWhole("3시간 10분"), "drawing a glued text again changes nothing")
+        XCTAssertEqual(TextGlue.keepingValuesWhole("Overdue · Nov 28"), "Overdue\(nbsp)· Nov\(nbsp)28")
+        XCTAssertEqual(TextGlue.keepingValuesWhole("Took 20 tries"), "Took 20\(nbsp)tries", "only a month joins the number after it")
         XCTAssertEqual(TextGlue.keepingValuesWhole("Open Reminders once, then try again."),
                        "Open Reminders once, then try again.")
         XCTAssertEqual(TextGlue.keepingValuesWhole("Pay rent"), "Pay rent")
@@ -550,10 +566,11 @@ final class ChromeTextSizeTests: XCTestCase {
     }
 
     /// At Default in a half-width card a reminder's due date is drawn
-    /// whole, under its title, instead of "Pay…  Overd…".
+    /// whole, under its title, instead of "Pay…  Overd…" (Reminders opts
+    /// in: its due date has no `lineLimit`).
     @MainActor
     func testStandardHalfWidthRowKeepsItsValueWhole() throws {
-        let json = #"{"type":"hstack","children":[{"type":"image","source":{"kind":"sfSymbol","name":"circle"}},{"type":"text","text":"Pay rent","lineLimit":1},{"type":"spacer"},{"type":"text","text":"Overdue · Nov 28","lineLimit":1}]}"#
+        let json = #"{"type":"hstack","children":[{"type":"image","source":{"kind":"sfSymbol","name":"circle"}},{"type":"text","text":"Pay rent","lineLimit":2},{"type":"spacer"},{"type":"text","text":"Overdue · Nov 28"}]}"#
         let row = try node(json)
         func height(_ width: CGFloat) -> CGFloat {
             NSHostingView(rootView: ViewTreeRenderer(node: row)

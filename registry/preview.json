@@ -1274,7 +1274,7 @@
         "notifications": true
       },
       "homepage": "https://bitwarden.com/help/cli/",
-      "minHostVersion": "0.7.30",
+      "minHostVersion": "0.7.47",
       "readme": "https://github.com/Open330/barshelf/blob/main/widgets/bitwarden/README.md"
     },
     {

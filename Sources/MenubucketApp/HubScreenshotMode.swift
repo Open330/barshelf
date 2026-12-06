@@ -859,7 +859,9 @@ enum HubScreenshotMode {
     /// when it fits; else the label wraps only between words, and the value
     /// or action moves under it when even that does not fit), and a plain
     /// label–value row (its value under the label when they do not fit,
-    /// never split from its unit); and a tapped row whose
+    /// never split from its unit); a list row held to one line (Docker's
+    /// container … status), which keeps its line at Default; and a tapped
+    /// row whose
     /// label fills (`widthFill`), so its badge sits at the trailing edge.
     @MainActor
     private static func renderRowFixtures(to dir: URL) -> Bool {
@@ -868,11 +870,13 @@ enum HubScreenshotMode {
           {"type":"hstack","children":[{"type":"text","text":"Connected to the office network"},{"type":"spacer"},{"type":"button","title":"Reconnect now","action":{"type":"refresh"}}]},
           {"type":"hstack","action":{"type":"refresh"},"children":[{"type":"image","source":{"kind":"sfSymbol","name":"doc"}},{"type":"text","text":"Quarterly report.pdf"},{"type":"spacer"},{"type":"text","text":"2.4 MB"}]},
           {"type":"hstack","children":[{"type":"text","text":"BATTERY_LABEL"},{"type":"spacer"},{"type":"text","text":"BATTERY_VALUE"}]},
+          {"type":"hstack","children":[{"type":"text","text":"postgres-primary-replica","role":"body","lineLimit":1},{"type":"spacer"},{"type":"text","text":"Up 3 hours","role":"caption","lineLimit":1}]},
           {"type":"hstack","action":{"type":"refresh"},"children":[{"type":"image","source":{"kind":"sfSymbol","name":"checkmark.seal.fill"}},{"type":"text","text":"All good","widthFill":true},{"type":"badge","text":"OK","tone":"good"}]}
         ]}
         """#
-        // A value with units never breaks between a number and its unit
-        // ("3 / h 10 / min left" before); Korean writes them unspaced.
+        // A value with units never breaks between a number and its unit:
+        // "3 / h 10 / min left" before, and in Korean, written unspaced,
+        // "3시간 10 / 분 남음" (macOS breaks between Hangul syllables).
         let korean = WidgetLocalization.appLanguage == "ko"
         let localized = json
             .replacingOccurrences(of: "BATTERY_LABEL", with: korean ? "배터리" : "Battery")
