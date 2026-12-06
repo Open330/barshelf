@@ -752,7 +752,8 @@ enum HubScreenshotMode {
 
     /// Reminders and Weather with fixture data, through the shipped
     /// workflows and the real view-tree renderer: standard and Extra Large,
-    /// half and full card width (`--only everyday`).
+    /// half and full card width; and Reminders timing out at every size and
+    /// width (`--only everyday`).
     @MainActor
     private static func renderEverydayFixtures(runtime: WidgetRuntime, to dir: URL) -> Bool {
         let language = WidgetLocalization.appLanguage
@@ -773,9 +774,19 @@ enum HubScreenshotMode {
                 "weather_code": .array([3, 61, 0, 71].map { .number($0) }),
             ]),
         ])]
+        // Reminders timing out: the error state every web widget shares
+        // (a placeholder, a detail line, centred actions).
+        let timeout = ErrorExplainer.describing(WorkflowSourceFailure(
+            kind: .timeout, message: "timed out after 20000 ms", timeoutMs: 20000
+        )).value
+        let samples: [(name: String, folder: String, sources: [String: JSONValue], errors: [String: JSONValue])] = [
+            ("reminders", "reminders", reminders, [:]),
+            ("weather", "weather", weather, [:]),
+            ("reminders-timeout", "reminders", [:], ["data": timeout]),
+        ]
         var ok = true
-        for (name, sources) in [("reminders", reminders), ("weather", weather)] {
-            guard let directory = WidgetInstallFlow.bundledWidgetDirectory(named: name),
+        for (name, folder, sources, errors) in samples {
+            guard let directory = WidgetInstallFlow.bundledWidgetDirectory(named: folder),
                   let manifest = try? Manifest.decode(from: Data(contentsOf: directory.appendingPathComponent("widget.json"))),
                   let workflow = try? WorkflowDefinition.decode(from: Data(contentsOf: directory.appendingPathComponent("workflow.json")))
             else { print("everyday: could not load \(name)"); ok = false; continue }
@@ -785,18 +796,22 @@ enum HubScreenshotMode {
             guard let output = try? WorkflowEngine.evaluate(
                 definition, sources: sources, settings: settings,
                 widget: .object(["locale": .string(language), "region": .string(Locale.current.region?.identifier ?? ""), "size": .string("M")]),
-                errors: [:]
+                errors: errors
             ) else { print("everyday: \(name) did not evaluate"); ok = false; continue }
             // A half-width card reads `widget.size` "S".
             let halfOutput = (try? WorkflowEngine.evaluate(
                 definition, sources: sources, settings: settings,
                 widget: .object(["locale": .string(language), "region": .string(Locale.current.region?.identifier ?? ""), "size": .string("S")]),
-                errors: [:]
+                errors: errors
             )) ?? output
             let halfCard = (CGFloat(360) - 3 * RootView.cardGap) / 2
             let fullCard = CGFloat(360) - 2 * RootView.cardGap
-            for size in [AppPreferences.CardTextSize.standard, .extraLarge] {
-                for (width, label) in [(halfCard, "half"), (fullCard, "full")] where !(size == .extraLarge && label == "half") {
+            // The error state at every size and width: its buttons are the
+            // part that runs out of room.
+            let sizes: [AppPreferences.CardTextSize] = errors.isEmpty ? [.standard, .extraLarge] : AppPreferences.CardTextSize.allCases
+            for size in sizes {
+                for (width, label) in [(halfCard, "half"), (fullCard, "full")]
+                where !errors.isEmpty || !(size == .extraLarge && label == "half") {
                     let card = VStack(alignment: .leading, spacing: Spacing.stack) {
                         HStack(spacing: Spacing.xs) {
                             WidgetMark(widget: widget, runtime: runtime)
@@ -821,8 +836,10 @@ enum HubScreenshotMode {
     }
 
     /// Third-party row shapes in a half-width card at every text size: a
-    /// long label beside an action, a tappable label–value row (keeps its
-    /// line), and a plain label–value row (may wrap).
+    /// long label beside an action and a tappable label–value row (one line
+    /// when it fits; else the label wraps only between words, and the value
+    /// or action moves under it when even that does not fit), and a plain
+    /// label–value row (may wrap at a larger size).
     @MainActor
     private static func renderRowFixtures(to dir: URL) -> Bool {
         let json = #"""
