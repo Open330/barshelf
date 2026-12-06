@@ -839,14 +839,16 @@ enum HubScreenshotMode {
     /// long label beside an action and a tappable label–value row (one line
     /// when it fits; else the label wraps only between words, and the value
     /// or action moves under it when even that does not fit), and a plain
-    /// label–value row (may wrap at a larger size).
+    /// label–value row (may wrap at a larger size); and a tapped row whose
+    /// label fills (`widthFill`), so its badge sits at the trailing edge.
     @MainActor
     private static func renderRowFixtures(to dir: URL) -> Bool {
         let json = #"""
         {"type":"vstack","spacing":8,"children":[
           {"type":"hstack","children":[{"type":"text","text":"Connected to the office network"},{"type":"spacer"},{"type":"button","title":"Reconnect now","action":{"type":"refresh"}}]},
           {"type":"hstack","action":{"type":"refresh"},"children":[{"type":"image","source":{"kind":"sfSymbol","name":"doc"}},{"type":"text","text":"Quarterly report.pdf"},{"type":"spacer"},{"type":"text","text":"2.4 MB"}]},
-          {"type":"hstack","children":[{"type":"text","text":"Battery"},{"type":"spacer"},{"type":"text","text":"82% · 3 h 10 min left"}]}
+          {"type":"hstack","children":[{"type":"text","text":"Battery"},{"type":"spacer"},{"type":"text","text":"82% · 3 h 10 min left"}]},
+          {"type":"hstack","action":{"type":"refresh"},"children":[{"type":"image","source":{"kind":"sfSymbol","name":"checkmark.seal.fill"}},{"type":"text","text":"All good","widthFill":true},{"type":"badge","text":"OK","tone":"good"}]}
         ]}
         """#
         guard let node = try? JSONDecoder().decode(UINode.self, from: Data(json.utf8)) else {

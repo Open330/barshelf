@@ -247,7 +247,22 @@ final class ChromeTextSizeTests: XCTestCase {
         }
         XCTAssertGreaterThan(word, 20)
         XCTAssertEqual(width(safe, proposed: 10), word, accuracy: 1)
-        XCTAssertEqual(width(safe, proposed: word + 30), word + 30, accuracy: 1)
+        let wrapped = width(safe, proposed: word + 30)
+        XCTAssertGreaterThanOrEqual(wrapped, word - 0.5, "wraps between words")
+        XCTAssertLessThanOrEqual(wrapped, word + 30.5)
+        // A filled text takes the whole offer, past its one line.
+        let filled = try node(#"{"type":"text","text":"Connected to the office network","widthFill":true}"#)
+        let filledSafe = WordSafeText {
+            ZStack { ForEach(probes.indices, id: \.self) { NodeView(node: probes[$0]).fixedSize() } }.hidden()
+            NodeView(node: filled)
+        }
+        XCTAssertEqual(width(filledSafe, proposed: 900), 900, accuracy: 1)
+        XCTAssertEqual(width(filledSafe, proposed: 10), word, accuracy: 1)
+        // A whole text keeps its line; filled, it grows past it.
+        let line = width(NodeView(node: text).fixedSize(), proposed: 1000)
+        XCTAssertEqual(width(WholeText { NodeView(node: text) }, proposed: 10), line, accuracy: 1)
+        XCTAssertEqual(width(WholeText { NodeView(node: text) }, proposed: 900), line, accuracy: 1)
+        XCTAssertEqual(width(WholeText { NodeView(node: filled) }, proposed: 900), 900, accuracy: 1)
     }
 
     /// A label beside an action stays one line when wide. Narrow, it is
@@ -302,6 +317,40 @@ final class ChromeTextSizeTests: XCTestCase {
         XCTAssertFalse(NodeView.actionRowFillsWidth(bare))
         let spaced = try node(#"{"type":"hstack","children":[{"type":"spacer"},{"type":"button","title":"Try Again","action":{"type":"refresh"}},{"type":"spacer"}]}"#)
         XCTAssertTrue(NodeView.actionRowFillsWidth(spaced))
+    }
+
+    /// A `widthFill` label in a tapped or action row still fills it, so
+    /// what follows sits at the trailing edge (GitHub Status' "OK" badge,
+    /// a Downloads title's button), at every size and on rendered pixels.
+    @MainActor
+    func testFilledLabelsInActionRowsPushTheRestToTheEdge() throws {
+        let width: CGFloat = 300
+        let rows = [
+            // image, filled label, badge; the row is tapped
+            #"{"type":"vstack","children":[{"type":"hstack","action":{"type":"refresh"},"children":[{"type":"image","source":{"kind":"sfSymbol","name":"checkmark.seal.fill"}},{"type":"text","text":"All good","widthFill":true},{"type":"badge","text":"OK","tone":"good"}]}]}"#,
+            // filled label, button
+            #"{"type":"vstack","children":[{"type":"hstack","children":[{"type":"text","text":"3 new","widthFill":true},{"type":"button","title":"Open","action":{"type":"refresh"}}]}]}"#,
+        ]
+        for json in rows {
+            for size in AppPreferences.CardTextSize.allCases {
+                let renderer = ImageRenderer(content: ViewTreeRenderer(node: try node(json))
+                    .environment(\.cardTextSize, size)
+                    .environment(\.colorScheme, .light)
+                    .frame(width: width)
+                    .background(Color.white))
+                renderer.scale = 1
+                let rep = NSBitmapImageRep(cgImage: try XCTUnwrap(renderer.cgImage))
+                var right = Int.min
+                for y in 0..<rep.pixelsHigh {
+                    for x in 0..<rep.pixelsWide {
+                        guard let colour = rep.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB),
+                              colour.redComponent + colour.greenComponent + colour.blueComponent < 2.9 else { continue }
+                        right = max(right, x)
+                    }
+                }
+                XCTAssertGreaterThan(right, Int(width) - 6, "trailing part at the edge at \(size): \(json)")
+            }
+        }
     }
 
     /// Under a placeholder, stacked buttons with no spacers sit at the
