@@ -62,6 +62,7 @@ final class MenuBarCardTests: XCTestCase {
         XCTAssertEqual(MenuBarCardHero.Content.spacingUnit(of: "48°C", unit: "°C"), "48°C")
         XCTAssertEqual(MenuBarCardHero.Content.spacingUnit(of: "1800 rpm", unit: "rpm"), "1800 rpm")
         XCTAssertEqual(MenuBarCardHero.Content.spacingUnit(of: "W", unit: "W"), "W")
+        XCTAssertEqual(MenuBarCardHero.Content.spacingUnit(of: "3개", unit: "개"), "3개", "a Korean counter stays on its number")
         var snapshot = WidgetSnapshot(widgetID: "test.card")
         snapshot.statusMetrics = [StatusMetric(label: "Power", value: "23W", number: 23, unit: "W")]
         let hero = try XCTUnwrap(MenuBarCardHero.Content(widget: try widget(), snapshot: snapshot, history: [1, 2, 3]))

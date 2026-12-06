@@ -767,6 +767,9 @@ enum HubScreenshotMode {
                 ["title": language == "ko" ? "월세 내기" : "Pay rent", "kind": "overdue", "date": language == "ko" ? "11월 28일" : "Nov 28", "time": ""],
                 ["title": language == "ko" ? "엄마에게 전화" : "Call Mom", "kind": "today", "date": "", "time": language == "ko" ? "오후 6:00" : "6:00 PM"],
                 ["title": language == "ko" ? "치과 예약 확인하고 보험 서류 챙기기" : "Confirm the dentist and bring the insurance papers", "kind": "tomorrow", "date": "", "time": ""],
+                // A " · " title held to two lines: none of its separator
+                // breaks fits at half width, so it wraps as written.
+                ["title": language == "ko" ? "업무 · 문서 · 신규 입사자 온보딩 가이드 고치기" : "Work · Docs · Update the onboarding guide for new hires", "kind": "none", "date": "", "time": ""],
             ].map { JSONValue.object($0.mapValues { .string($0) }) }),
         ])]
         let weather: [String: JSONValue] = ["data": .object([

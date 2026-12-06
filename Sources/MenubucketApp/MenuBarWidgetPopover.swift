@@ -360,7 +360,9 @@ struct MenuBarCardHero: View {
         /// "23W" with unit "W" → "23 W" (a no-break space); a sign unit
         /// ("%", "°C") and anything else stay as they are.
         static func spacingUnit(of value: String, unit: String?) -> String {
+            // Latin units only ("W", "kW", "µs"); "3개" stays as written.
             guard let unit = unit?.trimmingCharacters(in: .whitespaces), let first = unit.first, first.isLetter,
+                  first.unicodeScalars.allSatisfy({ $0.value < 0x0250 }),
                   value.hasSuffix(unit), value.count > unit.count,
                   value.dropLast(unit.count).last?.isNumber == true
             else { return value }

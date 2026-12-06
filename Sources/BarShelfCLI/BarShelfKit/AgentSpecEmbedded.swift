@@ -778,9 +778,10 @@ keeps one line, so a list stays even: the label gives way and the value
 stays whole (as long as the label keeps a third of the row). To have a
 list's value move under instead (a due date), leave `lineLimit` off the
 value; a label wrapped beside its value that would still be cut moves the
-value under too. A `spacer` takes only the
-room the parts beside it leave, and " · " stays with the words on both sides
-when text wraps. BarShelf 0.7.47.
+value under too. A `spacer` takes only the room the parts beside it leave.
+A text with " · " parts that does not fit on one line breaks where a
+separator was (within its `lineLimit`), else wraps as written. BarShelf
+0.7.47.
 
 ### Image
 

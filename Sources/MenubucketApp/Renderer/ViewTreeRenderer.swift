@@ -329,8 +329,9 @@ struct WordSafeText: Layout {
 
 /// Keeps a value with its unit when a widget's text wraps: "3 h 10 min"
 /// may break between "3 h" and "10 min", never between "3" and "h"; "Nov
-/// 28" stays together; and a " · " separator never starts or ends a line
-/// ("µg/m³ · / Good"): it stays with the words on both sides. Korean
+/// 28" stays together; and a " · " separator never starts a line (that
+/// it does not end one either is `SeparatedText`'s: it breaks where a
+/// separator was, when it can). Korean
 /// breaks only between words: macOS otherwise breaks between any two
 /// Hangul syllables ("3시간 10 / 분", "초미세 / 먼지"). Only how the
 /// text is drawn changes (no-break spaces and word joiners); what the
@@ -360,7 +361,7 @@ enum TextGlue {
             let before = index > 0 ? characters[index - 1] : nil
             let after = index + 1 < characters.count ? characters[index + 1] : nil
             if character == " ", let before, let after,
-               (before.isNumber && joinsANumber(after)) || after == "·" || before == "·"
+               (before.isNumber && joinsANumber(after)) || after == "·"
                 || (after.isNumber && endsWithMonth(characters, before: index)) {
                 out.append(noBreakSpace)
                 continue
@@ -404,8 +405,6 @@ enum TextGlue {
 struct TrailingInset: Layout {
     var inset: CGFloat
     var minimumWidth: CGFloat
-    /// A search field still shows "Find a shortcut" at this width.
-    static let minimumFieldWidth: CGFloat = 140
 
     static func contentWidth(for width: CGFloat, inset: CGFloat, minimum: CGFloat) -> CGFloat {
         max(min(width, minimum), width - inset)
@@ -437,14 +436,26 @@ enum SeparatedText {
 
     /// The ways of drawing `text`, in the order to try them: on one line,
     /// then broken at one separator (as much as possible on the first
-    /// line), then at two, … and last at every one. Nil for a text with
-    /// no separator, or with so many that trying each way costs more than
-    /// it is worth (it is then drawn as written).
-    static func variants(_ text: String) -> [String]? {
-        let parts = text.components(separatedBy: separator)
+    /// line), then at two, … then, when none fits, as written, wrapping
+    /// as any text does. A way with more lines than `lineLimit` is left
+    /// out: it would cut what follows ("Work / Docs…" for "Work · Docs ·
+    /// Update the onboarding guide" held to two lines). A separator
+    /// between two numbers ("3 · 4") is not a place to break. Nil for a
+    /// text with no separator, or with so many that trying each way
+    /// costs more than it is worth (it is then drawn as written).
+    static func variants(_ text: String, lineLimit: Int? = nil) -> [String]? {
+        guard !text.contains("\n") else { return nil }
+        var parts: [String] = []
+        for part in text.components(separatedBy: separator) {
+            if let last = parts.last, isBareNumber(last.split(separator: " ").last),
+               isBareNumber(part.split(separator: " ").first) {
+                parts[parts.count - 1] = last + separator + part
+            } else {
+                parts.append(part)
+            }
+        }
         let joints = parts.count - 1
-        guard (1...4).contains(joints), !parts.contains(where: { $0.trimmingCharacters(in: .whitespaces).isEmpty }),
-              !text.contains("\n")
+        guard (1...4).contains(joints), !parts.contains(where: { $0.trimmingCharacters(in: .whitespaces).isEmpty })
         else { return nil }
         let breaks = (0..<(1 << joints)).sorted { a, b in
             let (ca, cb) = (a.nonzeroBitCount, b.nonzeroBitCount)
@@ -452,14 +463,24 @@ enum SeparatedText {
             // Fewer, later breaks first: the first lines hold the most.
             return a < b
         }
-        return breaks.map { mask in
-            var out = parts[0]
-            for joint in 0..<joints {
-                out += (mask & (1 << (joints - 1 - joint))) != 0 ? "\n" : separator
-                out += parts[joint + 1]
+        let ways = breaks
+            .filter { lineLimit == nil || $0.nonzeroBitCount + 1 <= lineLimit! }
+            .map { mask in
+                var out = parts[0]
+                for joint in 0..<joints {
+                    out += (mask & (1 << (joints - 1 - joint))) != 0 ? "\n" : separator
+                    out += parts[joint + 1]
+                }
+                return out
             }
-            return out
-        }
+        return ways + [text]
+    }
+
+    /// "3", "4.5", "1,200": a number with nothing after it ("04:00" and
+    /// "3h" are readings of their own).
+    private static func isBareNumber(_ word: Substring?) -> Bool {
+        guard let word, !word.isEmpty, word.first?.isNumber == true else { return false }
+        return word.allSatisfy { $0.isNumber || $0 == "." || $0 == "," }
     }
 }
 
@@ -1064,12 +1085,13 @@ struct NodeView: View {
                 .modifier(SpokenAsWritten(node: node))
                 .padding(Spacing.xxs + 1)
                 .background(Circle().fill(fillColor))
-        } else if !isHero, lineLimit != 1, let variants = SeparatedText.variants(node.text ?? "") {
+        } else if !isHero, lineLimit != 1, let variants = SeparatedText.variants(node.text ?? "", lineLimit: lineLimit) {
             // " · " parts: the first way of putting them on lines that
             // fits, a line break taking a separator's place, so no line
-            // starts or ends with one ("µg/m³ · / Good").
+            // starts or ends with one ("µg/m³ · / Good"); else the text as
+            // written, wrapping as any text does.
             ViewThatFits(in: .horizontal) {
-                ForEach(variants, id: \.self) { variant in
+                ForEach(Array(variants.enumerated()), id: \.offset) { _, variant in
                     styledText(variant, overrideColor: nil)
                         .lineLimit(lineLimit)
                         .fixedSize(horizontal: false, vertical: true)
@@ -1479,9 +1501,11 @@ private struct NodeListView: View {
                 // built-in clear button. No autofocus — cards must not grab focus.
                 // Trailing inset keeps the field and its clear button left of the
                 // card's top-trailing hover controls (~82pt) that otherwise cover them.
-                // In a narrow (half-width) card the field keeps room to
-                // type in ("Fin" before) and gives up the inset instead.
-                TrailingInset(inset: Spacing.xl * 2 + Spacing.s, minimumWidth: TrailingInset.minimumFieldWidth) {
+                // In a narrow (half-width) card the field keeps room for
+                // its placeholder ("Fin" before) and gives up the inset
+                // instead; narrower still, the placeholder ends in "…".
+                TrailingInset(inset: Spacing.xl * 2 + Spacing.s,
+                              minimumWidth: SearchField.minimumWidth(placeholder: searchPlaceholder)) {
                     SearchField(text: $query, placeholder: searchPlaceholder,
                                 onCancel: { query = "" })
                         .frame(height: 24)

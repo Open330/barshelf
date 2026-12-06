@@ -540,7 +540,7 @@ final class ChromeTextSizeTests: XCTestCase {
         let nbsp = "\u{00A0}"
         let wj = "\u{2060}"
         XCTAssertEqual(TextGlue.keepingValuesWhole("82% · 3 h 10 min left"),
-                       "82%\(nbsp)·\(nbsp)3\(nbsp)h 10\(nbsp)min left")
+                       "82%\(nbsp)· 3\(nbsp)h 10\(nbsp)min left")
         XCTAssertEqual(TextGlue.keepingValuesWhole("2.4 MB"), "2.4\(nbsp)MB")
         XCTAssertEqual(TextGlue.keepingValuesWhole("Took longer than 20 seconds."), "Took longer than 20\(nbsp)seconds.")
         XCTAssertEqual(TextGlue.keepingValuesWhole("-3 °C"), "-3\(nbsp)°C")
@@ -551,13 +551,12 @@ final class ChromeTextSizeTests: XCTestCase {
                        ["3\(wj)시\(wj)간", "10\(wj)분", "남\(wj)음"])
         XCTAssertEqual(TextGlue.keepingValuesWhole(TextGlue.keepingValuesWhole("3시간 10분")),
                        TextGlue.keepingValuesWhole("3시간 10분"), "drawing a glued text again changes nothing")
-        XCTAssertEqual(TextGlue.keepingValuesWhole("Overdue · Nov 28"), "Overdue\(nbsp)·\(nbsp)Nov\(nbsp)28")
-        // A separator never ends a line either ("µg/m³ · / Good").
-        XCTAssertEqual(TextGlue.keepingValuesWhole("12 µg/m³ · Good"), "12\(nbsp)µg/m³\(nbsp)·\(nbsp)Good")
+        XCTAssertEqual(TextGlue.keepingValuesWhole("Overdue · Nov 28"), "Overdue\(nbsp)· Nov\(nbsp)28")
+        // The space after a separator stays a place to wrap: gluing it too
+        // split "µg/ / m³ · Good" in a narrow column, and made a word-safe
+        // label's longest word "47 · EU" (`SeparatedText` breaks there).
         XCTAssertEqual(WordSafeText.words(TextGlue.keepingValuesWhole("US AQI 47 · EU AQI 46 · 04:00")),
-                       ["US", "AQI", "47\(nbsp)·\(nbsp)EU", "AQI", "46\(nbsp)·\(nbsp)04:00"])
-        XCTAssertEqual(TextGlue.keepingValuesWhole("지남 · 11월 28일"),
-                       "지\(wj)남\(nbsp)·\(nbsp)11\(wj)월 28\(wj)일")
+                       ["US", "AQI", "47\(nbsp)·", "EU", "AQI", "46\(nbsp)·", "04:00"])
         XCTAssertEqual(TextGlue.keepingValuesWhole("Took 20 tries"), "Took 20\(nbsp)tries", "only a month joins the number after it")
         XCTAssertEqual(TextGlue.keepingValuesWhole("Open Reminders once, then try again."),
                        "Open Reminders once, then try again.")
@@ -569,16 +568,57 @@ final class ChromeTextSizeTests: XCTestCase {
     /// The ways of putting a " · " text on lines: one line first, then a
     /// line break in place of a separator, the latest first.
     func testSeparatedTextVariants() {
-        XCTAssertEqual(SeparatedText.variants("µg/m³ · Good"), ["µg/m³ · Good", "µg/m³\nGood"])
+        // Last, the text as written, wrapping as any text does.
+        XCTAssertEqual(SeparatedText.variants("µg/m³ · Good"), ["µg/m³ · Good", "µg/m³\nGood", "µg/m³ · Good"])
         XCTAssertEqual(SeparatedText.variants("US AQI 47 · EU AQI 46 · 04:00"), [
             "US AQI 47 · EU AQI 46 · 04:00",
             "US AQI 47 · EU AQI 46\n04:00",
             "US AQI 47\nEU AQI 46 · 04:00",
             "US AQI 47\nEU AQI 46\n04:00",
+            "US AQI 47 · EU AQI 46 · 04:00",
         ])
+        // Never more lines than the text may have: the rest would be cut.
+        XCTAssertEqual(SeparatedText.variants("Work · Docs · Update the onboarding guide", lineLimit: 2), [
+            "Work · Docs · Update the onboarding guide",
+            "Work · Docs\nUpdate the onboarding guide",
+            "Work\nDocs · Update the onboarding guide",
+            "Work · Docs · Update the onboarding guide",
+        ])
+        // Between two numbers a separator is no place to break.
+        XCTAssertEqual(SeparatedText.variants("Score 3 · 4 · final"), ["Score 3 · 4 · final", "Score 3 · 4\nfinal", "Score 3 · 4 · final"])
+        XCTAssertNil(SeparatedText.variants("3 · 4"))
         XCTAssertNil(SeparatedText.variants("Pay rent"))
         XCTAssertNil(SeparatedText.variants("a · b · c · d · e · f"), "too many ways to try")
         XCTAssertNil(SeparatedText.variants("Line one\nLine two · more"))
+    }
+
+    /// A " · " text held to two lines that fits no way of breaking at its
+    /// separators wraps as written instead of losing its end: a reminder
+    /// "Work · Docs · Update the onboarding guide" read "Work / Docs…".
+    @MainActor
+    func testSeparatedTextKeepsWhatFollowsWithinItsLineLimit() throws {
+        let json = #"{"type":"text","text":"Work · Docs · Update the onboarding guide","role":"caption","foreground":"warning","lineLimit":2}"#
+        let renderer = ImageRenderer(content: ViewTreeRenderer(node: try node(json))
+            .environment(\.cardTextSize, .standard)
+            .environment(\.colorScheme, .light)
+            .frame(width: 120, alignment: .leading)
+            .background(Color.white))
+        renderer.scale = 2
+        let rep = NSBitmapImageRep(cgImage: try XCTUnwrap(renderer.cgImage))
+        // The widest orange run on the second line.
+        var rows: [Int: (Int, Int)] = [:]
+        for y in 0..<rep.pixelsHigh {
+            for x in 0..<rep.pixelsWide {
+                guard let c = rep.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB),
+                      c.redComponent - c.blueComponent > 0.35 else { continue }
+                let r = rows[y] ?? (x, x)
+                rows[y] = (min(r.0, x), max(r.1, x))
+            }
+        }
+        let inked = rows.keys.sorted()
+        let middle = (inked.first! + inked.last!) / 2
+        let second = rows.filter { $0.key > middle }.map { $0.value.1 - $0.value.0 }.max() ?? 0
+        XCTAssertGreaterThan(second, 140, "the second line holds the task, not \"Docs…\"")
     }
 
     /// A " · " text that does not fit breaks where a separator was, and
@@ -628,6 +668,8 @@ final class ChromeTextSizeTests: XCTestCase {
         XCTAssertEqual(TrailingInset.contentWidth(for: 320, inset: 72, minimum: 140), 248)
         XCTAssertEqual(TrailingInset.contentWidth(for: 180, inset: 72, minimum: 140), 140)
         XCTAssertEqual(TrailingInset.contentWidth(for: 100, inset: 72, minimum: 140), 100)
+        let placeholder = ("Find a shortcut" as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: SearchField.fontSize)]).width
+        XCTAssertEqual(SearchField.minimumWidth(placeholder: "Find a shortcut"), (placeholder + SearchField.chromeWidth).rounded(.up))
     }
 
     /// A tapped shortcut row in a half-width card puts its kind under its
