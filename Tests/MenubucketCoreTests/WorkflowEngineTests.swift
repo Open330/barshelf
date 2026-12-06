@@ -260,7 +260,7 @@ final class WorkflowEngineTests: XCTestCase {
         XCTAssertEqual(try rendered("ko-KR"), "방금|5분 전|5시간 전|20일 전")
         XCTAssertEqual(try rendered("en"), "just now|5m ago|5h ago|20d ago")
         XCTAssertEqual(try rendered(nil), "just now|5m ago|5h ago|20d ago", "no locale stays English")
-        XCTAssertEqual(try rendered("de"), "just now|5m ago|5h ago|20d ago", "BarShelf's other languages")
+        XCTAssertEqual(try rendered("de"), "just now|5m ago|5h ago|20d ago", "a locale BarShelf has no translation for")
         XCTAssertEqual(try rendered("kok"), "just now|5m ago|5h ago|20d ago", "Konkani is not Korean")
     }
 
