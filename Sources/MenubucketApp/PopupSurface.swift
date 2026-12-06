@@ -92,7 +92,7 @@ final class PopoverSurface: NSObject, PopupSurface, NSPopoverDelegate {
     ) {
         self.closesOnEscape = closesOnEscape
         makeContent = {
-            let controller = NSHostingController(rootView: rootView)
+            let controller = NSHostingController(rootView: rootView.wordBreakingTypesetting())
             if fitsContent {
                 controller.sizingOptions = [.preferredContentSize]
             }

@@ -774,7 +774,12 @@ keeps one line, so a list stays even: the label gives way and the value
 stays whole (as long as the label keeps a third of the row). To have a
 list's value move under instead (a due date), leave `lineLimit` off the
 value; a label wrapped beside its value that would still be cut moves the
-value under too. A `spacer` takes only the room the parts beside it leave.
+value under too. The rows of one stack (a `vstack`, `list`, `section` or
+`card` with two or more such rows that may move their value) take one shape:
+when one of them does not fit on one line, all of them put the value under
+the label (BarShelf 0.7.48). A row whose icon-only button is `hidden` keeps
+the button's height, so a list where only some rows have one stays even.
+A `spacer` takes only the room the parts beside it leave.
 A text with " · " parts that does not fit on one line breaks where a
 separator was (within its `lineLimit`), else wraps as written. BarShelf
 0.7.47.

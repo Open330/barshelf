@@ -189,6 +189,11 @@ struct OnboardingView: View {
     }
 
     var body: some View {
+        // Korean wraps between words here too (`TextGlue.typesettingLanguage`).
+        bodyContent.wordBreakingTypesetting()
+    }
+
+    @ViewBuilder private var bodyContent: some View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: Spacing.m) {

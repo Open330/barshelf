@@ -17,6 +17,11 @@ struct HubView: View {
     @StateObject private var galleryModel = GalleryModel()
 
     var body: some View {
+        // Korean wraps between words here too (`TextGlue.typesettingLanguage`).
+        bodyContent.wordBreakingTypesetting()
+    }
+
+    @ViewBuilder private var bodyContent: some View {
         NavigationSplitView {
             List(selection: selection) {
                 Section {

@@ -31,7 +31,8 @@
           {
             "type": "text",
             "text": "Finder",
-            "role": "body"
+            "role": "body",
+            "lineLimit": 1
           },
           {
             "type": "spacer"
@@ -67,7 +68,8 @@
           {
             "type": "text",
             "text": "Calendar",
-            "role": "body"
+            "role": "body",
+            "lineLimit": 1
           },
           {
             "type": "spacer"
@@ -193,7 +195,8 @@
           {
             "type": "text",
             "text": "Applications",
-            "role": "body"
+            "role": "body",
+            "lineLimit": 1
           },
           {
             "type": "spacer"
