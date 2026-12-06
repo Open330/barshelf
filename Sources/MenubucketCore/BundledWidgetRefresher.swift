@@ -96,9 +96,7 @@ public enum BundledWidgetRefresher {
         let bundled = bundledWidgets(in: bundledRoot)
         guard !bundled.isEmpty else { return Outcome() }
 
-        let ledgerURL = userWidgetsDirectory
-            .deletingLastPathComponent()
-            .appendingPathComponent(ledgerFileName)
+        let ledgerURL = ledgerURL(for: userWidgetsDirectory)
         var ledger = Ledger.read(from: ledgerURL)
         var outcome = Outcome()
 
@@ -159,6 +157,41 @@ public enum BundledWidgetRefresher {
             ledger.write(to: ledgerURL)
         }
         return outcome
+    }
+
+    /// Takes the files BarShelf just installed (Gallery, links, the CLI) as
+    /// the new baseline for `directory`'s widget.
+    ///
+    /// Without this, installing the same version again, or the same version
+    /// with different files, left the old record in place: the fresh files no
+    /// longer matched it, so every later launch took them for a hand edit and
+    /// the widget never received another bundled update.
+    ///
+    /// Only an existing ledger is updated. The refresher creates it on the
+    /// first launch with a bundled widget installed, and until then it has no
+    /// records to go stale.
+    public static func recordInstall(of directory: URL, in userWidgetsDirectory: URL) {
+        let url = ledgerURL(for: userWidgetsDirectory)
+        guard FileManager.default.fileExists(atPath: url.path),
+              let summary = ManifestSummary.read(fromWidgetDirectory: directory)
+        else { return }
+        var ledger = Ledger.read(from: url)
+        if let version = summary.version {
+            ledger.set(id: summary.id, version: version, digest: digest(of: directory))
+        } else {
+            // A versionless install counts as older than any bundled copy, so
+            // it needs no baseline; a leftover record would only mislead.
+            ledger.remove(id: summary.id)
+        }
+        if ledger.isDirty {
+            ledger.write(to: url)
+        }
+    }
+
+    static func ledgerURL(for userWidgetsDirectory: URL) -> URL {
+        userWidgetsDirectory
+            .deletingLastPathComponent()
+            .appendingPathComponent(ledgerFileName)
     }
 
     /// Whether the bundled version supersedes what is installed.
@@ -303,6 +336,11 @@ public enum BundledWidgetRefresher {
         }
 
         func record(for id: String) -> Record? { widgets[id] }
+
+        mutating func remove(id: String) {
+            guard widgets.removeValue(forKey: id) != nil else { return }
+            isDirty = true
+        }
 
         mutating func set(id: String, version: String, digest: String) {
             let record = Record(version: version, digest: digest)

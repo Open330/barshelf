@@ -443,10 +443,12 @@ public enum HeadlessInstaller {
         if let reason = candidate.manifest.incompatibility(hostVersion: hostVersion) {
             throw HeadlessInstallError.needsNewerHost(reason)
         }
-        return try installDirectory(
+        let installed = try installDirectory(
             from: candidate.sourceDirectory,
             to: installDestination(for: candidate.manifest.id, in: widgetsDir)
         )
+        BundledWidgetRefresher.recordInstall(of: installed, in: widgetsDir)
+        return installed
     }
 
     /// Where an install of `id` may write, or why it may not.

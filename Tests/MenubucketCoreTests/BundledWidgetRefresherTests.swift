@@ -318,6 +318,99 @@ final class BundledWidgetRefresherTests: XCTestCase {
         XCTAssertEqual(try body(ofInstalled: "dev.barshelf.system"), "v031")
     }
 
+    /// Installing the same version again with other files (a Gallery
+    /// reinstall, `barshelf install` of a fixed package) used to leave the
+    /// old record behind: the fresh files no longer matched it, so they were
+    /// taken for a hand edit and every later bundled update was skipped.
+    func testAnInstallAtTheSameVersionBecomesTheBaseline() throws {
+        try writeWidget(
+            into: bundledDir, directoryName: "system",
+            id: "dev.barshelf.system", version: "0.6.0", body: "rc build"
+        )
+        let installed = try writeWidget(
+            into: userWidgetsDir, directoryName: "dev.barshelf.system",
+            id: "dev.barshelf.system", version: "0.6.0", body: "rc build"
+        )
+        XCTAssertFalse(refresh().didRefresh)  // ledger: 0.6.0 as the RC wrote it
+
+        try writeWidget(
+            into: userWidgetsDir, directoryName: "dev.barshelf.system",
+            id: "dev.barshelf.system", version: "0.6.0", body: "release"
+        )
+        BundledWidgetRefresher.recordInstall(of: installed, in: userWidgetsDir)
+
+        try writeWidget(
+            into: bundledDir, directoryName: "system",
+            id: "dev.barshelf.system", version: "0.7.1", body: "v071"
+        )
+        let outcome = refresh()
+        XCTAssertEqual(outcome.refreshed.map(\.to), ["0.7.1"])
+        XCTAssertTrue(outcome.skippedLocallyModified.isEmpty)
+        XCTAssertEqual(try body(ofInstalled: "dev.barshelf.system"), "v071")
+    }
+
+    func testRecordingAnInstallNeedsAnExistingLedger() throws {
+        let installed = try writeWidget(
+            into: userWidgetsDir, directoryName: "dev.barshelf.system",
+            id: "dev.barshelf.system", version: "0.6.0"
+        )
+        BundledWidgetRefresher.recordInstall(of: installed, in: userWidgetsDir)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: ledgerURL.path),
+                       "the refresher creates the ledger; an install alone writes nothing")
+    }
+
+    func testAVersionlessInstallDropsItsRecord() throws {
+        try writeWidget(
+            into: bundledDir, directoryName: "system",
+            id: "dev.barshelf.system", version: "0.6.0"
+        )
+        let installed = try writeWidget(
+            into: userWidgetsDir, directoryName: "dev.barshelf.system",
+            id: "dev.barshelf.system", version: "0.6.0"
+        )
+        XCTAssertFalse(refresh().didRefresh)
+        XCTAssertTrue(try String(contentsOf: ledgerURL, encoding: .utf8).contains("dev.barshelf.system"))
+
+        try writeWidget(
+            into: userWidgetsDir, directoryName: "dev.barshelf.system",
+            id: "dev.barshelf.system", version: nil, body: "hand made"
+        )
+        BundledWidgetRefresher.recordInstall(of: installed, in: userWidgetsDir)
+        XCTAssertFalse(try String(contentsOf: ledgerURL, encoding: .utf8).contains("dev.barshelf.system"))
+    }
+
+    /// The real install path records the baseline: a shipped widget installed
+    /// over a stale record is refreshed by the next bundled version.
+    func testHeadlessInstallRecordsTheBaseline() throws {
+        let source = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("widgets/keep-awake", isDirectory: true)
+        let staging = root.appendingPathComponent("staging", isDirectory: true)
+        try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
+        try FileManager.default.copyItem(at: source, to: staging.appendingPathComponent("keep-awake"))
+        let candidate = try XCTUnwrap(
+            WidgetDiscovery.discover(under: staging, subdirectory: nil).candidates.first
+        )
+        let id = candidate.manifest.id
+        let version = try XCTUnwrap(candidate.displayVersion)
+
+        // A stale record for the same version: the ledger saw other files
+        // (an earlier build's) than the ones about to be installed.
+        try writeWidget(into: bundledDir, directoryName: "keep-awake", id: id, version: version, body: "old")
+        let installed = userWidgetsDir.appendingPathComponent(id, isDirectory: true)
+        try FileManager.default.createDirectory(at: userWidgetsDir, withIntermediateDirectories: true)
+        try FileManager.default.copyItem(at: source, to: installed)
+        try Data("earlier build".utf8).write(to: installed.appendingPathComponent("README.md"))
+        XCTAssertFalse(refresh().didRefresh)
+
+        try HeadlessInstaller.install(InstallCandidate(candidate), into: userWidgetsDir, hostVersion: nil)
+
+        try writeWidget(into: bundledDir, directoryName: "keep-awake", id: id, version: "99.0.0", body: "next")
+        let outcome = refresh()
+        XCTAssertEqual(outcome.refreshed.map(\.to), ["99.0.0"])
+        XCTAssertTrue(outcome.skippedLocallyModified.isEmpty)
+    }
+
     func testRefreshIsIdempotent() throws {
         try writeWidget(
             into: bundledDir, directoryName: "system",
