@@ -723,7 +723,8 @@ struct WidgetBuilderView: View {
             )).textFieldStyle(.roundedBorder)
 
             Text("Icon").font(.caption).foregroundStyle(.secondary)
-            MenuBarIconPicker(icon: $model.iconChoice, advancedPrompt: "SF Symbol name")
+            MenuBarIconPicker(icon: $model.iconChoice, advancedTitle: "Other SF Symbol",
+                              advancedPrompt: "SF Symbol name", symbolsOnly: true, maxGridRows: 3)
 
             HStack {
                 Text("Page").font(.callout)

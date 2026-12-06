@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// Both menu bar editors and Create's Details step use the same curated
@@ -5,8 +6,14 @@ import SwiftUI
 /// in any app language. `nil` is "Default": whatever the caller falls back to.
 struct MenuBarIconPicker: View {
     @Binding var icon: String?
-    /// The Advanced field's prompt. A widget's own icon takes SF Symbols only.
+    /// The free-text disclosure's title and prompt.
+    var advancedTitle: LocalizedStringKey = "Advanced"
     var advancedPrompt: LocalizedStringKey = "Emoji or SF Symbol name"
+    /// A widget's own icon takes SF Symbols only: show the typed name's glyph
+    /// and say when it names none.
+    var symbolsOnly = false
+    /// Rows shown before the grid scrolls; nil shows every icon.
+    var maxGridRows: Int?
     @State private var query = ""
     @State private var advancedExpanded = false
     @State private var gridColumns = 1
@@ -100,6 +107,13 @@ struct MenuBarIconPicker: View {
 
     func chooseDefault() { icon = nil }
 
+    /// The typed name, when only SF Symbols count and it names none.
+    var unknownSymbol: String? {
+        guard symbolsOnly, let customIcon,
+              NSImage(systemSymbolName: customIcon, accessibilityDescription: nil) == nil else { return nil }
+        return customIcon
+    }
+
     var advancedIcon: Binding<String> {
         Binding(
             get: { icon ?? "" },
@@ -128,13 +142,43 @@ struct MenuBarIconPicker: View {
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
+            } else if let maxGridRows {
+                // Room for the rows and half of the next, so the cut-off
+                // row says the grid scrolls.
+                let rowsHeight = (Double(maxGridRows) + 0.5) * (ControlMetrics.height + Spacing.xxs)
+                ScrollViewReader { proxy in
+                    ScrollView(.vertical) {
+                        iconGrid(matches)
+                    }
+                    .frame(maxHeight: rowsHeight)
+                    .onChange(of: focusedSymbol) { _, symbol in
+                        if let symbol { withAnimation { proxy.scrollTo(symbol) } }
+                    }
+                }
             } else {
                 iconGrid(matches)
             }
-            DisclosureGroup("Advanced", isExpanded: $advancedExpanded) {
-                TextField(advancedPrompt, text: advancedIcon)
-                    .textFieldStyle(.roundedBorder)
-                    .padding(.top, Spacing.xxs)
+            DisclosureGroup(advancedTitle, isExpanded: $advancedExpanded) {
+                VStack(alignment: .leading, spacing: Spacing.xxs) {
+                    HStack(spacing: Spacing.stack) {
+                        TextField(advancedPrompt, text: advancedIcon)
+                            .textFieldStyle(.roundedBorder)
+                        if symbolsOnly, let typed = icon, !typed.isEmpty {
+                            Image(systemName: unknownSymbol == nil ? typed : "questionmark.square.dashed")
+                                .font(.body)
+                                .frame(width: ControlMetrics.height, height: ControlMetrics.height)
+                                .foregroundStyle(.secondary)
+                                .accessibilityHidden(true)
+                        }
+                    }
+                    if unknownSymbol != nil {
+                        Text("Unknown symbol. The default icon is used until the name matches an SF Symbol.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .padding(.top, Spacing.xxs)
             }
             .font(.caption)
         }

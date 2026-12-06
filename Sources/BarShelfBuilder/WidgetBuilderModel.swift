@@ -80,7 +80,7 @@ package final class WidgetBuilderModel: ObservableObject {
             title: String(localized: "GitHub Actions runs"),
             command: "gh run list --limit 5 --json name,status,conclusion",
             suggestedName: "GitHub Actions",
-            suggestedIcon: "bolt"
+            suggestedIcon: "bolt.fill"
         ),
         .init(
             id: "kubernetes-pods",
@@ -94,7 +94,7 @@ package final class WidgetBuilderModel: ObservableObject {
             title: String(localized: "Disk usage"),
             command: #"df -h / | tail -1 | awk '{print "{\"used\":\""$3"\",\"free\":\""$4"\",\"pct\":\""$5"\"}"}'"#,
             suggestedName: "Disk Usage",
-            suggestedIcon: "gauge"
+            suggestedIcon: "gauge.with.dots.needle.50percent"
         ),
         .init(
             id: "homebrew-outdated",
@@ -255,9 +255,12 @@ package final class WidgetBuilderModel: ObservableObject {
 
     private let exec = ExecService()
     private var userEditedName = false
-    private var userChoseIcon = false
+    /// What the person picked or typed in the icon picker; nil is "Default".
+    /// `icon` follows it only while it names a real SF Symbol.
+    private var chosenIcon: String?
+    private static let defaultIcon = "square.grid.2x2"
     /// The icon the widget gets when nobody picks one: the template's, or a grid.
-    private var suggestedIcon = "square.grid.2x2"
+    private var suggestedIcon = WidgetBuilderModel.defaultIcon
 
     private var pristineSignature: [String] = []
 
@@ -306,9 +309,7 @@ package final class WidgetBuilderModel: ObservableObject {
             name = template.suggestedName
         }
         suggestedIcon = template.suggestedIcon
-        if !userChoseIcon {
-            icon = template.suggestedIcon
-        }
+        resolveIcon()
     }
 
     package func selectSource(_ kind: SourceKind) {
@@ -316,6 +317,9 @@ package final class WidgetBuilderModel: ObservableObject {
         sourceKind = kind
         if changed {
             clearCommandTestState(clearFieldMappings: true)
+            // A template's icon belongs to the source it came with.
+            suggestedIcon = Self.defaultIcon
+            resolveIcon()
         }
         if !availableDisplays.contains(displayKind) {
             displayKind = availableDisplays.first ?? .text
@@ -330,21 +334,27 @@ package final class WidgetBuilderModel: ObservableObject {
         name = value
     }
 
-    package func setIcon(_ value: String) {
-        userChoseIcon = true
-        icon = value
+    /// The icon picker's choice: `nil` is "Default", the suggested icon. A
+    /// name that is not an SF Symbol is kept for the field but never written
+    /// to the manifest.
+    package var iconChoice: String? {
+        get { chosenIcon }
+        set {
+            let trimmed = newValue?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            chosenIcon = trimmed.isEmpty ? nil : trimmed
+            resolveIcon()
+        }
     }
 
-    /// The icon picker's choice: `nil` is "Default", the suggested icon.
-    package var iconChoice: String? {
-        get { userChoseIcon ? icon : nil }
-        set {
-            if let newValue, !newValue.isEmpty {
-                setIcon(newValue)
-            } else {
-                userChoseIcon = false
-                icon = suggestedIcon
-            }
+    package static func isKnownSymbol(_ name: String) -> Bool {
+        NSImage(systemSymbolName: name, accessibilityDescription: nil) != nil
+    }
+
+    private func resolveIcon() {
+        if let chosenIcon, Self.isKnownSymbol(chosenIcon) {
+            icon = chosenIcon
+        } else {
+            icon = suggestedIcon
         }
     }
 

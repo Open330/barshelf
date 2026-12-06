@@ -611,7 +611,7 @@ private struct ClusterChipInspector: View {
 
             VStack(alignment: .leading, spacing: Spacing.stack) {
                 LabeledContent("Chip color") { colorMenu }
-                Text(ChipColorMenu.hint)
+                Text(ChipColorMenu.hint(for: runtime.prefs.effectiveAppearance(for: widget.manifest, widgetID: widget.id).accent))
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -642,8 +642,18 @@ struct ChipColorMenu: View {
     let widgetName: String
     let choose: (String?) -> Void
 
-    static let hint = String(localized: "The widget's accent color, also used on its card.",
-                             comment: "Under the Chip color pop-up")
+    /// The swatch `accent` names, or nil for a custom #RRGGBB color.
+    static func swatch(for accent: String?) -> AccentPalette.Swatch? {
+        AccentPalette.swatches.first { AccentPalette.matches($0.value, accent) }
+    }
+
+    static func hint(for accent: String?) -> String {
+        let base = String(localized: "The widget's accent color, also used on its card.",
+                          comment: "Under the Chip color pop-up")
+        guard swatch(for: accent) == nil else { return base }
+        return base + " " + String(localized: "Custom colors are on the Look tab.",
+                                   comment: "Under the Chip color pop-up when the accent is a #RRGGBB color")
+    }
 
     var body: some View {
         let color = WidgetAppearance(accent: accent).accentColor ?? .accentColor
@@ -659,6 +669,7 @@ struct ChipColorMenu: View {
         }
         .fixedSize()
         .accessibilityLabel("Chip color for \(widgetName)")
+        .accessibilityValue(Self.swatch(for: accent)?.name ?? accent ?? "")
     }
 }
 

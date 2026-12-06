@@ -775,7 +775,7 @@ struct WidgetSettingsView: View {
                 ChipColorMenu(accent: appearanceDraft.accent, widgetName: widget.displayName) {
                     appearanceDraft.accent = $0
                 }
-                settingsHint(ChipColorMenu.hint)
+                settingsHint(ChipColorMenu.hint(for: appearanceDraft.accent))
             }
         }
     }

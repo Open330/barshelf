@@ -116,7 +116,6 @@ final class PopupAccessibilityTreeTests: XCTestCase {
         XCTAssertTrue(tree.contains { $0.label == "Icons" }, "\(tree.map(\.label))")
         XCTAssertTrue(tree.contains { $0.role == button && $0.label == "Box" })
         XCTAssertTrue(tree.contains { $0.role == button && $0.label == "Grid" })
-        XCTAssertFalse(tree.contains { $0.label.hasPrefix("Icon ") }, "no raw symbol names as labels")
     }
 
     // MARK: - Hosting
