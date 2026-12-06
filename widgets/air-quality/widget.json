@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "id": "dev.barshelf.air-quality",
   "name": "Air Quality",
-  "version": "0.2.4",
+  "version": "0.2.5",
   "minHostVersion": "0.7.32",
   "icon": "aqi.medium",
   "bucket": {

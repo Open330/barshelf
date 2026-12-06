@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "id": "dev.barshelf.bitwarden",
   "name": "Bitwarden",
-  "version": "0.5.4",
+  "version": "0.5.5",
   "minHostVersion": "0.7.47",
   "icon": "lock.shield.fill",
   "bucket": {
@@ -26,7 +26,8 @@
   },
   "statusItem": {
     "mode": "icon",
-    "icon": "lock.shield.fill"
+    "icon": "lock.shield.fill",
+    "popoverHero": false
   },
   "permissions": {
     "exec": [

@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 import XCTest
 import MenubucketCore
 @testable import MenubucketApp
@@ -213,6 +214,25 @@ final class AppSettingChooserTests: XCTestCase {
     func testCityPromptSettingsButtonLabelFollowsWidthNotPlace() {
         XCTAssertEqual(CityPromptView.settingsTitle(short: true), String(localized: "Settings…"))
         XCTAssertEqual(CityPromptView.settingsTitle(short: false), String(localized: "Open Settings…"))
+    }
+
+    /// A half-width card at Large text (the prompt is 166 pt wide there):
+    /// "Keep Seoul" and the way to Settings share one row, as the shorter
+    /// "Keep 서울" does, instead of Settings dropping to its own line and
+    /// the card growing (285 pt before, 247 pt now). Only the button row
+    /// differs between the two.
+    @MainActor
+    func testCityPromptKeepsBothChoicesOnOneRowAtHalfWidthLargeText() {
+        func height(_ place: String, width: CGFloat) -> CGFloat {
+            let prompt = CityPromptView(widgetName: "Weather", defaultPlace: place, defaultIsLocal: true,
+                                        choose: { _ in }, keepDefault: {}, openSettings: {})
+                .environment(\.cardTextSize, .large)
+                .frame(width: width)
+            let host = NSHostingView(rootView: prompt)
+            host.layoutSubtreeIfNeeded()
+            return host.fittingSize.height
+        }
+        XCTAssertEqual(height("Seoul", width: 166), height("서울", width: 166))
     }
 
     /// A typed custom name is judged only when it commits: kept as typed

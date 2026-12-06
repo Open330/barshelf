@@ -84,7 +84,7 @@ private struct MenuBarCardFrame: View {
         let hero = heroContent
         VStack(alignment: .leading, spacing: Spacing.s) {
             header(compactReading: hero == nil && model.overlay == nil && snapshot.error == nil
-                   ? clusterIdentity?.chip.value : nil)
+                   ? clusterIdentity?.chip.value.nilIfNoReading : nil)
             if let hero {
                 MenuBarCardHero(content: hero, startsAtChip: readingStartsAtChip && hero.matchesChip(clusterIdentity?.chip))
                     .opacity(isStale ? Fill.staleOpacity : 1)
@@ -323,7 +323,7 @@ struct MenuBarCardHero: View {
         init?(widget: LoadedWidget, snapshot: WidgetSnapshot, history: [Double], chip: ClusterChip? = nil) {
             guard widget.manifest.statusItem?.popoverHero != false else { return nil }
             if let chip, chip.id != chip.widgetID {
-                guard !chip.value.isEmpty else { return nil }
+                guard !Self.isNoReading(chip.value) else { return nil }
                 label = chip.name
                 value = chip.reading
                 shown = Self.spacingUnit(of: chip.reading, metrics: snapshot.statusMetrics)
@@ -333,13 +333,13 @@ struct MenuBarCardHero: View {
                 self.history = []
                 return
             }
-            if let metric = snapshot.statusMetrics?.first(where: { !$0.value.isEmpty }) {
+            if let metric = snapshot.statusMetrics?.first(where: { !Self.isNoReading($0.value) }) {
                 label = metric.label
                 value = metric.value
                 shown = Self.spacingUnit(of: metric.value, unit: metric.unit)
                 tint = metric.tint ?? snapshot.statusTint
                 isPercent = metric.format == "percent" || metric.value.hasSuffix("%")
-            } else if let text = snapshot.statusLabel, !text.isEmpty {
+            } else if let text = snapshot.statusLabel, !Self.isNoReading(text) {
                 label = snapshot.statusPrefix ?? ""
                 value = text
                 shown = Self.spacingUnit(of: text, metrics: snapshot.statusMetrics)
@@ -355,6 +355,15 @@ struct MenuBarCardHero: View {
                snapshot.treeForMenuBarCard?.showsReading(value, minimumSize: Double(Typography.heroThreshold)) == true {
                 return nil
             }
+        }
+
+        /// A menu bar text that stands for "no reading": nothing, or a dash
+        /// (Kubernetes' "—" while kubectl fails). In the menu bar it keeps
+        /// the item's place; drawn large in the card it reads as a value,
+        /// so the card leads with the widget's own view (its error) instead.
+        static func isNoReading(_ value: String) -> Bool {
+            let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+            return trimmed.isEmpty || trimmed.allSatisfy { "—–-‒―…".contains($0) }
         }
 
         /// "23W" with unit "W" → "23 W" (a no-break space); a sign unit
@@ -487,6 +496,11 @@ struct MenuBarCardHero: View {
             : Text(verbatim: [content.label, content.shown.replacingOccurrences(of: "\u{00A0}", with: " "), tone?.spokenName].compactMap { $0 }
                 .filter { !$0.isEmpty }.joined(separator: ", ")))
     }
+}
+
+private extension String {
+    /// Nil for a dash that only holds the menu bar item's place.
+    var nilIfNoReading: String? { MenuBarCardHero.Content.isNoReading(self) ? nil : self }
 }
 
 /// The popover is already anchored below its chip. Bring just the reading
