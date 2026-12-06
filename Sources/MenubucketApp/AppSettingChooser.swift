@@ -50,7 +50,8 @@ struct ChoosableApp: Identifiable, Equatable, @unchecked Sendable {
         return name
     }
 
-    private static let displayNames = NSCache<NSString, NSString>()
+    // NSCache is thread-safe; the static is only read and written through its own API.
+    nonisolated(unsafe) private static let displayNames = NSCache<NSString, NSString>()
 
     /// What a "Custom name" field shows for a stored label: nothing when the
     /// label only follows the app (unset, the manifest's default, or the
