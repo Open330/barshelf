@@ -61,7 +61,8 @@ final class PlaceSearchFieldTests: XCTestCase {
         return model
     }
 
-    /// Settles queued main-actor work (the search task's first step).
+    /// Settles queued main-actor work. Only for showing that nothing
+    /// started; a late answer is waited for with `waitForDroppedSearch`.
     private func settle() async {
         for _ in 0..<5 { await Task.yield() }
     }
@@ -101,7 +102,7 @@ final class PlaceSearchFieldTests: XCTestCase {
         await gate.asked(for: "Berlin, NH")
         model.query = "Bern"
         gate.answer("Berlin, NH", with: .success(places("Berlin")))
-        await settle()
+        await model.waitForDroppedSearch()
         XCTAssertEqual(model.state, .idle)
     }
 
@@ -119,7 +120,7 @@ final class PlaceSearchFieldTests: XCTestCase {
         gate.answer("Porto", with: .success(places("Porto")))
         await model.waitForSearch()
         gate.answer("Portland", with: .success(places("Portland", "Portland")))
-        await settle()
+        await model.waitForDroppedSearch()
         guard case .results(let found) = model.state else { return XCTFail("\(model.state)") }
         XCTAssertEqual(found.map(\.name), ["Porto"])
     }
@@ -174,7 +175,7 @@ final class PlaceSearchFieldTests: XCTestCase {
         await gate.asked(for: "Berlin")
         model.cancel()
         gate.answer("Berlin", with: .success(places("Berlin")))
-        await settle()
+        await model.waitForDroppedSearch()
         XCTAssertEqual(model.state, .idle)
     }
 
