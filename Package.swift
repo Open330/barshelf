@@ -64,13 +64,16 @@ let package = Package(
             dependencies: ["BarShelfKit"],
             path: "Sources/BsfCLI/Main"
         ),
+        // These tests read fixture files directly from the source tree.
         .testTarget(
             name: "MenubucketCoreTests",
-            dependencies: ["MenubucketCore"]
+            dependencies: ["MenubucketCore"],
+            exclude: ["Fixtures"]
         ),
         .testTarget(
             name: "MenubucketAppTests",
-            dependencies: ["MenubucketApp", "BarShelfAutomation", "BarShelfDock", "BarShelfBuilder", "MenubucketCore"]
+            dependencies: ["MenubucketApp", "BarShelfAutomation", "BarShelfDock", "BarShelfBuilder", "MenubucketCore"],
+            exclude: ["Fixtures"]
         ),
         .testTarget(
             name: "BarShelfCLITests",

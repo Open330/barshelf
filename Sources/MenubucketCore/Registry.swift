@@ -213,23 +213,48 @@ public enum SemanticVersionOrder {
         return compare(candidate, installed) == .orderedDescending
     }
 
+    /// Semantic Versioning precedence: build metadata (`+…`) is ignored, the
+    /// dot-separated release parts compare as numbers (missing parts count as
+    /// 0), and a pre-release (`1.2.3-beta`) sorts before its release.
     static func compare(_ lhs: String, _ rhs: String) -> ComparisonResult {
-        let left = components(of: lhs)
-        let right = components(of: rhs)
-        let count = max(left.count, right.count)
-        for index in 0..<count {
-            let l = index < left.count ? left[index] : .number(0)
-            let r = index < right.count ? right[index] : .number(0)
+        let left = Parsed(lhs)
+        let right = Parsed(rhs)
+        let core = compareIdentifiers(left.core, right.core, padding: .number("0"))
+        guard core == .orderedSame else { return core }
+        switch (left.preRelease.isEmpty, right.preRelease.isEmpty) {
+        case (true, true): return .orderedSame
+        case (true, false): return .orderedDescending
+        case (false, true): return .orderedAscending
+        case (false, false): return compareIdentifiers(left.preRelease, right.preRelease, padding: nil)
+        }
+    }
+
+    /// Compares identifier lists part by part. With `padding`, a missing part
+    /// counts as that value; without it, the shorter list sorts first when the
+    /// shared parts are equal (`beta` < `beta.1`).
+    private static func compareIdentifiers(
+        _ left: [Component], _ right: [Component], padding: Component?
+    ) -> ComparisonResult {
+        for index in 0..<max(left.count, right.count) {
+            let l = index < left.count ? left[index] : padding
+            let r = index < right.count ? right[index] : padding
+            guard let l else { return .orderedAscending }
+            guard let r else { return .orderedDescending }
             switch (l, r) {
             case let (.number(a), .number(b)) where a != b:
+                // Digit strings without leading zeros: the longer is larger,
+                // and equal lengths order like text (no Int overflow).
+                if a.count != b.count {
+                    return a.count < b.count ? .orderedAscending : .orderedDescending
+                }
                 return a < b ? .orderedAscending : .orderedDescending
             case let (.text(a), .text(b)) where a != b:
                 return a < b ? .orderedAscending : .orderedDescending
             case (.number, .text):
-                // Numeric release outranks a pre-release/text component.
-                return .orderedDescending
-            case (.text, .number):
+                // Numeric identifiers sort before text ones.
                 return .orderedAscending
+            case (.text, .number):
+                return .orderedDescending
             default:
                 continue
             }
@@ -238,19 +263,33 @@ public enum SemanticVersionOrder {
     }
 
     private enum Component: Equatable {
-        case number(Int)
+        /// Digits only, leading zeros removed ("0" stays "0").
+        case number(String)
         case text(String)
+
+        init(_ part: Substring) {
+            if !part.isEmpty, part.allSatisfy({ $0.isASCII && $0.isNumber }) {
+                let digits = part.drop { $0 == "0" }
+                self = .number(digits.isEmpty ? "0" : String(digits))
+            } else {
+                self = .text(String(part))
+            }
+        }
     }
 
-    private static func components(of version: String) -> [Component] {
-        let trimmed = version.trimmingCharacters(in: .whitespaces)
-            .drop { $0 == "v" || $0 == "V" }
-        return trimmed
-            .split(whereSeparator: { $0 == "." || $0 == "-" || $0 == "+" })
-            .map { part in
-                if let value = Int(part) { return .number(value) }
-                return .text(String(part))
-            }
+    private struct Parsed {
+        let core: [Component]
+        let preRelease: [Component]
+
+        init(_ version: String) {
+            let trimmed = version.trimmingCharacters(in: .whitespaces)
+                .drop { $0 == "v" || $0 == "V" }
+            let withoutBuild = trimmed.split(separator: "+", maxSplits: 1, omittingEmptySubsequences: false)
+                .first ?? ""
+            let halves = withoutBuild.split(separator: "-", maxSplits: 1, omittingEmptySubsequences: false)
+            core = (halves.first ?? "").split(separator: ".").map(Component.init)
+            preRelease = halves.count > 1 ? halves[1].split(separator: ".").map(Component.init) : []
+        }
     }
 }
 

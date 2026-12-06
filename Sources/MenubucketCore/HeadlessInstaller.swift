@@ -539,9 +539,31 @@ public enum HeadlessInstaller {
     /// The copy of a package BarShelf loads.
     public struct InstalledPackage: Equatable, Sendable {
         public let directory: URL
+        public let version: String?
         /// Read for identity (BarShelf loads through links too), but never
         /// replaced by an install: see `installDestination`.
         public let isSymbolicLink: Bool
+    }
+
+    /// What installing a package over the current copy amounts to, for the
+    /// confirmation wording and its default button.
+    public enum Replacement: Equatable, Sendable {
+        /// Nothing with this id is installed.
+        case install
+        /// Replaces the installed copy with the same or a newer version, or
+        /// one whose order can't be told (a version missing on either side).
+        case update
+        /// The installed copy is strictly newer than the incoming package.
+        case downgrade
+
+        public init(installed: InstalledPackage?, incomingVersion: String?) {
+            guard let installed else {
+                self = .install
+                return
+            }
+            self = SemanticVersionOrder.isNewer(installed.version, than: incomingVersion)
+                ? .downgrade : .update
+        }
     }
 
     /// The installed package for each manifest id, from one scan of
@@ -582,7 +604,9 @@ public enum HeadlessInstaller {
             // Keep the caller's URL spelling stable across first install and
             // update, while the resource checks above use the same object.
             let directory = widgetsDir.appendingPathComponent(child.lastPathComponent, isDirectory: true)
-            found[manifest.id] = InstalledPackage(directory: directory, isSymbolicLink: isLink)
+            found[manifest.id] = InstalledPackage(
+                directory: directory, version: WidgetDiscovery.displayVersion(in: data), isSymbolicLink: isLink
+            )
         }
         return found
     }

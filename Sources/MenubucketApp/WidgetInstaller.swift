@@ -669,14 +669,33 @@ final class WidgetInstaller {
         var installedIDs: [String] = []
         var failed: [String] = discovery.failures.map(WidgetInstallFlow.describeSkipped)
 
-        for candidate in discovery.candidates {
-            let isUpdate = WidgetInstallFlow.isInstalled(id: candidate.manifest.id)
-            guard confirmInstall(candidate, isUpdate: isUpdate) else { continue }
+        candidates: for candidate in discovery.candidates {
+            func installedCopy() -> HeadlessInstaller.InstalledPackage? {
+                HeadlessInstaller.installedPackages(
+                    in: WidgetInstallFlow.widgetsInstallDirectory
+                )[candidate.manifest.id]
+            }
+            var existing = installedCopy()
+            var replacement: HeadlessInstaller.Replacement
+            // Ask again when another install (the CLI, a second window)
+            // changed the copy while the alert was open, so the answer always
+            // covers the version that will be replaced.
+            while true {
+                replacement = HeadlessInstaller.Replacement(
+                    installed: existing, incomingVersion: candidate.displayVersion
+                )
+                guard confirmInstall(candidate, existing: existing, replacement: replacement) else {
+                    continue candidates
+                }
+                let current = installedCopy()
+                if current == existing { break }
+                existing = current
+            }
             do {
                 try WidgetInstallFlow.install(candidate: candidate)
                 let description = WidgetInstallFlow.describe(candidate)
                 installed.append(
-                    isUpdate
+                    replacement == .update
                         ? String(localized: "Updated \(description)", comment: "A widget update finished; the argument names the widget.")
                         : String(localized: "Installed \(description)", comment: "A widget install finished; the argument names the widget.")
                 )
@@ -715,16 +734,27 @@ final class WidgetInstaller {
     /// Per-widget confirmation: name, version, permission summary (exec /
     /// keychain / notifications), install-vs-update wording.
     private func confirmInstall(
-        _ candidate: WidgetDiscovery.Candidate, isUpdate: Bool
+        _ candidate: WidgetDiscovery.Candidate,
+        existing: HeadlessInstaller.InstalledPackage?,
+        replacement: HeadlessInstaller.Replacement
     ) -> Bool {
         NSApp.activate()
 
         let alert = NSAlert()
-        alert.messageText = isUpdate
-            ? String(localized: "Update widget \"\(candidate.manifest.name)\"?")
-            : String(localized: "Install widget \"\(candidate.manifest.name)\"?")
+        switch replacement {
+        case .downgrade:
+            alert.alertStyle = .warning
+            alert.messageText = String(localized: "Replace \"\(candidate.manifest.name)\" with an older version?")
+        case .update:
+            alert.messageText = String(localized: "Update widget \"\(candidate.manifest.name)\"?")
+        case .install:
+            alert.messageText = String(localized: "Install widget \"\(candidate.manifest.name)\"?")
+        }
 
         var info: [String] = []
+        if let installedVersion = existing?.version {
+            info.append(String(localized: "Installed version: \(installedVersion)"))
+        }
         if let version = candidate.displayVersion {
             info.append(String(localized: "Version \(version)"))
         }
@@ -738,11 +768,26 @@ final class WidgetInstaller {
             info.append(contentsOf: permissions.map { "• \($0)" })
             info.append(String(localized: "Nothing runs automatically — each permission still requires your approval on the widget's first run."))
         }
-        if isUpdate {
+        if existing != nil {
             info.append(String(localized: "An existing install will be replaced. Changed permissions must be approved again before they take effect."))
         }
         alert.informativeText = info.joined(separator: "\n")
-        alert.addButton(withTitle: isUpdate ? String(localized: "Update") : String(localized: "Install"))
+        if replacement == .downgrade {
+            let cancel = alert.addButton(withTitle: String(localized: "Cancel"))
+            cancel.keyEquivalent = "\r"
+            let replace = alert.addButton(withTitle: String(localized: "Install Older Version"))
+            replace.keyEquivalent = ""
+            // Return now belongs to Cancel, which takes away its Escape
+            // shortcut; keep Escape cancelling as in every other alert.
+            let escape = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+                guard event.keyCode == 53, event.window === alert.window else { return event }
+                NSApp.stopModal(withCode: .alertFirstButtonReturn)
+                return nil
+            }
+            defer { escape.map(NSEvent.removeMonitor) }
+            return alert.runModal() == .alertSecondButtonReturn
+        }
+        alert.addButton(withTitle: replacement == .update ? String(localized: "Update") : String(localized: "Install"))
         alert.addButton(withTitle: String(localized: "Cancel"))
         return alert.runModal() == .alertFirstButtonReturn
     }
