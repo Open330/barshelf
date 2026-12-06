@@ -74,14 +74,38 @@ final class TextShapeConsistencyTests: XCTestCase {
         child.arguments = ["-AppleLanguages", "(ko)", "-AppleLocale", "ko_KR",
                            "-XCTest", "MenubucketAppTests.TextShapeConsistencyTests/testKoreanLineBreakProbe",
                            Bundle(for: Self.self).bundlePath]
-        child.environment = ProcessInfo.processInfo.environment.merging([Self.probeVariable: "1"]) { $1 }
+        // The child is a plain test run of its own: none of the variables
+        // Xcode or `swift test` hand this run (a configuration file that
+        // names this test, injected libraries), only the probe's.
+        var environment = ProcessInfo.processInfo.environment.filter { key, _ in
+            // XCTestConfigurationFilePath, XCTestSessionIdentifier, …
+            !key.hasPrefix("XCTest") && !key.hasPrefix("XCInject") && key != "DYLD_INSERT_LIBRARIES"
+        }
+        environment[Self.probeVariable] = "1"
+        child.environment = environment
         let output = Pipe()
         child.standardOutput = output
         child.standardError = output
+        // Read as it comes, so a chatty child never fills the pipe and
+        // blocks; give up on a child that hangs.
+        let collected = ChildOutput()
+        output.fileHandleForReading.readabilityHandler = { handle in
+            collected.append(handle.availableData)
+        }
         try child.run()
-        let data = output.fileHandleForReading.readDataToEndOfFile()
+        let deadline = Date().addingTimeInterval(60)
+        while child.isRunning, Date() < deadline {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+        }
+        let timedOut = child.isRunning
+        if timedOut {
+            child.terminate()
+        }
         child.waitUntilExit()
-        let text = String(decoding: data, as: UTF8.self)
+        output.fileHandleForReading.readabilityHandler = nil
+        collected.append(output.fileHandleForReading.readDataToEndOfFile())
+        let text = String(decoding: collected.data, as: UTF8.self)
+        XCTAssertFalse(timedOut, "the Korean child did not finish in 60 s: \(text)")
         let line = try XCTUnwrap(text.split(separator: "\n").first { $0.hasPrefix("KOREAN-BREAKS ") }, text)
         var fields: [String: String] = [:]
         for pair in line.dropFirst("KOREAN-BREAKS ".count).split(separator: " ") {
@@ -90,12 +114,27 @@ final class TextShapeConsistencyTests: XCTestCase {
         }
         XCTAssertEqual(fields["language"], "ko", "the child runs in Korean: \(line)")
         // The premise: there a plain text breaks inside a word somewhere.
-        XCTAssertNotEqual(fields["plain"], "", "a Korean app's plain text breaks inside words: \(line)")
+        // A macOS that sets Korean by words on its own has nothing to test.
+        guard fields["plain"] != "" else {
+            throw XCTSkip("a Korean app's plain text broke only between words here: \(line)")
+        }
         // A widget's text breaks only between words, and so does the app's
         // own text inside `wordBreakingTypesetting`.
         XCTAssertEqual(fields["widget"], "", "widths where a widget's caption broke inside a word: \(line)")
         XCTAssertEqual(fields["chrome"], "", "widths where the app's text broke inside a word: \(line)")
         XCTAssertEqual(child.terminationStatus, 0, text)
+    }
+
+    /// Only an app running in Korean sets its text by words: Japanese and
+    /// Chinese keep their punctuation and word breaks, Thai and Arabic
+    /// their line spacing.
+    func testOnlyKoreanIsSetByWords() {
+        XCTAssertTrue(TextGlue.isKorean(preferredLanguage: "ko-KR", localization: "en"))
+        XCTAssertTrue(TextGlue.isKorean(preferredLanguage: "en-US", localization: "ko"))
+        for other in ["ja-JP", "zh-Hans-CN", "th-TH", "ar", "en"] {
+            XCTAssertFalse(TextGlue.isKorean(preferredLanguage: other, localization: "en"), other)
+        }
+        XCTAssertFalse(TextGlue.isKorean(preferredLanguage: nil, localization: nil))
     }
 
     private static let probeVariable = "BARSHELF_KOREAN_LINE_BREAK_PROBE"
@@ -187,6 +226,29 @@ final class TextShapeConsistencyTests: XCTestCase {
         XCTAssertGreaterThan(wide.lowerBound, 400, "one line when all of them fit")
     }
 
+    /// A title that wraps whole beside its date is not a row that stacks:
+    /// a Default full-width Reminders list put every date under its title
+    /// whenever one title took two lines (the card 90 pt taller). A title
+    /// that would be cut beside its date still stacks the list.
+    @MainActor
+    func testATitleWrappedWholeBesideItsValueStacksNothing() throws {
+        let short = #"{"type":"hstack","spacing":8,"children":[{"type":"text","text":"Milk","lineLimit":2},{"type":"spacer"},{"type":"text","text":"Today","role":"caption","foreground":"warning"}]}"#
+        func list(_ title: String) throws -> UINode {
+            let long = #"{"type":"hstack","spacing":8,"children":[{"type":"text","text":""# + title + #"","lineLimit":2},{"type":"spacer"},{"type":"text","text":"Nov 28","role":"caption"}]}"#
+            return try node(#"{"type":"vstack","spacing":4,"children":["# + short + "," + long + "]}")
+        }
+        // Wraps into two whole lines beside "Nov 28": every date stays at
+        // the trailing edge.
+        let wraps = try XCTUnwrap(try orangeInk(ViewTreeRenderer(node: list("Confirm the dentist appointment for next week")), width: 260))
+        XCTAssertGreaterThan(wraps.lowerBound, 200, "\"Today\" beside \"Milk\": \(wraps)")
+        // Would need more than its two lines beside "Nov 28": the list
+        // stacks, "Today" under "Milk".
+        let cut = try XCTUnwrap(try orangeInk(ViewTreeRenderer(node: list(
+            "Confirm the dentist appointment for next week and bring the insurance card with the referral letter"
+        )), width: 260))
+        XCTAssertLessThan(cut.lowerBound, 10, "\"Today\" under \"Milk\": \(cut)")
+    }
+
     /// A list decides for its rows once it has two or more; a stack inside
     /// a list item leaves its one row to the list around it.
     func testRowShapeDecision() {
@@ -259,5 +321,24 @@ final class TextShapeConsistencyTests: XCTestCase {
         XCTAssertNil(NodeView.heldIconButton(try row(hidden: false)))
         XCTAssertNil(NodeView.heldIconButton(try node(#"{"type":"hstack","children":[{"type":"button","title":"Open","hidden":true}]}"#)),
                      "only beside text, only an icon")
+    }
+}
+
+/// What a child process wrote, gathered from the pipe's handler thread.
+private final class ChildOutput: @unchecked Sendable {
+    private let lock = NSLock()
+    private var buffer = Data()
+
+    func append(_ data: Data) {
+        guard !data.isEmpty else { return }
+        lock.lock()
+        buffer.append(data)
+        lock.unlock()
+    }
+
+    var data: Data {
+        lock.lock()
+        defer { lock.unlock() }
+        return buffer
     }
 }

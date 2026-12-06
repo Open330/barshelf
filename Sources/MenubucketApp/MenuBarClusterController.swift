@@ -436,7 +436,7 @@ final class MenuBarClusterController: NSObject {
         let chip = chips[index]
         let hosting = NSHostingView(rootView: ClusterPeekView(
             chip: chip, color: Color(nsColor: menuBar.clusterColor(for: chip)), look: menuBar.chipLook
-        ))
+        ).wordBreakingTypesetting())
         let size = hosting.fittingSize
         // Under the chip on the menu bar the pointer is on.
         let chipRect = menuBar.clusterChipRect(index, in: button)

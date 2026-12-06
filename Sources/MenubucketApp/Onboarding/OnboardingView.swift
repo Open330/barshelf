@@ -189,7 +189,7 @@ struct OnboardingView: View {
     }
 
     var body: some View {
-        // Korean wraps between words here too (`TextGlue.typesettingLanguage`).
+        // Korean wraps between words here too (`wordBreakingTypesetting`).
         bodyContent.wordBreakingTypesetting()
     }
 

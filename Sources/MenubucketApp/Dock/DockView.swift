@@ -185,6 +185,11 @@ struct DockView: View {
     // MARK: Body
 
     var body: some View {
+        // Korean wraps between words here too (`wordBreakingTypesetting`).
+        bodyContent.wordBreakingTypesetting()
+    }
+
+    @ViewBuilder private var bodyContent: some View {
         let tiles = self.tiles
         let layout = edge.isVertical
             ? AnyLayout(VStackLayout(alignment: edge == .left ? .leading : .trailing, spacing: spacing))

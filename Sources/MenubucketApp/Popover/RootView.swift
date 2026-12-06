@@ -64,11 +64,6 @@ struct RootView: View {
     }
 
     var body: some View {
-        // Korean wraps between words here too (`TextGlue.typesettingLanguage`).
-        bodyContent.wordBreakingTypesetting()
-    }
-
-    @ViewBuilder private var bodyContent: some View {
         let pages = runtime.pages
         VStack(spacing: 0) {
             if pages.isEmpty {

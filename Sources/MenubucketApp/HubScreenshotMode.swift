@@ -928,7 +928,7 @@ enum HubScreenshotMode {
     /// shape (`RowShapeGroup` reads its rows a layout pass later).
     @MainActor
     static func settledFittingSize<Content: View>(_ view: Content) -> NSSize {
-        let hosting = NSHostingView(rootView: view)
+        let hosting = NSHostingView(rootView: view.wordBreakingTypesetting())
         hosting.frame.size = hosting.fittingSize
         hosting.layoutSubtreeIfNeeded()
         RunLoop.main.run(until: Date().addingTimeInterval(0.02))
@@ -945,7 +945,9 @@ enum HubScreenshotMode {
         } else if let filter, !name.hasPrefix(filter) {
             return true
         }
+        // As a popover hosts it (`PopoverSurface`): Korean set by words.
         let hosting = NSHostingView(rootView: view.frame(width: size.width, height: size.height)
+            .wordBreakingTypesetting()
             .environment(\.capturesStillFrame, true)
             .background(Color(nsColor: .windowBackgroundColor)))
         hosting.frame = NSRect(origin: .zero, size: size)

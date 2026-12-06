@@ -346,11 +346,28 @@ enum TextGlue {
     static let noBreakSpace: Character = "\u{00A0}"
     static let wordJoiner: Character = "\u{2060}"
 
-    /// The language every widget and app text is set in: undetermined, so
-    /// lines break between words in every script, Hangul too, whatever the
-    /// app's language. It is only typesetting: what VoiceOver reads, and in
-    /// which voice, is unchanged.
+    /// The language widget and app text is set in when the app runs in
+    /// Korean (`setsKoreanByWords`): undetermined, so Hangul breaks between
+    /// words. It is only typesetting: what VoiceOver reads, and in which
+    /// voice, is unchanged.
     static let typesettingLanguage = Locale.Language(identifier: "und")
+
+    /// Whether the app runs in Korean (its first preferred language, or
+    /// the localization it resolved to). Only then is text set in
+    /// `typesettingLanguage`: in any other language the text keeps its
+    /// own rules, which Japanese and Chinese need for punctuation and
+    /// word breaks, and Thai and Arabic for line spacing.
+    static let setsKoreanByWords: Bool = isKorean(
+        preferredLanguage: Locale.preferredLanguages.first,
+        localization: Bundle.main.preferredLocalizations.first
+    )
+
+    static func isKorean(preferredLanguage: String?, localization: String?) -> Bool {
+        [preferredLanguage, localization].contains { code in
+            guard let code else { return false }
+            return Locale.Language(identifier: code).languageCode == .korean
+        }
+    }
 
     /// The spaces a line may break at: every white space but the no-break
     /// ones (U+00A0, U+2007, U+202F, U+2060).
@@ -412,10 +429,13 @@ enum TextGlue {
 }
 
 extension View {
-    /// Sets every text inside in `TextGlue.typesettingLanguage`, so lines
-    /// break between words, Korean too, in an app running in Korean.
+    /// In an app running in Korean, sets every text inside in
+    /// `TextGlue.typesettingLanguage`, so Hangul breaks between words;
+    /// in any other language it changes nothing. Applied once at each
+    /// root: a widget's view tree, the popovers, the Hub, Onboarding, the
+    /// Dock and the panels.
     func wordBreakingTypesetting() -> some View {
-        typesettingLanguage(TextGlue.typesettingLanguage)
+        typesettingLanguage(TextGlue.typesettingLanguage, isEnabled: TextGlue.setsKoreanByWords)
     }
 }
 
@@ -546,6 +566,13 @@ struct LabelValueRow: Layout {
     /// value goes under the label at any width. Its ideal size stays the
     /// one-line row, which is how the list tells whether all of it fits.
     var stacks = false
+    /// A label held to one line (`lineLimit` 1): beside a value it does
+    /// not fit with, it is cut.
+    var labelHeldToOneLine = false
+    /// Report as the ideal width the narrowest at which the row keeps its
+    /// own shape (`shapeKeepingWidth`) instead of the one-line row's: how
+    /// a list tells whether this row would stack or cut its label.
+    var idealIsShapeKeepingWidth = false
 
     enum Mode: Equatable { case oneLine, labelTruncates, stacked }
 
@@ -654,8 +681,39 @@ struct LabelValueRow: Layout {
         }
     }
 
+    /// The narrowest width at which the row, on its own, keeps its value
+    /// beside its label with the label whole: on one line, or (at
+    /// Default) with the label wrapped beside the value, every word kept
+    /// ("Confirm the dentist / appointment  Nov 28"). Narrower, the row
+    /// puts its value under its label or cuts its label ("Downloa…
+    /// Folder"), and then its list stacks together (`RowShapeGroup`).
+    private func shapeKeepingWidth(_ parts: Parts) -> CGFloat {
+        let indent = parts.mark.map { $0.sizeThatFits(.unspecified).width + spacing } ?? 0
+        let label = parts.label.sizeThatFits(.unspecified).width
+        let value = parts.value.sizeThatFits(.unspecified).width
+        let oneLine = label + spacing + value
+        // Only a label that may wrap beside its value keeps it there.
+        guard mayStack, labelMayTruncate, !labelHeldToOneLine else { return indent + oneLine }
+        // Narrower than this the label would not keep half the row
+        // (`mode`), and the value goes under.
+        var low = 2 * (spacing + value)
+        var high = oneLine
+        guard low < high else { return indent + oneLine }
+        func keeps(_ available: CGFloat) -> Bool { labelStaysWhole(parts, width: max(0, available - spacing - value)) }
+        if keeps(low) { return indent + low }
+        while high - low > 0.5 {
+            let middle = (low + high) / 2
+            if keeps(middle) { high = middle } else { low = middle }
+        }
+        return indent + high
+    }
+
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         guard let parts = parts(subviews) else { return .zero }
+        if proposal.width == nil, idealIsShapeKeepingWidth {
+            let width = shapeKeepingWidth(parts)
+            return CGSize(width: width, height: frames(parts, width: width).size.height)
+        }
         return frames(parts, width: proposal.width).size
     }
 
@@ -674,14 +732,17 @@ struct LabelValueRow: Layout {
 }
 
 /// The rows of one list take one shape: when a label–value row of a
-/// stack does not fit on one line, every such row of it puts its value
-/// under its label, rather than a list mixing "Finder  App", "Notes /
-/// Favorite app" and "Downloa…  Folder". A row on its own keeps its own
-/// layout (`LabelValueRow`). Applied to each stack of nodes (a `vstack`,
-/// `list`, `section`, `card`); a stack inside it is a list of its own.
+/// stack would, on its own, put its value under its label or cut its
+/// label, every such row of it puts its value under its label, rather
+/// than a list mixing "Finder  App", "Notes / Favorite app" and
+/// "Downloa…  Folder". A label wrapped whole beside its value (a long
+/// reminder beside its date) stacks nothing. A row on its own keeps its
+/// own layout (`LabelValueRow`). Applied to each stack of nodes (a
+/// `vstack`, `list`, `section`, `card`, a `scroll`'s `children`); a stack
+/// inside it is a list of its own.
 struct RowShapeGroup: ViewModifier {
     /// What a stack's rows report: how many label–value rows that may
-    /// stack it has, and whether any of them does not fit on one line.
+    /// stack it has, and whether any of them would stack or cut its label.
     struct Report: Equatable {
         var rows = 0
         var stacks = false
@@ -933,13 +994,17 @@ struct NodeView: View {
     /// Overd…"). At Default a long label may still truncate beside a whole
     /// value when it keeps half the row; `stacks` puts the value under the
     /// label at any width (a list whose rows stack together).
+    /// `measuresShape` makes the row's ideal width the narrowest at which
+    /// it keeps its own shape (`LabelValueRow.shapeKeepingWidth`).
     private func labelValueRow(
-        _ split: (mark: [UINode], leading: [UINode], trailing: [UINode], oneLine: Bool), stacks: Bool
+        _ split: (mark: [UINode], leading: [UINode], trailing: [UINode], oneLine: Bool), stacks: Bool,
+        measuresShape: Bool = false
     ) -> some View {
         let labelMayTruncate = Typography.cardScale(textSize) == 1
+        let labelLineLimit = split.leading.first?.lineLimit
         // A label held to a few lines must keep every word beside the
         // value; one held to one line may give way (a file).
-        let probes = labelMayTruncate && !split.oneLine && !stacks && (split.leading.first?.lineLimit ?? 1) > 1
+        let probes = labelMayTruncate && !split.oneLine && (!stacks || measuresShape) && (labelLineLimit ?? 1) > 1
         return LabelValueRow(
             spacing: (node.spacing ?? Spacing.stack) * scale,
             lineGap: Spacing.hair * scale,
@@ -947,7 +1012,9 @@ struct NodeView: View {
             mayStack: !split.oneLine,
             hasMark: !split.mark.isEmpty,
             hasProbe: probes,
-            stacks: stacks
+            stacks: stacks,
+            labelHeldToOneLine: labelLineLimit == 1,
+            idealIsShapeKeepingWidth: measuresShape
         ) {
             NodeChildrenView(nodes: split.mark)
             NodeChildrenView(nodes: split.leading)
@@ -1012,12 +1079,18 @@ struct NodeView: View {
                     // list's rows that stack together.
                     labelValueRow(split, stacks: false)
                 } else {
-                    // The one-line row when all of it fits, else the row
-                    // left to lay itself out; which of the two it is tells
-                    // its list (`RowShapeGroup`) whether this row stacks.
-                    // When any row of the list does, all of them do.
+                    // The one-line row when all of it fits; else the row
+                    // with its label wrapped whole beside its value, when
+                    // it can keep that; else the row that stacks or cuts
+                    // its label. Which of them it is tells its list
+                    // (`RowShapeGroup`) whether this row stacks: only the
+                    // last does, and when any row of the list does, all of
+                    // them do. A title wrapped beside its date stacks
+                    // nothing.
                     ViewThatFits(in: .horizontal) {
                         labelValueRow(split, stacks: rowShape.stacks)
+                            .preference(key: RowShapeGroup.Key.self, value: .init(rows: 1, stacks: false))
+                        labelValueRow(split, stacks: rowShape.stacks, measuresShape: true)
                             .preference(key: RowShapeGroup.Key.self, value: .init(rows: 1, stacks: false))
                         labelValueRow(split, stacks: rowShape.grouped)
                             .preference(key: RowShapeGroup.Key.self, value: .init(rows: 1, stacks: true))
@@ -1261,7 +1334,6 @@ struct NodeView: View {
 
     private func styledText(_ string: String, overrideColor: Color?) -> Text {
         var text = Text(TextGlue.keepingValuesWhole(string))
-            .typesettingLanguage(TextGlue.typesettingLanguage)
         var font: Font
         switch node.role {
         case "title":
