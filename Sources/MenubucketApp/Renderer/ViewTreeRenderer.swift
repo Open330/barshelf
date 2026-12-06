@@ -204,12 +204,15 @@ struct NodeChildrenView: View {
 
     @ViewBuilder
     private func child(_ node: UINode) -> some View {
-        if textsWordSafe, node.type == "text", let probe = WordSafeText.probe(for: node) {
+        if textsWordSafe, node.type == "text", let probes = WordSafeText.probes(for: node) {
             WordSafeText {
-                NodeView(node: probe)
-                    .fixedSize()
-                    .hidden()
-                    .accessibilityHidden(true)
+                ZStack {
+                    ForEach(Array(probes.enumerated()), id: \.offset) { _, probe in
+                        NodeView(node: probe).fixedSize()
+                    }
+                }
+                .hidden()
+                .accessibilityHidden(true)
                 NodeView(node: node)
             }
         } else {
@@ -219,26 +222,28 @@ struct NodeChildrenView: View {
 }
 
 /// A text that wraps only between words: it is never laid out narrower
-/// than its widest word (the first subview, a hidden copy of the text with
-/// a word on each line), and that word is also its ideal width, so a
+/// than its widest word (the first subview, a hidden copy of each word
+/// drawn as the text is), and that word is also its ideal width, so a
 /// `ViewThatFits` takes the row it sits in only when every word can stay
 /// whole. Up to its full one-line width it takes what it is offered.
 struct WordSafeText: Layout {
-    /// The text node with one word per line, drawn the same way, so its
-    /// one-line width is that of its widest word (a single word stays
-    /// whole too); nil when the text has no words.
-    static func probe(for node: UINode) -> UINode? {
-        let words = words(node.text ?? "")
+    /// The text node once per word, drawn the same way (a hero number
+    /// too), so the widest is the narrowest the text may go (a single word
+    /// stays whole too); nil when the text has no words.
+    static func probes(for node: UINode) -> [UINode]? {
+        let words = Array(Set(words(node.text ?? ""))).sorted()
         guard !words.isEmpty else { return nil }
-        var probe = node
-        probe.text = words.joined(separator: "\n")
-        probe.lineLimit = nil
-        probe.action = nil
-        probe.drag = nil
-        probe.help = nil
-        probe.accessibility = nil
-        probe.id = nil
-        return probe
+        return words.map { word in
+            var probe = node
+            probe.text = word
+            probe.lineLimit = 1
+            probe.action = nil
+            probe.drag = nil
+            probe.help = nil
+            probe.accessibility = nil
+            probe.id = nil
+            return probe
+        }
     }
 
     /// The runs between spaces and line breaks.
@@ -308,12 +313,20 @@ struct NodeView: View {
         }
     }
 
+    /// Whether an action row's stacked buttons span the row (it has a
+    /// spacer to place them by) or follow their parent's alignment.
+    static func actionRowFillsWidth(_ row: UINode) -> Bool {
+        row.children?.contains { $0.type == "spacer" && $0.hidden != true } == true
+    }
+
     /// A row with a text beside a button, or one that is tapped (the row
     /// or one of its parts), made only of texts, images, badges, buttons
     /// and spacers: the parts it stacks into when its words cannot all stay
     /// whole on one line. A leading image stays beside the rest; the parts
     /// before the first spacer form the first line, the rest the second.
-    /// Nil for any other row (`rowSplit` and `actionRow` handle theirs).
+    /// Nil for any other row (`rowSplit` and `actionRow` handle theirs), and
+    /// for one whose label is held to one line (`lineLimit` 1: a process,
+    /// a file in a list), which keeps truncating so a list stays even.
     static func actionSplit(
         _ node: UINode
     ) -> (mark: [UINode], leading: [UINode], trailing: [UINode], wrapping: [UINode], whole: [UINode])? {
@@ -336,7 +349,9 @@ struct NodeView: View {
         }
         let leading = parts.filter { $0.type != "spacer" }
         let trailing = rest.filter { $0.type != "spacer" }
-        guard !leading.isEmpty, !trailing.isEmpty else { return nil }
+        guard !leading.isEmpty, !trailing.isEmpty,
+              !leading.contains(where: { $0.type == "text" && $0.lineLimit == 1 })
+        else { return nil }
         // Side by side, the parts up to the spacer may wrap; the rest (a
         // value, a button) keeps its line. With no spacer, all may wrap.
         let cut = all.firstIndex(where: { $0.type == "spacer" }) ?? all.endIndex
@@ -471,10 +486,16 @@ struct NodeView: View {
                     HStack(alignment: hstackAlignment, spacing: (node.spacing ?? Spacing.stack) * scale) {
                         NodeChildrenView(nodes: node.children ?? [], buttonsWhole: true)
                     }
-                    VStack(alignment: alignment, spacing: Spacing.xs * scale) {
+                    let stack = VStack(alignment: alignment, spacing: Spacing.xs * scale) {
                         NodeChildrenView(nodes: (node.children ?? []).filter { $0.type == "button" })
                     }
-                    .frame(maxWidth: .infinity, alignment: Alignment(horizontal: alignment, vertical: .center))
+                    // Spacers place the stack across the row; with none it
+                    // follows its parent (centred under a placeholder).
+                    if Self.actionRowFillsWidth(node) {
+                        stack.frame(maxWidth: .infinity, alignment: Alignment(horizontal: alignment, vertical: .center))
+                    } else {
+                        stack
+                    }
                 }
             } else if let split = Self.actionSplit(node) {
                 // A label beside an action: one line when it all fits; the
