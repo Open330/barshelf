@@ -4,6 +4,7 @@
   "id": "dev.barshelf.quick-shelf",
   "name": "Quick Shelf",
   "version": "0.2.2",
+  "minHostVersion": "0.7.47",
   "icon": "square.grid.2x2.fill",
   "bucket": {
     "group": "Productivity",

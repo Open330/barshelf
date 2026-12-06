@@ -852,10 +852,12 @@ enum HubScreenshotMode {
         return ok
     }
 
-    /// A settings page on its own, as tall as the BarShelf window opens
-    /// (1040 × 720, `HubWindowController`): at 900 pt the Menu Bar page's
-    /// renders ended in a blank quarter no window shows.
-    static let settingsPageShotSize = NSSize(width: 640, height: 720)
+    /// A settings page on its own, at the size of the content area beside
+    /// the sidebar when the BarShelf window opens (1040 × 720,
+    /// `HubWindowController`). Pages are top-aligned, as macOS settings
+    /// are, so a short page leaves room below it there too; a 640 × 900
+    /// shot made that room look larger than any window shows it.
+    static let settingsPageShotSize = NSSize(width: 848, height: 720)
 
     @MainActor
     private static func render<Content: View>(_ view: Content, size: NSSize, name: String, to dir: URL) -> Bool {

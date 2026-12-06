@@ -504,7 +504,8 @@ sharing) the BarShelf mark.
   beside `lat` and `lon` settings: the settings pane then offers a city search
   that fills all three (the name in the app's language), and a default place
   name with a `localizations` entry is shown translated on the card.
-  For an app to open, give the `string` setting `"lookup": "app"`: the pane
+  For an app to open, give the `string` setting `"lookup": "app"` (BarShelf
+  0.7.47; declare `minHostVersion` 0.7.47, older hosts show a text field): the pane
   shows the app's icon and name with a chooser (open apps, installed apps,
   the Applications folder) and stores its bundle ID for an `openApp` action.
   Add `"labelKey": "<key>"` to also write the app's name to that setting.
@@ -768,6 +769,12 @@ row. Set `height` on the list to have it scroll inside that height instead.
 { "type": "image", "source": { "kind": "sfSymbol", "name": "bolt.fill" }, "size": 16, "tint": "accent" }
 ```
 `source.kind`: `"sfSymbol"` (uses `name`) | `"fileIcon"` / `"fileThumbnail"` (use `path`; thumbnail keys cache on `modifiedAt` epoch-ms) | `"url"` (uses `url`) | `"monogram"` (uses `monogram`).
+
+On an `sfSymbol` image, `height` and `width` (points, before the text-size
+step) give the symbol a fixed box: the same `height` lines up a row of
+differently shaped symbols, the same `width` (BarShelf 0.7.47) lines up the
+text after a column of them, as in a launcher list. Non-numeric values are
+ignored; declare `minHostVersion` 0.7.47 when a widget relies on `width`.
 
 ```json
 { "type": "image", "source": { "kind": "url", "url": "https://www.google.com/s2/favicons?domain=github.com&sz=64", "monogram": "G" }, "size": 20 }

@@ -315,7 +315,7 @@ struct WidgetCardView: View {
             // A pinned card keeps its height for the reading to come; until
             // then the room is the reading's outline, not an empty block.
             CardEmptyView(message: CardEmptyView.message(hint: nil, hasRefreshed: false))
-            CardSkeleton(lines: CardSkeleton.lines(filling: compactHeight * Self.waitingFillShare))
+            CardSkeleton(lines: CardSkeleton.lines(filling: compactHeight * Self.waitingFillShare), announces: false)
         } else {
             let hint = widget.manifest.localizedEmptyHint()
             CardEmptyView(
@@ -333,7 +333,7 @@ struct WidgetCardView: View {
                 // Like a pinned card (above): the reading's outline while it
                 // waits, so every card waiting for its first refresh looks
                 // the same and none jumps from one line to a full card.
-                CardSkeleton()
+                CardSkeleton(announces: false)
             }
         }
     }

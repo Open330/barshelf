@@ -100,24 +100,31 @@ enum ActionRouter {
     /// name, or a full `.app` path. Bundle identifiers are the most reliable for
     /// system apps (they survive localization and relocation).
     private static func openApp(_ identifier: String) {
-        let workspace = NSWorkspace.shared
-        let config = NSWorkspace.OpenConfiguration()
+        guard let url = applicationURL(for: identifier) else {
+            NSLog("barshelf: openApp could not resolve '%@'", identifier)
+            return
+        }
+        NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
+    }
 
+    /// The app an `openApp` value names: a bundle ID, a path to a bundle
+    /// (`~` expanded), or a bundle's file name ("Notes" or "Notes.app") in
+    /// the standard application folders. Nil when none exists. Settings'
+    /// app chooser shows the same app, so what it shows is what opens.
+    nonisolated static func applicationURL(for identifier: String) -> URL? {
+        let identifier = identifier.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !identifier.isEmpty else { return nil }
         // Looks like a bundle id: dotted, no slash, no space (e.g. com.apple.iCal).
         if identifier.contains("."), !identifier.contains("/"),
            !identifier.contains(" "),
-           let url = workspace.urlForApplication(withBundleIdentifier: identifier) {
-            workspace.openApplication(at: url, configuration: config)
-            return
+           let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: identifier) {
+            return url
         }
 
         // A full path to a bundle.
-        if identifier.hasPrefix("/") {
-            if FileManager.default.fileExists(atPath: identifier) {
-                workspace.openApplication(
-                    at: URL(fileURLWithPath: identifier), configuration: config)
-            }
-            return
+        if identifier.hasPrefix("/") || identifier.hasPrefix("~") {
+            let path = (identifier as NSString).expandingTildeInPath
+            return FileManager.default.fileExists(atPath: path) ? URL(fileURLWithPath: path) : nil
         }
 
         // A display name: search the standard application locations.
@@ -131,11 +138,9 @@ enum ActionRouter {
         for dir in searchDirs {
             let candidate = "\(dir)/\(appName)"
             if FileManager.default.fileExists(atPath: candidate) {
-                workspace.openApplication(
-                    at: URL(fileURLWithPath: candidate), configuration: config)
-                return
+                return URL(fileURLWithPath: candidate)
             }
         }
-        NSLog("barshelf: openApp could not resolve '%@'", identifier)
+        return nil
     }
 }

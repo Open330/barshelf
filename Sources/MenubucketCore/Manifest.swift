@@ -540,7 +540,7 @@ public struct Manifest: Codable, Equatable {
 
         public static let sensorOptionsSource = "system.sensors"
         public static let placeLookup = "place"
-        /// `"app"` on a text setting: the person chooses an app from a list
+        /// `"app"` (BarShelf 0.7.47) on a text setting: the person chooses an app from a list
         /// (or the Applications folder) instead of typing one; the setting
         /// stores the app's bundle ID. A host that does not know it shows a
         /// plain text field.
