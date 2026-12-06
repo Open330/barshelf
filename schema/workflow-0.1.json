@@ -489,6 +489,7 @@
           "type": "string",
           "enum": [
             "sfSymbol",
+            "brand",
             "asset",
             "fileIcon",
             "fileThumbnail",

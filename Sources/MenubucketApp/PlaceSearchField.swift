@@ -94,10 +94,15 @@ final class PlaceSearchModel: ObservableObject {
 /// The City row of a widget's settings: the current place, a search field,
 /// and the matches as a list to pick from.
 struct PlaceSearchField: View {
-    /// What a search sends, and to whom.
-    static var disclosure: String {
-        String(localized: "Search sends the name you type and your language to \(PlaceSearch.host). BarShelf does not use your location.")
+    /// What a search sends, and to whom: the full host where there is room
+    /// (the settings pane), the service's name inside a card, where a
+    /// half-width column broke the host as "open- / meteo.com".
+    static func disclosure(inCard: Bool) -> String {
+        let recipient = inCard ? PlaceSearch.serviceName : PlaceSearch.host
+        return String(localized: "Search sends the name you type and your language to \(recipient). BarShelf does not use your location.")
     }
+
+    private var disclosureText: String { Self.disclosure(inCard: textSize != nil) }
 
     /// The place the widget shows now.
     let current: String
@@ -135,7 +140,7 @@ struct PlaceSearchField: View {
                 }
             }
             // Said before anything can be sent.
-            Text(Self.disclosure)
+            Text(disclosureText)
                 .cardFont(.caption2)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -165,7 +170,7 @@ struct PlaceSearchField: View {
             .cardFont(.body)
             .onSubmit { model.search() }
             .accessibilityLabel("City name")
-            .accessibilityHint(Self.disclosure)
+            .accessibilityHint(disclosureText)
         if textSize == nil {
             field.textFieldStyle(.roundedBorder)
         } else {
@@ -184,7 +189,7 @@ struct PlaceSearchField: View {
             .cardFont(.body)
             .controlSize(Typography.cardScale(textSize) > 1 ? .large : .regular)
             .fixedSize()
-            .accessibilityHint(Self.disclosure)
+            .accessibilityHint(disclosureText)
     }
 
     @ViewBuilder
@@ -283,9 +288,12 @@ struct CityPromptView: View {
                     otherChoices(wraps: false)
                     Spacer(minLength: 0)
                 }
-                // Narrow: one under the other, each label free to wrap
-                // within the card instead of pushing past its edge.
-                VStack(alignment: .leading, spacing: Spacing.xs) { otherChoices(wraps: true) }
+                // Narrow: one under the other, each on one line.
+                VStack(alignment: .leading, spacing: Spacing.xs) { otherChoices(wraps: false) }
+                // Narrower still (a half-width card at a larger text size):
+                // "Settings…" instead of "Open Settings…", and a label free
+                // to wrap within the card rather than push past its edge.
+                VStack(alignment: .leading, spacing: Spacing.xs) { otherChoices(wraps: true, short: true) }
             }
             .controlSize(.small)
         }
@@ -297,7 +305,7 @@ struct CityPromptView: View {
     }
 
     @ViewBuilder
-    private func otherChoices(wraps: Bool) -> some View {
+    private func otherChoices(wraps: Bool, short: Bool = false) -> some View {
         if let defaultPlace, !defaultPlace.isEmpty {
             choice(defaultIsLocal ? String(localized: "Keep \(defaultPlace)") : String(localized: "Keep Default"),
                    style: .secondary, wraps: wraps, action: keepDefault)
@@ -308,7 +316,8 @@ struct CityPromptView: View {
         }
         // Settings has the same search first and the name and coordinates
         // to type in below it.
-        choice(String(localized: "Open Settings…"), style: .plain, wraps: wraps, action: openSettings)
+        choice(short ? String(localized: "Settings…") : String(localized: "Open Settings…"),
+               style: .plain, wraps: wraps, action: openSettings)
     }
 
     private func choice(

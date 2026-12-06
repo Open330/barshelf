@@ -31,6 +31,30 @@ final class WidgetPartsTests: XCTestCase {
         XCTAssertEqual(roundTrip.values, node.values)
     }
 
+    /// A layout word where a number goes (`"width": "fill"`, as a style
+    /// spells it) drops that dimension, not the whole view tree.
+    func testImageBoxDimensionsAreLenient() throws {
+        let node = try decode(#"""
+        {"type":"vstack","children":[
+          {"type":"image","source":{"kind":"sfSymbol","name":"star"},"width":"fill","height":"auto"},
+          {"type":"image","source":{"kind":"sfSymbol","name":"star"},"width":24,"height":18},
+          {"type":"text","text":"after"}]}
+        """#)
+        let children = try XCTUnwrap(node.children)
+        XCTAssertEqual(children.count, 3)
+        XCTAssertNil(children[0].width)
+        XCTAssertNil(children[0].height)
+        XCTAssertEqual(children[1].width, 24)
+        XCTAssertEqual(children[1].height, 18)
+        XCTAssertEqual(children[2].text, "after")
+        // No dimension encodes as no key, so a node reads as it did before.
+        let encoded = String(decoding: try JSONEncoder().encode(children[0]), as: UTF8.self)
+        XCTAssertFalse(encoded.contains("width"))
+        XCTAssertFalse(encoded.contains("height"))
+        let roundTrip = try decode(String(decoding: try JSONEncoder().encode(children[1]), as: UTF8.self))
+        XCTAssertEqual(roundTrip, children[1])
+    }
+
     func testSparklineValuesFromWorkflowExpression() throws {
         let workflow = try WorkflowDefinition.decode(from: Data(#"""
         {"schemaVersion":1,"sources":{},

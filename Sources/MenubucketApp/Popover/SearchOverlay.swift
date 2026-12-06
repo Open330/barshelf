@@ -402,8 +402,20 @@ struct SearchField: NSViewRepresentable {
         field.focusRingType = .default
         field.sendsWholeSearchString = false
         field.font = .systemFont(ofSize: fontSize)
+        Self.scaleMagnifier(of: field, to: fontSize)
         field.isEnabled = context.environment.isEnabled
         return field
+    }
+
+    /// At a larger text size the built-in magnifier grows with the text;
+    /// at the standard size AppKit's own is left alone.
+    private static func scaleMagnifier(of field: NSSearchField, to fontSize: CGFloat) {
+        guard fontSize > SearchField.fontSize,
+              let button = (field.cell as? NSSearchFieldCell)?.searchButtonCell,
+              let symbol = NSImage(systemSymbolName: "magnifyingglass", accessibilityDescription: nil)?
+                .withSymbolConfiguration(.init(pointSize: fontSize, weight: .regular)) else { return }
+        symbol.isTemplate = true
+        button.image = symbol
     }
 
     func updateNSView(_ field: NSSearchField, context: Context) {
@@ -412,7 +424,10 @@ struct SearchField: NSViewRepresentable {
         context.coordinator.parent = self
         if field.stringValue != text { field.stringValue = text }
         if field.placeholderString != placeholder { field.placeholderString = placeholder }
-        if field.font?.pointSize != fontSize { field.font = .systemFont(ofSize: fontSize) }
+        if field.font?.pointSize != fontSize {
+            field.font = .systemFont(ofSize: fontSize)
+            Self.scaleMagnifier(of: field, to: fontSize)
+        }
         // SwiftUI's disabled environment does not automatically disable an
         // AppKit-backed field. Mirror it so an offscreen/blocked widget search
         // cannot stay in the native keyboard focus chain.

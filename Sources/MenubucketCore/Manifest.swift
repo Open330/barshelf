@@ -533,9 +533,23 @@ public struct Manifest: Codable, Equatable {
         /// settings; its default is display text, shown in the app's language.
         /// A host that does not know it shows a plain text field.
         public var lookup: String?
+        /// With `lookup: "app"`: the key of the text setting the chosen app's
+        /// name is written to (a row's label), so picking Safari does not
+        /// leave the row saying "Notes". Optional.
+        public var labelKey: String?
 
         public static let sensorOptionsSource = "system.sensors"
         public static let placeLookup = "place"
+        /// `"app"` (BarShelf 0.7.47) on a text setting: the person chooses an app from a list
+        /// (or the Applications folder) instead of typing one; the setting
+        /// stores the app's bundle ID. A host that does not know it shows a
+        /// plain text field.
+        public static let appLookup = "app"
+
+        /// Whether this is a text setting an app chooser fills.
+        public var looksUpApp: Bool {
+            lookup == Self.appLookup && (type == nil || type == "string")
+        }
 
         /// Whether this is the text setting a place search fills.
         public var looksUpPlace: Bool {
@@ -543,7 +557,7 @@ public struct Manifest: Codable, Equatable {
         }
 
         private enum CodingKeys: String, CodingKey {
-            case key, type, label, title, options, optionTitles, min, max, optionsSource, hint, lookup
+            case key, type, label, title, options, optionTitles, min, max, optionsSource, hint, lookup, labelKey
             case defaultValue = "default"
         }
 
@@ -559,8 +573,10 @@ public struct Manifest: Codable, Equatable {
             defaultValue: JSONValue? = nil,
             optionsSource: String? = nil,
             hint: String? = nil,
-            lookup: String? = nil
+            lookup: String? = nil,
+            labelKey: String? = nil
         ) {
+            self.labelKey = labelKey
             self.optionsSource = optionsSource
             self.hint = hint
             self.lookup = lookup

@@ -164,18 +164,265 @@ final class ChromeTextSizeTests: XCTestCase {
         XCTAssertFalse(session.isActive)
     }
 
-    /// Buttons go first only in an action row at a larger size.
-    func testButtonsGoFirstOnlyBesideASpacerAtLargerSizes() throws {
-        let row = try node(#"{"type":"hstack","children":[{"type":"text","text":"Connected to the office network"},{"type":"spacer"},{"type":"button","title":"Reconnect now","action":{"type":"refresh"}}]}"#)
+    /// A row of only buttons and spacers is an action row at every size,
+    /// and stacks its buttons where its spacers put them.
+    func testActionRowsAndWhereTheirButtonsStack() throws {
+        let both = try node(#"{"type":"hstack","children":[{"type":"spacer"},{"type":"button","title":"Reminders","action":{"type":"refresh"}},{"type":"button","title":"Try Again","action":{"type":"refresh"}},{"type":"spacer"}]}"#)
+        XCTAssertEqual(NodeView.actionRow(both), .center)
+        let after = try node(#"{"type":"hstack","children":[{"type":"spacer"},{"type":"button","title":"Open","action":{"type":"refresh"}}]}"#)
+        XCTAssertEqual(NodeView.actionRow(after), .trailing)
+        let alone = try node(#"{"type":"hstack","children":[{"type":"button","title":"Open","action":{"type":"refresh"}}]}"#)
+        XCTAssertEqual(NodeView.actionRow(alone), .leading)
+        let labelled = try node(#"{"type":"hstack","children":[{"type":"text","text":"Connected"},{"type":"spacer"},{"type":"button","title":"Reconnect now","action":{"type":"refresh"}}]}"#)
+        XCTAssertNil(NodeView.actionRow(labelled))
+        let spacers = try node(#"{"type":"hstack","children":[{"type":"spacer"}]}"#)
+        XCTAssertNil(NodeView.actionRow(spacers))
+    }
+
+    /// Two buttons that do not fit side by side stack, each whole; ones
+    /// that fit share the line at every size.
+    @MainActor
+    func testActionRowStacksOnlyWhenNarrow() throws {
+        let row = try node(#"{"type":"vstack","children":[{"type":"hstack","children":[{"type":"spacer"},{"type":"button","title":"Reminders","icon":"checklist","action":{"type":"refresh"}},{"type":"button","title":"Try Again","icon":"arrow.clockwise","action":{"type":"refresh"}},{"type":"spacer"}]}]}"#)
+        let single = try node(#"{"type":"vstack","children":[{"type":"hstack","children":[{"type":"spacer"},{"type":"button","title":"Try Again","icon":"arrow.clockwise","action":{"type":"refresh"}},{"type":"spacer"}]}]}"#)
         for size in AppPreferences.CardTextSize.allCases {
-            XCTAssertFalse(NodeView.buttonTakesPriority(row, textSize: size), "text beside an action is never squeezed: \(size)")
+            let oneLine = height(single, width: 300, size: size)
+            XCTAssertEqual(height(row, width: 300, size: size), oneLine, accuracy: 1, "side by side at \(size)")
+            XCTAssertGreaterThan(height(row, width: 120, size: size), oneLine * 1.7, "stacked when narrow at \(size)")
         }
-        let actions = try node(#"{"type":"hstack","children":[{"type":"spacer"},{"type":"button","title":"Open Reminders","action":{"type":"refresh"}},{"type":"spacer"}]}"#)
-        XCTAssertFalse(NodeView.buttonTakesPriority(actions, textSize: .standard), "Default shares the line as before")
-        XCTAssertTrue(NodeView.buttonTakesPriority(actions, textSize: .large))
-        XCTAssertTrue(NodeView.buttonTakesPriority(actions, textSize: .extraLarge))
-        let noSpacer = try node(#"{"type":"hstack","children":[{"type":"text","text":"Long name"},{"type":"button","title":"Open","action":{"type":"refresh"}}]}"#)
-        XCTAssertFalse(NodeView.buttonTakesPriority(noSpacer, textSize: .extraLarge))
+    }
+
+    /// Which rows get the word-safe treatment, and how they split.
+    func testRowsBesideAnActionSplitAtTheirSpacer() throws {
+        let button = try XCTUnwrap(NodeView.actionSplit(node(#"{"type":"hstack","children":[{"type":"text","text":"Connected to the office network"},{"type":"spacer"},{"type":"button","title":"Reconnect now","action":{"type":"refresh"}}]}"#)))
+        XCTAssertEqual(button.leading.map(\.text), ["Connected to the office network"])
+        XCTAssertEqual(button.trailing.map(\.title), ["Reconnect now"])
+        XCTAssertEqual(button.wrapping.map(\.type), ["text"])
+        XCTAssertEqual(button.whole.map(\.type), ["spacer", "button"])
+        let tappable = try XCTUnwrap(NodeView.actionSplit(node(#"{"type":"hstack","action":{"type":"refresh"},"children":[{"type":"image","source":{"kind":"sfSymbol","name":"doc"}},{"type":"text","text":"Quarterly report.pdf"},{"type":"spacer"},{"type":"text","text":"2.4 MB"}]}"#)))
+        XCTAssertEqual(tappable.mark.map(\.type), ["image"])
+        XCTAssertEqual(tappable.leading.map(\.text), ["Quarterly report.pdf"])
+        XCTAssertEqual(tappable.trailing.map(\.text), ["2.4 MB"])
+        let noSpacer = try XCTUnwrap(NodeView.actionSplit(node(#"{"type":"hstack","children":[{"type":"text","text":"Locked"},{"type":"button","title":"Unlock","action":{"type":"refresh"}}]}"#)))
+        XCTAssertEqual(noSpacer.trailing.map(\.title), ["Unlock"])
+        XCTAssertEqual(noSpacer.whole.count, 0)
+        // A plain row (rowSplit's), a row of only actions, and a row with
+        // a nested stack keep their own handling.
+        for json in [
+            #"{"type":"hstack","children":[{"type":"text","text":"CPU"},{"type":"spacer"},{"type":"text","text":"42%"}]}"#,
+            #"{"type":"hstack","children":[{"type":"spacer"},{"type":"button","title":"Open","action":{"type":"refresh"}}]}"#,
+            #"{"type":"hstack","action":{"type":"refresh"},"children":[{"type":"image","source":{"kind":"sfSymbol","name":"doc"}},{"type":"vstack","children":[{"type":"text","text":"a"}]},{"type":"text","text":"b"}]}"#,
+        ] {
+            XCTAssertNil(NodeView.actionSplit(try node(json)), json)
+        }
+    }
+
+    func testWordsOfAText() throws {
+        XCTAssertEqual(WordSafeText.words("Quarterly  report.pdf\n"), ["Quarterly", "report.pdf"])
+        XCTAssertEqual(WordSafeText.words("사무실 네트워크에 연결됨"), ["사무실", "네트워크에", "연결됨"])
+        XCTAssertEqual(WordSafeText.probes(for: try node(#"{"type":"text","text":"Battery"}"#))?.map(\.text), ["Battery"],
+                       "a single word stays whole too")
+        XCTAssertNil(WordSafeText.probes(for: try node(#"{"type":"text","text":" "}"#)))
+        let hero = try XCTUnwrap(WordSafeText.probes(for: try node(#"{"type":"text","text":"12 400","size":34,"lineLimit":2}"#)))
+        XCTAssertEqual(hero.map(\.text), ["12", "400"], "every word measured, one line each")
+        XCTAssertEqual(hero.map(\.lineLimit), [1, 1])
+        XCTAssertEqual(hero.map(\.size), [34, 34], "drawn as the text is")
+    }
+
+    /// Offered less than its widest word, a word-safe text takes the
+    /// word's width rather than cutting it.
+    @MainActor
+    func testWordSafeTextNeverGoesUnderItsLongestWord() throws {
+        let text = try node(#"{"type":"text","text":"Connected to the office network"}"#)
+        let probes = try XCTUnwrap(WordSafeText.probes(for: text))
+        XCTAssertEqual(Set(probes.compactMap(\.text)), ["Connected", "to", "the", "office", "network"])
+        let probe = try XCTUnwrap(probes.first { $0.text == "Connected" })
+        func width(_ view: some View, proposed: CGFloat) -> CGFloat {
+            NSHostingController(rootView: view).sizeThatFits(in: CGSize(width: proposed, height: 1000)).width
+        }
+        let word = width(NodeView(node: probe).fixedSize(), proposed: 1000)
+        let safe = WordSafeText {
+            ZStack { ForEach(probes.indices, id: \.self) { NodeView(node: probes[$0]).fixedSize() } }.hidden()
+            NodeView(node: text)
+        }
+        XCTAssertGreaterThan(word, 20)
+        XCTAssertEqual(width(safe, proposed: 10), word, accuracy: 1)
+        let wrapped = width(safe, proposed: word + 30)
+        XCTAssertGreaterThanOrEqual(wrapped, word - 0.5, "wraps between words")
+        XCTAssertLessThanOrEqual(wrapped, word + 30.5)
+        // A filled text takes the whole offer, past its one line.
+        let filled = try node(#"{"type":"text","text":"Connected to the office network","widthFill":true}"#)
+        let filledSafe = WordSafeText {
+            ZStack { ForEach(probes.indices, id: \.self) { NodeView(node: probes[$0]).fixedSize() } }.hidden()
+            NodeView(node: filled)
+        }
+        XCTAssertEqual(width(filledSafe, proposed: 900), 900, accuracy: 1)
+        XCTAssertEqual(width(filledSafe, proposed: 10), word, accuracy: 1)
+        // A whole text keeps its line; filled, it grows past it.
+        let line = width(NodeView(node: text).fixedSize(), proposed: 1000)
+        XCTAssertEqual(width(WholeText { NodeView(node: text) }, proposed: 10), line, accuracy: 1)
+        XCTAssertEqual(width(WholeText { NodeView(node: text) }, proposed: 900), line, accuracy: 1)
+        XCTAssertEqual(width(WholeText { NodeView(node: filled) }, proposed: 900), 900, accuracy: 1)
+    }
+
+    /// A label beside an action stays one line when wide. Narrow, it is
+    /// no taller than the label on its own line(s) with the button under
+    /// it: a label squeezed beside the button and cut mid-word ("Connec /
+    /// ted / to / the / office / network") is taller than that.
+    @MainActor
+    func testRowBesideAnActionStacksOnlyWhenNarrow() throws {
+        let row = try node(#"{"type":"vstack","children":[{"type":"hstack","children":[{"type":"text","text":"Connected to the office network"},{"type":"spacer"},{"type":"button","title":"Reconnect now","action":{"type":"refresh"}}]}]}"#)
+        let label = try node(#"{"type":"vstack","children":[{"type":"text","text":"Connected to the office network"}]}"#)
+        let button = try node(#"{"type":"vstack","children":[{"type":"hstack","children":[{"type":"spacer"},{"type":"button","title":"Reconnect now","action":{"type":"refresh"}}]}]}"#)
+        for size in AppPreferences.CardTextSize.allCases {
+            let oneLine = height(button, width: 600, size: size)
+            XCTAssertEqual(height(row, width: 600, size: size), oneLine, accuracy: 1, "one line when wide at \(size)")
+            let narrow = height(row, width: 140, size: size)
+            XCTAssertGreaterThan(narrow, oneLine * 1.5, "taller when narrow at \(size)")
+            let stacked = height(label, width: 140, size: size) + height(button, width: 140, size: size)
+                + Spacing.xxs + 1
+            XCTAssertLessThanOrEqual(narrow, stacked, "label whole above the button at \(size)")
+            // The button under the label keeps its label on one line.
+            XCTAssertLessThanOrEqual(narrow, height(label, width: 140, size: size) + oneLine + Spacing.xxs + 1,
+                                     "button on one line at \(size)")
+        }
+    }
+
+    /// A word wider than the card (a URL) takes the stacked layout and
+    /// stays inside the card.
+    @MainActor
+    func testAWordWiderThanTheCardStacksWithoutOverflow() throws {
+        let row = try node(#"{"type":"vstack","children":[{"type":"hstack","children":[{"type":"text","text":"https://status.example.com/incidents/2026-12-06-network"},{"type":"spacer"},{"type":"button","title":"Open","action":{"type":"refresh"}}]}]}"#)
+        let button = try node(#"{"type":"vstack","children":[{"type":"hstack","children":[{"type":"spacer"},{"type":"button","title":"Open","action":{"type":"refresh"}}]}]}"#)
+        for size in AppPreferences.CardTextSize.allCases {
+            let fitted = NSHostingController(rootView: ViewTreeRenderer(node: row).environment(\.cardTextSize, size))
+                .sizeThatFits(in: CGSize(width: 140, height: 2000))
+            XCTAssertLessThanOrEqual(fitted.width, 140.5, "no overflow at \(size)")
+            XCTAssertGreaterThan(fitted.height, height(button, width: 140, size: size) * 2, "the button under the label at \(size)")
+        }
+    }
+
+    /// A list row held to one line keeps its single truncating line.
+    func testOneLineLabelsKeepTheirRow() throws {
+        let process = try node(#"{"type":"hstack","children":[{"type":"image","source":{"kind":"sfSymbol","name":"cpu"}},{"type":"text","text":"WindowServer","lineLimit":1},{"type":"spacer"},{"type":"text","text":"12%"},{"type":"button","icon":"xmark","action":{"type":"refresh"}}]}"#)
+        XCTAssertNil(NodeView.actionSplit(process))
+        let file = try node(#"{"type":"hstack","action":{"type":"refresh"},"children":[{"type":"text","text":"Quarterly report.pdf","lineLimit":1},{"type":"spacer"},{"type":"text","text":"2.4 MB"}]}"#)
+        XCTAssertNil(NodeView.actionSplit(file))
+        let twoLines = try node(#"{"type":"hstack","children":[{"type":"text","text":"Connected","lineLimit":2},{"type":"spacer"},{"type":"button","title":"Reconnect","action":{"type":"refresh"}}]}"#)
+        XCTAssertNotNil(NodeView.actionSplit(twoLines))
+    }
+
+    /// Stacked buttons span the row only when spacers place them; with
+    /// none they follow the parent (centred under an error's title).
+    func testStackedButtonsWithoutSpacersFollowTheirParent() throws {
+        let bare = try node(#"{"type":"hstack","children":[{"type":"button","title":"Get the Bitwarden CLI","action":{"type":"refresh"}},{"type":"button","title":"Try Again","action":{"type":"refresh"}}]}"#)
+        XCTAssertEqual(NodeView.actionRow(bare), .leading)
+        XCTAssertFalse(NodeView.actionRowFillsWidth(bare))
+        let spaced = try node(#"{"type":"hstack","children":[{"type":"spacer"},{"type":"button","title":"Try Again","action":{"type":"refresh"}},{"type":"spacer"}]}"#)
+        XCTAssertTrue(NodeView.actionRowFillsWidth(spaced))
+    }
+
+    /// A `widthFill` label in a tapped or action row still fills it, so
+    /// what follows sits at the trailing edge (GitHub Status' "OK" badge,
+    /// a Downloads title's button), at every size and on rendered pixels.
+    @MainActor
+    func testFilledLabelsInActionRowsPushTheRestToTheEdge() throws {
+        let width: CGFloat = 300
+        let rows = [
+            // image, filled label, badge; the row is tapped
+            #"{"type":"vstack","children":[{"type":"hstack","action":{"type":"refresh"},"children":[{"type":"image","source":{"kind":"sfSymbol","name":"checkmark.seal.fill"}},{"type":"text","text":"All good","widthFill":true},{"type":"badge","text":"OK","tone":"good"}]}]}"#,
+            // filled label, button
+            #"{"type":"vstack","children":[{"type":"hstack","children":[{"type":"text","text":"3 new","widthFill":true},{"type":"button","title":"Open","action":{"type":"refresh"}}]}]}"#,
+        ]
+        for json in rows {
+            for size in AppPreferences.CardTextSize.allCases {
+                let renderer = ImageRenderer(content: ViewTreeRenderer(node: try node(json))
+                    .environment(\.cardTextSize, size)
+                    .environment(\.colorScheme, .light)
+                    .frame(width: width)
+                    .background(Color.white))
+                renderer.scale = 1
+                let rep = NSBitmapImageRep(cgImage: try XCTUnwrap(renderer.cgImage))
+                var right = Int.min
+                for y in 0..<rep.pixelsHigh {
+                    for x in 0..<rep.pixelsWide {
+                        guard let colour = rep.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB),
+                              colour.redComponent + colour.greenComponent + colour.blueComponent < 2.9 else { continue }
+                        right = max(right, x)
+                    }
+                }
+                XCTAssertGreaterThan(right, Int(width) - 6, "trailing part at the edge at \(size): \(json)")
+            }
+            // The one-line layout is the one chosen.
+            XCTAssertEqual(height(try node(json), width: width, size: .standard),
+                           height(try node(json), width: 900, size: .standard), accuracy: 1, "one line: \(json)")
+        }
+    }
+
+    /// A hidden part takes no room, and no spacing, in a row's whole or
+    /// word-safe layout.
+    @MainActor
+    func testHiddenPartsTakeNoSpacingInActionRows() throws {
+        let a = try node(#"{"type":"text","text":"Name"}"#)
+        let b = try node(#"{"type":"button","title":"Open","action":{"type":"refresh"}}"#)
+        let hiddenText = try node(#"{"type":"text","text":"Secret","hidden":true}"#)
+        let hiddenButton = try node(#"{"type":"button","title":"Gone","hidden":true,"action":{"type":"refresh"}}"#)
+        func ideal(_ nodes: [UINode], whole: Bool, wordSafe: Bool) -> CGFloat {
+            NSHostingController(rootView: HStack(spacing: 8) {
+                NodeChildrenView(nodes: nodes, textsWhole: whole, textsWordSafe: wordSafe, buttonsWhole: true)
+            }.fixedSize()).sizeThatFits(in: CGSize(width: 1000, height: 1000)).width
+        }
+        for (whole, wordSafe) in [(true, false), (false, true)] {
+            let plain = ideal([a, b], whole: whole, wordSafe: wordSafe)
+            XCTAssertEqual(ideal([a, hiddenText, b], whole: whole, wordSafe: wordSafe), plain, accuracy: 0.5,
+                           "hidden text, whole \(whole)")
+            XCTAssertEqual(ideal([a, hiddenButton, b], whole: whole, wordSafe: wordSafe), plain, accuracy: 0.5,
+                           "hidden button, whole \(whole)")
+        }
+    }
+
+    /// Under a placeholder, stacked buttons with no spacers sit at the
+    /// centre, not the leading edge (measured on rendered pixels).
+    @MainActor
+    func testStackedButtonsCentreUnderAPlaceholder() throws {
+        let width: CGFloat = 160
+        let placeholder = #"{"type":"empty","title":"Locked"}"#
+        let state = try node(#"{"type":"vstack","children":["# + placeholder + #",{"type":"hstack","children":[{"type":"button","title":"Get the Bitwarden CLI","action":{"type":"refresh"}},{"type":"button","title":"Try Again","action":{"type":"refresh"}}]}]}"#)
+        func image(_ node: UINode) throws -> NSBitmapImageRep {
+            let renderer = ImageRenderer(content: ViewTreeRenderer(node: node)
+                .environment(\.cardTextSize, .standard)
+                .environment(\.colorScheme, .light)
+                .frame(width: width)
+                .background(Color.white))
+            renderer.scale = 1
+            return NSBitmapImageRep(cgImage: try XCTUnwrap(renderer.cgImage))
+        }
+        let top = try image(node(#"{"type":"vstack","children":["# + placeholder + #"]}"#)).pixelsHigh
+        let rep = try image(state)
+        XCTAssertGreaterThan(rep.pixelsHigh, top + 20, "buttons stacked below")
+        var low = Int.max, high = Int.min
+        for y in top..<rep.pixelsHigh {
+            for x in 0..<rep.pixelsWide {
+                guard let colour = rep.colorAt(x: x, y: y)?.usingColorSpace(.deviceRGB),
+                      colour.redComponent + colour.greenComponent + colour.blueComponent < 2.4 else { continue }
+                low = min(low, x); high = max(high, x)
+            }
+        }
+        XCTAssertLessThan(low, high, "the buttons drew")
+        XCTAssertEqual(Double(low + high) / 2, Double(width) / 2, accuracy: 3, "centred: ink \(low)...\(high)")
+    }
+
+    /// An error state's detail line is centred under its placeholder.
+    func testAStackOpeningWithAPlaceholderIsCentred() throws {
+        XCTAssertTrue(NodeView.centresUnderPlaceholder(try node(#"{"type":"vstack","children":[{"type":"empty","title":"Timed out"},{"type":"text","text":"Took longer than 20 seconds."}]}"#)))
+        XCTAssertFalse(NodeView.centresUnderPlaceholder(try node(#"{"type":"vstack","children":[{"type":"text","text":"a"},{"type":"empty","title":"b"}]}"#)))
+    }
+
+    @MainActor
+    private func height(_ node: UINode, width: CGFloat, size: AppPreferences.CardTextSize) -> CGFloat {
+        NSHostingView(rootView: ViewTreeRenderer(node: node)
+            .environment(\.cardTextSize, size)
+            .frame(width: width)).fittingSize.height
     }
 
     /// An image's `height` is a symbol box; nonsense is ignored.

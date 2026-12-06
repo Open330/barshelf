@@ -14,10 +14,6 @@ struct WidgetBuilderView: View {
     @State private var addingPanel = false
     private static let newPanelSentinel = "\u{1}__new_panel__"
 
-    private let iconChoices = [
-        "square.grid.2x2", "terminal", "folder", "gauge", "chart.bar",
-        "bell", "calendar", "clock", "bolt", "cube.box", "network", "tag",
-    ]
     private let sizes = ["XS", "S", "M", "L"]
     private let refreshChoices = [
         (String(localized: "On open", comment: "Widget refresh interval: only when the popup opens"), 0),
@@ -727,32 +723,8 @@ struct WidgetBuilderView: View {
             )).textFieldStyle(.roundedBorder)
 
             Text("Icon").font(.caption).foregroundStyle(.secondary)
-            LazyVGrid(columns: Array(repeating: GridItem(.fixed(34)), count: 6), spacing: Spacing.stack) {
-                ForEach(iconChoices, id: \.self) { symbol in
-                    Button { model.setIcon(symbol) } label: {
-                        Image(systemName: symbol)
-                            .frame(width: 30, height: 30)
-                            .background(model.icon == symbol ? Color.accentColor.opacity(Fill.Wash.strong) : .clear)
-                            .clipShape(RoundedRectangle(cornerRadius: Radius.control))
-                    }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Icon \(symbol)")
-                        .accessibilityAddTraits(
-                            model.icon == symbol ? [.isSelected] : []
-                        )
-                }
-            }
-            HStack(spacing: Spacing.stack) {
-                Text("Or SF Symbol").font(.caption).foregroundStyle(.secondary)
-                TextField("e.g. gauge.badge.plus", text: Binding(
-                    get: { model.icon },
-                    set: { model.setIcon($0) }
-                )).textFieldStyle(.roundedBorder)
-                Image(systemName: model.icon)
-                    .frame(width: 22, height: 22)
-                    .foregroundStyle(.secondary)
-                    .accessibilityHidden(true)
-            }
+            MenuBarIconPicker(icon: $model.iconChoice, advancedTitle: "Other SF Symbol",
+                              advancedPrompt: "SF Symbol name", symbolsOnly: true, maxGridRows: 3)
 
             HStack {
                 Text("Page").font(.callout)

@@ -311,7 +311,7 @@ enum HubScreenshotMode {
             print("g4: menu bar said \"\(outcome.message(for: widget.displayName))\"")
             RunLoop.main.run(until: Date().addingTimeInterval(0.5))
             _ = render(MenuBarPage(appPrefs: prefs, runtime: runtime),
-                       size: NSSize(width: 640, height: 900), name: "g4-4-menubar-settings-preview", to: dir)
+                       size: settingsPageShotSize, name: "g4-4-menubar-settings-preview", to: dir)
             return outcome == .shown
         }
         step("move it to another page", clicks: "⋯, Move to Page, New Page…, name it, Create (4 clicks + typing)") {
@@ -623,7 +623,7 @@ enum HubScreenshotMode {
             // Settings ▸ Menu Bar's preview, drawn by the menu bar renderer;
             // not a capture of the live status item.
             ok = render(MenuBarPage(appPrefs: prefs, runtime: runtime),
-                        size: NSSize(width: 640, height: 900), name: "first-run-menubar-settings-preview", to: dir) && ok
+                        size: settingsPageShotSize, name: "first-run-menubar-settings-preview", to: dir) && ok
         }
         // Settings ▸ Menu Bar in both layouts, and a widget's own Menu Bar
         // page as a chip, with a few widgets that need no approval in the bar.
@@ -642,19 +642,19 @@ enum HubScreenshotMode {
             prefs.update { $0.menuBarLayout = layout }
             RunLoop.main.run(until: Date().addingTimeInterval(0.3))
             ok = render(MenuBarPage(appPrefs: prefs, runtime: runtime),
-                        size: NSSize(width: 640, height: 900), name: "settings-menubar-\(layout.rawValue)", to: dir) && ok
+                        size: settingsPageShotSize, name: "settings-menubar-\(layout.rawValue)", to: dir) && ok
             if layout == .cluster {
                 ok = render(MenuBarPage(appPrefs: prefs, runtime: runtime, previewsChipInspector: true),
-                            size: NSSize(width: 640, height: 900), name: "settings-menubar-cluster-selected", to: dir) && ok
+                            size: settingsPageShotSize, name: "settings-menubar-cluster-selected", to: dir) && ok
                 ok = render(MenuBarPage(appPrefs: prefs, runtime: runtime, previewsChipDrag: true),
-                            size: NSSize(width: 640, height: 900), name: "settings-menubar-cluster-dragging", to: dir) && ok
+                            size: settingsPageShotSize, name: "settings-menubar-cluster-dragging", to: dir) && ok
                 if filter == "chip-editing",
                    let chip = MenuBarController.clusterChips(for: runtime.menuBar.entries).first,
                    let widget = runtime.widgets.first(where: { $0.id == chip.widgetID }) {
                     let placement = runtime.prefs.menuBarPlacement(for: widget.manifest, widgetID: widget.id)
                     runtime.updateMenuBarPlacement(for: widget.id) { $0.icon = "🔥" }
                     ok = render(MenuBarPage(appPrefs: prefs, runtime: runtime, previewsChipInspector: true),
-                                size: NSSize(width: 640, height: 900), name: "settings-menubar-cluster-custom", to: dir) && ok
+                                size: settingsPageShotSize, name: "settings-menubar-cluster-custom", to: dir) && ok
                     runtime.setMenuBarPlacement(placement, for: widget.id)
                 }
                 ok = render(HubView(runtime: runtime, appPrefs: prefs, model: HubModel(tab: .menuBar)),
@@ -752,7 +752,8 @@ enum HubScreenshotMode {
 
     /// Reminders and Weather with fixture data, through the shipped
     /// workflows and the real view-tree renderer: standard and Extra Large,
-    /// half and full card width (`--only everyday`).
+    /// half and full card width; and Reminders timing out at every size and
+    /// width (`--only everyday`).
     @MainActor
     private static func renderEverydayFixtures(runtime: WidgetRuntime, to dir: URL) -> Bool {
         let language = WidgetLocalization.appLanguage
@@ -773,9 +774,19 @@ enum HubScreenshotMode {
                 "weather_code": .array([3, 61, 0, 71].map { .number($0) }),
             ]),
         ])]
+        // Reminders timing out: the error state every web widget shares
+        // (a placeholder, a detail line, centred actions).
+        let timeout = ErrorExplainer.describing(WorkflowSourceFailure(
+            kind: .timeout, message: "timed out after 20000 ms", timeoutMs: 20000
+        )).value
+        let samples: [(name: String, folder: String, sources: [String: JSONValue], errors: [String: JSONValue])] = [
+            ("reminders", "reminders", reminders, [:]),
+            ("weather", "weather", weather, [:]),
+            ("reminders-timeout", "reminders", [:], ["data": timeout]),
+        ]
         var ok = true
-        for (name, sources) in [("reminders", reminders), ("weather", weather)] {
-            guard let directory = WidgetInstallFlow.bundledWidgetDirectory(named: name),
+        for (name, folder, sources, errors) in samples {
+            guard let directory = WidgetInstallFlow.bundledWidgetDirectory(named: folder),
                   let manifest = try? Manifest.decode(from: Data(contentsOf: directory.appendingPathComponent("widget.json"))),
                   let workflow = try? WorkflowDefinition.decode(from: Data(contentsOf: directory.appendingPathComponent("workflow.json")))
             else { print("everyday: could not load \(name)"); ok = false; continue }
@@ -785,18 +796,22 @@ enum HubScreenshotMode {
             guard let output = try? WorkflowEngine.evaluate(
                 definition, sources: sources, settings: settings,
                 widget: .object(["locale": .string(language), "region": .string(Locale.current.region?.identifier ?? ""), "size": .string("M")]),
-                errors: [:]
+                errors: errors
             ) else { print("everyday: \(name) did not evaluate"); ok = false; continue }
             // A half-width card reads `widget.size` "S".
             let halfOutput = (try? WorkflowEngine.evaluate(
                 definition, sources: sources, settings: settings,
                 widget: .object(["locale": .string(language), "region": .string(Locale.current.region?.identifier ?? ""), "size": .string("S")]),
-                errors: [:]
+                errors: errors
             )) ?? output
             let halfCard = (CGFloat(360) - 3 * RootView.cardGap) / 2
             let fullCard = CGFloat(360) - 2 * RootView.cardGap
-            for size in [AppPreferences.CardTextSize.standard, .extraLarge] {
-                for (width, label) in [(halfCard, "half"), (fullCard, "full")] where !(size == .extraLarge && label == "half") {
+            // The error state at every size and width: its buttons are the
+            // part that runs out of room.
+            let sizes: [AppPreferences.CardTextSize] = errors.isEmpty ? [.standard, .extraLarge] : AppPreferences.CardTextSize.allCases
+            for size in sizes {
+                for (width, label) in [(halfCard, "half"), (fullCard, "full")]
+                where !errors.isEmpty || !(size == .extraLarge && label == "half") {
                     let card = VStack(alignment: .leading, spacing: Spacing.stack) {
                         HStack(spacing: Spacing.xs) {
                             WidgetMark(widget: widget, runtime: runtime)
@@ -821,15 +836,19 @@ enum HubScreenshotMode {
     }
 
     /// Third-party row shapes in a half-width card at every text size: a
-    /// long label beside an action, a tappable label–value row (keeps its
-    /// line), and a plain label–value row (may wrap).
+    /// long label beside an action and a tappable label–value row (one line
+    /// when it fits; else the label wraps only between words, and the value
+    /// or action moves under it when even that does not fit), and a plain
+    /// label–value row (may wrap at a larger size); and a tapped row whose
+    /// label fills (`widthFill`), so its badge sits at the trailing edge.
     @MainActor
     private static func renderRowFixtures(to dir: URL) -> Bool {
         let json = #"""
         {"type":"vstack","spacing":8,"children":[
           {"type":"hstack","children":[{"type":"text","text":"Connected to the office network"},{"type":"spacer"},{"type":"button","title":"Reconnect now","action":{"type":"refresh"}}]},
           {"type":"hstack","action":{"type":"refresh"},"children":[{"type":"image","source":{"kind":"sfSymbol","name":"doc"}},{"type":"text","text":"Quarterly report.pdf"},{"type":"spacer"},{"type":"text","text":"2.4 MB"}]},
-          {"type":"hstack","children":[{"type":"text","text":"Battery"},{"type":"spacer"},{"type":"text","text":"82% · 3 h 10 min left"}]}
+          {"type":"hstack","children":[{"type":"text","text":"Battery"},{"type":"spacer"},{"type":"text","text":"82% · 3 h 10 min left"}]},
+          {"type":"hstack","action":{"type":"refresh"},"children":[{"type":"image","source":{"kind":"sfSymbol","name":"checkmark.seal.fill"}},{"type":"text","text":"All good","widthFill":true},{"type":"badge","text":"OK","tone":"good"}]}
         ]}
         """#
         guard let node = try? JSONDecoder().decode(UINode.self, from: Data(json.utf8)) else {
@@ -851,6 +870,13 @@ enum HubScreenshotMode {
         }
         return ok
     }
+
+    /// A settings page on its own, at the size of the content area beside
+    /// the sidebar when the BarShelf window opens (1040 × 720,
+    /// `HubWindowController`). Pages are top-aligned, as macOS settings
+    /// are, so a short page leaves room below it there too; a 640 × 900
+    /// shot made that room look larger than any window shows it.
+    static let settingsPageShotSize = NSSize(width: 848, height: 720)
 
     @MainActor
     private static func render<Content: View>(_ view: Content, size: NSSize, name: String, to dir: URL) -> Bool {

@@ -1214,7 +1214,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "시작·일시 정지·초기화할 수 있는 집중 타이머입니다. 종료 시 알림을 보냅니다. Deno가 필요합니다."
+            "value": "시작·일시 정지·재설정할 수 있는 집중 타이머입니다. 종료 시 알림을 보냅니다. Deno가 필요합니다."
           }
         }
       }
@@ -2143,6 +2143,16 @@
         }
       }
     },
+    "Applications": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "응용 프로그램"
+          }
+        }
+      }
+    },
     "Apply Now": {
       "localizations": {
         "ko": {
@@ -2859,6 +2869,16 @@
         }
       }
     },
+    "Box": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "상자"
+          }
+        }
+      }
+    },
     "Build": {
       "localizations": {
         "ko": {
@@ -3220,6 +3240,7 @@
       }
     },
     "Change Accent…": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -3600,6 +3621,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "칩을 겹치지 않고 나란히 놓습니다."
+          }
+        }
+      }
+    },
+    "Choose %@": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 선택"
           }
         }
       }
@@ -4681,6 +4712,16 @@
         }
       }
     },
+    "Counts current files modified since you last marked the folder as seen or manually refreshed the card.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "마지막으로 확인함을 표시하거나 카드를 수동으로 새로고침한 뒤 수정된 폴더 내 파일 수를 보여 줍니다."
+          }
+        }
+      }
+    },
     "Counts down to one or two dates and shows D-12, D-day or D+3 with the days left; the menu bar shows the D-label. Can notify you on the day.": {
       "localizations": {
         "ko": {
@@ -4813,6 +4854,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "직접 입력"
+          }
+        }
+      }
+    },
+    "Custom colors are on the Look tab.": {
+      "comment": "Under the Chip color pop-up when the accent is a #RRGGBB color",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "사용자 지정 색상은 모양 탭에 있습니다."
           }
         }
       }
@@ -7132,16 +7184,6 @@
         }
       }
     },
-    "How many files a folder has, and how many were added or removed since you last looked.": {
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "폴더의 파일 수와 마지막 확인 이후 추가·삭제된 파일 수를 보여 줍니다."
-          }
-        }
-      }
-    },
     "How many reminders you still have to do. macOS asks once whether BarShelf may read Reminders.": {
       "localizations": {
         "ko": {
@@ -7214,6 +7256,7 @@
       }
     },
     "Icon %@": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -10587,6 +10630,16 @@
         }
       }
     },
+    "Open Now": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "열려 있는 앱"
+          }
+        }
+      }
+    },
     "Open Privacy to see what each widget asks for": {
       "localizations": {
         "ko": {
@@ -10821,6 +10874,7 @@
       }
     },
     "Or SF Symbol": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -10846,6 +10900,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "주황색"
+          }
+        }
+      }
+    },
+    "Other SF Symbol": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다른 SF Symbols"
           }
         }
       }
@@ -11081,7 +11145,18 @@
         }
       }
     },
+    "Per-row labels, colors and order appear with the Two metric rows layout, on the Display tab.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "행별 레이블, 색상, 순서는 표시 탭에서 두 줄 지표 레이아웃을 고르면 나타납니다."
+          }
+        }
+      }
+    },
     "Per-row labels, colours and order appear with the Two metric rows layout, on the Display tab.": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -13019,6 +13094,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "S"
+          }
+        }
+      }
+    },
+    "SF Symbol name": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SF Symbols 이름"
           }
         }
       }
@@ -15141,7 +15226,7 @@
       }
     },
     "System accent": {
-      "comment": "Accent color choice: follows the Mac's accent colour",
+      "comment": "Accent color choice: follows the Mac's accent color",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -15190,6 +15275,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "표"
+          }
+        }
+      }
+    },
+    "Tag": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "태그"
           }
         }
       }
@@ -15506,6 +15601,7 @@
       }
     },
     "The chip is drawn in the widget's accent colour, on the Look page.": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -16014,6 +16110,17 @@
         }
       }
     },
+    "The widget's accent color, also used on its card.": {
+      "comment": "Under the Chip color pop-up",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "위젯의 강조 색상으로, 카드에도 쓰입니다."
+          }
+        }
+      }
+    },
     "The widget’s author needs to fix its widget.json.": {
       "localizations": {
         "ko": {
@@ -16153,6 +16260,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "이 Lua 파일에는 지원되는 탐색 프로필 밖의 보조 로직이나 API가 있습니다. 아무것도 가져오지 않았습니다. 사용자 지정 로직에는 JavaScript 확장을 사용하세요. docs/AUTOMATION.md를 참고하세요."
+          }
+        }
+      }
+    },
+    "This app isn’t on this Mac.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 Mac에 없는 앱입니다."
           }
         }
       }
@@ -16971,6 +17088,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "실행 취소"
+          }
+        }
+      }
+    },
+    "Unknown symbol. The default icon is used until the name matches an SF Symbol.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "알 수 없는 기호입니다. 이름이 SF Symbols와 일치할 때까지 기본 아이콘이 쓰입니다."
           }
         }
       }
@@ -18737,6 +18864,7 @@
       }
     },
     "e.g. gauge.badge.plus": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -18922,6 +19050,17 @@
         }
       }
     },
+    "label price version": {
+      "comment": "Icon picker search keywords",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "라벨 가격 버전 레이블"
+          }
+        }
+      }
+    },
     "listen sound audio": {
       "comment": "Icon picker search keywords",
       "localizations": {
@@ -19001,6 +19140,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "메뉴 막대 %lld회"
+          }
+        }
+      }
+    },
+    "meter speed dial level": {
+      "comment": "Icon picker search keywords",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "계기 속도 다이얼 수준 미터"
           }
         }
       }
@@ -19085,6 +19235,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "보기만 함"
+          }
+        }
+      }
+    },
+    "package container delivery": {
+      "comment": "Icon picker search keywords",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "패키지 상자 컨테이너 배송"
           }
         }
       }
@@ -19227,6 +19388,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "소리 음량 오디오"
+          }
+        }
+      }
+    },
+    "squares tiles widget": {
+      "comment": "Icon picker search keywords",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "사각형 타일 위젯 격자"
           }
         }
       }

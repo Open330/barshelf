@@ -14,6 +14,9 @@ struct CardSkeleton: View {
     /// How many bars: three by default; more to fill a card whose height is
     /// fixed (a pinned card at a larger text size).
     var lines = 3
+    /// Off where the card already says what it waits for ("Waiting for the
+    /// first refresh"): the bars are then only its outline, not news.
+    var announces = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.xs) {
@@ -25,6 +28,7 @@ struct CardSkeleton: View {
         .padding(.vertical, Spacing.xxs)
         .accessibilityElement()
         .accessibilityLabel("Loading")
+        .accessibilityHidden(!announces)
     }
 
     private static let widths: [CGFloat] = [0.55, 0.9, 0.7]

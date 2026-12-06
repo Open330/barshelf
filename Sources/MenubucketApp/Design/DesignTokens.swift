@@ -320,6 +320,10 @@ enum Typography {
         case .subheadline: return 11
         case .callout: return 12
         case .headline: return 13
+        case .title3: return 15
+        case .title2: return 17
+        case .title: return 22
+        case .largeTitle: return 26
         default: return 13
         }
     }

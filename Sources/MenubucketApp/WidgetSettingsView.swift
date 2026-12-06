@@ -331,6 +331,15 @@ struct WidgetSettingsView: View {
 
     static let placeKey = "place"
 
+    /// The setting an app chooser writes the chosen app's name to: its
+    /// `labelKey`, when that names another text setting of the widget.
+    static func appLabelKey(of entry: Manifest.Setting, in entries: [Manifest.Setting]) -> String? {
+        guard let labelKey = entry.labelKey, labelKey != entry.key,
+              let label = entries.first(where: { $0.key == labelKey }),
+              label.type == nil || label.type == "string", !label.looksUpApp else { return nil }
+        return labelKey
+    }
+
     /// Whether a save gives a place widget its location: it changed a
     /// coordinate, and latitude and longitude now form a valid pair.
     static func answersPlacePrompt(
@@ -770,11 +779,12 @@ struct WidgetSettingsView: View {
             }
         }
         GridRow {
-            settingsRowLabel("Color")
+            settingsRowLabel("Chip color")
             VStack(alignment: .leading, spacing: Spacing.xxs) {
-                Button("Change Accent…") { page = .look }
-                    .controlSize(.small)
-                settingsHint(String(localized: "The chip is drawn in the widget's accent colour, on the Look page."))
+                ChipColorMenu(accent: appearanceDraft.accent, widgetName: widget.displayName) {
+                    appearanceDraft.accent = $0
+                }
+                settingsHint(ChipColorMenu.hint(for: appearanceDraft.accent))
             }
         }
     }
@@ -975,7 +985,7 @@ struct WidgetSettingsView: View {
                     if !rows.isEmpty, effectiveStyle != .metrics, !isCluster {
                         GridRow {
                             settingsRowLabel("")
-                            settingsHint(String(localized: "Per-row labels, colours and order appear with the Two metric rows layout, on the Display tab."))
+                            settingsHint(String(localized: "Per-row labels, colors and order appear with the Two metric rows layout, on the Display tab."))
                         }
                     }
                 case .behavior:
@@ -1655,6 +1665,12 @@ struct WidgetSettingsView: View {
                                 .controlSize(.small)
                         }
                     }
+                }
+            }
+        case _ where entry.looksUpApp:
+            AppSettingChooser(title: title, value: stringBinding(key)) { app in
+                if let labelKey = Self.appLabelKey(of: entry, in: entries) {
+                    values[labelKey] = .string(app.name)
                 }
             }
         default: // "string"

@@ -71,6 +71,17 @@ Deno.test("JSON Schemas compile and validate all widget and example fixtures and
   assert(failures.length === 0, failures.sort().join("\n"));
 });
 
+Deno.test("Workflow image templates accept brand sources and reject unknown kinds", async () => {
+  const ajv = await validator();
+  const workflow = ajv.getSchema("https://barshelf.jiun.dev/schema/workflow-0.1.json")!;
+  const source = { kind: "brand", name: "claude" };
+  const flow = { schemaVersion: 1, sources: {}, view: { type: "image", source } };
+  assert(workflow(flow), `brand image: ${ajv.errorsText(workflow.errors)}`);
+
+  source.kind = "unknown";
+  assert(!workflow(flow), "workflow schema accepted an unknown image source kind");
+});
+
 Deno.test("JSON Schemas reject invalid menu-bar presentation values", async () => {
   const ajv = await validator();
   const widget = ajv.getSchema("https://barshelf.jiun.dev/schema/widget-0.1.json")!;

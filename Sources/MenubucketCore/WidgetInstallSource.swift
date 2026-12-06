@@ -98,7 +98,7 @@ public struct WidgetInstallSource: Equatable, Sendable {
         guard scheme == "https" else {
             throw WidgetInstallSourceError.unsupportedScheme(scheme)
         }
-        guard let host = components.host, !host.isEmpty,
+        guard let host = components.host?.lowercased(), !host.isEmpty,
               let url = components.url else {
             throw WidgetInstallSourceError.notAURL(trimmed)
         }
@@ -107,14 +107,23 @@ public struct WidgetInstallSource: Equatable, Sendable {
         // download/v1/widget.zip) as well as arbitrary hosts.
         let ext = (url.path as NSString).pathExtension.lowercased()
         if archiveExtensions.contains(ext) {
+            var download = components
+            // A GitHub /owner/repo/blob/ref/file page serves HTML. Use its
+            // raw download route, keeping the encoded ref, path and query.
+            var path = components.percentEncodedPath.split(separator: "/", maxSplits: 4)
+            if gitHubHosts.contains(host), path.count == 5, path[2] == "blob" {
+                path[2] = "raw"
+                download.host = "github.com"
+                download.percentEncodedPath = "/" + path.joined(separator: "/")
+            }
             return WidgetInstallSource(
                 kind: .archive,
-                downloadCandidates: [url],
+                downloadCandidates: [download.url ?? url],
                 displayName: url.lastPathComponent
             )
         }
 
-        if let host = components.host?.lowercased(), gitHubHosts.contains(host) {
+        if gitHubHosts.contains(host) {
             return try parseGitHubRepo(url: url)
         }
 

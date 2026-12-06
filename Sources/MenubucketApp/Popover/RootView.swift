@@ -41,6 +41,8 @@ struct RootView: View {
     @ObservedObject private var cardDrag = CardDragSession.shared
 
     nonisolated static let defaultSize = CGSize(width: 360, height: 480)
+    /// How much of the shelf shows behind the search sheet.
+    nonisolated static let searchBackdropOpacity: Double = 0.3
     /// Short enough for a single small card; tall enough that the empty
     /// state and the search overlay still fit.
     static let minimumHeight: CGFloat = 240
@@ -135,6 +137,10 @@ struct RootView: View {
         .environment(\.cardTextSize, appPrefs.preferences.cardTextSize)
         .disabled(searchPresented)
         .allowsHitTesting(!searchPresented)
+        // Under the search sheet the shelf recedes: a control the sheet's
+        // edge cut in half (the permission banner's "Review…") read as one
+        // still to press.
+        .opacity(searchPresented ? Self.searchBackdropOpacity : 1)
         .frame(width: Self.defaultSize.width, height: popupHeight(pages: pages))
         // Chrome is the popover's own material (Liquid Glass on macOS 26,
         // the vibrant popover material before it, opaque under Reduce
@@ -151,6 +157,9 @@ struct RootView: View {
                         .contentShape(Rectangle())
                         .onTapGesture { searchPresented = false }
                     SearchOverlay(runtime: runtime, pager: pager, isPresented: $searchPresented)
+                        // Laid over the shelf, outside its environment: the
+                        // field and rows follow the card text size too.
+                        .environment(\.cardTextSize, appPrefs.preferences.cardTextSize)
                         .environment(\.chromeSizing, true)
                         .padding(Spacing.xs)
                         .transition(.opacity.combined(with: .scale(scale: Motion.pressScale, anchor: .top)))

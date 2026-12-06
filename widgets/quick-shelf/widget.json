@@ -3,7 +3,8 @@
   "schemaVersion": 1,
   "id": "dev.barshelf.quick-shelf",
   "name": "Quick Shelf",
-  "version": "0.2.1",
+  "version": "0.2.2",
+  "minHostVersion": "0.7.47",
   "icon": "square.grid.2x2.fill",
   "bucket": {
     "group": "Productivity",
@@ -21,17 +22,18 @@
   },
   "settings": [
     {
+      "key": "appIdentifier",
+      "title": "Favorite app",
+      "type": "string",
+      "lookup": "app",
+      "labelKey": "appName",
+      "default": "com.apple.Notes"
+    },
+    {
       "key": "appName",
       "title": "Favorite app label",
       "type": "string",
       "default": "Notes"
-    },
-    {
-      "key": "appIdentifier",
-      "title": "Favorite app",
-      "hint": "The app’s name, its .app path, or an ID like com.apple.Notes",
-      "type": "string",
-      "default": "com.apple.Notes"
     },
     {
       "key": "folderName",
@@ -77,8 +79,7 @@
       "Folder": "폴더",
       "Applications": "응용 프로그램",
       "Website": "웹사이트",
-      "Open apps, folders, and websites": "앱, 폴더, 웹사이트 열기",
-      "The app’s name, its .app path, or an ID like com.apple.Notes": "앱 이름, .app 경로 또는 com.apple.Notes 같은 ID"
+      "Open apps, folders, and websites": "앱, 폴더, 웹사이트 열기"
     }
   }
 }

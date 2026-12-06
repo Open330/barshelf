@@ -45,6 +45,20 @@ private struct WidgetCardScrollsKey: EnvironmentKey {
     static let defaultValue = false
 }
 
+private struct ButtonLabelsStayOneLineKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// Buttons keep their label on one line, its type shrinking back at
+    /// most to the Default size when the card is too narrow, rather than
+    /// wrapping it ("Reconnect / now"): a row's stacked fallback.
+    var buttonLabelsStayOneLine: Bool {
+        get { self[ButtonLabelsStayOneLineKey.self] }
+        set { self[ButtonLabelsStayOneLineKey.self] = newValue }
+    }
+}
+
 extension EnvironmentValues {
     /// A fixed "now" for host-side clocks (countdowns). Only recorded
     /// demos set it (`landing-media`), so a frame shows the moment its data
@@ -184,20 +198,119 @@ private func identified(_ nodes: [UINode]) -> [IdentifiedNode] {
 
 struct NodeChildrenView: View {
     let nodes: [UINode]
-    /// A button among these is offered its width first (see
-    /// `NodeView.buttonTakesPriority`).
-    var buttonsFirst = false
-    /// Texts among these keep their full one-line width (a row already
-    /// chosen because all of it fits).
+    /// Texts among these keep at least their full one-line width (a row
+    /// already chosen because all of it fits); a `widthFill` text still
+    /// takes the room left over (see `WholeText`).
     var textsWhole = false
+    /// Texts among these may wrap between words but are never offered
+    /// less than their widest word (see `WordSafeText`).
+    var textsWordSafe = false
+    /// Buttons among these keep their full one-line label (a row already
+    /// chosen because they fit).
+    var buttonsWhole = false
 
     var body: some View {
         ForEach(identified(nodes)) { item in
-            NodeView(node: item.node)
-                .fixedSize(horizontal: textsWhole && item.node.type == "text", vertical: false)
-                // Outermost: the stack only sees its direct child.
-                .layoutPriority(buttonsFirst && item.node.type == "button" ? 1 : 0)
+            child(item.node)
+                .fixedSize(horizontal: buttonsWhole && item.node.type == "button" && item.node.hidden != true,
+                           vertical: false)
         }
+    }
+
+    @ViewBuilder
+    private func child(_ node: UINode) -> some View {
+        // A hidden part stays an empty view: wrapped in a layout it would
+        // become a zero-size part the stack still spaces around.
+        if node.hidden == true {
+            NodeView(node: node)
+        } else if textsWhole, node.type == "text" {
+            WholeText { NodeView(node: node) }
+        } else if textsWordSafe, node.type == "text", let probes = WordSafeText.probes(for: node) {
+            WordSafeText {
+                ZStack {
+                    ForEach(Array(probes.enumerated()), id: \.offset) { _, probe in
+                        NodeView(node: probe).fixedSize()
+                    }
+                }
+                .hidden()
+                .accessibilityHidden(true)
+                NodeView(node: node)
+            }
+        } else {
+            NodeView(node: node)
+        }
+    }
+}
+
+/// A text that never goes under its one-line width, like
+/// `.fixedSize(horizontal: true, vertical: false)`, but that still grows
+/// past it when it fills (`widthFill`): a fixed size would pull a filled
+/// label in to its words and the badge or button after it with it.
+struct WholeText: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let text = subviews.first else { return .zero }
+        let ideal = text.sizeThatFits(ProposedViewSize(width: nil, height: proposal.height))
+        guard let proposed = proposal.width else { return ideal }
+        let width = max(ideal.width, text.sizeThatFits(ProposedViewSize(width: proposed, height: proposal.height)).width)
+        return CGSize(width: width, height: text.sizeThatFits(ProposedViewSize(width: width, height: proposal.height)).height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: bounds.height))
+    }
+}
+
+/// A text that wraps only between words: it is never laid out narrower
+/// than its widest word (the first subview, a hidden copy of each word
+/// drawn as the text is), and that word is also its ideal width, so a
+/// `ViewThatFits` takes the row it sits in only when every word can stay
+/// whole. Up to its full one-line width it takes what it is offered.
+struct WordSafeText: Layout {
+    /// The text node once per word, drawn the same way (a hero number
+    /// too), so the widest is the narrowest the text may go (a single word
+    /// stays whole too); nil when the text has no words.
+    static func probes(for node: UINode) -> [UINode]? {
+        let words = Array(Set(words(node.text ?? ""))).sorted()
+        guard !words.isEmpty else { return nil }
+        return words.map { word in
+            var probe = node
+            probe.text = word
+            probe.lineLimit = 1
+            probe.action = nil
+            probe.drag = nil
+            probe.help = nil
+            probe.accessibility = nil
+            probe.id = nil
+            return probe
+        }
+    }
+
+    /// The runs between spaces and line breaks.
+    static func words(_ text: String) -> [String] {
+        text.components(separatedBy: .whitespacesAndNewlines).filter { !$0.isEmpty }
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard subviews.count == 2 else { return .zero }
+        let text = subviews[1]
+        let width = width(for: proposal.width, subviews: subviews)
+        let height = text.sizeThatFits(ProposedViewSize(width: width, height: proposal.height)).height
+        return CGSize(width: width, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard subviews.count == 2 else { return }
+        subviews[0].place(at: bounds.origin, proposal: .zero)
+        subviews[1].place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: bounds.height))
+    }
+
+    private func width(for proposed: CGFloat?, subviews: Subviews) -> CGFloat {
+        let full = subviews[1].sizeThatFits(.unspecified).width
+        let word = min(subviews[0].sizeThatFits(.unspecified).width, full)
+        guard let proposed else { return word }
+        // What the text takes of the offer: up to its one line, or all of
+        // it when it fills (`widthFill`).
+        return max(subviews[1].sizeThatFits(ProposedViewSize(width: proposed, height: nil)).width, word)
     }
 }
 
@@ -208,6 +321,7 @@ struct NodeView: View {
     @Environment(\.localFileReadPaths) private var localFileReadPaths
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.cardTextSize) private var textSize
+    @Environment(\.buttonLabelsStayOneLine) private var buttonLabelsStayOneLine
 
     /// Custom accent color, or nil when the widget uses the system accent.
     private var accentOverride: Color? { appearance.accentColor }
@@ -223,17 +337,77 @@ struct NodeView: View {
         nodeBody
     }
 
-    /// A row of only buttons and spacers (an action row), at a larger text
-    /// size: the buttons are offered their width before the spacers, so a
-    /// label stays on one line. A row with text beside a button shares the
-    /// line as at Default, so a long action never squeezes the text.
-    static func buttonTakesPriority(_ row: UINode, textSize: AppPreferences.CardTextSize?) -> Bool {
-        guard Typography.cardScale(textSize) > 1, let children = row.children else { return false }
-        return children.contains { $0.type == "spacer" } && children.contains { $0.type == "button" }
-            && children.allSatisfy { $0.type == "spacer" || $0.type == "button" }
+    /// A row of only buttons and spacers (an action row): the horizontal
+    /// alignment its buttons keep when they no longer fit side by side and
+    /// stack instead (centred between two spacers, trailing after one).
+    /// Nil for any other row.
+    static func actionRow(_ row: UINode) -> HorizontalAlignment? {
+        guard let children = row.children?.filter({ $0.hidden != true }),
+              children.contains(where: { $0.type == "button" }),
+              children.allSatisfy({ $0.type == "spacer" || $0.type == "button" })
+        else { return nil }
+        let leads = children.first?.type == "spacer"
+        let trails = children.last?.type == "spacer"
+        switch (leads, trails) {
+        case (true, true): return .center
+        case (true, false): return .trailing
+        default: return .leading
+        }
     }
 
-    /// An image's `height`: the box an SF Symbol is drawn in, in points,
+    /// Whether an action row's stacked buttons span the row (it has a
+    /// spacer to place them by) or follow their parent's alignment.
+    static func actionRowFillsWidth(_ row: UINode) -> Bool {
+        row.children?.contains { $0.type == "spacer" && $0.hidden != true } == true
+    }
+
+    /// A row with a text beside a button, or one that is tapped (the row
+    /// or one of its parts), made only of texts, images, badges, buttons
+    /// and spacers: the parts it stacks into when its words cannot all stay
+    /// whole on one line. A leading image stays beside the rest; the parts
+    /// before the first spacer form the first line, the rest the second.
+    /// Nil for any other row (`rowSplit` and `actionRow` handle theirs), and
+    /// for one whose label is held to one line (`lineLimit` 1: a process,
+    /// a file in a list), which keeps truncating so a list stays even.
+    static func actionSplit(
+        _ node: UINode
+    ) -> (mark: [UINode], leading: [UINode], trailing: [UINode], wrapping: [UINode], whole: [UINode])? {
+        guard let all = node.children?.filter({ $0.hidden != true }) else { return nil }
+        var children = all
+        guard children.allSatisfy({ ["text", "image", "badge", "button", "spacer"].contains($0.type) }),
+              children.contains(where: { $0.type == "text" }),
+              node.action != nil || children.contains(where: { $0.type == "button" || $0.action != nil })
+        else { return nil }
+        var mark: [UINode] = []
+        if children.first?.type == "image" { mark = [children.removeFirst()] }
+        let parts: [UINode]
+        let rest: [UINode]
+        if let spacer = children.firstIndex(where: { $0.type == "spacer" }) {
+            parts = Array(children[..<spacer])
+            rest = Array(children[spacer...])
+        } else {
+            parts = Array(children.prefix(1))
+            rest = Array(children.dropFirst())
+        }
+        let leading = parts.filter { $0.type != "spacer" }
+        let trailing = rest.filter { $0.type != "spacer" }
+        guard !leading.isEmpty, !trailing.isEmpty,
+              !leading.contains(where: { $0.type == "text" && $0.lineLimit == 1 })
+        else { return nil }
+        // Side by side, the parts up to the spacer may wrap; the rest (a
+        // value, a button) keeps its line. With no spacer, all may wrap.
+        let cut = all.firstIndex(where: { $0.type == "spacer" }) ?? all.endIndex
+        return (mark, leading, trailing, Array(all[..<cut]), Array(all[cut...]))
+    }
+
+    /// A `vstack` that opens with an `empty` placeholder (an error or
+    /// empty state) centres what follows it, the detail line and actions,
+    /// under the placeholder's centred words.
+    static func centresUnderPlaceholder(_ node: UINode) -> Bool {
+        node.children?.first(where: { $0.hidden != true })?.type == "empty"
+    }
+
+    /// An image's `height` or `width`: the box an SF Symbol is drawn in, in points,
     /// before the text-size step. Anything not a positive, finite number
     /// up to 200 pt is ignored.
     static func symbolBoxHeight(_ height: Double?) -> CGFloat? {
@@ -316,8 +490,15 @@ struct NodeView: View {
     private var content: some View {
         switch UINode.KnownType(rawValue: node.type) {
         case .vstack:
-            VStack(alignment: .leading, spacing: (node.spacing ?? Spacing.stack) * scale) {
-                NodeChildrenView(nodes: node.children ?? [])
+            if Self.centresUnderPlaceholder(node) {
+                VStack(alignment: .center, spacing: (node.spacing ?? Spacing.stack) * scale) {
+                    NodeChildrenView(nodes: node.children ?? [])
+                }
+                .multilineTextAlignment(.center)
+            } else {
+                VStack(alignment: .leading, spacing: (node.spacing ?? Spacing.stack) * scale) {
+                    NodeChildrenView(nodes: node.children ?? [])
+                }
             }
         case .hstack:
             if let split = Self.rowSplit(node, textSize: textSize) {
@@ -340,12 +521,56 @@ struct NodeView: View {
                     }
                     stacked
                 }
+            } else if let alignment = Self.actionRow(node) {
+                // Buttons side by side with their whole labels when they
+                // fit; otherwise one under another ("Re…  Try…" before).
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: hstackAlignment, spacing: (node.spacing ?? Spacing.stack) * scale) {
+                        NodeChildrenView(nodes: node.children ?? [], buttonsWhole: true)
+                    }
+                    let stack = VStack(alignment: alignment, spacing: Spacing.xs * scale) {
+                        NodeChildrenView(nodes: (node.children ?? []).filter { $0.type == "button" })
+                    }
+                    // Spacers place the stack across the row; with none it
+                    // follows its parent (centred under a placeholder).
+                    if Self.actionRowFillsWidth(node) {
+                        stack.frame(maxWidth: .infinity, alignment: Alignment(horizontal: alignment, vertical: .center))
+                    } else {
+                        stack
+                    }
+                }
+            } else if let split = Self.actionSplit(node) {
+                // A label beside an action: one line when it all fits; the
+                // label wrapping between words beside a whole button when
+                // every word fits; else the action under the label. A word
+                // is never cut ("Connec / ted") and a button keeps its
+                // label ("R…").
+                let spacing = (node.spacing ?? Spacing.stack) * scale
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: hstackAlignment, spacing: spacing) {
+                        NodeChildrenView(nodes: node.children ?? [], textsWhole: true, buttonsWhole: true)
+                    }
+                    // The label wraps; a value after the spacer stays whole.
+                    HStack(alignment: hstackAlignment, spacing: spacing) {
+                        NodeChildrenView(nodes: split.wrapping, textsWordSafe: true, buttonsWhole: true)
+                        NodeChildrenView(nodes: split.whole, textsWhole: true, buttonsWhole: true)
+                    }
+                    HStack(alignment: .firstTextBaseline, spacing: spacing) {
+                        NodeChildrenView(nodes: split.mark)
+                        VStack(alignment: .leading, spacing: Spacing.xxs * scale) {
+                            HStack(alignment: .firstTextBaseline, spacing: spacing) {
+                                NodeChildrenView(nodes: split.leading)
+                            }
+                            HStack(alignment: .firstTextBaseline, spacing: spacing) {
+                                NodeChildrenView(nodes: split.trailing)
+                            }
+                            .environment(\.buttonLabelsStayOneLine, true)
+                        }
+                    }
+                }
             } else {
                 HStack(alignment: hstackAlignment, spacing: (node.spacing ?? Spacing.stack) * scale) {
-                    NodeChildrenView(
-                        nodes: node.children ?? [],
-                        buttonsFirst: Self.buttonTakesPriority(node, textSize: textSize)
-                    )
+                    NodeChildrenView(nodes: node.children ?? [])
                 }
             }
         case .zstack:
@@ -567,8 +792,12 @@ struct NodeView: View {
                               * Typography.widgetScale(textSize, compact: compact)))
                 .foregroundColor(nodeColor(node.tint ?? node.foreground, accent: accentOverride) ?? .primary)
                 // A `height` gives every symbol in a row the same box, so
-                // a tall cloud and a round sun sit on one line.
-                .frame(height: Self.symbolBoxHeight(node.height).map { $0 * Typography.widgetScale(textSize, compact: compact) })
+                // a tall cloud and a round sun sit on one line; a `width`
+                // does the same for a column, so the text after it lines up.
+                .frame(
+                    width: Self.symbolBoxHeight(node.width).map { $0 * Typography.widgetScale(textSize, compact: compact) },
+                    height: Self.symbolBoxHeight(node.height).map { $0 * Typography.widgetScale(textSize, compact: compact) }
+                )
         } else if let source = node.source,
                   source.kind == "fileIcon" || source.kind == "fileThumbnail",
                   let path = source.path {
@@ -651,12 +880,17 @@ struct NodeView: View {
         // room: "Open / Reminders").
         ViewThatFits(in: .horizontal) {
             buttonCore(lineLimit: 1).fixedSize(horizontal: true, vertical: true)
-            buttonCore(lineLimit: Typography.cardScale(textSize) > 1 ? 2 : 1)
-                .fixedSize(horizontal: false, vertical: true)
+            if buttonLabelsStayOneLine {
+                buttonCore(lineLimit: 1, minimumScale: 1 / Typography.cardScale(textSize))
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                buttonCore(lineLimit: Typography.cardScale(textSize) > 1 ? 2 : 1)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 
-    private func buttonCore(lineLimit: Int) -> some View {
+    private func buttonCore(lineLimit: Int, minimumScale: CGFloat = 1) -> some View {
         Button {
             if let action = node.action {
                 actionContext.perform(action, node.title ?? node.text)
@@ -669,6 +903,7 @@ struct NodeView: View {
                 if let title = node.title ?? node.text {
                     Text(title)
                         .lineLimit(lineLimit)
+                        .minimumScaleFactor(minimumScale)
                 }
             }
         }

@@ -88,7 +88,12 @@ public struct UINode: Codable, Equatable {
     /// before the text-size step, so a row of symbols of different shapes
     /// (sun, cloud, snow) lines up. Not the glyph's size, which `size` sets.
     /// Ignored unless a positive, finite number up to 200.
-    public var height: Double?
+    @LenientDimension public var height: Double?
+    /// On an SF Symbol `image`: the width of the box the symbol is drawn in,
+    /// in points before the text-size step, so the text after a column of
+    /// symbols of different widths (a window, a calendar, a star) starts at
+    /// one x. Ignored unless a positive, finite number up to 200.
+    @LenientDimension public var width: Double?
 
     /// SF Symbol name (button / empty / banner leading icon).
     public var icon: String?
@@ -187,6 +192,7 @@ public struct UINode: Codable, Equatable {
         min: Double? = nil,
         max: Double? = nil,
         height: Double? = nil,
+        width: Double? = nil,
         icon: String? = nil,
         action: NodeAction? = nil,
         padding: Double? = nil,
@@ -231,6 +237,7 @@ public struct UINode: Codable, Equatable {
         self.min = min
         self.max = max
         self.height = height
+        self.width = width
         self.icon = icon
         self.action = action
         self.padding = padding
@@ -587,5 +594,40 @@ public struct NodeAction: Codable, Equatable {
         thenRefresh = try container.decodeIfPresent(Bool.self, forKey: .thenRefresh)
         clearAfterSec = try container.decodeIfPresent(Int.self, forKey: .clearAfterSec)
         field = try container.decodeIfPresent(String.self, forKey: .field)
+    }
+}
+
+/// A node's `height` or `width`: a number, or nothing. Anything else
+/// (`"width": "fill"`, as a layout style spells it) is ignored rather than
+/// failing the whole view tree a widget returned.
+@propertyWrapper
+public struct LenientDimension: Codable, Equatable, Sendable {
+    public var wrappedValue: Double?
+
+    public init(wrappedValue: Double?) {
+        self.wrappedValue = wrappedValue
+    }
+
+    public init(from decoder: Decoder) throws {
+        wrappedValue = try? decoder.singleValueContainer().decode(Double.self)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(wrappedValue)
+    }
+}
+
+extension KeyedDecodingContainer {
+    /// An absent key is no dimension, as for any optional.
+    public func decode(_ type: LenientDimension.Type, forKey key: Key) throws -> LenientDimension {
+        try decodeIfPresent(type, forKey: key) ?? LenientDimension(wrappedValue: nil)
+    }
+}
+
+extension KeyedEncodingContainer {
+    /// No dimension, no key: the encoded node reads as it did before.
+    public mutating func encode(_ value: LenientDimension, forKey key: Key) throws {
+        if let dimension = value.wrappedValue { try encode(dimension, forKey: key) }
     }
 }

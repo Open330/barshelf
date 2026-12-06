@@ -3,7 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>BarShelf — One icon for your whole Mac menu bar</title>
+  <title data-ko="BarShelf · Mac 메뉴 막대를 아이콘 하나에">BarShelf — One icon for your whole Mac menu bar</title>
+  <script src="/site.js"></script>
   <meta name="description" content="BarShelf tidies your Mac menu bar behind one icon — weather, calendar, battery, system stats, passwords and usage meters as native widgets — and brings in the tools that never had a menu bar app, from scripts to command-line tools." />
   <meta property="og:title" content="BarShelf — One icon for your whole Mac menu bar" />
   <meta property="og:description" content="One icon for your whole menu bar — and for everything that never had one." />
@@ -25,13 +26,14 @@
     :root {
       --ink: #111315;
       --ink-2: #2c3033;
-      --muted: #676d72;
+      --muted: #595e64;
       --paper: #f5f3ef;
       --paper-2: #ebe7df;
       --panel: #ffffff;
       --line: rgba(17, 19, 21, 0.12);
       --line-strong: rgba(17, 19, 21, 0.22);
       --accent: #d85f4b;
+      --accent-text: #9e3c30;
       --blue: #2f6f88;
       --green: #58745c;
       --gold: #aa7a2b;
@@ -42,8 +44,6 @@
     }
 
     * { box-sizing: border-box; }
-    html { scroll-behavior: smooth; }
-    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
     body {
       margin: 0;
       background: var(--paper);
@@ -63,6 +63,15 @@
 
     [data-lang="en"] .ko { display: none !important; }
     [data-lang="ko"] .en { display: none !important; }
+    .visually-hidden {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    [hidden] { display: none !important; }
+    html { scroll-padding-top: 76px; }
     .ko { word-break: keep-all; overflow-wrap: break-word; }
 
     .wrap { width: min(var(--max), calc(100% - 40px)); margin: 0 auto; }
@@ -71,14 +80,14 @@
       inset: 0 0 auto 0;
       z-index: 30;
       border-bottom: 1px solid rgba(255, 255, 255, 0.12);
-      background: rgba(12, 13, 14, 0.52);
+      background: rgba(12, 13, 14, 0.92);
       color: #fff;
       backdrop-filter: blur(18px) saturate(150%);
       -webkit-backdrop-filter: blur(18px) saturate(150%);
       transition: background 180ms ease, border-color 180ms ease;
     }
     .nav.scrolled {
-      background: rgba(12, 13, 14, 0.88);
+      background: rgba(12, 13, 14, 0.96);
       border-bottom-color: rgba(255, 255, 255, 0.16);
     }
     .nav-inner {
@@ -103,32 +112,32 @@
       color: rgba(255, 255, 255, 0.72);
     }
     .links a:hover { color: #fff; }
+    .skip-link {
+      position: fixed;
+      top: 8px;
+      left: 16px;
+      z-index: 31;
+      padding: 8px 14px;
+      border-radius: 8px;
+      background: #fff;
+      color: #111315;
+      transform: translateY(-200%);
+    }
+    .skip-link:focus { transform: none; }
     .nav-actions {
       margin-left: auto;
       display: flex;
       align-items: center;
       gap: 10px;
     }
-    .lang-toggle {
-      display: flex;
-      border: 1px solid rgba(255, 255, 255, 0.20);
-      border-radius: 8px;
-      overflow: hidden;
-      background: rgba(255, 255, 255, 0.08);
-    }
-    .lang-toggle button {
-      appearance: none;
+    .mobile-links { display: none; }
+    .language {
+      min-height: 44px;
+      padding: 0 8px;
       border: 0;
-      min-width: 42px;
-      padding: 7px 10px;
-      color: rgba(255, 255, 255, 0.72);
+      color: inherit;
       background: transparent;
       cursor: pointer;
-      font: 680 12px/1 var(--mono);
-    }
-    .lang-toggle button[aria-pressed="true"] {
-      background: #fff;
-      color: #111315;
     }
     .nav-link {
       width: 34px;
@@ -235,6 +244,15 @@
       flex-wrap: wrap;
       gap: 12px;
     }
+    .hero-checksums {
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+      color: #fff;
+      font-size: 14px;
+      text-decoration: underline;
+      text-underline-offset: .16em;
+    }
     .capture-note {
       margin-top: 28px;
       display: inline-flex;
@@ -258,7 +276,7 @@
       margin-bottom: 34px;
     }
     .label {
-      color: var(--accent);
+      color: var(--accent-text);
       font: 760 12px/1 var(--mono);
       text-transform: uppercase;
       letter-spacing: 0;
@@ -342,6 +360,9 @@
 
     .feature:nth-child(4) mark { background: var(--accent); }
     .feature:nth-child(5) mark { background: var(--gold); }
+    .feature:nth-child(4) mark,
+    .feature:nth-child(5) mark,
+    .practice-item:nth-child(4) b { color: var(--ink); }
 
     /* The film: a dark screening band, the video at full width. */
     .film {
@@ -362,6 +383,24 @@
       width: 100%;
       height: auto;
       aspect-ratio: 16 / 9;
+    }
+    .film-transcript {
+      margin-top: 20px;
+      max-width: 760px;
+    }
+    .film-transcript summary {
+      min-height: 44px;
+      cursor: pointer;
+      font-weight: 650;
+    }
+    .film-transcript li + li { margin-top: 8px; }
+    .film-transcript code { overflow-wrap: anywhere; }
+    .film-transcript a { text-decoration: underline; text-underline-offset: .16em; }
+    #showcase a.btn.line,
+    #builder a.btn.line,
+    #model a.btn.line {
+      color: var(--ink);
+      border-color: rgba(17, 19, 21, 0.28);
     }
 
     .band {
@@ -537,7 +576,7 @@
     }
     .model-item small {
       font: 760 12px/1 var(--mono);
-      color: var(--accent);
+      color: var(--accent-text);
       text-transform: uppercase;
     }
     .model-item h3 {
@@ -562,7 +601,9 @@
       background: #0f1113;
       color: #fff;
     }
+    .install .label { color: #ff9584; }
     .install .section-head p { color: rgba(255, 255, 255, 0.62); }
+    .install .section-head a { color: #fff; text-decoration: underline; text-underline-offset: .16em; }
     .terminal-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
@@ -584,7 +625,8 @@
     .terminal pre {
       margin: 0;
       padding: 18px;
-      overflow-x: auto;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
       color: #d7ddd8;
       font: 520 13px/1.8 var(--mono);
     }
@@ -593,6 +635,10 @@
       color: rgba(255, 255, 255, 0.58);
       font-size: 14px;
     }
+    .terminal a { color: #fff; text-decoration: underline; text-underline-offset: .16em; }
+    .code-copy { padding: 8px 18px 0; }
+    .code-copy button { min-height: 32px; padding: 4px 8px; background: #fff; color: #111315; border: 0; border-radius: 6px; cursor: pointer; }
+    .code-copy [role="status"] { margin-inline-start: 8px; font-size: 14px; }
 
     .final {
       text-align: center;
@@ -631,14 +677,15 @@
       transition: opacity 520ms ease, transform 520ms ease;
     }
     .js .reveal.in { opacity: 1; transform: none; }
-    .js .film-frame:focus-within,
-    .js .showcase-media:focus-within { opacity: 1; transform: none; transition: none; }
+    .js .reveal:focus-within { opacity: 1; transform: none; transition: none; }
     @media (prefers-reduced-motion: reduce) {
       .js .reveal { opacity: 1; transform: none; transition: none; }
     }
 
     @media (max-width: 920px) {
       .links { display: none; }
+      .mobile-links { display: flex; }
+      .mobile-guides, .mobile-film { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 6px; font-size: 15px; }
       .hero-grid { gap: 36px; }
       .proof-row, .grid-3, .model, .terminal-grid { grid-template-columns: 1fr 1fr; }
       .split { grid-template-columns: 1fr; }
@@ -651,6 +698,7 @@
       .brand img { width: 25px; height: 25px; }
       .nav-link { display: none; }
       .nav-actions > .btn { display: none; }
+      .nav-actions { gap: 6px; }
       .btn { min-height: 42px; padding: 0 14px; font-size: 14px; }
       .hero-grid { padding: 96px 0 48px; }
       .hero-shot { border-radius: 12px; }
@@ -664,26 +712,30 @@
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-5X5MMTELJS"></script><script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','G-5X5MMTELJS');</script>
 </head>
 <body>
+  <a class="skip-link" href="#top"><span class="en">Skip to content</span><span class="ko">본문으로 건너뛰기</span></a>
   <header class="nav" id="nav">
     <div class="wrap nav-inner">
-      <a class="brand" href="#top" aria-label="BarShelf home">
+      <a class="brand" href="#top" aria-labelledby="home-link-label">
         <img src="icon-512.png" alt="" />
         <span>BarShelf</span>
+        <span class="visually-hidden" id="home-link-label"><span class="en" lang="en">BarShelf home</span><span class="ko" lang="ko">BarShelf 홈</span></span>
       </a>
-      <nav class="links" aria-label="Sections">
+      <span class="visually-hidden" id="home-nav-label"><span class="en" lang="en">Site navigation</span><span class="ko" lang="ko">사이트 탐색</span></span>
+      <nav class="links" aria-labelledby="home-nav-label">
         <a href="#film"><span class="en">Film</span><span class="ko">필름</span></a>
         <a href="#features"><span class="en">Features</span><span class="ko">기능</span></a>
         <a href="#previews"><span class="en">Widgets</span><span class="ko">위젯</span></a>
-        <a href="#showcase"><span class="en">Setups</span><span class="ko">구성</span></a>
+        <a href="/guides/"><span class="en">Guides</span><span class="ko">가이드</span></a>
         <a href="#builder"><span class="en">Make Your Own</span><span class="ko">직접 만들기</span></a>
         <a href="#model"><span class="en">For Developers</span><span class="ko">개발자용</span></a>
         <a href="#install"><span class="en">Install</span><span class="ko">설치</span></a>
       </nav>
       <div class="nav-actions">
-        <div class="lang-toggle" role="group" aria-label="Language">
-          <button type="button" data-lang-btn="en" aria-pressed="true">EN</button>
-          <button type="button" data-lang-btn="ko" aria-pressed="false">KR</button>
-        </div>
+        <nav class="mobile-links" aria-labelledby="home-nav-label">
+          <a class="mobile-film" href="#film"><span class="en">Film</span><span class="ko">필름</span></a>
+          <a class="mobile-guides" href="/guides/"><span class="en">Guides</span><span class="ko">가이드</span></a>
+        </nav>
+        <button class="language" type="button" data-language-toggle hidden><span class="en" lang="ko">한국어</span><span class="ko" lang="en">English</span></button>
         <a class="nav-link" href="https://github.com/Open330/barshelf" rel="noopener" aria-label="GitHub">↗</a>
         <a class="btn primary" href="https://github.com/Open330/barshelf/releases/latest" rel="noopener" data-download>
           <span class="en">Download</span><span class="ko">다운로드</span>
@@ -692,7 +744,7 @@
     </div>
   </header>
 
-  <main id="top">
+  <main id="top" tabindex="-1">
     <section class="hero" aria-label="BarShelf">
       <div class="wrap hero-grid">
         <div class="hero-content">
@@ -708,17 +760,23 @@
             <a class="btn primary" href="https://github.com/Open330/barshelf/releases/latest" rel="noopener" data-download>
               <span class="en">Download for macOS</span><span class="ko">macOS용 다운로드</span>
             </a>
+            <a class="hero-checksums en" href="/guides/start-here/#verify-download">How to verify the download</a>
+            <a class="hero-checksums ko" href="/guides/start-here/#verify-download">다운로드 검증 방법</a>
             <a class="btn line" href="widgets/"><span class="en">Browse widgets</span><span class="ko">위젯 둘러보기</span></a>
-            <a class="btn line" href="https://github.com/Open330/barshelf" rel="noopener">GitHub</a>
+            <a class="btn line" href="/guides/start-here/"><span class="en">Set up BarShelf</span><span class="ko">설치하고 시작하기</span></a>
           </div>
         </div>
         <figure class="hero-shot">
-          <button class="btn line video-toggle" type="button" aria-controls="hero-video" hidden>
+          <button class="btn line video-toggle" type="button" aria-controls="hero-video" aria-describedby="hero-video-description" hidden>
             <span class="play-label"><span class="en">Play menu bar demo</span><span class="ko">메뉴바 시연 재생</span></span>
             <span class="pause-label"><span class="en">Pause menu bar demo</span><span class="ko">메뉴바 시연 일시정지</span></span>
           </button>
-          <video id="hero-video" muted loop playsinline preload="none" poster="shots/hero-menubar.jpg" width="1440" height="900"
-                 aria-label="BarShelf in the menu bar: the pointer runs across the widget chips, each growing to show its reading, then a click opens the System card and the arrow key moves it to Sensors and Keep Awake">
+          <span class="visually-hidden" id="hero-video-description">
+            <span class="en" lang="en">BarShelf in the menu bar: the pointer runs across the widget chips, each growing to show its reading, then a click opens the System card and the arrow key moves it to Sensors and Keep Awake</span>
+            <span class="ko" lang="ko">메뉴 막대의 위젯을 가리키면 현재 값이 펼쳐집니다. 시스템 위젯을 눌러 카드를 열고 화살표 키로 센서와 잠자기 방지 카드로 이동합니다.</span>
+          </span>
+          <video id="hero-video" aria-hidden="true" muted loop playsinline preload="none" poster="shots/hero-menubar.jpg" width="1440" height="900"
+                 aria-labelledby="hero-video-description">
             <source data-src="shots/hero-menubar.webm" type="video/webm" />
             <source data-src="shots/hero-menubar.mp4" type="video/mp4" />
             <img src="shots/hero-menubar.jpg" width="1440" height="900" alt="BarShelf's System card open under its menu bar chip: CPU reading with its recent trend, memory, disk and the busiest apps" />
@@ -727,7 +785,8 @@
       </div>
     </section>
 
-    <section class="proof" aria-label="Product facts">
+    <section class="proof" aria-labelledby="product-facts-label">
+      <span class="visually-hidden" id="product-facts-label"><span class="en" lang="en">Product facts</span><span class="ko" lang="ko">제품 정보</span></span>
       <div class="wrap proof-row">
         <div class="proof-item"><strong>Notarized</strong><span class="en">Developer ID signed and Apple-notarized</span><span class="ko">Developer ID 서명·Apple 공증</span></div>
         <div class="proof-item"><strong>40+</strong><span class="en">ready-made widgets, nothing to write</span><span class="ko">바로 쓰는 위젯, 만들 것 없음</span></div>
@@ -746,17 +805,43 @@
           <p class="ko">목업이 아니라 앱의 실제 화면으로 만들었습니다. 클러스터, 카드, 선반, 명령 하나로 만든 위젯, 데스크톱과 독, 권한 카드까지.</p>
         </div>
         <div class="film-frame reveal">
-          <button class="btn line video-toggle" type="button" aria-controls="film-video" hidden>
+          <button class="btn line video-toggle" type="button" aria-controls="film-video" aria-describedby="film-video-description" hidden>
             <span class="play-label"><span class="en">Play film</span><span class="ko">필름 재생</span></span>
             <span class="pause-label"><span class="en">Pause film</span><span class="ko">필름 일시정지</span></span>
           </button>
-          <video id="film-video" muted loop playsinline preload="none" poster="shots/film.jpg" width="1920" height="1080"
-                 aria-label="BarShelf film: a crowded menu bar folds into one cluster; its chips show live readings and open native cards; the shelf is searched from the keyboard; a CLI's JSON becomes a widget; widgets sit on the desktop and in a dock that switches profiles; a widget asks for permission before it runs">
+          <span class="visually-hidden" id="film-video-description">
+            <span class="en" lang="en">BarShelf film: a crowded menu bar folds into one cluster; its chips show live readings and open native cards; the shelf is searched from the keyboard; a CLI's JSON becomes a widget; widgets sit on the desktop and in a dock that switches profiles; a widget asks for permission before it runs</span>
+            <span class="ko" lang="ko">복잡한 메뉴 막대를 아이콘 하나에 모읍니다. 위젯의 현재 값을 보고 카드를 열며, 키보드로 선반을 검색합니다. 명령줄에서 나온 JSON으로 위젯을 만들고, 데스크톱과 Dock에 위젯을 표시합니다. 위젯은 필요한 권한을 요청한 뒤 실행됩니다.</span>
+          </span>
+          <video id="film-video" aria-hidden="true" muted loop playsinline preload="none" poster="shots/film.jpg" width="1920" height="1080"
+                 aria-labelledby="film-video-description">
             <source data-src="shots/film.webm" type="video/webm" />
             <source data-src="shots/film.mp4" type="video/mp4" />
             <img src="shots/film.jpg" width="1920" height="1080" loading="lazy" alt="A frame of the BarShelf film: the System card open under the menu bar cluster" />
           </video>
         </div>
+        <div class="hero-actions">
+          <a class="btn line" href="#install"><span class="en">Get BarShelf</span><span class="ko">BarShelf 설치하기</span></a>
+        </div>
+        <details class="film-transcript">
+          <summary><span class="en">Read the film scene by scene</span><span class="ko">필름 장면별 설명 읽기</span></summary>
+          <ol class="en">
+            <li>“Menu bar chaos?” and “Fold it.” A row of menu bar items folds into the BarShelf cluster.</li>
+            <li>“Glance.” Hover over the System chip to read current CPU usage. “Click.” Open a card to see readings such as the CPU temperature and its trend.</li>
+            <li>“Search. Swipe. Arrow keys.” Open the shelf, swipe between the Today and System pages, and search for <code>cpu</code>. The result list includes CPU and individual performance cores.</li>
+            <li>“CLI to widget.” The Terminal runs <code>aas usage --json</code>. The output includes an account and its usage. A workflow reads that output and the widget displays usage meters with reset times.</li>
+            <li>“Desktop and Dock.” Weather, Battery and Today sit on the desktop. The Dock can switch to a profile such as Home.</li>
+            <li>“Asks first.” The Keep Awake card requests permission to run <code>osascript -l JavaScript ./keep-awake.js</code> and read <code>~/Library/Application Support/PowerDisplayGuard</code>. Choose <strong>Deny</strong> or <strong>Allow</strong>. The audit log then records the approval, command execution, folder read, and a later narrowing of permissions. <a href="/guides/permissions-and-troubleshooting/">Review or restore widget permissions</a>. The closing screen shows <code>brew install --cask open330/tap/barshelf</code>. <a href="#install">Open the installation commands</a>.</li>
+          </ol>
+          <ol class="ko">
+            <li>여러 아이콘이 늘어선 메뉴 막대를 보여 준 뒤 BarShelf 아이콘 하나로 모읍니다.</li>
+            <li>시스템 위젯에 포인터를 올려 현재 CPU 사용률을 읽습니다. 카드를 열면 CPU 온도와 변화 추이 같은 자세한 값이 보입니다.</li>
+            <li>선반을 열고 옆으로 쓸어넘겨 오늘 페이지와 시스템 페이지 사이를 이동합니다. <code>cpu</code>를 검색하면 CPU 전체와 개별 성능 코어가 나오고, 화살표 키로 결과를 고를 수 있습니다.</li>
+            <li>터미널에서 <code>aas usage --json</code>을 실행하면 계정과 사용량이 출력됩니다. 워크플로가 이 출력을 읽고 위젯은 사용량 막대와 초기화 시간을 표시합니다.</li>
+            <li>날씨, 배터리, 오늘 위젯을 데스크톱에 배치합니다. Dock에서는 Home처럼 미리 설정한 프로필을 전환할 수 있습니다.</li>
+            <li>잠자기 방지 카드가 <code>osascript -l JavaScript ./keep-awake.js</code> 실행과 <code>~/Library/Application Support/PowerDisplayGuard</code> 읽기 권한을 요청합니다. 여기서 <strong>거부</strong> 또는 <strong>허용</strong>을 선택합니다. 감사 로그에는 승인, 명령 실행, 폴더 읽기와 이후 권한 범위 축소가 표시됩니다. <a href="/guides/permissions-and-troubleshooting/">위젯 권한 확인하거나 다시 허용하기</a>. 마지막 화면에는 <code>brew install --cask open330/tap/barshelf</code>가 표시됩니다. <a href="#install">설치 명령 보기</a>.</li>
+          </ol>
+        </details>
       </div>
     </section>
 
@@ -828,10 +913,10 @@
           </div>
         </div>
         <div class="tile-gallery reveal">
-          <figure><a href="widgets/today/"><img src="shots/tile-today.png" width="736" height="264" loading="lazy" alt="Today widget — weekday, date and time, real render" /></a><figcaption>today</figcaption></figure>
-          <figure><a href="widgets/#weather"><img src="shots/tile-weather.png" width="736" height="316" loading="lazy" alt="Weather widget, real render" /></a><figcaption>weather</figcaption></figure>
-          <figure><a href="widgets/#battery-meter"><img src="shots/tile-battery.png" width="736" height="300" loading="lazy" alt="Battery widget with charge meter, real render" /></a><figcaption>battery</figcaption></figure>
-          <figure><a href="widgets/#system"><img src="shots/tile-system.png" width="736" height="766" loading="lazy" alt="System widget with CPU, memory, disk and the busiest apps, real render" /></a><figcaption>system</figcaption></figure>
+          <figure><a href="/widgets/today/"><img src="shots/tile-today.png" width="736" height="264" loading="lazy" alt="" /><span class="visually-hidden"><span class="en" lang="en">Today widget details</span><span class="ko" lang="ko">오늘 위젯 상세</span></span></a><figcaption>today</figcaption></figure>
+          <figure><a href="/widgets/weather/"><img src="shots/tile-weather.png" width="736" height="316" loading="lazy" alt="" /><span class="visually-hidden"><span class="en" lang="en">Weather widget details</span><span class="ko" lang="ko">날씨 위젯 상세</span></span></a><figcaption>weather</figcaption></figure>
+          <figure><a href="/widgets/battery-meter/"><img src="shots/tile-battery.png" width="736" height="300" loading="lazy" alt="" /><span class="visually-hidden"><span class="en" lang="en">Battery widget details</span><span class="ko" lang="ko">배터리 위젯 상세</span></span></a><figcaption>battery</figcaption></figure>
+          <figure><a href="/widgets/system/"><img src="shots/tile-system.png" width="736" height="766" loading="lazy" alt="" /><span class="visually-hidden"><span class="en" lang="en">System widget details</span><span class="ko" lang="ko">시스템 위젯 상세</span></span></a><figcaption>system</figcaption></figure>
         </div>
         <p class="gallery-more reveal"><a class="btn light-line" href="widgets/"><span class="en">Browse every widget →</span><span class="ko">위젯 전체 보기 →</span></a></p>
       </div>
@@ -840,12 +925,16 @@
     <section id="showcase">
       <div class="wrap showcase-grid">
         <div class="showcase-media reveal">
-          <button class="btn line video-toggle" type="button" aria-controls="shelf-video" hidden>
+          <button class="btn line video-toggle" type="button" aria-controls="shelf-video" aria-describedby="shelf-video-description" hidden>
             <span class="play-label"><span class="en">Play shelf demo</span><span class="ko">선반 시연 재생</span></span>
             <span class="pause-label"><span class="en">Pause shelf demo</span><span class="ko">선반 시연 일시정지</span></span>
           </button>
-          <video id="shelf-video" muted loop playsinline preload="none" poster="shots/popup-shelf.jpg" width="1440" height="900"
-                 aria-label="BarShelf demo: a click on the menu bar icon opens the shelf on its Today page, a swipe moves to the System page, and Command-F searches the widgets for cpu">
+          <span class="visually-hidden" id="shelf-video-description">
+            <span class="en" lang="en">BarShelf demo: a click on the menu bar icon opens the shelf on its Today page, a swipe moves to the System page, and Command-F searches the widgets for cpu</span>
+            <span class="ko" lang="ko">메뉴 막대의 BarShelf 아이콘을 눌러 오늘 페이지를 엽니다. 옆으로 쓸어넘겨 시스템 페이지로 이동한 뒤 Command-F로 CPU를 검색합니다.</span>
+          </span>
+          <video id="shelf-video" aria-hidden="true" muted loop playsinline preload="none" poster="shots/popup-shelf.jpg" width="1440" height="900"
+                 aria-labelledby="shelf-video-description">
             <source data-src="shots/popup-shelf.webm" type="video/webm" />
             <source data-src="shots/popup-shelf.mp4" type="video/mp4" />
             <img src="shots/popup-shelf.jpg" width="1440" height="900" loading="lazy" alt="BarShelf shelf with its search open: cpu typed, the first result highlighted" />
@@ -897,6 +986,9 @@
               </div>
             </article>
           </div>
+          <div class="hero-actions">
+            <a class="btn line" href="/guides/"><span class="en">Find a setup for your work</span><span class="ko">내 작업에 맞는 구성 찾기</span></a>
+          </div>
         </div>
       </div>
     </section>
@@ -915,6 +1007,9 @@
             <div class="step"><b>1</b><div><h3 class="en">Source</h3><h3 class="ko">가져올 곳</h3><p class="en">A web address that gives data (JSON), a folder, text you type, or a command you already use.</p><p class="ko">JSON 데이터를 주는 웹 주소, 폴더, 직접 입력한 텍스트, 이미 쓰는 명령에서 가져옵니다.</p></div></div>
             <div class="step"><b>2</b><div><h3 class="en">Display</h3><h3 class="ko">표시</h3><p class="en">A list, a grid, a table, one big number, a meter, or plain text.</p><p class="ko">목록, 격자, 표, 큰 숫자 하나, 미터, 텍스트 중에서 고릅니다.</p></div></div>
             <div class="step"><b>3</b><div><h3 class="en">Save</h3><h3 class="ko">저장</h3><p class="en">It goes straight into your shelf.</p><p class="ko">바로 선반에 들어갑니다.</p></div></div>
+          </div>
+          <div class="hero-actions">
+            <a class="btn line" href="/guides/build-a-widget/"><span class="en">Follow the widget-building tutorial</span><span class="ko">첫 위젯 만들기 실습</span></a>
           </div>
         </div>
         <div class="builder-shot reveal">
@@ -952,9 +1047,13 @@
             <p class="ko">TypeScript 위젯은 별도 프로세스에서 실행되고, 저장소·비밀 값·타이머·명령 실행은 BarShelf를 거쳐 씁니다.</p>
           </article>
         </div>
+        <div class="hero-actions reveal">
+          <a class="btn line" href="/guides/development-shelf/"><span class="en">Set up a development shelf</span><span class="ko">개발용 선반 구성하기</span></a>
+          <a class="btn line" href="/guides/build-a-widget/"><span class="en">Build a widget</span><span class="ko">위젯 만들기</span></a>
+        </div>
         <div class="tile-gallery reveal">
-          <figure><a href="widgets/otpeek/"><img src="shots/tile-otp.png" width="736" height="266" loading="lazy" alt="OTP Codes widget with countdown rings, real render" /></a><figcaption>otpeek</figcaption></figure>
-          <figure><a href="widgets/aas-usage/"><img src="shots/tile-aas.png" width="736" height="802" loading="lazy" alt="aas usage widget with LLM quota meters, real render" /></a><figcaption>aas usage</figcaption></figure>
+          <figure><a href="/widgets/otpeek/"><img src="shots/tile-otp.png" width="736" height="266" loading="lazy" alt="" /><span class="visually-hidden"><span class="en" lang="en">OTP Codes widget details</span><span class="ko" lang="ko">OTP 코드 위젯 상세</span></span></a><figcaption>otpeek</figcaption></figure>
+          <figure><a href="/widgets/aas-usage/"><img src="shots/tile-aas.png" width="736" height="802" loading="lazy" alt="" /><span class="visually-hidden"><span class="en" lang="en">aas Usage widget details</span><span class="ko" lang="ko">aas 사용량 위젯 상세</span></span></a><figcaption>aas usage</figcaption></figure>
           <figure><img src="shots/tile-k8s.png" width="736" height="246" loading="lazy" alt="Custom k8s pods list widget, real render" /><figcaption>your script here</figcaption></figure>
         </div>
         <div class="pair-gallery reveal">
@@ -970,32 +1069,30 @@
           <div class="label"><span class="en">Install</span><span class="ko">설치</span></div>
           <h2 class="en">Get the app, then add widgets.</h2>
           <h2 class="ko">앱을 설치하고 위젯을 추가하세요.</h2>
-          <p class="en">Download it, move it to Applications, and open it: the welcome window adds a few widgets to start with. v0.7.45 is Developer ID signed, notarized, and stapled.</p>
-          <p class="ko">내려받아 응용 프로그램 폴더로 옮긴 뒤 여세요. 환영 창이 처음 쓸 위젯을 몇 개 추가합니다. v0.7.45는 Developer ID 서명·Apple 공증·티켓 스테이플을 통과했습니다.</p>
+          <p class="en">Download it, move it to Applications, and open it: the welcome window adds a few widgets to start with. v0.7.46 is Developer ID signed, notarized, and stapled.</p>
+          <p class="ko">내려받아 응용 프로그램 폴더로 옮긴 뒤 여세요. 환영 창이 처음 쓸 위젯을 몇 개 추가합니다. v0.7.46는 Developer ID 서명·Apple 공증·티켓 스테이플을 통과했습니다.</p>
+          <p><a href="/guides/start-here/"><span class="en">Set up your first shelf</span><span class="ko">첫 선반 설정하기</span></a></p>
         </div>
         <div class="terminal-grid reveal">
           <article class="terminal">
             <h3 class="en">Direct download</h3><h3 class="ko">직접 다운로드</h3>
             <pre>BarShelf-*.zip
 → /Applications
-→ Open normally (v0.7.45)</pre>
-            <p class="en">Download from GitHub Releases. SHA256SUMS is there if you want to check the file.</p>
-            <p class="ko">GitHub Releases에서 받으세요. 파일을 확인하고 싶다면 SHA256SUMS도 있습니다.</p>
+→ Open normally (v0.7.46)</pre>
+            <p class="en"><a href="https://github.com/Open330/barshelf/releases/latest" data-download>Download the Mac app</a> · <a href="https://github.com/Open330/barshelf/releases/latest" data-checksums>SHA256SUMS for this build</a></p>
+            <p class="ko"><a href="https://github.com/Open330/barshelf/releases/latest" data-download>Mac 앱 내려받기</a> · <a href="https://github.com/Open330/barshelf/releases/latest" data-checksums>이 빌드의 SHA256SUMS</a></p>
           </article>
           <article class="terminal">
             <h3>Homebrew</h3>
-            <pre>brew install --cask open330/tap/barshelf
-brew install open330/tap/barshelf-cli</pre>
-            <p class="en">Install the same notarized v0.7.45 archive through the Open330 tap.</p>
-            <p class="ko">Open330 tap에서도 동일한 공증 v0.7.45 아카이브를 설치합니다.</p>
+            <pre data-copy-code>brew install --cask open330/tap/barshelf</pre>
+            <p class="en">Install the same notarized v0.7.46 archive through the Open330 tap.</p>
+            <p class="ko">Open330 tap에서도 동일한 공증 v0.7.46 아카이브를 설치합니다.</p>
           </article>
           <article class="terminal">
             <h3 class="en">For widget authors</h3><h3 class="ko">위젯 제작자용</h3>
-            <pre>barshelf new my-widget
-barshelf validate ./my-widget
-barshelf pack ./my-widget</pre>
-            <p class="en">The command-line tool scaffolds, validates, and packages widgets. You don't need it to use BarShelf.</p>
-            <p class="ko">명령줄 도구로 위젯을 만들고 검증하고 묶습니다. BarShelf를 쓰는 데는 필요 없습니다.</p>
+            <p class="en"><a href="/guides/cli/">Set up the standalone CLI</a>, then run this command from the folder where you extracted it.</p>
+            <p class="ko"><a href="/guides/cli/">별도 CLI를 준비한</a> 뒤 압축을 푼 폴더에서 아래 명령을 실행하세요.</p>
+            <pre data-copy-code>./barshelf new hello-shelf --kind workflow</pre>
           </article>
         </div>
       </div>
@@ -1011,7 +1108,7 @@ barshelf pack ./my-widget</pre>
           <a class="btn dark" href="https://github.com/Open330/barshelf/releases/latest" rel="noopener" data-download>
             <span class="en">Download BarShelf</span><span class="ko">BarShelf 다운로드</span>
           </a>
-          <a class="btn light-line" href="https://github.com/Open330/barshelf/blob/main/docs/GETTING-STARTED.md" rel="noopener">
+          <a class="btn light-line" href="/guides/start-here/">
             <span class="en">Getting started</span><span class="ko">시작하기</span>
           </a>
         </div>
@@ -1023,6 +1120,7 @@ barshelf pack ./my-widget</pre>
     <div class="wrap foot">
       <a class="brand" href="#top"><img src="icon-512.png" alt="" />BarShelf</a>
       <a href="widgets/"><span class="en">Widgets</span><span class="ko">위젯</span></a>
+      <a href="/guides/"><span class="en">Guides</span><span class="ko">가이드</span></a>
       <a href="https://github.com/Open330/barshelf" rel="noopener">GitHub</a>
       <a href="https://github.com/Open330/barshelf/releases/latest" rel="noopener"><span class="en">Releases</span><span class="ko">릴리스</span></a>
       <a href="https://github.com/Open330/barshelf/blob/main/docs/GETTING-STARTED.md" rel="noopener"><span class="en">Docs</span><span class="ko">문서</span></a>
@@ -1035,62 +1133,11 @@ barshelf pack ./my-widget</pre>
 
   <script>
     (function () {
-      var root = document.documentElement;
-      var langButtons = document.querySelectorAll("[data-lang-btn]");
-      function setLang(lang) {
-        root.setAttribute("data-lang", lang);
-        root.setAttribute("lang", lang);
-        for (var i = 0; i < langButtons.length; i += 1) {
-          langButtons[i].setAttribute("aria-pressed", langButtons[i].getAttribute("data-lang-btn") === lang ? "true" : "false");
-        }
-      }
-      function savedLanguage() {
-        try {
-          var saved = localStorage.getItem("barshelf-lang");
-          if (saved === "en" || saved === "ko") return saved;
-        } catch (e) {}
-      }
-      var browserLanguage = (navigator.language || "en").toLowerCase().indexOf("ko") === 0 ? "ko" : "en";
-      setLang(savedLanguage() || browserLanguage);
-      window.addEventListener("pageshow", function (event) {
-        if (!event.persisted) return;
-        var saved = savedLanguage();
-        if (saved && root.lang !== saved) setLang(saved);
-      });
-      for (var j = 0; j < langButtons.length; j += 1) {
-        langButtons[j].addEventListener("click", function () {
-          var lang = this.getAttribute("data-lang-btn");
-          setLang(lang);
-          try { localStorage.setItem("barshelf-lang", lang); } catch (e) {}
-        });
-      }
-
       var nav = document.getElementById("nav");
       function updateNav() { nav.classList.toggle("scrolled", window.scrollY > 8); }
       updateNav();
       window.addEventListener("scroll", updateNav, { passive: true });
 
-      // Download buttons: straight to the latest release's app zip, so a
-      // click downloads instead of opening a page of three files. The zip's
-      // name carries the version, hence the lookup; the release page stays
-      // the link if it fails.
-      if (window.fetch) {
-        fetch("https://api.github.com/repos/Open330/barshelf/releases/latest", { headers: { Accept: "application/vnd.github+json" } })
-          .then(function (r) { return r.ok ? r.json() : null; })
-          .then(function (release) {
-            if (!release || !release.assets) return;
-            var zip = null;
-            for (var a = 0; a < release.assets.length; a += 1) {
-              if (/^BarShelf-[0-9.]+-arm64\.zip$/.test(release.assets[a].name)) { zip = release.assets[a]; break; }
-            }
-            if (!zip || !/^https:\/\/github\.com\/Open330\/barshelf\/releases\/download\//.test(zip.browser_download_url)) return;
-            var links = document.querySelectorAll("a[data-download]");
-            for (var d = 0; d < links.length; d += 1) links[d].setAttribute("href", zip.browser_download_url);
-          })
-          .catch(function () {});
-      }
-
-      var motion = window.matchMedia("(prefers-reduced-motion: reduce)");
       function load(video) {
         var sources = video.querySelectorAll("source[data-src]");
         if (!sources.length) return;
@@ -1102,58 +1149,25 @@ barshelf pack ./my-widget</pre>
       }
       document.querySelectorAll(".video-toggle").forEach(function (button) {
         var video = document.getElementById(button.getAttribute("aria-controls"));
-        var userPaused = false;
-        var automaticPauses = 0;
-        var nearViewport = !("IntersectionObserver" in window);
-
-        function play() {
-          load(video);
+        video.addEventListener("loadedmetadata", function () {
+          video.removeAttribute("aria-hidden");
           if (video.id === "film-video") video.controls = true;
-          video.play().catch(function () {});
-        }
-        function syncPlayback() {
-          if (motion.matches || !nearViewport) {
-            if (!video.paused) {
-              // The film's native controls also emit pause events.
-              automaticPauses += 1;
-              video.pause();
-            }
-          } else if (!userPaused && video.paused) {
-            play();
-          }
-        }
-
+        });
         video.addEventListener("play", function () {
-          if (!video.paused) userPaused = false;
           button.setAttribute("data-playing", "");
         });
         video.addEventListener("pause", function () {
-          if (automaticPauses) automaticPauses -= 1;
-          else userPaused = true;
           button.removeAttribute("data-playing");
         });
         button.addEventListener("click", function () {
           if (video.paused) {
-            userPaused = false;
-            play();
+            load(video);
+            video.play().catch(function () {});
           } else {
-            userPaused = true;
             video.pause();
           }
         });
         button.hidden = false;
-
-        if ("IntersectionObserver" in window) {
-          var observer = new IntersectionObserver(function (entries) {
-            nearViewport = entries[entries.length - 1].isIntersecting;
-            // Reduce Motion allows manually started videos to play.
-            if (!motion.matches) syncPlayback();
-          }, { rootMargin: "200px 0px" });
-          observer.observe(video);
-        } else if (!motion.matches) {
-          syncPlayback();
-        }
-        motion.addEventListener("change", syncPlayback);
       });
 
       var items = document.querySelectorAll(".reveal");
