@@ -61,5 +61,83 @@ final class WidgetReplacementTests: XCTestCase {
         XCTAssertTrue(SemanticVersionOrder.isNewer("0.7.47", than: "0.7.47-dirty"),
                       "a dev build sorts before its release, as before")
     }
-}
 
+    // MARK: Replacing only the approved copy
+
+    private func stagedKeepAwake(version: String, in root: URL) throws -> InstallCandidate {
+        let source = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("widgets/keep-awake", isDirectory: true)
+        let staging = root.appendingPathComponent("staging-\(version)", isDirectory: true)
+        let copy = staging.appendingPathComponent("keep-awake", isDirectory: true)
+        try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
+        try FileManager.default.copyItem(at: source, to: copy)
+        let manifestURL = copy.appendingPathComponent("widget.json")
+        var manifest = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: Data(contentsOf: manifestURL)) as? [String: Any]
+        )
+        manifest["version"] = version
+        try JSONSerialization.data(withJSONObject: manifest).write(to: manifestURL)
+        return InstallCandidate(try XCTUnwrap(
+            WidgetDiscovery.discover(under: staging, subdirectory: nil).candidates.first
+        ))
+    }
+
+    private func temporaryRoot() throws -> URL {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("replacement-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+        return root
+    }
+
+    /// The person approved updating 1.0 to 2.0; meanwhile another install put
+    /// 3.0 there. The approved replace must not overwrite 3.0.
+    func testAnInstallThatLandedAfterTheConfirmationIsNotReplaced() throws {
+        let root = try temporaryRoot()
+        let widgets = root.appendingPathComponent("widgets", isDirectory: true)
+        let id = "dev.barshelf.keep-awake"
+        try HeadlessInstaller.install(try stagedKeepAwake(version: "1.0.0", in: root), into: widgets, hostVersion: nil)
+        let approved = HeadlessInstaller.installedPackages(in: widgets)[id]
+        XCTAssertEqual(approved?.version, "1.0.0")
+
+        try HeadlessInstaller.install(try stagedKeepAwake(version: "3.0.0", in: root), into: widgets, hostVersion: nil)
+
+        XCTAssertThrowsError(try HeadlessInstaller.install(
+            try stagedKeepAwake(version: "2.0.0", in: root), into: widgets, hostVersion: nil,
+            expecting: .installed(approved)
+        )) { error in
+            XCTAssertEqual(error as? HeadlessInstallError, .changedSinceConfirmation(id))
+        }
+        XCTAssertEqual(HeadlessInstaller.installedPackages(in: widgets)[id]?.version, "3.0.0")
+    }
+
+    func testTheApprovedCopyIsReplaced() throws {
+        let root = try temporaryRoot()
+        let widgets = root.appendingPathComponent("widgets", isDirectory: true)
+        let id = "dev.barshelf.keep-awake"
+        try HeadlessInstaller.install(try stagedKeepAwake(version: "1.0.0", in: root), into: widgets, hostVersion: nil)
+        let approved = HeadlessInstaller.installedPackages(in: widgets)[id]
+
+        try HeadlessInstaller.install(
+            try stagedKeepAwake(version: "2.0.0", in: root), into: widgets, hostVersion: nil,
+            expecting: .installed(approved)
+        )
+        XCTAssertEqual(HeadlessInstaller.installedPackages(in: widgets)[id]?.version, "2.0.0")
+    }
+
+    /// A first install the person approved is refused if a copy appeared in
+    /// the meantime, since that copy was never shown to them.
+    func testAFirstInstallDoesNotReplaceACopyThatAppeared() throws {
+        let root = try temporaryRoot()
+        let widgets = root.appendingPathComponent("widgets", isDirectory: true)
+        let id = "dev.barshelf.keep-awake"
+        try HeadlessInstaller.install(try stagedKeepAwake(version: "3.0.0", in: root), into: widgets, hostVersion: nil)
+
+        XCTAssertThrowsError(try HeadlessInstaller.install(
+            try stagedKeepAwake(version: "2.0.0", in: root), into: widgets, hostVersion: nil,
+            expecting: .installed(nil)
+        ))
+        XCTAssertEqual(HeadlessInstaller.installedPackages(in: widgets)[id]?.version, "3.0.0")
+    }
+}

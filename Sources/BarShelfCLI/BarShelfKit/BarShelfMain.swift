@@ -155,10 +155,18 @@ public enum BarShelfMain {
             var failureCount = session.failures.count
             let hostVersion = installedHostVersion()
             for candidate in candidates {
-                let isUpdate = HeadlessInstaller.isInstalled(
-                    id: candidate.manifest.id, in: widgetsDir
+                let existing = HeadlessInstaller.installedPackages(in: widgetsDir)[candidate.manifest.id]
+                let isUpdate = existing != nil
+                let replacement = HeadlessInstaller.Replacement(
+                    installed: existing, incomingVersion: candidate.displayVersion
                 )
-                print("widget: \(candidate.displayLine)\(isUpdate ? " [update]" : "")")
+                let tag: String
+                switch replacement {
+                case .install: tag = ""
+                case .update: tag = " [update]"
+                case .downgrade: tag = " [older than installed \(existing?.version ?? "?")]"
+                }
+                print("widget: \(candidate.displayLine)\(tag)")
                 if candidate.permissionSummary.isEmpty {
                     print("  permissions: none")
                 } else {
@@ -174,14 +182,18 @@ public enum BarShelfMain {
                     }
                 }
 
+                var expecting = HeadlessInstaller.Expectation.anything
                 if !assumeYes {
                     if interactive {
-                        guard confirm(
-                            "  \(isUpdate ? "Update" : "Install") \(candidate.manifest.name)?"
-                        ) else {
+                        let verb = replacement == .downgrade
+                            ? "Replace with the older version of"
+                            : (isUpdate ? "Update" : "Install")
+                        guard confirm("  \(verb) \(candidate.manifest.name)?") else {
                             print("  skipped")
                             continue
                         }
+                        // Replace only what the prompt described.
+                        expecting = .installed(existing)
                     } else {
                         print("  (non-interactive input — proceeding; use --yes to silence this note)")
                     }
@@ -191,7 +203,7 @@ public enum BarShelfMain {
                     // The app that will run it decides, not this CLI: the two
                     // can be on different versions.
                     let destination = try HeadlessInstaller.install(
-                        candidate, into: widgetsDir, hostVersion: hostVersion
+                        candidate, into: widgetsDir, hostVersion: hostVersion, expecting: expecting
                     )
                     print("  \(isUpdate ? "updated" : "installed") → \(destination.path)")
                     installedCount += 1

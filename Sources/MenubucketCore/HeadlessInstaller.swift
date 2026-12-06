@@ -437,8 +437,14 @@ public enum HeadlessInstaller {
     /// a newer BarShelf is refused (`needsNewerHost`). Every install path goes
     /// through here, so none can skip the check. nil (a development build, or
     /// no app to ask) installs anything.
+    ///
+    /// `expecting` is what a person approved replacing. When given, the copy
+    /// on disk is checked against it under the same lock as the swap, so an
+    /// install that landed in between (the CLI, another window) is never
+    /// replaced without being shown (`changedSinceConfirmation`).
     public static func install(
-        _ candidate: InstallCandidate, into widgetsDir: URL, hostVersion: String?
+        _ candidate: InstallCandidate, into widgetsDir: URL, hostVersion: String?,
+        expecting: Expectation = .anything
     ) throws -> URL {
         if let reason = candidate.manifest.incompatibility(hostVersion: hostVersion) {
             throw HeadlessInstallError.needsNewerHost(reason)
@@ -447,6 +453,10 @@ public enum HeadlessInstaller {
         // so the app's launch refresh never sees the new files without
         // their record.
         return try BundledWidgetRefresher.withLedgerLock(for: widgetsDir) {
+            if case let .installed(approved) = expecting,
+               installedPackages(in: widgetsDir)[candidate.manifest.id] != approved {
+                throw HeadlessInstallError.changedSinceConfirmation(candidate.manifest.id)
+            }
             let installed = try installDirectory(
                 from: candidate.sourceDirectory,
                 to: installDestination(for: candidate.manifest.id, in: widgetsDir)
@@ -541,6 +551,14 @@ public enum HeadlessInstaller {
     /// Installed means a valid manifest with this id — not a folder name.
     public static func isInstalled(id: String, in widgetsDir: URL) -> Bool {
         installedPackages(in: widgetsDir)[id] != nil
+    }
+
+    /// What an install may replace.
+    public enum Expectation: Equatable, Sendable {
+        /// Whatever is installed (scripts, the CLI after its own prompt).
+        case anything
+        /// Exactly this copy, or nothing when nil: what a confirmation showed.
+        case installed(InstalledPackage?)
     }
 
     /// The copy of a package BarShelf loads.
@@ -733,6 +751,9 @@ public enum HeadlessInstallError: Error, LocalizedError, Equatable {
     case symbolicLinkInstall(String)
     /// The `<id>` folder exists but does not hold this widget.
     case destinationOccupied(String)
+    /// The installed copy of this id changed after the install was
+    /// confirmed; nothing was replaced.
+    case changedSinceConfirmation(String)
 
     public var errorDescription: String? {
         switch self {
@@ -744,6 +765,8 @@ public enum HeadlessInstallError: Error, LocalizedError, Equatable {
             return "\(path) is a symbolic link, which BarShelf does not update automatically. Update the folder it points to, or replace the link with the widget's folder; nothing was changed"
         case let .destinationOccupied(path):
             return "\(path) already exists but does not hold this widget. Move or remove it, then install again; nothing was changed"
+        case let .changedSinceConfirmation(id):
+            return "\(id) was changed by another install while this one was being confirmed; nothing was changed. Install again to see the version that is there now"
         case .noDownloadCandidates:
             return "no download URL could be derived from the input"
         case let .notHTTP(url):
