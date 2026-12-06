@@ -365,7 +365,6 @@
                           "text": "Unlocking happens in BarShelf's own prompt. This widget never sees a password.",
                           "role": "caption",
                           "foreground": "tertiary",
-                          "lineLimit": 2,
                           "widthFill": true
                         },
                         {
@@ -423,8 +422,7 @@
                     "type": "text",
                     "text": "Bitwarden is checking the master password; this takes a few seconds.",
                     "role": "caption",
-                    "foreground": "secondary",
-                    "lineLimit": 2
+                    "foreground": "secondary"
                   }
                 ]
               },
@@ -445,8 +443,7 @@
                     "type": "text",
                     "text": "Once, with your server, email and master password.",
                     "role": "caption",
-                    "foreground": "secondary",
-                    "lineLimit": 2
+                    "foreground": "secondary"
                   }
                 ]
               },
@@ -491,8 +488,7 @@
                     "type": "text",
                     "text": "BarShelf asks for your master password and keeps only the session.",
                     "role": "caption",
-                    "foreground": "secondary",
-                    "lineLimit": 2
+                    "foreground": "secondary"
                   }
                 ]
               }

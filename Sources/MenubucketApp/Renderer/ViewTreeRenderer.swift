@@ -262,15 +262,17 @@ struct WholeText: Layout {
 
 /// A text that wraps only between words: it is never laid out narrower
 /// than its widest word (the first subview, a hidden copy of each word
-/// drawn as the text is), and that word is also its ideal width, so a
-/// `ViewThatFits` takes the row it sits in only when every word can stay
-/// whole. Up to its full one-line width it takes what it is offered.
+/// drawn as the text is), or than a third of its one-line width (about
+/// three lines), and that is also its ideal width, so a `ViewThatFits`
+/// takes the row it sits in only when every word can stay whole and the
+/// text stays a few lines. Up to its full one-line width it takes what it
+/// is offered.
 struct WordSafeText: Layout {
     /// The text node once per word, drawn the same way (a hero number
     /// too), so the widest is the narrowest the text may go (a single word
     /// stays whole too); nil when the text has no words.
     static func probes(for node: UINode) -> [UINode]? {
-        let words = Array(Set(words(node.text ?? ""))).sorted()
+        let words = Array(Set(words(TextGlue.keepingValuesWhole(node.text ?? "")))).sorted()
         guard !words.isEmpty else { return nil }
         return words.map { word in
             var probe = node
@@ -285,9 +287,10 @@ struct WordSafeText: Layout {
         }
     }
 
-    /// The runs between spaces and line breaks.
+    /// The runs between spaces and line breaks; a no-break space ("3 h")
+    /// stays inside its word, as it does when the text wraps.
     static func words(_ text: String) -> [String] {
-        text.components(separatedBy: .whitespacesAndNewlines).filter { !$0.isEmpty }
+        text.components(separatedBy: TextGlue.breakingSpaces).filter { !$0.isEmpty }
     }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
@@ -304,13 +307,216 @@ struct WordSafeText: Layout {
         subviews[1].place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: bounds.height))
     }
 
+    /// The most lines a label beside a button wraps to before the button
+    /// goes under it instead: a sentence beside "Unlock" in a half-width
+    /// card otherwise stood as a column of one or two words a line.
+    static let maximumLines: CGFloat = 3
+
     private func width(for proposed: CGFloat?, subviews: Subviews) -> CGFloat {
         let full = subviews[1].sizeThatFits(.unspecified).width
-        let word = min(subviews[0].sizeThatFits(.unspecified).width, full)
+        let word = min(max(subviews[0].sizeThatFits(.unspecified).width, (full / Self.maximumLines).rounded(.up)), full)
         guard let proposed else { return word }
         // What the text takes of the offer: up to its one line, or all of
         // it when it fills (`widthFill`).
         return max(subviews[1].sizeThatFits(ProposedViewSize(width: proposed, height: nil)).width, word)
+    }
+}
+
+/// Keeps a value with its unit when a widget's text wraps: "3 h 10 min"
+/// may break between "3 h" and "10 min", never between "3" and "h"; "Nov
+/// 28" stays together; and a " · " separator never starts a line. Korean
+/// breaks only between words: macOS otherwise breaks between any two
+/// Hangul syllables ("3시간 10 / 분", "초미세 / 먼지"). Only how the
+/// text is drawn changes (no-break spaces and word joiners); what the
+/// widget wrote, and what VoiceOver reads, stays the same.
+enum TextGlue {
+    static let noBreakSpace: Character = "\u{00A0}"
+    static let wordJoiner: Character = "\u{2060}"
+
+    /// The spaces a line may break at: every white space but the no-break
+    /// ones (U+00A0, U+2007, U+202F, U+2060).
+    static let breakingSpaces: CharacterSet = CharacterSet.whitespacesAndNewlines
+        .subtracting(CharacterSet(charactersIn: "\u{00A0}\u{2007}\u{202F}\u{2060}"))
+
+    /// Month names a day number follows ("Nov 28", "December 3").
+    private static let months: Set<String> = [
+        "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "sept", "oct", "nov", "dec",
+        "january", "february", "march", "april", "june", "july", "august", "september",
+        "october", "november", "december",
+    ]
+
+    static func keepingValuesWhole(_ text: String) -> String {
+        guard text.contains(" ") || text.unicodeScalars.contains(where: isHangul) else { return text }
+        let characters = Array(text)
+        var out: [Character] = []
+        out.reserveCapacity(characters.count + 4)
+        for (index, character) in characters.enumerated() {
+            let before = index > 0 ? characters[index - 1] : nil
+            let after = index + 1 < characters.count ? characters[index + 1] : nil
+            if character == " ", let before, let after,
+               (before.isNumber && joinsANumber(after)) || after == "·"
+                || (after.isNumber && endsWithMonth(characters, before: index)) {
+                out.append(noBreakSpace)
+                continue
+            }
+            // "3시간", "10분", "초미세먼지": no break inside a Korean word or
+            // between a number and the unit written right after it.
+            if let before, isHangul(character), isHangul(before) || before.isNumber {
+                out.append(wordJoiner)
+            }
+            out.append(character)
+        }
+        return String(out)
+    }
+
+    /// What may follow a number as its unit: a word ("h", "min", "MB",
+    /// "seconds", "시간") or a sign ("°", "%", "µg").
+    private static func joinsANumber(_ character: Character) -> Bool {
+        character.isLetter || "°%‰µ′″".contains(character)
+    }
+
+    private static func isHangul(_ character: Character) -> Bool {
+        character.unicodeScalars.count == 1 && character.unicodeScalars.first.map(isHangul) == true
+    }
+
+    private static func isHangul(_ scalar: Unicode.Scalar) -> Bool {
+        (0xAC00...0xD7A3).contains(scalar.value)
+    }
+
+    /// Whether the word ending just before `index` is a month name.
+    private static func endsWithMonth(_ characters: [Character], before index: Int) -> Bool {
+        var start = index
+        while start > 0, characters[start - 1].isLetter { start -= 1 }
+        guard start < index, start == 0 || !characters[start - 1].isLetter else { return false }
+        return months.contains(String(characters[start..<index]).lowercased())
+    }
+}
+
+/// VoiceOver reads a text as the widget wrote it, not with the no-break
+/// spaces and word joiners `TextGlue` draws it with. A widget's own
+/// accessibility label, applied around the node, still wins.
+struct SpokenAsWritten: ViewModifier {
+    let node: UINode
+
+    func body(content: Content) -> some View {
+        let text = node.text ?? ""
+        if node.effectiveAccessibilityLabel == nil, TextGlue.keepingValuesWhole(text) != text {
+            content.accessibilityLabel(Text(verbatim: text))
+        } else {
+            content
+        }
+    }
+}
+
+/// A label–spacer–value row (`NodeView.rowSplit`), laid out as one of:
+/// - one line, the value at the trailing edge, when all of it fits;
+/// - at Default (`labelMayTruncate`), still one line with the value whole
+///   and the label taking the rest, when that leaves the label at least
+///   half the row (a long reminder title beside "Tomorrow");
+/// - else the value under the label, so neither is cut to "Pay…  Overd…".
+///
+/// Subviews: an optional leading mark (an image) that stays beside the
+/// label, then the label, then the value.
+struct LabelValueRow: Layout {
+    var spacing: CGFloat
+    var lineGap: CGFloat
+    var labelMayTruncate: Bool
+
+    enum Mode: Equatable { case oneLine, labelTruncates, stacked }
+
+    /// Which layout a row takes: `available` is the width after the mark,
+    /// `label` and `value` the one-line widths of each.
+    static func mode(available: CGFloat, label: CGFloat, value: CGFloat, spacing: CGFloat,
+                     labelMayTruncate: Bool) -> Mode {
+        if label + spacing + value <= available + 0.5 { return .oneLine }
+        if labelMayTruncate, available - spacing - value >= min(label, available / 2) { return .labelTruncates }
+        return .stacked
+    }
+
+    private struct Parts {
+        var mark: LayoutSubview?
+        var label: LayoutSubview
+        var value: LayoutSubview
+    }
+
+    private func parts(_ subviews: Subviews) -> Parts? {
+        switch subviews.count {
+        case 2: return Parts(mark: nil, label: subviews[0], value: subviews[1])
+        case 3: return Parts(mark: subviews[0], label: subviews[1], value: subviews[2])
+        default: return nil
+        }
+    }
+
+    private struct Frames {
+        var mark: CGRect?
+        var label: CGRect
+        var value: CGRect
+        var size: CGSize
+    }
+
+    private func frames(_ parts: Parts, width proposed: CGFloat?) -> Frames {
+        let markSize = parts.mark?.sizeThatFits(.unspecified) ?? .zero
+        let indent = parts.mark == nil ? 0 : markSize.width + spacing
+        let label = parts.label.sizeThatFits(.unspecified)
+        let value = parts.value.sizeThatFits(.unspecified)
+        guard let proposed else {
+            let height = max(markSize.height, label.height, value.height)
+            return Frames(
+                mark: parts.mark.map { _ in CGRect(x: 0, y: (height - markSize.height) / 2, width: markSize.width, height: markSize.height) },
+                label: CGRect(x: indent, y: (height - label.height) / 2, width: label.width, height: label.height),
+                value: CGRect(x: indent + label.width + spacing, y: (height - value.height) / 2, width: value.width, height: value.height),
+                size: CGSize(width: indent + label.width + spacing + value.width, height: height)
+            )
+        }
+        let available = max(0, proposed - indent)
+        switch Self.mode(available: available, label: label.width, value: value.width, spacing: spacing,
+                         labelMayTruncate: labelMayTruncate) {
+        case .oneLine, .labelTruncates:
+            let valueWidth = min(value.width, available)
+            let labelWidth = max(0, min(label.width, available - spacing - valueWidth))
+            let labelHeight = parts.label.sizeThatFits(ProposedViewSize(width: labelWidth, height: nil)).height
+            let height = max(markSize.height, labelHeight, value.height)
+            return Frames(
+                mark: parts.mark.map { _ in CGRect(x: 0, y: (height - markSize.height) / 2, width: markSize.width, height: markSize.height) },
+                label: CGRect(x: indent, y: (height - labelHeight) / 2, width: labelWidth, height: labelHeight),
+                value: CGRect(x: proposed - valueWidth, y: (height - value.height) / 2, width: valueWidth, height: value.height),
+                size: CGSize(width: proposed, height: height)
+            )
+        case .stacked:
+            let labelHeight = parts.label.sizeThatFits(ProposedViewSize(width: available, height: nil)).height
+            let valueWidth = min(value.width, available)
+            let valueHeight = parts.value.sizeThatFits(ProposedViewSize(width: valueWidth, height: nil)).height
+            // The mark sits on the label's first line, as in a
+            // first-text-baseline stack.
+            let labelBaseline = parts.label.dimensions(in: ProposedViewSize(width: available, height: nil))[VerticalAlignment.firstTextBaseline]
+            let markBaseline = parts.mark?.dimensions(in: .unspecified)[VerticalAlignment.firstTextBaseline] ?? 0
+            let markY = labelBaseline - markBaseline
+            let top = max(0, -markY)
+            let labelRect = CGRect(x: indent, y: top, width: available, height: labelHeight)
+            let valueRect = CGRect(x: indent, y: labelRect.maxY + lineGap, width: valueWidth, height: valueHeight)
+            let markRect = parts.mark.map { _ in
+                CGRect(x: 0, y: top + markY, width: markSize.width, height: markSize.height)
+            }
+            let height = max(valueRect.maxY, markRect?.maxY ?? 0)
+            return Frames(mark: markRect, label: labelRect, value: valueRect, size: CGSize(width: proposed, height: height))
+        }
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let parts = parts(subviews) else { return .zero }
+        return frames(parts, width: proposal.width).size
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard let parts = parts(subviews) else { return }
+        let frames = frames(parts, width: bounds.width)
+        func place(_ view: LayoutSubview, _ rect: CGRect) {
+            view.place(at: CGPoint(x: bounds.minX + rect.minX, y: bounds.minY + rect.minY),
+                       proposal: ProposedViewSize(width: rect.width, height: rect.height))
+        }
+        if let mark = parts.mark, let rect = frames.mark { place(mark, rect) }
+        place(parts.label, frames.label)
+        place(parts.value, frames.value)
     }
 }
 
@@ -457,22 +663,31 @@ struct NodeView: View {
         }
     }
 
-    /// A row that may wrap at a larger text size: a plain label–value
-    /// `hstack`, exactly a text, a spacer and a text (title … due date,
-    /// name … value), with an optional leading image kept beside them.
-    /// Returns those parts; nil at Default and for anything else: a row
+    /// A row whose value moves under its label when the two do not fit
+    /// side by side (`LabelValueRow`): a plain label–value `hstack` in a
+    /// card, exactly a text, a spacer and a text (title … due date, name
+    /// … value), with an optional leading image kept beside them.
+    /// Returns those parts; nil outside a card (no `cardTextSize`: a
+    /// gallery tile, a dock glance) and for anything else: a row
     /// with a button, a tap action or a drag, a second spacer, a hidden
     /// part, or an author's own `alignment` keeps the layout it was given.
     static func rowSplit(
         _ node: UINode, textSize: AppPreferences.CardTextSize?
     ) -> (mark: [UINode], leading: [UINode], trailing: [UINode])? {
-        guard Typography.cardScale(textSize) > 1, var children = node.children,
+        guard textSize != nil, var children = node.children,
               node.alignment == nil, node.action == nil, node.drag == nil, node.hidden != true,
               children.allSatisfy({ $0.action == nil && $0.drag == nil && $0.hidden != true })
         else { return nil }
         var mark: [UINode] = []
         if children.first?.type == "image" { mark = [children.removeFirst()] }
         guard children.map(\.type) == ["text", "spacer", "text"] else { return nil }
+        // At Default a list row held to one line (a process, a container,
+        // a device: `lineLimit` 1 on its label or value) keeps that line
+        // and truncates, so the list stays even. A larger size still moves
+        // its value under the label rather than cut it.
+        if Typography.cardScale(textSize) == 1, children[0].lineLimit == 1 || children[2].lineLimit == 1 {
+            return nil
+        }
         return (mark, [children[0]], [children[2]])
     }
 
@@ -502,24 +717,19 @@ struct NodeView: View {
             }
         case .hstack:
             if let split = Self.rowSplit(node, textSize: textSize) {
-                // A label–spacer–value row at a larger text size: the value
-                // under the label (a leading mark kept beside them), never
-                // truncated. At Large, one line still when all of it fits.
-                let stacked = HStack(alignment: .firstTextBaseline, spacing: (node.spacing ?? Spacing.stack) * scale) {
+                // A label–spacer–value row: one line when all of it fits,
+                // the value at the trailing edge. Otherwise the value under
+                // the label (a leading mark kept beside them), never cut
+                // ("Pay…  Overd…"). At Default a long label may still
+                // truncate beside a whole value when it keeps half the row.
+                LabelValueRow(
+                    spacing: (node.spacing ?? Spacing.stack) * scale,
+                    lineGap: Spacing.hair * scale,
+                    labelMayTruncate: Typography.cardScale(textSize) == 1
+                ) {
                     NodeChildrenView(nodes: split.mark)
-                    VStack(alignment: .leading, spacing: Spacing.hair * scale) {
-                        NodeChildrenView(nodes: split.leading)
-                        NodeChildrenView(nodes: split.trailing)
-                    }
-                }
-                // One line when the whole row fits at its ideal width; the
-                // line then stays flexible, so the spacer still pushes the
-                // value to the trailing edge.
-                ViewThatFits(in: .horizontal) {
-                    HStack(alignment: hstackAlignment, spacing: (node.spacing ?? Spacing.stack) * scale) {
-                        NodeChildrenView(nodes: node.children ?? [], textsWhole: true)
-                    }
-                    stacked
+                    NodeChildrenView(nodes: split.leading)
+                    NodeChildrenView(nodes: split.trailing)
                 }
             } else if let alignment = Self.actionRow(node) {
                 // Buttons side by side with their whole labels when they
@@ -713,6 +923,7 @@ struct NodeView: View {
             styledText(overrideColor: .white)
                 .lineLimit(lineLimit)
                 .minimumScaleFactor(minimumScale)
+                .modifier(SpokenAsWritten(node: node))
                 .padding(Spacing.xxs + 1)
                 .background(Circle().fill(fillColor))
         } else {
@@ -720,11 +931,12 @@ struct NodeView: View {
                 .lineLimit(lineLimit)
                 .minimumScaleFactor(minimumScale)
                 .fixedSize(horizontal: false, vertical: true)
+                .modifier(SpokenAsWritten(node: node))
         }
     }
 
     private func styledText(overrideColor: Color?) -> Text {
-        var text = Text(node.text ?? "")
+        var text = Text(TextGlue.keepingValuesWhole(node.text ?? ""))
         var font: Font
         switch node.role {
         case "title":

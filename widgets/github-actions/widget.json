@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "id": "dev.barshelf.github-actions",
   "name": "GitHub Actions",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "minHostVersion": "0.7.32",
   "icon": "bolt.horizontal.circle.fill",
   "bucket": {

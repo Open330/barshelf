@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "id": "dev.barshelf.site-monitor",
   "name": "Site Monitor",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "minHostVersion": "0.7.21",
   "icon": "antenna.radiowaves.left.and.right",
   "bucket": {

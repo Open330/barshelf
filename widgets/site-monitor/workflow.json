@@ -207,8 +207,7 @@
                 "type": "text",
                 "text": "This Mac has no connection, so the site isn’t counted as down.",
                 "role": "caption",
-                "foreground": "secondary",
-                "lineLimit": 2
+                "foreground": "secondary"
               }
             ]
           }
@@ -221,8 +220,7 @@
               "type": "text",
               "text": "${transforms.reason}",
               "role": "title",
-              "foreground": "danger",
-              "lineLimit": 2
+              "foreground": "danger"
             },
             {
               "type": "text",

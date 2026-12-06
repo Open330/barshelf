@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "id": "dev.barshelf.weather",
   "name": "Weather",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "icon": "cloud.sun.fill",
   "bucket": {
     "group": "Everyday",

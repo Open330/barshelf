@@ -128,7 +128,6 @@
                     "text": "µg/m³ · ${transforms.show.w25}",
                     "role": "caption",
                     "foreground": "secondary",
-                    "lineLimit": 1,
                     "desktopRole": "detail"
                   }
                 ]
@@ -151,7 +150,7 @@
                   {
                     "type": "text",
                     "text": "${transforms.show.pm10}",
-                    "size": 24,
+                    "size": 36,
                     "role": "title",
                     "monospacedDigit": true,
                     "foreground": "${transforms.show.t10}",
@@ -162,19 +161,18 @@
                     "text": "µg/m³ · ${transforms.show.w10}",
                     "role": "caption",
                     "foreground": "secondary",
-                    "lineLimit": 1,
                     "desktopRole": "detail"
                   }
                 ]
               }
-            ]
+            ],
+            "alignment": "top"
           },
           {
             "type": "text",
             "text": "US AQI ${transforms.show.us} · EU AQI ${transforms.show.eu} · ${transforms.show.at}",
             "role": "caption",
             "foreground": "tertiary",
-            "lineLimit": 1,
             "desktopRole": "hide"
           }
         ]
@@ -194,7 +192,6 @@
             "text": "${errors.air.message}",
             "role": "caption",
             "foreground": "tertiary",
-            "lineLimit": 2,
             "desktopRole": "hide"
           },
           {
@@ -233,7 +230,6 @@
             "text": "${errors.air.message}",
             "role": "caption",
             "foreground": "tertiary",
-            "lineLimit": 2,
             "desktopRole": "hide"
           },
           {
@@ -272,7 +268,6 @@
             "text": "${errors.air.message}",
             "role": "caption",
             "foreground": "tertiary",
-            "lineLimit": 2,
             "desktopRole": "hide"
           },
           {
@@ -311,7 +306,6 @@
             "text": "${errors.air.message}",
             "role": "caption",
             "foreground": "tertiary",
-            "lineLimit": 2,
             "desktopRole": "hide"
           },
           {
@@ -351,7 +345,6 @@
           "text": "${errors.air.message}",
           "role": "caption",
           "foreground": "tertiary",
-          "lineLimit": 2,
           "desktopRole": "hide"
         },
         {
