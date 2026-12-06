@@ -326,6 +326,7 @@ final class RemoteImageRetryTests: XCTestCase {
         })
         wait(for: [failed], timeout: 10)
         XCTAssertEqual(RemoteImageURLProtocol.requests.count, 1)
+        waitUntil { RemoteImageURLProtocol.stoppedRequests > 0 }
         XCTAssertGreaterThan(RemoteImageURLProtocol.stoppedRequests, 0)
     }
 
