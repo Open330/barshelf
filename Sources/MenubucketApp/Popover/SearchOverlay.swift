@@ -395,7 +395,7 @@ struct SearchField: NSViewRepresentable {
         field.onWindowAvailable = { [weak coordinator = context.coordinator] field in
             coordinator?.focusIfNeeded(field)
         }
-        field.placeholderString = placeholder
+        field.placeholderAttributedString = Self.placeholderText(placeholder, fontSize: fontSize)
         // Preserve AppKit's standard focus ring. Search is opened by ⌘F, so a
         // clear keyboard-focus cue is more useful than blending into the
         // popover chrome.
@@ -405,6 +405,28 @@ struct SearchField: NSViewRepresentable {
         Self.scaleMagnifier(of: field, to: fontSize)
         field.isEnabled = context.environment.isEnabled
         return field
+    }
+
+    /// The placeholder, ending in "…" when the field is narrower than it
+    /// ("Find a shortcu" before).
+    static func placeholderText(_ placeholder: String, fontSize: CGFloat) -> NSAttributedString {
+        let style = NSMutableParagraphStyle()
+        style.lineBreakMode = .byTruncatingTail
+        return NSAttributedString(string: placeholder, attributes: [
+            .font: NSFont.systemFont(ofSize: fontSize),
+            .foregroundColor: NSColor.placeholderTextColor,
+            .paragraphStyle: style,
+        ])
+    }
+
+    /// The magnifier, the clear button and the field's insets, beside the
+    /// placeholder's own width.
+    static let chromeWidth: CGFloat = 44
+
+    /// The narrowest the field shows all of `placeholder`.
+    static func minimumWidth(placeholder: String, fontSize: CGFloat = SearchField.fontSize) -> CGFloat {
+        let text = (placeholder as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: fontSize)])
+        return (text.width + chromeWidth).rounded(.up)
     }
 
     /// At a larger text size the built-in magnifier grows with the text;
@@ -423,10 +445,13 @@ struct SearchField: NSViewRepresentable {
         // so Enter/arrow keys use the current query, results, and selection.
         context.coordinator.parent = self
         if field.stringValue != text { field.stringValue = text }
-        if field.placeholderString != placeholder { field.placeholderString = placeholder }
-        if field.font?.pointSize != fontSize {
+        let fontChanged = field.font?.pointSize != fontSize
+        if fontChanged {
             field.font = .systemFont(ofSize: fontSize)
             Self.scaleMagnifier(of: field, to: fontSize)
+        }
+        if fontChanged || field.placeholderAttributedString?.string != placeholder {
+            field.placeholderAttributedString = Self.placeholderText(placeholder, fontSize: fontSize)
         }
         // SwiftUI's disabled environment does not automatically disable an
         // AppKit-backed field. Mirror it so an offscreen/blocked widget search

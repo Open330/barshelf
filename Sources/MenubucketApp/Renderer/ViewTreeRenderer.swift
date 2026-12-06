@@ -214,6 +214,11 @@ struct NodeChildrenView: View {
             child(item.node)
                 .fixedSize(horizontal: buttonsWhole && item.node.type == "button" && item.node.hidden != true,
                            vertical: false)
+                // A spacer takes only the room the parts beside it leave:
+                // a stack shares out its width evenly first, and a value
+                // held to one line was cut ("this Mac o…", "2026.11.2 →
+                // 2026.…") beside a spacer standing wide.
+                .layoutPriority(item.node.type == "spacer" ? -1 : 0)
         }
     }
 
@@ -324,7 +329,9 @@ struct WordSafeText: Layout {
 
 /// Keeps a value with its unit when a widget's text wraps: "3 h 10 min"
 /// may break between "3 h" and "10 min", never between "3" and "h"; "Nov
-/// 28" stays together; and a " · " separator never starts a line. Korean
+/// 28" stays together; and a " · " separator never starts a line (that
+/// it does not end one either is `SeparatedText`'s: it breaks where a
+/// separator was, when it can). Korean
 /// breaks only between words: macOS otherwise breaks between any two
 /// Hangul syllables ("3시간 10 / 분", "초미세 / 먼지"). Only how the
 /// text is drawn changes (no-break spaces and word joiners); what the
@@ -392,6 +399,91 @@ enum TextGlue {
     }
 }
 
+/// Holds its content off the trailing edge by `inset`, but never so far
+/// that the content is left narrower than `minimumWidth`: then the inset
+/// gives way first.
+struct TrailingInset: Layout {
+    var inset: CGFloat
+    var minimumWidth: CGFloat
+
+    static func contentWidth(for width: CGFloat, inset: CGFloat, minimum: CGFloat) -> CGFloat {
+        max(min(width, minimum), width - inset)
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let content = subviews.first else { return .zero }
+        guard let width = proposal.width else {
+            let ideal = content.sizeThatFits(ProposedViewSize(width: nil, height: proposal.height))
+            return CGSize(width: ideal.width + inset, height: ideal.height)
+        }
+        let inner = Self.contentWidth(for: width, inset: inset, minimum: minimumWidth)
+        let size = content.sizeThatFits(ProposedViewSize(width: inner, height: proposal.height))
+        return CGSize(width: width, height: size.height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let inner = Self.contentWidth(for: bounds.width, inset: inset, minimum: minimumWidth)
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(width: inner, height: bounds.height))
+    }
+}
+
+/// A text made of parts joined by " · " ("µg/m³ · Good", "US AQI 47 ·
+/// EU AQI 46 · 04:00"), drawn so that no line starts or ends with a
+/// separator: when it does not fit on one line, a line break takes the
+/// place of a separator instead of wrapping after it.
+enum SeparatedText {
+    static let separator = " · "
+
+    /// The ways of drawing `text`, in the order to try them: on one line,
+    /// then broken at one separator (as much as possible on the first
+    /// line), then at two, … then, when none fits, as written, wrapping
+    /// as any text does. A way with more lines than `lineLimit` is left
+    /// out: it would cut what follows ("Work / Docs…" for "Work · Docs ·
+    /// Update the onboarding guide" held to two lines). A separator
+    /// between two numbers ("3 · 4") is not a place to break. Nil for a
+    /// text with no separator, or with so many that trying each way
+    /// costs more than it is worth (it is then drawn as written).
+    static func variants(_ text: String, lineLimit: Int? = nil) -> [String]? {
+        guard !text.contains("\n") else { return nil }
+        var parts: [String] = []
+        for part in text.components(separatedBy: separator) {
+            if let last = parts.last, isBareNumber(last.split(separator: " ").last),
+               isBareNumber(part.split(separator: " ").first) {
+                parts[parts.count - 1] = last + separator + part
+            } else {
+                parts.append(part)
+            }
+        }
+        let joints = parts.count - 1
+        guard (1...4).contains(joints), !parts.contains(where: { $0.trimmingCharacters(in: .whitespaces).isEmpty })
+        else { return nil }
+        let breaks = (0..<(1 << joints)).sorted { a, b in
+            let (ca, cb) = (a.nonzeroBitCount, b.nonzeroBitCount)
+            if ca != cb { return ca < cb }
+            // Fewer, later breaks first: the first lines hold the most.
+            return a < b
+        }
+        let ways = breaks
+            .filter { lineLimit == nil || $0.nonzeroBitCount + 1 <= lineLimit! }
+            .map { mask in
+                var out = parts[0]
+                for joint in 0..<joints {
+                    out += (mask & (1 << (joints - 1 - joint))) != 0 ? "\n" : separator
+                    out += parts[joint + 1]
+                }
+                return out
+            }
+        return ways + [text]
+    }
+
+    /// "3", "4.5", "1,200": a number with nothing after it ("04:00" and
+    /// "3h" are readings of their own).
+    private static func isBareNumber(_ word: Substring?) -> Bool {
+        guard let word, !word.isEmpty, word.first?.isNumber == true else { return false }
+        return word.allSatisfy { $0.isNumber || $0 == "." || $0 == "," }
+    }
+}
+
 /// VoiceOver reads a text as the widget wrote it, not with the no-break
 /// spaces and word joiners `TextGlue` draws it with. A widget's own
 /// accessibility label, applied around the node, still wins.
@@ -410,41 +502,67 @@ struct SpokenAsWritten: ViewModifier {
 
 /// A label–spacer–value row (`NodeView.rowSplit`), laid out as one of:
 /// - one line, the value at the trailing edge, when all of it fits;
-/// - at Default (`labelMayTruncate`), still one line with the value whole
-///   and the label taking the rest, when that leaves the label at least
-///   half the row (a long reminder title beside "Tomorrow");
-/// - else the value under the label, so neither is cut to "Pay…  Overd…".
+/// - a row held to one line (`mayStack` false: a container, a process at
+///   Default) keeps it: the label gives way and the value stays whole,
+///   or as whole as a third of the row left to the label allows;
+/// - at Default (`labelMayTruncate`), the label wrapped beside a whole
+///   value when that leaves the label at least half the row and every
+///   word of it (a long reminder title beside "Tomorrow");
+/// - else the value under the label, so neither is cut to "Pay…  Overd…"
+///   or "Confirm the / dentist an…  Tomorrow".
 ///
-/// Subviews: an optional leading mark (an image) that stays beside the
-/// label, then the label, then the value.
+/// Subviews: an optional leading mark (an image, `hasMark`) that stays
+/// beside the label, then the label, then the value, then an optional
+/// hidden copy of the label with no line limit (`hasProbe`) to tell
+/// whether the label would be cut beside the value.
 struct LabelValueRow: Layout {
     var spacing: CGFloat
     var lineGap: CGFloat
     var labelMayTruncate: Bool
+    var mayStack = true
+    var hasMark = false
+    var hasProbe = false
 
     enum Mode: Equatable { case oneLine, labelTruncates, stacked }
 
     /// Which layout a row takes: `available` is the width after the mark,
     /// `label` and `value` the one-line widths of each.
     static func mode(available: CGFloat, label: CGFloat, value: CGFloat, spacing: CGFloat,
-                     labelMayTruncate: Bool) -> Mode {
+                     labelMayTruncate: Bool, mayStack: Bool = true) -> Mode {
         if label + spacing + value <= available + 0.5 { return .oneLine }
+        if !mayStack { return .labelTruncates }
         if labelMayTruncate, available - spacing - value >= min(label, available / 2) { return .labelTruncates }
         return .stacked
+    }
+
+    /// The width a value held to one line takes beside its label: all of
+    /// it, unless that leaves the label less than a third of the row (a
+    /// long server address beside "Server").
+    static func oneLineValueWidth(available: CGFloat, label: CGFloat, value: CGFloat, spacing: CGFloat) -> CGFloat {
+        max(0, min(value, available - spacing - min(label, available / 3)))
     }
 
     private struct Parts {
         var mark: LayoutSubview?
         var label: LayoutSubview
         var value: LayoutSubview
+        var probe: LayoutSubview?
     }
 
     private func parts(_ subviews: Subviews) -> Parts? {
-        switch subviews.count {
-        case 2: return Parts(mark: nil, label: subviews[0], value: subviews[1])
-        case 3: return Parts(mark: subviews[0], label: subviews[1], value: subviews[2])
-        default: return nil
-        }
+        let expected = 2 + (hasMark ? 1 : 0) + (hasProbe ? 1 : 0)
+        guard subviews.count == expected else { return nil }
+        let start = hasMark ? 1 : 0
+        return Parts(mark: hasMark ? subviews[0] : nil, label: subviews[start], value: subviews[start + 1],
+                     probe: hasProbe ? subviews[start + 2] : nil)
+    }
+
+    /// Whether the label, wrapped in `width`, keeps every word: its
+    /// unlimited copy is no taller there than it is.
+    private func labelStaysWhole(_ parts: Parts, width: CGFloat) -> Bool {
+        guard let probe = parts.probe else { return true }
+        let proposal = ProposedViewSize(width: width, height: nil)
+        return probe.sizeThatFits(proposal).height <= parts.label.sizeThatFits(proposal).height + 0.5
     }
 
     private struct Frames {
@@ -469,17 +587,26 @@ struct LabelValueRow: Layout {
             )
         }
         let available = max(0, proposed - indent)
-        switch Self.mode(available: available, label: label.width, value: value.width, spacing: spacing,
-                         labelMayTruncate: labelMayTruncate) {
+        var mode = Self.mode(available: available, label: label.width, value: value.width, spacing: spacing,
+                             labelMayTruncate: labelMayTruncate, mayStack: mayStack)
+        if mode == .labelTruncates, mayStack,
+           !labelStaysWhole(parts, width: max(0, available - spacing - value.width)) {
+            mode = .stacked
+        }
+        switch mode {
         case .oneLine, .labelTruncates:
-            let valueWidth = min(value.width, available)
+            let valueWidth = mayStack
+                ? min(value.width, available)
+                : Self.oneLineValueWidth(available: available, label: label.width, value: value.width, spacing: spacing)
             let labelWidth = max(0, min(label.width, available - spacing - valueWidth))
             let labelHeight = parts.label.sizeThatFits(ProposedViewSize(width: labelWidth, height: nil)).height
-            let height = max(markSize.height, labelHeight, value.height)
+            let valueHeight = valueWidth < value.width
+                ? parts.value.sizeThatFits(ProposedViewSize(width: valueWidth, height: nil)).height : value.height
+            let height = max(markSize.height, labelHeight, valueHeight)
             return Frames(
                 mark: parts.mark.map { _ in CGRect(x: 0, y: (height - markSize.height) / 2, width: markSize.width, height: markSize.height) },
                 label: CGRect(x: indent, y: (height - labelHeight) / 2, width: labelWidth, height: labelHeight),
-                value: CGRect(x: proposed - valueWidth, y: (height - value.height) / 2, width: valueWidth, height: value.height),
+                value: CGRect(x: proposed - valueWidth, y: (height - valueHeight) / 2, width: valueWidth, height: valueHeight),
                 size: CGSize(width: proposed, height: height)
             )
         case .stacked:
@@ -517,6 +644,7 @@ struct LabelValueRow: Layout {
         if let mark = parts.mark, let rect = frames.mark { place(mark, rect) }
         place(parts.label, frames.label)
         place(parts.value, frames.value)
+        parts.probe?.place(at: bounds.origin, proposal: .zero)
     }
 }
 
@@ -669,26 +797,45 @@ struct NodeView: View {
     /// … value), with an optional leading image kept beside them.
     /// Returns those parts; nil outside a card (no `cardTextSize`: a
     /// gallery tile, a dock glance) and for anything else: a row
-    /// with a button, a tap action or a drag, a second spacer, a hidden
-    /// part, or an author's own `alignment` keeps the layout it was given.
+    /// with a button, a tapped part or a drag, a tap action on a row whose
+    /// label may wrap (`actionSplit`'s), a second spacer, a hidden part,
+    /// or an author's own `alignment` keeps the layout it was given.
     static func rowSplit(
         _ node: UINode, textSize: AppPreferences.CardTextSize?
-    ) -> (mark: [UINode], leading: [UINode], trailing: [UINode])? {
-        guard textSize != nil, var children = node.children,
-              node.alignment == nil, node.action == nil, node.drag == nil, node.hidden != true,
+    ) -> (mark: [UINode], leading: [UINode], trailing: [UINode], oneLine: Bool)? {
+        // A `switch` that chose nothing leaves a `none` part: not a part.
+        guard textSize != nil, var children = node.children?.filter({ $0.type != "none" }),
+              node.alignment == nil, node.drag == nil, node.hidden != true,
               children.allSatisfy({ $0.action == nil && $0.drag == nil && $0.hidden != true })
         else { return nil }
         var mark: [UINode] = []
         if children.first?.type == "image" { mark = [children.removeFirst()] }
         guard children.map(\.type) == ["text", "spacer", "text"] else { return nil }
-        // At Default a list row held to one line (a process, a container,
-        // a device: `lineLimit` 1 on its label or value) keeps that line
-        // and truncates, so the list stays even. A larger size still moves
-        // its value under the label rather than cut it.
-        if Typography.cardScale(textSize) == 1, children[0].lineLimit == 1 || children[2].lineLimit == 1 {
-            return nil
-        }
-        return (mark, [children[0]], [children[2]])
+        // A tapped row is `actionSplit`'s, unless its label is held to one
+        // line, which that leaves to a plain row: a shortcut in a list
+        // ("No…  Fa-vorite app" at half width before).
+        if node.action != nil, children[0].lineLimit != 1 { return nil }
+        // At Default a list row whose value is held to one line (a
+        // container's status, a server address: `lineLimit` 1) keeps that
+        // line, so the list stays even; its label gives way and its value
+        // stays whole ("Up 3 h…" before). A larger size still moves the
+        // value under the label rather than cut either.
+        let oneLine = Typography.cardScale(textSize) == 1 && children[2].lineLimit == 1
+        return (mark, [children[0]], [children[2]], oneLine)
+    }
+
+    /// The label of a label–value row once more, unlimited and unseen:
+    /// `LabelValueRow` measures it to tell whether the label wrapped
+    /// beside the value would be cut ("Confirm the / dentist an…").
+    static func wholeLabelProbe(_ label: UINode) -> UINode {
+        var probe = label
+        probe.lineLimit = nil
+        probe.action = nil
+        probe.drag = nil
+        probe.help = nil
+        probe.accessibility = nil
+        probe.id = nil
+        return probe
     }
 
     /// `hstack` cross-axis alignment from the node's `alignment` hint.
@@ -722,14 +869,26 @@ struct NodeView: View {
                 // the label (a leading mark kept beside them), never cut
                 // ("Pay…  Overd…"). At Default a long label may still
                 // truncate beside a whole value when it keeps half the row.
+                let labelMayTruncate = Typography.cardScale(textSize) == 1
+                // A label held to a few lines must keep every word beside
+                // the value; one held to one line may give way (a file).
+                let probes = labelMayTruncate && !split.oneLine && (split.leading.first?.lineLimit ?? 1) > 1
                 LabelValueRow(
                     spacing: (node.spacing ?? Spacing.stack) * scale,
                     lineGap: Spacing.hair * scale,
-                    labelMayTruncate: Typography.cardScale(textSize) == 1
+                    labelMayTruncate: labelMayTruncate,
+                    mayStack: !split.oneLine,
+                    hasMark: !split.mark.isEmpty,
+                    hasProbe: probes
                 ) {
                     NodeChildrenView(nodes: split.mark)
                     NodeChildrenView(nodes: split.leading)
                     NodeChildrenView(nodes: split.trailing)
+                    if probes, let label = split.leading.first {
+                        NodeView(node: Self.wholeLabelProbe(label))
+                            .hidden()
+                            .accessibilityHidden(true)
+                    }
                 }
             } else if let alignment = Self.actionRow(node) {
                 // Buttons side by side with their whole labels when they
@@ -926,6 +1085,19 @@ struct NodeView: View {
                 .modifier(SpokenAsWritten(node: node))
                 .padding(Spacing.xxs + 1)
                 .background(Circle().fill(fillColor))
+        } else if !isHero, lineLimit != 1, let variants = SeparatedText.variants(node.text ?? "", lineLimit: lineLimit) {
+            // " · " parts: the first way of putting them on lines that
+            // fits, a line break taking a separator's place, so no line
+            // starts or ends with one ("µg/m³ · / Good"); else the text as
+            // written, wrapping as any text does.
+            ViewThatFits(in: .horizontal) {
+                ForEach(Array(variants.enumerated()), id: \.offset) { _, variant in
+                    styledText(variant, overrideColor: nil)
+                        .lineLimit(lineLimit)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .modifier(SpokenAsWritten(node: node))
         } else {
             styledText(overrideColor: nil)
                 .lineLimit(lineLimit)
@@ -936,7 +1108,11 @@ struct NodeView: View {
     }
 
     private func styledText(overrideColor: Color?) -> Text {
-        var text = Text(TextGlue.keepingValuesWhole(node.text ?? ""))
+        styledText(node.text ?? "", overrideColor: overrideColor)
+    }
+
+    private func styledText(_ string: String, overrideColor: Color?) -> Text {
+        var text = Text(TextGlue.keepingValuesWhole(string))
         var font: Font
         switch node.role {
         case "title":
@@ -1325,11 +1501,16 @@ private struct NodeListView: View {
                 // built-in clear button. No autofocus — cards must not grab focus.
                 // Trailing inset keeps the field and its clear button left of the
                 // card's top-trailing hover controls (~82pt) that otherwise cover them.
-                SearchField(text: $query, placeholder: searchPlaceholder,
-                            onCancel: { query = "" })
-                    .frame(height: 24)
-                    .padding(.trailing, Spacing.xl * 2 + Spacing.s)
-                    .accessibilityLabel(searchPlaceholder)
+                // In a narrow (half-width) card the field keeps room for
+                // its placeholder ("Fin" before) and gives up the inset
+                // instead; narrower still, the placeholder ends in "…".
+                TrailingInset(inset: Spacing.xl * 2 + Spacing.s,
+                              minimumWidth: SearchField.minimumWidth(placeholder: searchPlaceholder)) {
+                    SearchField(text: $query, placeholder: searchPlaceholder,
+                                onCancel: { query = "" })
+                        .frame(height: 24)
+                }
+                .accessibilityLabel(searchPlaceholder)
             }
 
             let rows = filteredItems

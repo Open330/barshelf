@@ -309,6 +309,10 @@ struct MenuBarCardHero: View {
     struct Content: Equatable {
         let label: String
         let value: String
+        /// The reading as the card draws it: a unit the menu bar writes
+        /// against its number to save room ("23W") gets its space back
+        /// here ("23 W"), as in the card's own rows.
+        var shown: String
         let tint: String?
         let history: [Double]
         let isPercent: Bool
@@ -322,6 +326,7 @@ struct MenuBarCardHero: View {
                 guard !chip.value.isEmpty else { return nil }
                 label = chip.name
                 value = chip.reading
+                shown = Self.spacingUnit(of: chip.reading, metrics: snapshot.statusMetrics)
                 tint = chip.tint?.rawValue
                 isPercent = chip.fraction != nil && chip.reading.hasSuffix("%")
                 // The runtime keeps a history for the widget, not for each profile.
@@ -331,11 +336,13 @@ struct MenuBarCardHero: View {
             if let metric = snapshot.statusMetrics?.first(where: { !$0.value.isEmpty }) {
                 label = metric.label
                 value = metric.value
+                shown = Self.spacingUnit(of: metric.value, unit: metric.unit)
                 tint = metric.tint ?? snapshot.statusTint
                 isPercent = metric.format == "percent" || metric.value.hasSuffix("%")
             } else if let text = snapshot.statusLabel, !text.isEmpty {
                 label = snapshot.statusPrefix ?? ""
                 value = text
+                shown = Self.spacingUnit(of: text, metrics: snapshot.statusMetrics)
                 tint = snapshot.statusTint
                 isPercent = text.hasSuffix("%")
             } else {
@@ -350,6 +357,31 @@ struct MenuBarCardHero: View {
             }
         }
 
+        /// "23W" with unit "W" → "23 W" (a no-break space); a sign unit
+        /// ("%", "°C") and anything else stay as they are.
+        static func spacingUnit(of value: String, unit: String?) -> String {
+            // Latin units only ("W", "kW", "µs"); "3개" stays as written.
+            guard let unit = unit?.trimmingCharacters(in: .whitespaces), let first = unit.first, first.isLetter,
+                  first.unicodeScalars.allSatisfy({ $0.value < 0x0250 }),
+                  value.hasSuffix(unit), value.count > unit.count,
+                  value.dropLast(unit.count).last?.isNumber == true
+            else { return value }
+            return value.dropLast(unit.count) + "\u{00A0}" + unit
+        }
+
+        /// A reading drawn from a profile or the status label: the unit of
+        /// the metric it shows (the metric with that value, else the first
+        /// whose unit it ends with: Sensors' "19W" from its power metric).
+        static func spacingUnit(of value: String, metrics: [StatusMetric]?) -> String {
+            let metrics = metrics ?? []
+            let unit = metrics.first(where: { $0.value == value })?.unit
+                ?? metrics.first(where: { metric in
+                    guard let unit = metric.unit, !unit.isEmpty else { return false }
+                    return value.hasSuffix(unit)
+                })?.unit
+            return spacingUnit(of: value, unit: unit)
+        }
+
         func matchesChip(_ chip: ClusterChip?) -> Bool {
             guard !isPlaceholder, let chip, !chip.value.isEmpty else { return false }
             return MenuBarClusterPolicy.shortValue(value) == chip.value
@@ -358,6 +390,7 @@ struct MenuBarCardHero: View {
         private init(label: String, value: String) {
             self.label = label
             self.value = value
+            shown = value
             tint = nil
             history = []
             isPercent = false
@@ -421,14 +454,14 @@ struct MenuBarCardHero: View {
                             .foregroundStyle(tone.color)
                             .accessibilityHidden(true)
                     }
-                    Text(content.value)
+                    Text(content.shown)
                         .font(Typography.metric(.regular, scale: Typography.cardScale(textSize)))
                         .foregroundStyle(color)
                         .lineLimit(1)
                         .minimumScaleFactor(0.6)
                         // Digits roll to the new reading instead of jumping.
                         .contentTransition(still ? .identity : .numericText())
-                        .animation(Motion.respecting(still, Motion.quick), value: content.value)
+                        .animation(Motion.respecting(still, Motion.quick), value: content.shown)
                         .modifier(ClusterReadingPose(startsAtChip: startsAtChip))
                 }
                 if !content.label.isEmpty {
@@ -451,7 +484,7 @@ struct MenuBarCardHero: View {
         .accessibilityElement(children: .combine)
         .accessibilityLabel(content.isPlaceholder
             ? Text("\(content.label) no reading yet", comment: "VoiceOver: a card's big reading before it has one")
-            : Text(verbatim: [content.label, content.value, tone?.spokenName].compactMap { $0 }
+            : Text(verbatim: [content.label, content.shown.replacingOccurrences(of: "\u{00A0}", with: " "), tone?.spokenName].compactMap { $0 }
                 .filter { !$0.isEmpty }.joined(separator: ", ")))
     }
 }

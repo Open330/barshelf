@@ -51,6 +51,39 @@ final class MenuBarCardTests: XCTestCase {
         XCTAssertEqual(MenuBarCardHero.Content(widget: try widget(), snapshot: labelOnly, history: [])?.value, "1:42")
     }
 
+    /// The card's big reading spells a unit the menu bar packs against its
+    /// number with a space ("23W" in the menu bar, "23 W" in the card,
+    /// as the card's own rows write it); the chip match still holds.
+    func testHeroGivesALetterUnitItsSpace() throws {
+        let nbsp = "\u{00A0}"
+        XCTAssertEqual(MenuBarCardHero.Content.spacingUnit(of: "23W", unit: "W"), "23\(nbsp)W")
+        XCTAssertEqual(MenuBarCardHero.Content.spacingUnit(of: "1.2kW", unit: "kW"), "1.2\(nbsp)kW")
+        XCTAssertEqual(MenuBarCardHero.Content.spacingUnit(of: "23%", unit: "%"), "23%")
+        XCTAssertEqual(MenuBarCardHero.Content.spacingUnit(of: "48°C", unit: "°C"), "48°C")
+        XCTAssertEqual(MenuBarCardHero.Content.spacingUnit(of: "1800 rpm", unit: "rpm"), "1800 rpm")
+        XCTAssertEqual(MenuBarCardHero.Content.spacingUnit(of: "W", unit: "W"), "W")
+        XCTAssertEqual(MenuBarCardHero.Content.spacingUnit(of: "3개", unit: "개"), "3개", "a Korean counter stays on its number")
+        var snapshot = WidgetSnapshot(widgetID: "test.card")
+        snapshot.statusMetrics = [StatusMetric(label: "Power", value: "23W", number: 23, unit: "W")]
+        let hero = try XCTUnwrap(MenuBarCardHero.Content(widget: try widget(), snapshot: snapshot, history: [1, 2, 3]))
+        XCTAssertEqual(hero.value, "23W")
+        XCTAssertEqual(hero.shown, "23\(nbsp)W")
+        // A profile chip's reading takes its metric's unit.
+        snapshot.statusMetrics?.append(StatusMetric(id: "fan", label: "Fan", value: "1800 rpm", number: 1800, unit: "rpm"))
+        let power = ClusterChip(id: "test.card#power", widgetID: "test.card", name: "Power", initial: "P", reading: "23W")
+        let profile = try XCTUnwrap(MenuBarCardHero.Content(widget: try widget(), snapshot: snapshot, history: [], chip: power))
+        XCTAssertEqual(profile.shown, "23\(nbsp)W")
+        XCTAssertTrue(profile.matchesChip(power), "the chip still hands its reading to the card")
+        // Sensors: metrics with a number and a unit but no value; the
+        // status label is the reading.
+        var sensors = WidgetSnapshot(widgetID: "test.card")
+        sensors.statusLabel = "19W"
+        sensors.statusMetrics = [StatusMetric(id: "power", label: "Power", number: 18.6, format: "decimal", unit: "W")]
+        let label = try XCTUnwrap(MenuBarCardHero.Content(widget: try widget(), snapshot: sensors, history: [1, 2, 3]))
+        XCTAssertEqual(label.value, "19W")
+        XCTAssertEqual(label.shown, "19\(nbsp)W")
+    }
+
     func testHeroUsesTheSelectedProfileInsteadOfTheWidgetsFirstMetric() throws {
         var snapshot = WidgetSnapshot(widgetID: "test.card")
         snapshot.statusMetrics = [StatusMetric(label: "CPU", value: "23%", number: 23)]
