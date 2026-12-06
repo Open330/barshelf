@@ -1,9 +1,19 @@
+import AppKit
 import SwiftUI
 
-/// Both menu bar editors use the same curated choices. Search also matches
-/// the symbol name, so typing a known name works in any app language.
+/// Both menu bar editors and Create's Details step use the same curated
+/// choices. Search also matches the symbol name, so typing a known name works
+/// in any app language. `nil` is "Default": whatever the caller falls back to.
 struct MenuBarIconPicker: View {
     @Binding var icon: String?
+    /// The free-text disclosure's title and prompt.
+    var advancedTitle: LocalizedStringKey = "Advanced"
+    var advancedPrompt: LocalizedStringKey = "Emoji or SF Symbol name"
+    /// A widget's own icon takes SF Symbols only: show the typed name's glyph
+    /// and say when it names none.
+    var symbolsOnly = false
+    /// Rows shown before the grid scrolls; nil shows every icon.
+    var maxGridRows: Int?
     @State private var query = ""
     @State private var advancedExpanded = false
     @State private var gridColumns = 1
@@ -26,6 +36,8 @@ struct MenuBarIconPicker: View {
     }
 
     static let options: [Option] = [
+        Option(symbol: "square.grid.2x2", name: String(localized: "Grid"),
+               keywords: String(localized: "squares tiles widget", comment: "Icon picker search keywords")),
         Option(symbol: "cpu", name: String(localized: "Processor"),
                keywords: String(localized: "CPU usage chip system", comment: "Icon picker search keywords")),
         Option(symbol: "memorychip", name: String(localized: "Memory"),
@@ -44,6 +56,8 @@ struct MenuBarIconPicker: View {
                keywords: String(localized: "signal frequency audio", comment: "Icon picker search keywords")),
         Option(symbol: "thermometer.medium", name: String(localized: "Thermometer"),
                keywords: String(localized: "temperature heat degrees", comment: "Icon picker search keywords")),
+        Option(symbol: "gauge.with.dots.needle.50percent", name: String(localized: "Gauge"),
+               keywords: String(localized: "meter speed dial level", comment: "Icon picker search keywords")),
         Option(symbol: "battery.100percent", name: String(localized: "Battery"),
                keywords: String(localized: "charge power percentage", comment: "Icon picker search keywords")),
         Option(symbol: "internaldrive", name: String(localized: "Drive"),
@@ -60,6 +74,10 @@ struct MenuBarIconPicker: View {
                keywords: String(localized: "daylight brightness sunny", comment: "Icon picker search keywords")),
         Option(symbol: "checkmark.circle", name: String(localized: "Checkmark"),
                keywords: String(localized: "done complete success", comment: "Icon picker search keywords")),
+        Option(symbol: "cube.box", name: String(localized: "Box"),
+               keywords: String(localized: "package container delivery", comment: "Icon picker search keywords")),
+        Option(symbol: "tag", name: String(localized: "Tag"),
+               keywords: String(localized: "label price version", comment: "Icon picker search keywords")),
         Option(symbol: "folder", name: String(localized: "Folder"),
                keywords: String(localized: "files directory", comment: "Icon picker search keywords")),
         Option(symbol: "terminal", name: String(localized: "Terminal"),
@@ -89,6 +107,13 @@ struct MenuBarIconPicker: View {
 
     func chooseDefault() { icon = nil }
 
+    /// The typed name, when only SF Symbols count and it names none.
+    var unknownSymbol: String? {
+        guard symbolsOnly, let customIcon,
+              NSImage(systemSymbolName: customIcon, accessibilityDescription: nil) == nil else { return nil }
+        return customIcon
+    }
+
     var advancedIcon: Binding<String> {
         Binding(
             get: { icon ?? "" },
@@ -117,13 +142,43 @@ struct MenuBarIconPicker: View {
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
+            } else if let maxGridRows {
+                // Room for the rows and half of the next, so the cut-off
+                // row says the grid scrolls.
+                let rowsHeight = (Double(maxGridRows) + 0.5) * (ControlMetrics.height + Spacing.xxs)
+                ScrollViewReader { proxy in
+                    ScrollView(.vertical) {
+                        iconGrid(matches)
+                    }
+                    .frame(maxHeight: rowsHeight)
+                    .onChange(of: focusedSymbol) { _, symbol in
+                        if let symbol { withAnimation { proxy.scrollTo(symbol) } }
+                    }
+                }
             } else {
                 iconGrid(matches)
             }
-            DisclosureGroup("Advanced", isExpanded: $advancedExpanded) {
-                TextField("Emoji or SF Symbol name", text: advancedIcon)
-                    .textFieldStyle(.roundedBorder)
-                    .padding(.top, Spacing.xxs)
+            DisclosureGroup(advancedTitle, isExpanded: $advancedExpanded) {
+                VStack(alignment: .leading, spacing: Spacing.xxs) {
+                    HStack(spacing: Spacing.stack) {
+                        TextField(advancedPrompt, text: advancedIcon)
+                            .textFieldStyle(.roundedBorder)
+                        if symbolsOnly, let typed = icon, !typed.isEmpty {
+                            Image(systemName: unknownSymbol == nil ? typed : "questionmark.square.dashed")
+                                .font(.body)
+                                .frame(width: ControlMetrics.height, height: ControlMetrics.height)
+                                .foregroundStyle(.secondary)
+                                .accessibilityHidden(true)
+                        }
+                    }
+                    if unknownSymbol != nil {
+                        Text("Unknown symbol. The default icon is used until the name matches an SF Symbol.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .padding(.top, Spacing.xxs)
             }
             .font(.caption)
         }

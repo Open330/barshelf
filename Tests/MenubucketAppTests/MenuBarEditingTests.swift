@@ -1,4 +1,5 @@
 import AppKit
+import BarShelfBuilder
 import MenubucketCore
 import SwiftUI
 import XCTest
@@ -39,6 +40,68 @@ final class MenuBarEditingTests: XCTestCase {
         XCTAssertNil(picker.customIcon)
         picker.advancedIcon.wrappedValue = "   "
         XCTAssertNil(stored)
+    }
+
+    /// Create's Details step uses the same picker: "Default" is the
+    /// template's suggested icon, and a pick survives a later template.
+    @MainActor
+    func testCreateIconChoiceDefaultsToTheSuggestedIcon() throws {
+        let model = WidgetBuilderModel(existingGroups: [])
+        let template = try XCTUnwrap(WidgetBuilderModel.commandTemplates.first)
+        XCTAssertNil(model.iconChoice)
+        XCTAssertEqual(model.icon, "square.grid.2x2")
+        model.applyCommandTemplate(template)
+        XCTAssertNil(model.iconChoice)
+        XCTAssertEqual(model.icon, template.suggestedIcon)
+
+        let picker = MenuBarIconPicker(icon: Binding(get: { model.iconChoice }, set: { model.iconChoice = $0 }),
+                                       symbolsOnly: true)
+        picker.advancedIcon.wrappedValue = " bolt.circle "
+        XCTAssertEqual(model.iconChoice, "bolt.circle")
+        XCTAssertEqual(model.icon, "bolt.circle")
+        XCTAssertNil(picker.unknownSymbol)
+        model.applyCommandTemplate(template)
+        XCTAssertEqual(model.icon, "bolt.circle", "a template must not undo a pick")
+        picker.chooseDefault()
+        XCTAssertNil(model.iconChoice)
+        XCTAssertEqual(model.icon, template.suggestedIcon)
+    }
+
+    /// A name that is no SF Symbol stays in the field but never reaches the
+    /// manifest, and the picker says so.
+    @MainActor
+    func testCreateKeepsUnknownSymbolsOutOfTheManifest() throws {
+        let model = WidgetBuilderModel(existingGroups: [])
+        let template = try XCTUnwrap(WidgetBuilderModel.commandTemplates.first)
+        model.applyCommandTemplate(template)
+        let picker = MenuBarIconPicker(icon: Binding(get: { model.iconChoice }, set: { model.iconChoice = $0 }),
+                                       symbolsOnly: true)
+        picker.advancedIcon.wrappedValue = "not.a.real.symbol"
+        XCTAssertEqual(model.iconChoice, "not.a.real.symbol")
+        XCTAssertEqual(model.icon, template.suggestedIcon)
+        XCTAssertEqual(picker.unknownSymbol, "not.a.real.symbol")
+        // The menu bar editors take emoji, so nothing is unknown there.
+        XCTAssertNil(MenuBarIconPicker(icon: .constant("🔥")).unknownSymbol)
+
+        model.selectSource(.pastedJSON)
+        XCTAssertEqual(model.icon, "square.grid.2x2", "a template's icon goes with its source")
+    }
+
+    /// Create used to offer its own twelve symbols, and its templates suggest
+    /// more: the shared picker has every one of them.
+    func testCuratedIconsCoverCreatesChoicesAndTemplateIcons() {
+        let symbols = Set(MenuBarIconPicker.options.map(\.symbol))
+        let former = ["square.grid.2x2", "terminal", "folder", "chart.bar", "bell", "calendar",
+                      "clock", "cube.box", "network", "tag"]
+        for symbol in former + WidgetBuilderModel.commandTemplates.map(\.suggestedIcon) {
+            XCTAssertTrue(symbols.contains(symbol), symbol)
+        }
+    }
+
+    func testChipColorHintPointsToLookOnlyForCustomColors() {
+        XCTAssertFalse(ChipColorMenu.hint(for: "blue").contains("Look"))
+        XCTAssertFalse(ChipColorMenu.hint(for: nil).contains("Look"))
+        XCTAssertTrue(ChipColorMenu.hint(for: "#FF8800").contains("Look"))
     }
 
     func testArrowKeysFollowGridRows() {

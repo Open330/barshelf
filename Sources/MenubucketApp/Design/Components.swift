@@ -604,7 +604,7 @@ enum AccentPalette {
     }
 
     static let swatches: [Swatch] = [
-        .init(name: String(localized: "System accent", comment: "Accent color choice: follows the Mac's accent colour"), value: nil),
+        .init(name: String(localized: "System accent", comment: "Accent color choice: follows the Mac's accent color"), value: nil),
         .init(name: String(localized: "Blue"), value: "blue"),
         .init(name: String(localized: "Purple"), value: "purple"),
         .init(name: String(localized: "Pink"), value: "pink"),
