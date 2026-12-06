@@ -443,12 +443,17 @@ public enum HeadlessInstaller {
         if let reason = candidate.manifest.incompatibility(hostVersion: hostVersion) {
             throw HeadlessInstallError.needsNewerHost(reason)
         }
-        let installed = try installDirectory(
-            from: candidate.sourceDirectory,
-            to: installDestination(for: candidate.manifest.id, in: widgetsDir)
-        )
-        BundledWidgetRefresher.recordInstall(of: installed, in: widgetsDir)
-        return installed
+        // The swap and its ledger record happen under the refresher's lock,
+        // so the app's launch refresh never sees the new files without
+        // their record.
+        return try BundledWidgetRefresher.withLedgerLock(for: widgetsDir) {
+            let installed = try installDirectory(
+                from: candidate.sourceDirectory,
+                to: installDestination(for: candidate.manifest.id, in: widgetsDir)
+            )
+            BundledWidgetRefresher.recordInstallHoldingLock(of: installed, in: widgetsDir)
+            return installed
+        }
     }
 
     /// Where an install of `id` may write, or why it may not.

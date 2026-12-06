@@ -91,6 +91,15 @@ public enum BundledWidgetRefresher {
               fm.fileExists(atPath: bundledRoot.path)
         else { return Outcome() }
 
+        // Scan, compare, replace and record under one lock, so an install
+        // from the command line can neither change files between the scan and
+        // the replace nor have its ledger record overwritten by this pass.
+        return withLedgerLock(for: userWidgetsDirectory, onlyIfLedgerExists: false) {
+            refreshHoldingLock(bundledRoot: bundledRoot, userWidgetsDirectory: userWidgetsDirectory)
+        }
+    }
+
+    private static func refreshHoldingLock(bundledRoot: URL, userWidgetsDirectory: URL) -> Outcome {
         let installed = installedWidgets(in: userWidgetsDirectory)
         guard !installed.isEmpty else { return Outcome() }
         let bundled = bundledWidgets(in: bundledRoot)
@@ -177,6 +186,14 @@ public enum BundledWidgetRefresher {
     /// first launch with a bundled widget installed, and until then it has no
     /// records to go stale.
     public static func recordInstall(of directory: URL, in userWidgetsDirectory: URL) {
+        withLedgerLock(for: userWidgetsDirectory) {
+            recordInstallHoldingLock(of: directory, in: userWidgetsDirectory)
+        }
+    }
+
+    /// `recordInstall` for a caller that already holds `withLedgerLock`
+    /// (the lock is not reentrant).
+    static func recordInstallHoldingLock(of directory: URL, in userWidgetsDirectory: URL) {
         let url = ledgerURL(for: userWidgetsDirectory)
         guard FileManager.default.fileExists(atPath: url.path),
               let summary = ManifestSummary.read(fromWidgetDirectory: directory)
@@ -192,6 +209,53 @@ public enum BundledWidgetRefresher {
         if ledger.isDirty {
             ledger.write(to: url)
         }
+    }
+
+    /// Runs `body` holding an exclusive `flock` on `.bundled-widgets.lock`
+    /// beside the ledger. The app's launch refresh and a `barshelf install`
+    /// are separate processes that both read, change and write the ledger;
+    /// without the lock one of them could drop the other's record, and a
+    /// dropped install record is exactly what makes a widget look hand-edited.
+    ///
+    /// With `onlyIfLedgerExists` (installs), nothing is locked or created
+    /// until the refresher has made a ledger: before that there is nothing to
+    /// race over. If the lock file cannot be opened, `body` runs unlocked
+    /// rather than blocking an install.
+    public static func withLedgerLock<T>(
+        for userWidgetsDirectory: URL,
+        onlyIfLedgerExists: Bool = true,
+        _ body: () throws -> T
+    ) rethrows -> T {
+        let ledger = ledgerURL(for: userWidgetsDirectory)
+        if onlyIfLedgerExists, !FileManager.default.fileExists(atPath: ledger.path) {
+            return try body()
+        }
+        let lockPath = lockURL(for: userWidgetsDirectory).path
+        try? FileManager.default.createDirectory(
+            at: ledger.deletingLastPathComponent(), withIntermediateDirectories: true
+        )
+        let descriptor = open(lockPath, O_RDWR | O_CREAT | O_CLOEXEC, 0o644)
+        guard descriptor >= 0 else { return try body() }
+        defer { close(descriptor) }
+        while flock(descriptor, LOCK_EX) != 0, errno == EINTR {}
+        defer { flock(descriptor, LOCK_UN) }
+        return try body()
+    }
+
+    /// Whether another holder has the ledger lock right now (tests).
+    static func ledgerLockIsHeld(for userWidgetsDirectory: URL) -> Bool {
+        let descriptor = open(lockURL(for: userWidgetsDirectory).path, O_RDWR | O_CLOEXEC)
+        guard descriptor >= 0 else { return false }
+        defer { close(descriptor) }
+        guard flock(descriptor, LOCK_EX | LOCK_NB) == 0 else { return true }
+        flock(descriptor, LOCK_UN)
+        return false
+    }
+
+    static func lockURL(for userWidgetsDirectory: URL) -> URL {
+        userWidgetsDirectory
+            .deletingLastPathComponent()
+            .appendingPathComponent(".bundled-widgets.lock")
     }
 
     static func ledgerURL(for userWidgetsDirectory: URL) -> URL {

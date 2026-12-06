@@ -439,6 +439,41 @@ final class BundledWidgetRefresherTests: XCTestCase {
         XCTAssertTrue(outcome.skippedLocallyModified.isEmpty)
     }
 
+    /// The launch refresh and a `barshelf install` run in different
+    /// processes; the ledger lock is what keeps one from dropping the other's
+    /// record. Another open of the lock file must see it held inside the
+    /// body and free afterwards.
+    func testLedgerLockIsHeldForTheBodyOnly() throws {
+        try FileManager.default.createDirectory(at: userWidgetsDir, withIntermediateDirectories: true)
+        try Data("{}".utf8).write(to: ledgerURL)
+        XCTAssertFalse(BundledWidgetRefresher.ledgerLockIsHeld(for: userWidgetsDir))
+        let heldInside = BundledWidgetRefresher.withLedgerLock(for: userWidgetsDir) {
+            BundledWidgetRefresher.ledgerLockIsHeld(for: userWidgetsDir)
+        }
+        XCTAssertTrue(heldInside)
+        XCTAssertFalse(BundledWidgetRefresher.ledgerLockIsHeld(for: userWidgetsDir))
+    }
+
+    func testInstallsTakeNoLockBeforeTheLedgerExists() throws {
+        try FileManager.default.createDirectory(at: userWidgetsDir, withIntermediateDirectories: true)
+        let heldInside = BundledWidgetRefresher.withLedgerLock(for: userWidgetsDir) {
+            BundledWidgetRefresher.ledgerLockIsHeld(for: userWidgetsDir)
+        }
+        XCTAssertFalse(heldInside)
+        XCTAssertFalse(FileManager.default.fileExists(
+            atPath: BundledWidgetRefresher.lockURL(for: userWidgetsDir).path
+        ), "no lock file beside a widgets folder the app has never refreshed")
+    }
+
+    /// A body that throws still releases the lock.
+    func testLedgerLockIsReleasedWhenTheBodyThrows() throws {
+        try FileManager.default.createDirectory(at: userWidgetsDir, withIntermediateDirectories: true)
+        try Data("{}".utf8).write(to: ledgerURL)
+        struct Failure: Error {}
+        XCTAssertThrowsError(try BundledWidgetRefresher.withLedgerLock(for: userWidgetsDir) { throw Failure() })
+        XCTAssertFalse(BundledWidgetRefresher.ledgerLockIsHeld(for: userWidgetsDir))
+    }
+
     func testRefreshIsIdempotent() throws {
         try writeWidget(
             into: bundledDir, directoryName: "system",
