@@ -9,6 +9,13 @@ import MenubucketCore
 @MainActor
 final class PlaceSearchFieldTests: XCTestCase {
     /// A fetch the test answers by hand, in any order.
+    ///
+    /// Main-actor bound. Unbound, `fetch` was a nonisolated async method, and
+    /// those always run on the cooperative pool: two searches out at once
+    /// (Portland, Porto) wrote `waiting` from two threads, which corrupted it
+    /// on a loaded CI runner. Tests wait for an ask with `asked(for:)` instead
+    /// of guessing how many yields a search takes to reach the gate.
+    @MainActor
     private final class Gate {
         var asked: [String] = []
         private var waiting: [String: CheckedContinuation<Data, Error>] = [:]
@@ -17,7 +24,20 @@ final class PlaceSearchFieldTests: XCTestCase {
             let name = URLComponents(url: url, resolvingAgainstBaseURL: false)?
                 .queryItems?.first { $0.name == "name" }?.value ?? ""
             asked.append(name)
+            if waiting[name] != nil { XCTFail("\(name) asked again while its first ask is out") }
             return try await withCheckedThrowingContinuation { waiting[name] = $0 }
+        }
+
+        /// Returns once `name` has been asked for and waits for its answer;
+        /// fails after five seconds rather than hanging the suite.
+        func asked(for name: String, file: StaticString = #filePath, line: UInt = #line) async {
+            let deadline = Date().addingTimeInterval(5)
+            while waiting[name] == nil {
+                guard Date() < deadline else {
+                    return XCTFail("\(name) was never asked for", file: file, line: line)
+                }
+                try? await Task.sleep(nanoseconds: 1_000_000)
+            }
         }
 
         func answer(_ name: String, with result: Result<Data, Error>) {
@@ -54,7 +74,7 @@ final class PlaceSearchFieldTests: XCTestCase {
         XCTAssertEqual(gate.asked, [], "no lookup while typing")
         XCTAssertTrue(model.canSearch)
         model.search()
-        await settle()
+        await gate.asked(for: "Berlin")
         XCTAssertEqual(gate.asked, ["Berlin"])
         XCTAssertEqual(model.state, .searching)
         gate.answer("Berlin", with: .success(places("Berlin")))
@@ -68,7 +88,7 @@ final class PlaceSearchFieldTests: XCTestCase {
         let model = model(gate)
         model.query = "Berlin"
         model.search()
-        await settle()
+        await gate.asked(for: "Berlin")
         gate.answer("Berlin", with: .success(places("Berlin")))
         await model.waitForSearch()
         guard case .results = model.state else { return XCTFail("\(model.state)") }
@@ -78,7 +98,7 @@ final class PlaceSearchFieldTests: XCTestCase {
 
         // Edited while a search is out: its answer is dropped.
         model.search()
-        await settle()
+        await gate.asked(for: "Berlin, NH")
         model.query = "Bern"
         gate.answer("Berlin, NH", with: .success(places("Berlin")))
         await settle()
@@ -91,13 +111,13 @@ final class PlaceSearchFieldTests: XCTestCase {
         let model = model(gate)
         model.query = "Portland"
         model.search()
-        await settle()
+        await gate.asked(for: "Portland")
         model.query = "Porto"
         model.search()
-        await settle()
+        await gate.asked(for: "Porto")
         XCTAssertEqual(gate.pending, ["Portland", "Porto"])
         gate.answer("Porto", with: .success(places("Porto")))
-        await settle()
+        await model.waitForSearch()
         gate.answer("Portland", with: .success(places("Portland", "Portland")))
         await settle()
         guard case .results(let found) = model.state else { return XCTFail("\(model.state)") }
@@ -111,7 +131,7 @@ final class PlaceSearchFieldTests: XCTestCase {
         model.query = "Berlin"
         model.search()
         model.search()
-        await settle()
+        await gate.asked(for: "Berlin")
         // The first task was cancelled before it fetched.
         XCTAssertEqual(gate.asked, ["Berlin"])
         gate.answer("Berlin", with: .success(places("Berlin")))
@@ -124,12 +144,12 @@ final class PlaceSearchFieldTests: XCTestCase {
         let model = model(gate)
         model.query = "Berlin"
         model.search()
-        await settle()
+        await gate.asked(for: "Berlin")
         gate.answer("Berlin", with: .failure(URLError(.notConnectedToInternet)))
         await model.waitForSearch()
         XCTAssertEqual(model.state, .failed)
         model.search()
-        await settle()
+        await gate.asked(for: "Berlin")
         gate.answer("Berlin", with: .success(places("Berlin")))
         await model.waitForSearch()
         guard case .results = model.state else { return XCTFail("\(model.state)") }
@@ -140,7 +160,7 @@ final class PlaceSearchFieldTests: XCTestCase {
         let model = model(gate)
         model.query = " Qwxz "
         model.search()
-        await settle()
+        await gate.asked(for: "Qwxz")
         gate.answer("Qwxz", with: .success(Data(#"{"generationtime_ms":0.2}"#.utf8)))
         await model.waitForSearch()
         XCTAssertEqual(model.state, .empty("Qwxz"))
@@ -151,7 +171,7 @@ final class PlaceSearchFieldTests: XCTestCase {
         let model = model(gate)
         model.query = "Berlin"
         model.search()
-        await settle()
+        await gate.asked(for: "Berlin")
         model.cancel()
         gate.answer("Berlin", with: .success(places("Berlin")))
         await settle()
