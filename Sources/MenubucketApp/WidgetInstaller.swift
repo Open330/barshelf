@@ -673,13 +673,15 @@ final class WidgetInstaller {
             let existing = HeadlessInstaller.installedPackages(
                 in: WidgetInstallFlow.widgetsInstallDirectory
             )[candidate.manifest.id]
-            let isDowngrade = SemanticVersionOrder.isNewer(existing?.version, than: candidate.displayVersion)
-            guard confirmInstall(candidate, existing: existing, isDowngrade: isDowngrade) else { continue }
+            let replacement = HeadlessInstaller.Replacement(
+                installed: existing, incomingVersion: candidate.displayVersion
+            )
+            guard confirmInstall(candidate, existing: existing, replacement: replacement) else { continue }
             do {
                 try WidgetInstallFlow.install(candidate: candidate)
                 let description = WidgetInstallFlow.describe(candidate)
                 installed.append(
-                    existing != nil && !isDowngrade
+                    replacement == .update
                         ? String(localized: "Updated \(description)", comment: "A widget update finished; the argument names the widget.")
                         : String(localized: "Installed \(description)", comment: "A widget install finished; the argument names the widget.")
                 )
@@ -720,17 +722,18 @@ final class WidgetInstaller {
     private func confirmInstall(
         _ candidate: WidgetDiscovery.Candidate,
         existing: HeadlessInstaller.InstalledPackage?,
-        isDowngrade: Bool
+        replacement: HeadlessInstaller.Replacement
     ) -> Bool {
         NSApp.activate()
 
         let alert = NSAlert()
-        if isDowngrade {
+        switch replacement {
+        case .downgrade:
             alert.alertStyle = .warning
             alert.messageText = String(localized: "Replace \"\(candidate.manifest.name)\" with an older version?")
-        } else if existing != nil {
+        case .update:
             alert.messageText = String(localized: "Update widget \"\(candidate.manifest.name)\"?")
-        } else {
+        case .install:
             alert.messageText = String(localized: "Install widget \"\(candidate.manifest.name)\"?")
         }
 
@@ -755,14 +758,14 @@ final class WidgetInstaller {
             info.append(String(localized: "An existing install will be replaced. Changed permissions must be approved again before they take effect."))
         }
         alert.informativeText = info.joined(separator: "\n")
-        if isDowngrade {
+        if replacement == .downgrade {
             let cancel = alert.addButton(withTitle: String(localized: "Cancel"))
             cancel.keyEquivalent = "\r"
             let replace = alert.addButton(withTitle: String(localized: "Install Older Version"))
             replace.keyEquivalent = ""
             return alert.runModal() == .alertSecondButtonReturn
         }
-        alert.addButton(withTitle: existing != nil ? String(localized: "Update") : String(localized: "Install"))
+        alert.addButton(withTitle: replacement == .update ? String(localized: "Update") : String(localized: "Install"))
         alert.addButton(withTitle: String(localized: "Cancel"))
         return alert.runModal() == .alertFirstButtonReturn
     }

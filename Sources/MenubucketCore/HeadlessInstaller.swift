@@ -545,6 +545,27 @@ public enum HeadlessInstaller {
         public let isSymbolicLink: Bool
     }
 
+    /// What installing a package over the current copy amounts to, for the
+    /// confirmation wording and its default button.
+    public enum Replacement: Equatable, Sendable {
+        /// Nothing with this id is installed.
+        case install
+        /// Replaces the installed copy with the same or a newer version, or
+        /// one whose order can't be told (a version missing on either side).
+        case update
+        /// The installed copy is strictly newer than the incoming package.
+        case downgrade
+
+        public init(installed: InstalledPackage?, incomingVersion: String?) {
+            guard let installed else {
+                self = .install
+                return
+            }
+            self = SemanticVersionOrder.isNewer(installed.version, than: incomingVersion)
+                ? .downgrade : .update
+        }
+    }
+
     /// The installed package for each manifest id, from one scan of
     /// `widgetsDir`'s immediate children — not a recursive walk.
     ///
