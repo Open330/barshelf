@@ -135,8 +135,24 @@ final class AppSettingChooserTests: XCTestCase {
         XCTAssertEqual(ChoosableApp.customName(stored: "Jots", defaultLabel: "Notes", appName: "메모"), "Jots")
     }
 
-    /// The card's city prompt says "Settings…" at every width.
-    func testCityPromptSettingsButtonHasOneLabel() {
-        XCTAssertEqual(CityPromptView.settingsTitle, String(localized: "Settings…"))
+    /// The card's city prompt says "Settings…" at every width; onboarding,
+    /// with room to spare, says "Open Settings…".
+    func testCityPromptSettingsButtonHasOneLabelPerPlace() {
+        XCTAssertEqual(CityPromptView.settingsTitle(inCard: true), String(localized: "Settings…"))
+        XCTAssertEqual(CityPromptView.settingsTitle(inCard: false), String(localized: "Open Settings…"))
+    }
+
+    /// A typed custom name is judged only when it commits: kept as typed
+    /// (trimmed) unless it is nothing, the default or the app's own name.
+    func testCustomNameCommitKeepsWhatWasTyped() {
+        func commit(_ text: String) -> String? {
+            ChoosableApp.committedCustomName(text, defaultLabel: "Notes", appName: "Safari")
+        }
+        XCTAssertEqual(commit("Safari Work"), "Safari Work")
+        XCTAssertEqual(commit("Notes (work)"), "Notes (work)")
+        XCTAssertEqual(commit(" 메모장 "), "메모장")
+        XCTAssertNil(commit("Safari"))
+        XCTAssertNil(commit("Notes"))
+        XCTAssertNil(commit("   "))
     }
 }

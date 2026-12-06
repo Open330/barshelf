@@ -984,6 +984,7 @@ struct WidgetBuilderView: View {
                         .lineLimit(WidgetCardView.titleLineLimit)
                         .minimumScaleFactor(WidgetCardView.titleMinimumScale(textSize))
                         .truncationMode(.tail)
+                        .accessibilityAddTraits(.isHeader)
                     Spacer(minLength: 0)
                 }
             }
@@ -992,7 +993,8 @@ struct WidgetBuilderView: View {
             }
         }
         .padding(Spacing.cardInset)
-        .frame(width: width, alignment: .topLeading)
+        // The shelf's width, or less in a narrow pane.
+        .frame(maxWidth: width, alignment: .topLeading)
         .frame(minHeight: WidgetCardView.fitFloor, alignment: .topLeading)
         .background(shape.fill(Fill.card))
         .environment(\.widgetAppearance, appearance)
@@ -1002,8 +1004,7 @@ struct WidgetBuilderView: View {
             if isHalf {
                 shape
                     .strokeBorder(Fill.hairline, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
-                    .frame(width: width)
-                    .frame(maxHeight: .infinity)
+                    .frame(maxWidth: width, maxHeight: .infinity)
                     .accessibilityHidden(true)
             }
         }

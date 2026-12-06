@@ -273,6 +273,9 @@ struct CityPromptView: View {
     /// When there is no default to keep: go on with the location as stored.
     var continueAnyway: (() -> Void)?
     let openSettings: () -> Void
+    /// On a card, where width varies: one short label, "Settings…", at
+    /// every width. Onboarding has room for "Open Settings…".
+    var inCard = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.xs) {
@@ -320,12 +323,14 @@ struct CityPromptView: View {
             choice(String(localized: "Use Saved Location"), style: .secondary, wraps: wraps, action: continueAnyway)
         }
         // Settings has the same search first and the name and coordinates
-        // to type in below it. One label at every width: "Settings…", which
-        // fits a half-width card at the largest text size.
-        choice(Self.settingsTitle, style: .plain, wraps: wraps, action: openSettings)
+        // to type in below it. On a card one label at every width:
+        // "Settings…", which fits a half-width card at the largest text size.
+        choice(Self.settingsTitle(inCard: inCard), style: .plain, wraps: wraps, action: openSettings)
     }
 
-    static var settingsTitle: String { String(localized: "Settings…") }
+    static func settingsTitle(inCard: Bool) -> String {
+        inCard ? String(localized: "Settings…") : String(localized: "Open Settings…")
+    }
 
     private func choice(
         _ title: String, style: GlassButtonStyle.Role, wraps: Bool, action: @escaping () -> Void

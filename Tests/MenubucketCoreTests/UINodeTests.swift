@@ -196,4 +196,17 @@ final class UINodeTests: XCTestCase {
         XCTAssertFalse(row.matchesSearch("aws"))
         XCTAssertTrue(row.matchesSearch("   "))
     }
+
+    /// A row that opens an app is found by the app's bundle ID too, so a
+    /// label in the app's language ("메모") still answers "notes". Other
+    /// payloads stay out of search.
+    func testSearchMatchesTheAppARowOpens() {
+        let row = UINode(type: "hstack", children: [UINode(type: "text", text: "메모")],
+                         action: NodeAction(type: "openApp", value: "com.apple.Notes"))
+        XCTAssertTrue(row.matchesSearch("notes"))
+        XCTAssertTrue(row.matchesSearch("메모"))
+        let copy = UINode(type: "hstack", children: [UINode(type: "text", text: "Token")],
+                          action: NodeAction(type: "copyText", value: "notes-secret"))
+        XCTAssertFalse(copy.matchesSearch("notes"))
+    }
 }

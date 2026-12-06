@@ -38,10 +38,19 @@ struct ChoosableApp: Identifiable, Equatable, @unchecked Sendable {
     /// The name of the app a stored value names, in the app's language
     /// ("메모" for Notes on a Korean Mac), without loading its icon: a row
     /// label that follows the chosen app. Nil when this Mac has no such app.
+    /// Looked up once per value (a Launch Services query): a workflow's
+    /// refresh asks for it on the main actor. A miss is not kept, so an app
+    /// installed later is found.
     static func displayName(for value: String) -> String? {
-        guard !value.isEmpty, let url = ActionRouter.applicationURL(for: value) else { return nil }
-        return (FileManager.default.displayName(atPath: url.path) as NSString).deletingPathExtension
+        guard !value.isEmpty else { return nil }
+        if let cached = displayNames.object(forKey: value as NSString) { return cached as String }
+        guard let url = ActionRouter.applicationURL(for: value) else { return nil }
+        let name = (FileManager.default.displayName(atPath: url.path) as NSString).deletingPathExtension
+        displayNames.setObject(name as NSString, forKey: value as NSString)
+        return name
     }
+
+    private static let displayNames = NSCache<NSString, NSString>()
 
     /// What a "Custom name" field shows for a stored label: nothing when the
     /// label only follows the app (unset, the manifest's default, or the
@@ -50,6 +59,15 @@ struct ChoosableApp: Identifiable, Equatable, @unchecked Sendable {
         let label = (stored ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !label.isEmpty, label != defaultLabel, label != appName else { return "" }
         return label
+    }
+
+    /// What a typed custom name stores once it is committed (Return or
+    /// leaving the field, never per keystroke, so typing "Safari Work" or
+    /// composing "메모" is not cut short): nil, back to following the app,
+    /// for nothing, the manifest's default or the app's own name.
+    static func committedCustomName(_ text: String, defaultLabel: String?, appName: String?) -> String? {
+        let name = customName(stored: text, defaultLabel: defaultLabel, appName: appName)
+        return name.isEmpty ? nil : name
     }
 
     /// The folders apps live in, top level only (and Utilities).
@@ -105,10 +123,15 @@ struct AppSettingChooser: View {
     @Binding var value: String
     /// The row's own name for the app, when the widget has one (`labelKey`):
     /// empty follows the app. Offered under "Custom name", closed until set.
+    /// Read as stored; written only when the field commits.
     var customName: Binding<String>?
-    /// Called with the chosen app, after `value` is set.
+    /// Called with the chosen app, after `value` is set, when it is another
+    /// app than before (picking the same one again changes nothing).
     var onChoose: (ChoosableApp) -> Void = { _ in }
     @State private var customNameExpanded = false
+    /// The custom name as typed, kept here while the field is edited.
+    @State private var customNameDraft = ""
+    @FocusState private var customNameFocused: Bool
 
     /// The stored value as resolved, and the value it was resolved for:
     /// until they match, nothing is said about the app (no "not on this
@@ -122,15 +145,38 @@ struct AppSettingChooser: View {
             chooserRow
             if let customName {
                 DisclosureGroup("Custom name", isExpanded: $customNameExpanded) {
-                    TextField(resolvedAppName ?? "", text: customName)
+                    TextField(resolvedAppName ?? "", text: $customNameDraft)
                         .textFieldStyle(.roundedBorder)
+                        .focused($customNameFocused)
+                        .onSubmit { commitCustomName(customName) }
                         .accessibilityLabel("Custom name for \(title)")
                         .padding(.top, Spacing.xxs)
                 }
                 .font(.callout)
-                .onAppear { customNameExpanded = !customName.wrappedValue.isEmpty }
+                .onAppear { showCustomName(customName.wrappedValue) }
+                // Another widget's settings, or the name reset by a new app.
+                .onChange(of: customName.wrappedValue) { _, stored in
+                    if !customNameFocused { showCustomName(stored) }
+                }
+                .onChange(of: customNameFocused) { _, focused in
+                    if !focused { commitCustomName(customName) }
+                }
+                .onDisappear { commitCustomName(customName) }
             }
         }
+    }
+
+    private func showCustomName(_ stored: String) {
+        customNameDraft = stored
+        customNameExpanded = !stored.isEmpty
+    }
+
+    /// Writes the typed name, then shows it as stored (empty when it only
+    /// names the app).
+    private func commitCustomName(_ binding: Binding<String>) {
+        guard customNameDraft != binding.wrappedValue else { return }
+        binding.wrappedValue = customNameDraft
+        customNameDraft = binding.wrappedValue
     }
 
     /// The chosen app's name, once looked up: the custom name's placeholder.
@@ -231,6 +277,7 @@ struct AppSettingChooser: View {
     }
 
     private func choose(_ app: ChoosableApp) {
+        guard app.bundleID != value else { return }
         value = app.bundleID
         onChoose(app)
     }

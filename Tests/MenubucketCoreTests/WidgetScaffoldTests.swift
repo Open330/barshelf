@@ -167,23 +167,33 @@ final class WidgetScaffoldTests: XCTestCase {
         XCTAssertTrue(text.contains("USD→KRW"))
     }
 
-    /// A value display is the card's one reading, drawn at the design
-    /// system's hero size for the card's width.
-    func testValueDisplayIsAHeroReadingSizedByCard() throws {
-        for (size, points) in [("XS", 22.0), ("S", 26.0), ("M", 34.0), ("L", 34.0)] {
-            let (_, workflow) = try generate(.init(
-                name: "Rate", size: size, source: .command(argv: ["fx"], json: true),
-                display: .value(valuePath: "krw", caption: nil)
-            ))
+    /// A value display is the card's one reading: a value with a digit is a
+    /// hero at the size the card has when it renders (not the size it was
+    /// made at); a value without one stays a plain title.
+    func testValueDisplayIsAHeroReadingAtTheCardsSize() throws {
+        let (_, workflow) = try generate(.init(
+            name: "Rate", size: "M", source: .command(argv: ["fx"], json: true),
+            display: .value(valuePath: "krw", caption: nil)
+        ))
+        func reading(_ value: JSONValue, size: String?) throws -> UINode {
             let output = try WorkflowEngine.evaluate(
-                workflow, sources: ["data": .object(["krw": .number(1387)])], settings: .object([:])
+                workflow, sources: ["data": .object(["krw": value])], settings: .object([:]),
+                widget: size.map { .object(["size": .string($0)]) } ?? .object([:])
             )
+            let shown = value.numberValue.map { String(Int($0)) } ?? value.stringValue
             func find(_ node: UINode) -> UINode? {
-                if node.type == "text", node.text == "1387" { return node }
+                if node.type == "text", node.text == shown { return node }
                 return (node.children ?? []).lazy.compactMap(find).first
             }
-            XCTAssertEqual(try XCTUnwrap(find(output.viewTree)).size, points, size)
+            return try XCTUnwrap(find(output.viewTree))
         }
+        for (size, points) in [("XS", 22.0), ("S", 26.0), ("M", 34.0), ("L", 34.0)] {
+            XCTAssertEqual(try reading(.number(1387), size: size).size, points, size)
+        }
+        XCTAssertEqual(try reading(.string("42 ms"), size: nil).size, 34, "no size given: full width")
+        let word = try reading(.string("operational"), size: "S")
+        XCTAssertNil(word.size, "a word is not a reading")
+        XCTAssertEqual(word.text, "operational")
     }
 
     func testFolderSourceHasSettingAndFileTemplate() throws {

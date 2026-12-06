@@ -482,6 +482,18 @@ final class WidgetPrefs: ObservableObject {
         return .object(merged)
     }
 
+    /// `effectiveSettings` with an unset app label named after its app, for
+    /// a command or script widget: the app's name is the setting's meaning,
+    /// unlike a place's translated name.
+    func appLabelSettings(for manifest: Manifest, widgetID: String? = nil) -> JSONValue {
+        var merged = effectiveSettings(for: manifest, widgetID: widgetID).objectValue ?? [:]
+        let stored = settings(for: widgetID ?? manifest.id)
+        for (key, value) in Self.appLabelDefaults(for: manifest, merged: merged, stored: stored) {
+            merged[key] = value
+        }
+        return .object(merged)
+    }
+
     /// For each app chooser with a `labelKey` whose label is unset (or
     /// empty): the chosen app's name, when this Mac has the app.
     static func appLabelDefaults(

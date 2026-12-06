@@ -1736,8 +1736,9 @@ struct WidgetSettingsView: View {
         }
     }
 
-    /// An app's label as a "Custom name": empty while it follows the app,
-    /// and emptied back to the manifest's default, which stores nothing.
+    /// An app's label as a "Custom name": empty while it follows the app.
+    /// Written when the field commits; nothing, the default or the app's own
+    /// name goes back to the manifest's default, which stores nothing.
     private func customNameBinding(_ label: Manifest.Setting, appKey: String) -> Binding<String> {
         let key = label.key ?? ""
         return Binding(
@@ -1748,8 +1749,11 @@ struct WidgetSettingsView: View {
                 )
             },
             set: { text in
-                let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-                values[key] = trimmed.isEmpty ? label.defaultValue : .string(text)
+                let name = ChoosableApp.committedCustomName(
+                    text, defaultLabel: label.defaultValue?.stringValue,
+                    appName: ChoosableApp.displayName(for: values[appKey]?.stringValue ?? "")
+                )
+                values[key] = name.map { .string($0) } ?? label.defaultValue
             }
         )
     }

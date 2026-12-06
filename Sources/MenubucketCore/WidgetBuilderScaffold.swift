@@ -356,8 +356,7 @@ public enum WidgetBuilderScaffold {
             bodyNode = try body(
                 display: spec.display, arrayPath: arrayPath,
                 objectPath: "sources.data", rowAction: spec.rowAction,
-                secondary: spec.listSecondary, trailing: spec.listTrailing,
-                cardSize: spec.size
+                secondary: spec.listSecondary, trailing: spec.listTrailing
             )
 
         case let .httpJSON(url, headers):
@@ -369,8 +368,7 @@ public enum WidgetBuilderScaffold {
             bodyNode = try body(
                 display: spec.display, arrayPath: arrayPath,
                 objectPath: "sources.data", rowAction: spec.rowAction,
-                secondary: spec.listSecondary, trailing: spec.listTrailing,
-                cardSize: spec.size
+                secondary: spec.listSecondary, trailing: spec.listTrailing
             )
 
         case let .staticJSON(value):
@@ -383,8 +381,7 @@ public enum WidgetBuilderScaffold {
             bodyNode = try body(
                 display: spec.display, arrayPath: arrayPath,
                 objectPath: "sources.data", rowAction: spec.rowAction,
-                secondary: spec.listSecondary, trailing: spec.listTrailing,
-                cardSize: spec.size
+                secondary: spec.listSecondary, trailing: spec.listTrailing
             )
 
         case let .folder(path, limit):
@@ -458,8 +455,7 @@ public enum WidgetBuilderScaffold {
     private static func body(
         display: Display, arrayPath: String, objectPath: String,
         rowAction: RowAction = .none,
-        secondary: String? = nil, trailing: String? = nil,
-        cardSize: String = "M"
+        secondary: String? = nil, trailing: String? = nil
     ) throws -> [String: Any] {
         switch display {
         case let .list(field):
@@ -533,11 +529,8 @@ public enum WidgetBuilderScaffold {
             ]
 
         case let .value(valuePath, caption):
-            // The card's one reading, drawn as every hero number is: from
-            // 20 pt up a text with a digit takes the metric face.
             var children: [[String: Any]] = [
-                ["type": "text", "role": "title", "text": "${string(\(objectPath).\(valuePath))}",
-                 "size": valueHeroSize(cardSize), "monospacedDigit": true],
+                valueNode(text: "${string(\(objectPath).\(valuePath))}", value: "\(objectPath).\(valuePath)"),
             ]
             if let caption {
                 children.append(["type": "text", "role": "caption", "text": caption])
@@ -554,14 +547,26 @@ public enum WidgetBuilderScaffold {
         }
     }
 
-    /// A value display's size by card size: the design system's metric
+    /// A value display's hero size by card size: the design system's metric
     /// sizes (34 full width, 26 half width), and a strip's one line smaller.
-    static func valueHeroSize(_ cardSize: String) -> Int {
-        switch cardSize.uppercased() {
-        case "XS": return 22
-        case "S": return 26
-        default: return 34
+    static let valueHeroSizes: [String: Int] = ["XS": 22, "S": 26, "M": 34, "L": 34]
+
+    /// The card's one reading. A value with a digit in it (42 ms, 1,387,
+    /// 18°) is drawn as every hero number is, at the size the card has now
+    /// (`widget.size`, so a card made full width and later halved still
+    /// fits); any other value ("ok", a sentence) stays a title that wraps.
+    static func valueNode(text: String, value: String) -> [String: Any] {
+        let digits = (0...9).map { "contains(string(\(value)), '\($0)')" }.joined(separator: ", ")
+        let plain: [String: Any] = ["type": "text", "role": "title", "text": text, "monospacedDigit": true]
+        var cases: [String: Any] = ["text": plain]
+        for (size, points) in valueHeroSizes {
+            cases[size] = plain.merging(["size": points]) { _, new in new }
         }
+        return [
+            "switch": "${if(or(\(digits)), coalesce(widget.size, 'M'), 'text')}",
+            "cases": cases,
+            "default": plain.merging(["size": valueHeroSizes["M"]!]) { _, new in new },
+        ]
     }
 
     private static func meterValue(_ meter: Meter, objectPath: String) -> String {

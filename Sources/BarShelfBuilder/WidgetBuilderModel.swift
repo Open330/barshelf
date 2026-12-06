@@ -783,8 +783,10 @@ package final class WidgetBuilderModel: ObservableObject {
             let settings: JSONValue = sourceKind == .folder
                 ? .object(["folder": .string((folderPath as NSString).expandingTildeInPath)])
                 : .object([:])
+            // The size the card is made at, as the shelf passes it.
             let output = try WorkflowEngine.evaluate(
-                workflow, sources: sources, settings: settings
+                workflow, sources: sources, settings: settings,
+                widget: .object(["size": .string(size.uppercased())])
             )
             // The page's tree, as the card on a shelf page draws it.
             return .tree(output.viewTree.forMenuBarCard(false), menuBarReading: output.statusLabel)
