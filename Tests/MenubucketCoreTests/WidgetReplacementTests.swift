@@ -64,11 +64,14 @@ final class WidgetReplacementTests: XCTestCase {
 
     // MARK: Replacing only the approved copy
 
-    private func stagedKeepAwake(version: String, in root: URL) throws -> InstallCandidate {
+    /// `description` stands in for a different build under the same version.
+    private func stagedKeepAwake(
+        version: String, description: String? = nil, in root: URL
+    ) throws -> InstallCandidate {
         let source = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("widgets/keep-awake", isDirectory: true)
-        let staging = root.appendingPathComponent("staging-\(version)", isDirectory: true)
+        let staging = root.appendingPathComponent("staging-\(UUID().uuidString)", isDirectory: true)
         let copy = staging.appendingPathComponent("keep-awake", isDirectory: true)
         try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
         try FileManager.default.copyItem(at: source, to: copy)
@@ -77,6 +80,7 @@ final class WidgetReplacementTests: XCTestCase {
             JSONSerialization.jsonObject(with: Data(contentsOf: manifestURL)) as? [String: Any]
         )
         manifest["version"] = version
+        if let description { manifest["description"] = description }
         try JSONSerialization.data(withJSONObject: manifest).write(to: manifestURL)
         return InstallCandidate(try XCTUnwrap(
             WidgetDiscovery.discover(under: staging, subdirectory: nil).candidates.first
@@ -98,8 +102,8 @@ final class WidgetReplacementTests: XCTestCase {
         let widgets = root.appendingPathComponent("widgets", isDirectory: true)
         let id = "dev.barshelf.keep-awake"
         try HeadlessInstaller.install(try stagedKeepAwake(version: "1.0.0", in: root), into: widgets, hostVersion: nil)
-        let approved = HeadlessInstaller.installedPackages(in: widgets)[id]
-        XCTAssertEqual(approved?.version, "1.0.0")
+        let approved = HeadlessInstaller.shownCopy(of: id, in: widgets)
+        XCTAssertEqual(approved?.package.version, "1.0.0")
 
         try HeadlessInstaller.install(try stagedKeepAwake(version: "3.0.0", in: root), into: widgets, hostVersion: nil)
 
@@ -117,7 +121,55 @@ final class WidgetReplacementTests: XCTestCase {
         let widgets = root.appendingPathComponent("widgets", isDirectory: true)
         let id = "dev.barshelf.keep-awake"
         try HeadlessInstaller.install(try stagedKeepAwake(version: "1.0.0", in: root), into: widgets, hostVersion: nil)
-        let approved = HeadlessInstaller.installedPackages(in: widgets)[id]
+        let approved = HeadlessInstaller.shownCopy(of: id, in: widgets)
+
+        try HeadlessInstaller.install(
+            try stagedKeepAwake(version: "2.0.0", in: root), into: widgets, hostVersion: nil,
+            expecting: .installed(approved)
+        )
+        XCTAssertEqual(HeadlessInstaller.installedPackages(in: widgets)[id]?.version, "2.0.0")
+    }
+
+    /// Another build under the same version landed after the confirmation:
+    /// folder and version match, the files don't.
+    func testADifferentBuildUnderTheApprovedVersionIsNotReplaced() throws {
+        let root = try temporaryRoot()
+        let widgets = root.appendingPathComponent("widgets", isDirectory: true)
+        let id = "dev.barshelf.keep-awake"
+        try HeadlessInstaller.install(try stagedKeepAwake(version: "1.0.0", in: root), into: widgets, hostVersion: nil)
+        let approved = HeadlessInstaller.shownCopy(of: id, in: widgets)
+
+        try HeadlessInstaller.install(
+            try stagedKeepAwake(version: "1.0.0", description: "Another build", in: root),
+            into: widgets, hostVersion: nil
+        )
+        XCTAssertEqual(HeadlessInstaller.shownCopy(of: id, in: widgets)?.package, approved?.package,
+                       "same folder and version, so only the contents tell the copies apart")
+
+        XCTAssertThrowsError(try HeadlessInstaller.install(
+            try stagedKeepAwake(version: "2.0.0", in: root), into: widgets, hostVersion: nil,
+            expecting: .installed(approved)
+        )) { error in
+            XCTAssertEqual(error as? HeadlessInstallError, .changedSinceConfirmation(id))
+        }
+        let folder = try XCTUnwrap(approved?.package.directory)
+        let manifest = try Data(contentsOf: folder.appendingPathComponent("widget.json"))
+        XCTAssertTrue(String(decoding: manifest, as: UTF8.self).contains("Another build"))
+    }
+
+    /// A running widget's working folder is its package: files it writes
+    /// there while the alert is open don't make the copy a different one.
+    func testFilesTheWidgetWritesDoNotBlockTheApprovedReplace() throws {
+        let root = try temporaryRoot()
+        let widgets = root.appendingPathComponent("widgets", isDirectory: true)
+        let id = "dev.barshelf.keep-awake"
+        try HeadlessInstaller.install(try stagedKeepAwake(version: "1.0.0", in: root), into: widgets, hostVersion: nil)
+        let approved = HeadlessInstaller.shownCopy(of: id, in: widgets)
+        let folder = try XCTUnwrap(approved?.package.directory)
+        try FileManager.default.createDirectory(
+            at: folder.appendingPathComponent("__pycache__"), withIntermediateDirectories: true
+        )
+        try Data("cache".utf8).write(to: folder.appendingPathComponent("state.json"))
 
         try HeadlessInstaller.install(
             try stagedKeepAwake(version: "2.0.0", in: root), into: widgets, hostVersion: nil,
