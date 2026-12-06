@@ -399,7 +399,10 @@ extension UINode {
     }
 
     private func searchableText() -> String {
-        let own = [text, title, subtitle, label, accessibilityLabel].compactMap { $0 }
+        // A row that opens an app also answers to the app's bundle ID, so a
+        // label in the app's language ("메모") is still found by "Notes".
+        let opens = action?.type == "openApp" ? action?.value : nil
+        let own = [text, title, subtitle, label, accessibilityLabel, opens].compactMap { $0 }
         let descendants = ((children ?? []) + (items ?? []) + [child?.node].compactMap { $0 })
             .map { $0.searchableText() }
         return (own + descendants).joined(separator: " ")

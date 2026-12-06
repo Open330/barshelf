@@ -12,8 +12,6 @@ struct MenuBarIconPicker: View {
     /// A widget's own icon takes SF Symbols only: show the typed name's glyph
     /// and say when it names none.
     var symbolsOnly = false
-    /// Rows shown before the grid scrolls; nil shows every icon.
-    var maxGridRows: Int?
     @State private var query = ""
     @State private var advancedExpanded = false
     @State private var gridColumns = 1
@@ -142,20 +140,9 @@ struct MenuBarIconPicker: View {
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
-            } else if let maxGridRows {
-                // Room for the rows and half of the next, so the cut-off
-                // row says the grid scrolls.
-                let rowsHeight = (Double(maxGridRows) + 0.5) * (ControlMetrics.height + Spacing.xxs)
-                ScrollViewReader { proxy in
-                    ScrollView(.vertical) {
-                        iconGrid(matches)
-                    }
-                    .frame(maxHeight: rowsHeight)
-                    .onChange(of: focusedSymbol) { _, symbol in
-                        if let symbol { withAnimation { proxy.scrollTo(symbol) } }
-                    }
-                }
             } else {
+                // Every icon: the list is short (four rows in Create's
+                // column), and a grid cut at a row reads as clipped.
                 iconGrid(matches)
             }
             DisclosureGroup(advancedTitle, isExpanded: $advancedExpanded) {

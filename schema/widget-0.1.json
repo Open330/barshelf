@@ -597,7 +597,7 @@
           "enum": ["place", "app"]
         },
         "labelKey": {
-          "description": "With `lookup: app`: the key of the string setting the chosen app's name is written to.",
+          "description": "With `lookup: app`: the key of the string setting that labels the app. Unset, it shows the chosen app's name in the app's language; settings offer it as an optional custom name under the chooser.",
           "type": "string"
         },
         "optionsSource": {

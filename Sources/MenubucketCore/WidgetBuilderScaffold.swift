@@ -530,7 +530,7 @@ public enum WidgetBuilderScaffold {
 
         case let .value(valuePath, caption):
             var children: [[String: Any]] = [
-                ["type": "text", "role": "title", "text": "${string(\(objectPath).\(valuePath))}", "monospacedDigit": true],
+                valueNode(text: "${string(\(objectPath).\(valuePath))}", value: "\(objectPath).\(valuePath)"),
             ]
             if let caption {
                 children.append(["type": "text", "role": "caption", "text": caption])
@@ -545,6 +545,28 @@ public enum WidgetBuilderScaffold {
         case .text:
             return ["type": "text", "role": "body", "text": "${string(\(objectPath))}"]
         }
+    }
+
+    /// A value display's hero size by card size: the design system's metric
+    /// sizes (34 full width, 26 half width), and a strip's one line smaller.
+    static let valueHeroSizes: [String: Int] = ["XS": 22, "S": 26, "M": 34, "L": 34]
+
+    /// The card's one reading. A value with a digit in it (42 ms, 1,387,
+    /// 18°) is drawn as every hero number is, at the size the card has now
+    /// (`widget.size`, so a card made full width and later halved still
+    /// fits); any other value ("ok", a sentence) stays a title that wraps.
+    static func valueNode(text: String, value: String) -> [String: Any] {
+        let digits = (0...9).map { "contains(string(\(value)), '\($0)')" }.joined(separator: ", ")
+        let plain: [String: Any] = ["type": "text", "role": "title", "text": text, "monospacedDigit": true]
+        var cases: [String: Any] = ["text": plain]
+        for (size, points) in valueHeroSizes {
+            cases[size] = plain.merging(["size": points]) { _, new in new }
+        }
+        return [
+            "switch": "${if(or(\(digits)), coalesce(widget.size, 'M'), 'text')}",
+            "cases": cases,
+            "default": plain.merging(["size": valueHeroSizes["M"]!]) { _, new in new },
+        ]
     }
 
     private static func meterValue(_ meter: Meter, objectPath: String) -> String {

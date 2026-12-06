@@ -724,7 +724,7 @@ struct WidgetBuilderView: View {
 
             Text("Icon").font(.caption).foregroundStyle(.secondary)
             MenuBarIconPicker(icon: $model.iconChoice, advancedTitle: "Other SF Symbol",
-                              advancedPrompt: "SF Symbol name", symbolsOnly: true, maxGridRows: 3)
+                              advancedPrompt: "SF Symbol name", symbolsOnly: true)
 
             HStack {
                 Text("Page").font(.callout)
@@ -853,13 +853,20 @@ struct WidgetBuilderView: View {
         VStack(alignment: .leading, spacing: Spacing.xs + Spacing.hair) {
             Divider().padding(.vertical, Spacing.hair)
             Text("Appearance").font(.headline)
-            Text("Accent").font(.caption).foregroundStyle(.secondary)
-            HStack(spacing: Spacing.stack) {
-                ForEach(AccentPalette.swatches) { swatch in
-                    AccentSwatchButton(swatch: swatch, isSelected: AccentPalette.matches(swatch.value, model.appearanceAccent)) {
-                        model.appearanceAccent = swatch.value
+            // The control the inspector's Menu Bar tab and the Menu Bar page
+            // use for the same setting, the widget's accent.
+            VStack(alignment: .leading, spacing: Spacing.xxs) {
+                HStack {
+                    Text("Chip color").font(.callout)
+                    Spacer()
+                    ChipColorMenu(accent: model.appearanceAccent, widgetName: model.previewTitle) {
+                        model.appearanceAccent = $0
                     }
                 }
+                Text(ChipColorMenu.hint(for: model.appearanceAccent))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
 
             HStack {
@@ -954,40 +961,56 @@ struct WidgetBuilderView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// Drawn the way the popup draws a card: a flat section with the card
-    /// header (icon and name) when it is on —
-    /// so what the preview shows is what lands on the shelf.
+    /// The card's width in the popup: the popup less its side margins.
+    static let shelfCardWidth = RootView.defaultSize.width - 2 * RootView.cardGap
+
+    /// Drawn the way the popup draws a card, at the width it gets there: the
+    /// header (icon tile and name) when it is on, then the content, on the
+    /// card's own surface, as tall as its content. Half Width sits beside an
+    /// outline of the card that would share its row.
     private func previewCard(_ node: UINode) -> some View {
         let appearance = model.previewAppearance
         let accent = appearance.accentColor ?? .accentColor
-        let inset: CGFloat = Spacing.s
-        return VStack(alignment: .leading, spacing: Spacing.stack) {
+        let textSize = appPrefs.preferences.cardTextSize
+        let isHalf = model.size.uppercased() == "S" && Typography.allowsHalfWidthCards(textSize)
+        let width = isHalf ? (Self.shelfCardWidth - RootView.cardGap) / 2 : Self.shelfCardWidth
+        let shape = RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+        let card = VStack(alignment: .leading, spacing: Spacing.stack) {
             if appearance.showsHeader {
                 HStack(spacing: Spacing.stack) {
-                    Image(systemName: model.icon)
-                        .font(.caption)
-                        .foregroundStyle(accent)
-                        .accessibilityHidden(true)
+                    CardIconTile(symbol: model.icon, color: accent)
                     Text(model.previewTitle)
-                        .font(.caption)
-                        .fontWeight(.semibold)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                    Spacer(minLength: Spacing.xxs)
-                    Text("Updated just now")
-                        .font(.caption2)
-                        .foregroundStyle(.tertiary)
+                        .cardFont(.subheadline, weight: .semibold)
+                        .lineLimit(WidgetCardView.titleLineLimit)
+                        .minimumScaleFactor(WidgetCardView.titleMinimumScale(textSize))
+                        .truncationMode(.tail)
+                        .accessibilityAddTraits(.isHeader)
+                    Spacer(minLength: 0)
                 }
             }
-            ViewTreeRenderer(node: node)
-                .environment(\.widgetAppearance, appearance)
+            VStack(alignment: .leading, spacing: Spacing.xs) {
+                ViewTreeRenderer(node: node)
+            }
         }
-        .padding(.horizontal, inset + 2)
-        .padding(.vertical, Spacing.xs + Spacing.hair)
-        .frame(maxWidth: .infinity, minHeight: model.previewMinHeight, alignment: .topLeading)
-        .background(Color(nsColor: .controlBackgroundColor))
-        .overlay(alignment: .top) { Divider() }
-        .overlay(alignment: .bottom) { Divider() }
+        .padding(Spacing.cardInset)
+        // The shelf's width, or less in a narrow pane.
+        .frame(maxWidth: width, alignment: .topLeading)
+        .frame(minHeight: WidgetCardView.fitFloor, alignment: .topLeading)
+        .background(shape.fill(Fill.card))
+        .environment(\.widgetAppearance, appearance)
+        .environment(\.cardTextSize, textSize)
+        return HStack(alignment: .top, spacing: RootView.cardGap) {
+            card
+            if isHalf {
+                shape
+                    .strokeBorder(Fill.hairline, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                    .frame(maxWidth: width, maxHeight: .infinity)
+                    .accessibilityHidden(true)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text("Live preview"))
     }
 
     // MARK: Footer
