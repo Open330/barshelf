@@ -174,11 +174,28 @@ public struct WorkflowSourceFailure: Equatable, Sendable {
         "expired token", "sso session", "permission denied (publickey",
     ]
 
-    /// First non-empty line, clipped.
+    /// First non-empty line, clipped. A Go program's log lines (klog:
+    /// `E1207 03:08:25.014244   90502 memcache.go:381] …`, which kubectl
+    /// prints before its own `error: …`) are passed over for the first line
+    /// that is not one; when every line is, the first loses its prefix.
     static func clip(_ text: String) -> String {
-        let line = text.split(whereSeparator: \.isNewline)
+        let lines = text.split(whereSeparator: \.isNewline)
             .map { $0.trimmingCharacters(in: .whitespaces) }
-            .first { !$0.isEmpty } ?? ""
+            .filter { !$0.isEmpty }
+        let line = lines.first { klogPrefix(of: $0) == nil }
+            ?? lines.first.map { $0.dropFirst(klogPrefix(of: $0)?.count ?? 0).trimmingCharacters(in: .whitespaces) }
+            ?? ""
         return line.count > messageLimit ? String(line.prefix(messageLimit - 1)) + "…" : line
     }
+
+    /// The klog header a line starts with (`I0102 15:04:05.000000   123 file.go:45] `), if any.
+    static func klogPrefix(of line: String) -> Substring? {
+        guard let match = klogHeader.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)),
+              let range = Range(match.range, in: line) else { return nil }
+        return line[range]
+    }
+
+    private static let klogHeader = try! NSRegularExpression(
+        pattern: #"^[IWEF]\d{4} \d{2}:\d{2}:\d{2}\.\d+ +\d+ \S+:\d+\] *"#
+    )
 }

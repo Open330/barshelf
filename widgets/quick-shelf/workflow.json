@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "kind": "workflow",
-  "_comment": "Permission-free launcher. Host openApp/openFile/openURL actions only run after an explicit click. Rows whose setting is cleared are left out. Icons are SF Symbols: a fileIcon image would need permissions.readPaths for every app and folder, which a permission-free starter should not ask for.",
+  "_comment": "Permission-free launcher. Host openApp/openFile/openURL actions only run after an explicit click. Rows whose setting is cleared are left out. Icons are SF Symbols: a fileIcon image would need permissions.readPaths for every app and folder, which a permission-free starter should not ask for. The favorite app, folder and website rows are named after what they open (BarShelf names an unset label: the app and folder as this Mac shows them, the site's host); a Custom name in settings overrides that.",
   "sources": {},
   "view": {
     "type": "list",
@@ -126,7 +126,7 @@
         }
       },
       {
-        "switch": "${and(ne(coalesce(settings.folderPath), null), ne(coalesce(settings.folderName), null))}",
+        "switch": "${ne(string(coalesce(settings.folderPath, '')), '')}",
         "cases": {
           "true": {
             "type": "hstack",
@@ -150,7 +150,7 @@
               },
               {
                 "type": "text",
-                "text": "${settings.folderName}",
+                "text": "${coalesce(settings.folderName, settings.folderPath)}",
                 "role": "body",
                 "lineLimit": 1
               },
@@ -207,7 +207,7 @@
         ]
       },
       {
-        "switch": "${and(ne(coalesce(settings.siteURL), null), ne(coalesce(settings.siteName), null))}",
+        "switch": "${ne(string(coalesce(settings.siteURL, '')), '')}",
         "cases": {
           "true": {
             "type": "hstack",
@@ -231,7 +231,7 @@
               },
               {
                 "type": "text",
-                "text": "${settings.siteName}",
+                "text": "${coalesce(settings.siteName, settings.siteURL)}",
                 "role": "body",
                 "lineLimit": 1
               },

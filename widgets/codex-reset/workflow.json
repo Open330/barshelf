@@ -54,7 +54,7 @@
     },
     "reason": {
       "use": "assign",
-      "from": "coalesce(transforms.f.aggregateAssessment.reason, '')"
+      "from": "string(coalesce(transforms.f.aggregateAssessment.reason, ''))"
     },
     "tip": {
       "use": "assign",

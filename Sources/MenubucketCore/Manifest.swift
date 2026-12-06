@@ -533,9 +533,11 @@ public struct Manifest: Codable, Equatable {
         /// settings; its default is display text, shown in the app's language.
         /// A host that does not know it shows a plain text field.
         public var lookup: String?
-        /// With `lookup: "app"`: the key of the text setting the chosen app's
-        /// name is written to (a row's label), so picking Safari does not
-        /// leave the row saying "Notes". Optional.
+        /// The key of the text setting that labels the row this setting
+        /// opens, on an app chooser (`lookup: "app"`), a `directory` or a
+        /// website address: unset, the label follows it (the app's name, the
+        /// folder as Finder names it, the site's host), so picking Safari
+        /// does not leave the row saying "Notes". Optional.
         public var labelKey: String?
 
         public static let sensorOptionsSource = "system.sensors"

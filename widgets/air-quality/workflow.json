@@ -150,7 +150,7 @@
                   {
                     "type": "text",
                     "text": "${transforms.show.pm10}",
-                    "size": 36,
+                    "size": 22,
                     "role": "title",
                     "monospacedDigit": true,
                     "foreground": "${transforms.show.t10}",

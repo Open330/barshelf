@@ -326,8 +326,7 @@ struct OnboardingView: View {
                         choose: { runtime.choosePlace($0, for: weather.id) },
                         keepDefault: { runtime.keepDefaultPlace(for: weather.id) },
                         continueAnyway: { runtime.keepDefaultPlace(for: weather.id) },
-                        openSettings: { HubWindowController.shared.showWidgetSettings(widgetID: weather.id) },
-                        inCard: false
+                        openSettings: { HubWindowController.shared.showWidgetSettings(widgetID: weather.id) }
                     )
                     .padding(.bottom, Spacing.xs)
                 }
