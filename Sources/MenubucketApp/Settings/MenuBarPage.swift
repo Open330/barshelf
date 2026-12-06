@@ -609,7 +609,13 @@ private struct ClusterChipInspector: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
 
-            LabeledContent("Chip color") { colorMenu }
+            VStack(alignment: .leading, spacing: Spacing.stack) {
+                LabeledContent("Chip color") { colorMenu }
+                Text(ChipColorMenu.hint)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
 
             Divider()
             Button("Widget Settings…") {
@@ -622,20 +628,37 @@ private struct ClusterChipInspector: View {
     }
 
     private var colorMenu: some View {
-        let current = runtime.prefs.effectiveAppearance(for: widget.manifest, widgetID: widget.id).accent
-        let color = WidgetAppearance(accent: current).accentColor ?? .accentColor
-        return Menu {
+        ChipColorMenu(
+            accent: runtime.prefs.effectiveAppearance(for: widget.manifest, widgetID: widget.id).accent,
+            widgetName: widget.displayName
+        ) { runtime.setAccent($0, for: widget.id) }
+    }
+}
+
+/// The chip's color, which is the widget's accent: one pop-up for the chip
+/// popover on the Menu Bar page and the widget's own Menu Bar tab.
+struct ChipColorMenu: View {
+    let accent: String?
+    let widgetName: String
+    let choose: (String?) -> Void
+
+    static let hint = String(localized: "The widget's accent color, also used on its card.",
+                             comment: "Under the Chip color pop-up")
+
+    var body: some View {
+        let color = WidgetAppearance(accent: accent).accentColor ?? .accentColor
+        Menu {
             ForEach(AccentPalette.swatches) { swatch in
                 Toggle(swatch.name, isOn: Binding(
-                    get: { AccentPalette.matches(swatch.value, current) },
-                    set: { _ in runtime.setAccent(swatch.value, for: widget.id) }
+                    get: { AccentPalette.matches(swatch.value, accent) },
+                    set: { _ in choose(swatch.value) }
                 ))
             }
         } label: {
             Image(nsImage: ColorSwatchImage.make(NSColor(color)))
         }
         .fixedSize()
-        .accessibilityLabel("Chip color for \(widget.displayName)")
+        .accessibilityLabel("Chip color for \(widgetName)")
     }
 }
 

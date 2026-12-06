@@ -256,6 +256,8 @@ package final class WidgetBuilderModel: ObservableObject {
     private let exec = ExecService()
     private var userEditedName = false
     private var userChoseIcon = false
+    /// The icon the widget gets when nobody picks one: the template's, or a grid.
+    private var suggestedIcon = "square.grid.2x2"
 
     private var pristineSignature: [String] = []
 
@@ -303,6 +305,7 @@ package final class WidgetBuilderModel: ObservableObject {
         if !userEditedName {
             name = template.suggestedName
         }
+        suggestedIcon = template.suggestedIcon
         if !userChoseIcon {
             icon = template.suggestedIcon
         }
@@ -330,6 +333,19 @@ package final class WidgetBuilderModel: ObservableObject {
     package func setIcon(_ value: String) {
         userChoseIcon = true
         icon = value
+    }
+
+    /// The icon picker's choice: `nil` is "Default", the suggested icon.
+    package var iconChoice: String? {
+        get { userChoseIcon ? icon : nil }
+        set {
+            if let newValue, !newValue.isEmpty {
+                setIcon(newValue)
+            } else {
+                userChoseIcon = false
+                icon = suggestedIcon
+            }
+        }
     }
 
     // MARK: - Command test run

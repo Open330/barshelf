@@ -770,11 +770,12 @@ struct WidgetSettingsView: View {
             }
         }
         GridRow {
-            settingsRowLabel("Color")
+            settingsRowLabel("Chip color")
             VStack(alignment: .leading, spacing: Spacing.xxs) {
-                Button("Change Accent…") { page = .look }
-                    .controlSize(.small)
-                settingsHint(String(localized: "The chip is drawn in the widget's accent colour, on the Look page."))
+                ChipColorMenu(accent: appearanceDraft.accent, widgetName: widget.displayName) {
+                    appearanceDraft.accent = $0
+                }
+                settingsHint(ChipColorMenu.hint)
             }
         }
     }
@@ -975,7 +976,7 @@ struct WidgetSettingsView: View {
                     if !rows.isEmpty, effectiveStyle != .metrics, !isCluster {
                         GridRow {
                             settingsRowLabel("")
-                            settingsHint(String(localized: "Per-row labels, colours and order appear with the Two metric rows layout, on the Display tab."))
+                            settingsHint(String(localized: "Per-row labels, colors and order appear with the Two metric rows layout, on the Display tab."))
                         }
                     }
                 case .behavior:

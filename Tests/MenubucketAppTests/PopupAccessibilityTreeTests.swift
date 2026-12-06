@@ -97,6 +97,28 @@ final class PopupAccessibilityTreeTests: XCTestCase {
         XCTAssertFalse(RootView.pageIsAccessible(isCurrent: true, searchPresented: true))
     }
 
+    /// The shared icon picker as Create's Details step binds it: named icon
+    /// buttons in one "Icons" group, with the chosen one marked selected.
+    func testCreatesIconPickerNamesItsIcons() throws {
+        var choice: String? = "cube.box"
+        let picker = MenuBarIconPicker(icon: Binding(get: { choice }, set: { choice = $0 }),
+                                       advancedPrompt: "SF Symbol name")
+        let host = NSHostingView(rootView: picker.frame(width: 320))
+        let window = NSWindow(contentRect: NSRect(x: -10_000, y: -10_000, width: 320, height: 400),
+                              styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        window.orderFrontRegardless()
+        addTeardownBlock { window.close() }
+        settle(host)
+        let tree = elements(in: host)
+        let button = NSAccessibility.Role.button.rawValue
+        XCTAssertTrue(tree.contains { $0.label == "Icons" }, "\(tree.map(\.label))")
+        XCTAssertTrue(tree.contains { $0.role == button && $0.label == "Box" })
+        XCTAssertTrue(tree.contains { $0.role == button && $0.label == "Grid" })
+        XCTAssertFalse(tree.contains { $0.label.hasPrefix("Icon ") }, "no raw symbol names as labels")
+    }
+
     // MARK: - Hosting
 
     /// Three pages (two cards, one, one), every card drawing the same tree.

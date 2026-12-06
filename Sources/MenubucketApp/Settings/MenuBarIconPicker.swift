@@ -1,9 +1,12 @@
 import SwiftUI
 
-/// Both menu bar editors use the same curated choices. Search also matches
-/// the symbol name, so typing a known name works in any app language.
+/// Both menu bar editors and Create's Details step use the same curated
+/// choices. Search also matches the symbol name, so typing a known name works
+/// in any app language. `nil` is "Default": whatever the caller falls back to.
 struct MenuBarIconPicker: View {
     @Binding var icon: String?
+    /// The Advanced field's prompt. A widget's own icon takes SF Symbols only.
+    var advancedPrompt: LocalizedStringKey = "Emoji or SF Symbol name"
     @State private var query = ""
     @State private var advancedExpanded = false
     @State private var gridColumns = 1
@@ -26,6 +29,8 @@ struct MenuBarIconPicker: View {
     }
 
     static let options: [Option] = [
+        Option(symbol: "square.grid.2x2", name: String(localized: "Grid"),
+               keywords: String(localized: "squares tiles widget", comment: "Icon picker search keywords")),
         Option(symbol: "cpu", name: String(localized: "Processor"),
                keywords: String(localized: "CPU usage chip system", comment: "Icon picker search keywords")),
         Option(symbol: "memorychip", name: String(localized: "Memory"),
@@ -44,6 +49,8 @@ struct MenuBarIconPicker: View {
                keywords: String(localized: "signal frequency audio", comment: "Icon picker search keywords")),
         Option(symbol: "thermometer.medium", name: String(localized: "Thermometer"),
                keywords: String(localized: "temperature heat degrees", comment: "Icon picker search keywords")),
+        Option(symbol: "gauge.with.dots.needle.50percent", name: String(localized: "Gauge"),
+               keywords: String(localized: "meter speed dial level", comment: "Icon picker search keywords")),
         Option(symbol: "battery.100percent", name: String(localized: "Battery"),
                keywords: String(localized: "charge power percentage", comment: "Icon picker search keywords")),
         Option(symbol: "internaldrive", name: String(localized: "Drive"),
@@ -60,6 +67,10 @@ struct MenuBarIconPicker: View {
                keywords: String(localized: "daylight brightness sunny", comment: "Icon picker search keywords")),
         Option(symbol: "checkmark.circle", name: String(localized: "Checkmark"),
                keywords: String(localized: "done complete success", comment: "Icon picker search keywords")),
+        Option(symbol: "cube.box", name: String(localized: "Box"),
+               keywords: String(localized: "package container delivery", comment: "Icon picker search keywords")),
+        Option(symbol: "tag", name: String(localized: "Tag"),
+               keywords: String(localized: "label price version", comment: "Icon picker search keywords")),
         Option(symbol: "folder", name: String(localized: "Folder"),
                keywords: String(localized: "files directory", comment: "Icon picker search keywords")),
         Option(symbol: "terminal", name: String(localized: "Terminal"),
@@ -121,7 +132,7 @@ struct MenuBarIconPicker: View {
                 iconGrid(matches)
             }
             DisclosureGroup("Advanced", isExpanded: $advancedExpanded) {
-                TextField("Emoji or SF Symbol name", text: advancedIcon)
+                TextField(advancedPrompt, text: advancedIcon)
                     .textFieldStyle(.roundedBorder)
                     .padding(.top, Spacing.xxs)
             }

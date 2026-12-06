@@ -1,4 +1,5 @@
 import AppKit
+import BarShelfBuilder
 import MenubucketCore
 import SwiftUI
 import XCTest
@@ -39,6 +40,37 @@ final class MenuBarEditingTests: XCTestCase {
         XCTAssertNil(picker.customIcon)
         picker.advancedIcon.wrappedValue = "   "
         XCTAssertNil(stored)
+    }
+
+    /// Create's Details step uses the same picker: "Default" is the
+    /// template's suggested icon, and a pick survives a later template.
+    @MainActor
+    func testCreateIconChoiceDefaultsToTheSuggestedIcon() throws {
+        let model = WidgetBuilderModel(existingGroups: [])
+        let template = try XCTUnwrap(WidgetBuilderModel.commandTemplates.first)
+        XCTAssertNil(model.iconChoice)
+        XCTAssertEqual(model.icon, "square.grid.2x2")
+        model.applyCommandTemplate(template)
+        XCTAssertNil(model.iconChoice)
+        XCTAssertEqual(model.icon, template.suggestedIcon)
+
+        let picker = MenuBarIconPicker(icon: Binding(get: { model.iconChoice }, set: { model.iconChoice = $0 }))
+        picker.advancedIcon.wrappedValue = " gauge.badge.plus "
+        XCTAssertEqual(model.iconChoice, "gauge.badge.plus")
+        model.applyCommandTemplate(template)
+        XCTAssertEqual(model.icon, "gauge.badge.plus", "a template must not undo a pick")
+        picker.chooseDefault()
+        XCTAssertNil(model.iconChoice)
+        XCTAssertEqual(model.icon, template.suggestedIcon)
+    }
+
+    /// Create used to offer its own twelve symbols; the shared picker keeps them.
+    func testCuratedIconsCoverCreatesFormerChoices() {
+        let symbols = Set(MenuBarIconPicker.options.map(\.symbol))
+        for symbol in ["square.grid.2x2", "terminal", "folder", "chart.bar", "bell", "calendar",
+                       "clock", "cube.box", "network", "tag"] {
+            XCTAssertTrue(symbols.contains(symbol), symbol)
+        }
     }
 
     func testArrowKeysFollowGridRows() {
