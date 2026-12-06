@@ -439,6 +439,51 @@ final class BundledWidgetRefresherTests: XCTestCase {
         XCTAssertTrue(outcome.skippedLocallyModified.isEmpty)
     }
 
+    /// The launch refresh and a `barshelf install` run in different
+    /// processes; the ledger lock is what keeps one from dropping the other's
+    /// record. Another open of the lock file must see it held inside the
+    /// body and free afterwards.
+    func testLedgerLockIsHeldForTheBodyOnly() throws {
+        try FileManager.default.createDirectory(at: userWidgetsDir, withIntermediateDirectories: true)
+        try Data("{}".utf8).write(to: ledgerURL)
+        XCTAssertFalse(BundledWidgetRefresher.ledgerLockIsHeld(for: userWidgetsDir))
+        let heldInside = BundledWidgetRefresher.withLedgerLock(for: userWidgetsDir) {
+            BundledWidgetRefresher.ledgerLockIsHeld(for: userWidgetsDir)
+        }
+        XCTAssertTrue(heldInside)
+        XCTAssertFalse(BundledWidgetRefresher.ledgerLockIsHeld(for: userWidgetsDir))
+    }
+
+    /// The first launch after an upgrade creates the ledger; an install
+    /// running at that moment must already be serialized with it.
+    func testInstallsLockBeforeTheLedgerExists() throws {
+        try FileManager.default.createDirectory(at: userWidgetsDir, withIntermediateDirectories: true)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: ledgerURL.path))
+        let heldInside = BundledWidgetRefresher.withLedgerLock(for: userWidgetsDir) {
+            BundledWidgetRefresher.ledgerLockIsHeld(for: userWidgetsDir)
+        }
+        XCTAssertTrue(heldInside)
+    }
+
+    /// A holder that never lets go (a stopped `barshelf install`) delays the
+    /// next one by the timeout, then lets it run instead of hanging it.
+    func testAStuckHolderDoesNotBlockForever() throws {
+        try FileManager.default.createDirectory(at: userWidgetsDir, withIntermediateDirectories: true)
+        let ran = BundledWidgetRefresher.withLedgerLock(for: userWidgetsDir) {
+            BundledWidgetRefresher.withLedgerLock(for: userWidgetsDir, timeout: 0.05) { true }
+        }
+        XCTAssertTrue(ran)
+    }
+
+    /// A body that throws still releases the lock.
+    func testLedgerLockIsReleasedWhenTheBodyThrows() throws {
+        try FileManager.default.createDirectory(at: userWidgetsDir, withIntermediateDirectories: true)
+        try Data("{}".utf8).write(to: ledgerURL)
+        struct Failure: Error {}
+        XCTAssertThrowsError(try BundledWidgetRefresher.withLedgerLock(for: userWidgetsDir) { throw Failure() })
+        XCTAssertFalse(BundledWidgetRefresher.ledgerLockIsHeld(for: userWidgetsDir))
+    }
+
     func testRefreshIsIdempotent() throws {
         try writeWidget(
             into: bundledDir, directoryName: "system",
