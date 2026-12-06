@@ -890,7 +890,7 @@ public enum WorkflowEngine {
                 return .null
             case "date.relative":
                 guard let ms = args.first?.numberValue, ms.isFinite else { return .string("") }
-                return .string(Self.relative(fromMs: ms, nowMs: nowMs))
+                return .string(Self.relative(fromMs: ms, nowMs: nowMs, language: language))
             case "date.ms":
                 // ISO 8601 text to Unix ms; a number passes through. null when
                 // it isn't a date, so a missing field stays visibly missing.
@@ -1078,16 +1078,31 @@ public enum WorkflowEngine {
             return "\(total)s"
         }
 
-        static func relative(fromMs: Double, nowMs: Double) -> String {
+        /// The app's display language as the widget sees it (`widget.locale`),
+        /// so host functions that produce words speak the card's language.
+        var language: String? {
+            guard case let .object(widget)? = root["widget"],
+                  case let .string(locale)? = widget["locale"]
+            else { return nil }
+            return locale
+        }
+
+        /// "5m ago" in English and "5분 전" in Korean, the app's two
+        /// languages; any other locale gets English. The Korean forms match
+        /// what widgets spelled out by hand before (Downloads).
+        static func relative(fromMs: Double, nowMs: Double, language: String? = nil) -> String {
+            let korean = language.map {
+                $0.lowercased().split(whereSeparator: { $0 == "-" || $0 == "_" }).first == "ko"
+            } ?? false
             let seconds = max(0, (nowMs - fromMs) / 1000)
-            if seconds < 60 { return "just now" }
+            if seconds < 60 { return korean ? "방금" : "just now" }
             // A finite-but-huge delta (e.g. `date.relative(-1e300)`) overflows a
             // plain `Int(seconds / 60)`; clamp so it degrades instead of trapping.
             let minutes = clampedInt(seconds / 60)
-            if minutes < 60 { return "\(minutes)m ago" }
+            if minutes < 60 { return korean ? "\(minutes)분 전" : "\(minutes)m ago" }
             let hours = minutes / 60
-            if hours < 24 { return "\(hours)h ago" }
-            return "\(hours / 24)d ago"
+            if hours < 24 { return korean ? "\(hours)시간 전" : "\(hours)h ago" }
+            return korean ? "\(hours / 24)일 전" : "\(hours / 24)d ago"
         }
 
         // MARK: path resolution

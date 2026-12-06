@@ -242,6 +242,28 @@ final class WorkflowEngineTests: XCTestCase {
         XCTAssertNotNil(output.viewTree.text) // finite string, no trap
     }
 
+    /// `date.relative` speaks the card's language (`widget.locale`), so a
+    /// Korean card no longer shows "5h ago".
+    func testDateRelativeFollowsTheWidgetLocale() throws {
+        let def = try definition("""
+        { "schemaVersion": 1, "sources": {},
+          "view": { "type": "text", "id": "t",
+            "text": "${concat(date.relative(sub(now(), 5000)), '|', date.relative(sub(now(), 300000)), '|', date.relative(sub(now(), 18000000)), '|', date.relative(sub(now(), 1728000000)))}" } }
+        """)
+        func rendered(_ locale: String?) throws -> String? {
+            let widget: JSONValue = locale.map { .object(["locale": .string($0)]) } ?? .object([:])
+            return try WorkflowEngine.evaluate(
+                def, sources: [:], settings: .object([:]), widget: widget, nowMs: nowMs
+            ).viewTree.text
+        }
+        XCTAssertEqual(try rendered("ko"), "방금|5분 전|5시간 전|20일 전")
+        XCTAssertEqual(try rendered("ko-KR"), "방금|5분 전|5시간 전|20일 전")
+        XCTAssertEqual(try rendered("en"), "just now|5m ago|5h ago|20d ago")
+        XCTAssertEqual(try rendered(nil), "just now|5m ago|5h ago|20d ago", "no locale stays English")
+        XCTAssertEqual(try rendered("de"), "just now|5m ago|5h ago|20d ago", "BarShelf's other languages")
+        XCTAssertEqual(try rendered("kok"), "just now|5m ago|5h ago|20d ago", "Konkani is not Korean")
+    }
+
     func testDeeplyNestedExpressionThrowsInsteadOfOverflow() throws {
         // 400 levels of nesting exceeds maxDepth (256) → thrown error, not crash.
         let expr = String(repeating: "count(", count: 400) + "settings.x"

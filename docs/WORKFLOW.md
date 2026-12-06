@@ -395,7 +395,7 @@ BarShelf에는 그 함수가 없어 워크플로 평가가 "unknown function" �
 | --- | --- |
 | `now()` | 현재 시각을 Unix epoch milliseconds로 반환한다. |
 | `count(list)` | 목록 길이를 반환한다. |
-| `date.relative(ms)` | epoch milliseconds를 상대 시간 텍스트로 변환한다. |
+| `date.relative(ms)` | epoch milliseconds를 상대 시간 텍스트로 변환한다. 앱 언어(`widget.locale`)를 따라 한국어는 `방금`·`5분 전`·`5시간 전`·`20일 전`, 그 밖에는 `just now`·`5m ago`·`5h ago`·`20d ago`로 나온다(**BarShelf 0.7.47+**, 이전 버전은 항상 영어). |
 | `date.ms(text)` | ISO 8601 시각(소수 초 포함 가능)을 epoch milliseconds로. 숫자는 그대로, 날짜가 아니면 `null`. **BarShelf 0.7.17+** |
 | `date.clock(ms)` | epoch milliseconds를 현지 시각 `HH:mm`으로. **BarShelf 0.7.17+** |
 | `duration.short(seconds)` | 남은 시간을 짧게: 1시간 이상 `1:05`, 그다음 `12m`, `40s`. 음수는 0. **BarShelf 0.7.17+** |
