@@ -38,7 +38,8 @@ enum EventKitSources {
         }
         // Nil is EventKit failing, not an empty list: never show it as "0".
         guard let found else { throw PersonalDataAccessError(.reminders, .unavailable) }
-        return RemindersDigest.value(of: found, limit: limit, now: Date(), locale: Self.locale(locale))
+        return RemindersDigest.value(of: found, limit: limit, now: Date(), calendar: gregorian,
+                                     locale: Self.locale(locale))
     }
 
     private static func reminder(_ reminder: EKReminder) -> RemindersDigest.Reminder {
@@ -90,8 +91,10 @@ enum EventKitSources {
                 notes: event.notes ?? ""
             )
         }
+        // events(matching:) cannot report a failure: a store that has broken
+        // reads as an empty calendar ("No upcoming events").
         return CalendarDigest.value(of: events, days: days, includeAllDay: includeAllDay, now: now,
-                                    locale: Self.locale(locale))
+                                    calendar: gregorian, locale: Self.locale(locale))
     }
 
     // MARK: Access
@@ -106,7 +109,9 @@ enum EventKitSources {
         }
         switch status {
         case .fullAccess:
-            if let previous, previous != .fullAccess { store.reset() }
+            // The first read of a kind resets too: the shared store may have
+            // been made by the other kind while this one was still refused.
+            if previous != .fullAccess { store.reset() }
             return
         case .notDetermined:
             guard mayAsk else { throw PersonalDataAccessError(kind, .notAsked) }
@@ -129,6 +134,14 @@ enum EventKitSources {
         @unknown default:
             throw PersonalDataAccessError(kind, .denied)
         }
+    }
+
+    /// Labels use Gregorian months and days, in this Mac's time zone, as the
+    /// scripts they replace did, whatever calendar the Mac is set to.
+    private static var gregorian: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .current
+        return calendar
     }
 
     private static func locale(_ identifier: String) -> Locale {

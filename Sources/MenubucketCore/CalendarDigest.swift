@@ -4,7 +4,7 @@ import Foundation
 /// not ended within the look-ahead window, with numbers and date labels the
 /// widget turns into its own words.
 ///
-/// The host reads events through EventKit (`CalendarSource` in the app); this
+/// The host reads events through EventKit (`EventKitSources` in the app); this
 /// part only picks and labels one, so it can be tested without the person's
 /// calendars.
 public enum CalendarDigest {

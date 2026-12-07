@@ -172,4 +172,15 @@ final class CalendarDigestTests: XCTestCase {
         XCTAssertFalse(PermissionNarrowing.isCovered(Manifest.Permissions(), by: permissions),
                        "dropping it would unmark a sensitive widget")
     }
+
+    /// The menu bar has room for about 14 characters.
+    func testTheMenuBarLabelStaysShort() throws {
+        for minutes: Double in [5, 59, 61, 125, 1439, 4320] {
+            for locale in ["en", "ko"] {
+                let data = value([event("X", now.addingTimeInterval(minutes * 60))], locale: locale)
+                let label = try XCTUnwrap(render(.object(data), locale: locale).status)
+                XCTAssertTrue((1...14).contains(label.count), "\(locale) \(minutes): \(label)")
+            }
+        }
+    }
 }

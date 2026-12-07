@@ -3,7 +3,7 @@ import Foundation
 /// What a `reminders` workflow source hands a widget: how many reminders are
 /// open, and the soonest few with labels for their due day and time.
 ///
-/// The host reads the reminders through EventKit (`RemindersSource` in the
+/// The host reads the reminders through EventKit (`EventKitSources` in the
 /// app); this part only orders and labels them, so it can be tested without
 /// the person's data.
 public enum RemindersDigest {
