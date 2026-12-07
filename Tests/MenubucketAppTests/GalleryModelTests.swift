@@ -22,10 +22,11 @@ final class GalleryModelTests: XCTestCase {
 
         let cases = [
             (packID: "system", blocked: ["dev.barshelf.system", "dev.barshelf.network"], count: 5),
-            (packID: "everyday", blocked: ["dev.barshelf.weather"], count: 6),
+            (packID: "everyday", blocked: ["dev.barshelf.weather", "dev.barshelf.reminders"], count: 5),
         ]
-        let requiredVersion = "0.7.46"
-        let expectedReason = String(localized: "Needs BarShelf \(requiredVersion) or later")
+        // Reminders reads through the 0.7.48 `reminders` source.
+        let requiredVersions = ["dev.barshelf.reminders": "0.7.48"]
+        let newest = "0.7.48"
         for fixture in cases {
             let pack = try XCTUnwrap(model.packs.first { $0.id == fixture.packID })
             let contents = model.contents(of: pack, hostVersion: "0.7.45")
@@ -33,14 +34,15 @@ final class GalleryModelTests: XCTestCase {
             XCTAssertEqual(contents.members.map(\.id), pack.widgetIDs)
             let blocked = contents.members.compactMap { member -> String? in
                 guard case let .versionBlocked(reason) = member.state else { return nil }
-                XCTAssertEqual(reason, expectedReason)
+                let required = requiredVersions[member.id] ?? "0.7.46"
+                XCTAssertEqual(reason, String(localized: "Needs BarShelf \(required) or later"))
                 return member.id
             }
             XCTAssertEqual(blocked, fixture.blocked)
             XCTAssertEqual(contents.addableEntries.count, fixture.count)
             XCTAssertEqual(contents.addableEntries.map(\.id), pack.widgetIDs.filter { !blocked.contains($0) })
             XCTAssertFalse(contents.allInstalled)
-            XCTAssertEqual(model.contents(of: pack, hostVersion: requiredVersion).addableEntries.count, 7)
+            XCTAssertEqual(model.contents(of: pack, hostVersion: newest).addableEntries.count, 7)
         }
     }
 
