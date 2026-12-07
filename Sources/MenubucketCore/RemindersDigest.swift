@@ -10,7 +10,7 @@ public enum RemindersDigest {
     /// One unfinished reminder, as read from the store.
     public struct Reminder: Sendable, Equatable {
         public var title: String
-        /// The due day (year, month, day). Nil when the reminder has no due date.
+        /// The due day (Gregorian year, month, day). Nil when the reminder has no due date.
         public var dueDay: DateComponents?
         /// The due moment, for a reminder due at a time. Nil for one due on a
         /// day ("all day") or not at all.
@@ -93,7 +93,12 @@ public enum RemindersDigest {
         guard let components = reminder.dueDay,
               let year = components.year, let month = components.month, let day = components.day
         else { return nil }
-        return calendar.date(from: DateComponents(year: year, month: month, day: day))
+        // A due day is a Gregorian date (EventKit's), read in the display
+        // calendar's time zone: a Buddhist or Japanese calendar would
+        // otherwise read 2026 as another year.
+        var gregorian = Calendar(identifier: .gregorian)
+        gregorian.timeZone = calendar.timeZone
+        return gregorian.date(from: DateComponents(year: year, month: month, day: day))
     }
 
     /// One line, at most 80 characters.
@@ -116,6 +121,8 @@ public enum PersonalDataAccessError: String, Error, LocalizedError, Sendable {
     case denied = "reminders-access-denied"
     /// A configuration profile or parental control blocks it.
     case restricted = "reminders-access-restricted"
+    /// Access is granted but EventKit answered with nothing at all.
+    case unavailable = "reminders-unavailable"
 
     public var errorDescription: String? { rawValue }
 }

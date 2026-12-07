@@ -107,6 +107,8 @@ final class RemindersDigestTests: XCTestCase {
         XCTAssertEqual(failure?.message, "reminders-access-denied")
         XCTAssertEqual(WorkflowSourceFailure.classify(PersonalDataAccessError.notAsked)?.message,
                        "reminders-access-not-asked")
+        XCTAssertEqual(WorkflowSourceFailure.classify(PersonalDataAccessError.unavailable)?.kind, .unreachable,
+                       "EventKit answering nothing is the card's \"Couldn't read\" view, not the privacy one")
     }
 
     func testTheGrantIsSensitiveAndNeedsApproval() {
@@ -117,5 +119,16 @@ final class RemindersDigestTests: XCTestCase {
         XCTAssertFalse(PermissionNarrowing.isCovered(permissions, by: Manifest.Permissions()), "adding it asks")
         XCTAssertFalse(PermissionNarrowing.isCovered(Manifest.Permissions(), by: permissions),
                        "dropping it would unmark a sensitive widget")
+    }
+
+    func testADueDayIsGregorianWhateverTheMacsCalendar() {
+        var buddhist = Calendar(identifier: .buddhist)
+        buddhist.timeZone = calendar.timeZone
+        let value = RemindersDigest.value(
+            of: [Reminder(title: "pay", dueDay: day(2026, 12, 8), dueTime: nil)],
+            now: now, calendar: buddhist, locale: Locale(identifier: "en")
+        )
+        let item = value.objectValue?["items"]?.arrayValue?.first?.objectValue
+        XCTAssertEqual(item?["kind"]?.stringValue, "tomorrow")
     }
 }
