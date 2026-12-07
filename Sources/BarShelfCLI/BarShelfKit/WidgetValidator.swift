@@ -251,6 +251,20 @@ public enum WidgetValidator {
             report.issues.append(Issue(file: manifestFile, field: "permissions.vault",
                                        message: "vault.items sources need permissions.vault"))
         }
+        if workflow?.sources.values.contains(where: { $0.use == "reminders" }) == true {
+            if manifest.permissions?.reminders != true {
+                report.issues.append(Issue(file: manifestFile, field: "permissions.reminders",
+                                           message: "reminders sources need permissions.reminders: true"))
+            }
+            let required = manifest.minHostVersion?.trimmingCharacters(in: .whitespaces) ?? ""
+            if required.isEmpty || SemanticVersionOrder.isNewer(remindersMinHostVersion, than: required) {
+                report.issues.append(Issue(
+                    file: manifestFile, field: "minHostVersion",
+                    message: "reminders sources need minHostVersion \(remindersMinHostVersion) or later;"
+                        + " older BarShelf refuses the source"
+                ))
+            }
+        }
 
         let requestedMetrics = WidgetDiscovery.requestedSystemMetrics(workflow)
         if !requestedMetrics.isEmpty {
@@ -323,6 +337,9 @@ public enum WidgetValidator {
     /// The first BarShelf that reads workflow `alerts`; older ones ignore
     /// the key and the widget would silently never notify.
     public static let alertsMinHostVersion = "0.7.21"
+
+    /// The first host with the `reminders` source and `permissions.reminders`.
+    public static let remindersMinHostVersion = "0.7.48"
 
     static func alertIssues(
         _ alerts: [String: WorkflowDefinition.AlertDef], manifest: Manifest,

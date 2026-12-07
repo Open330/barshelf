@@ -128,6 +128,11 @@ public struct WorkflowSourceFailure: Equatable, Sendable {
                 return nil
             }
         }
+        if let access = error as? PersonalDataAccessError {
+            // macOS's answer, like an AppleScript -1743: data the widget can
+            // act on (ask again, open Privacy settings), not a manifest breach.
+            return .init(kind: access == .unavailable ? .unreachable : .auth, message: access.rawValue)
+        }
         if error is DecodingError {
             return .init(kind: .invalid, message: "output is not valid JSON")
         }

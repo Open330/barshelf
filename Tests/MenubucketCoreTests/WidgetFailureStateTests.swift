@@ -181,21 +181,27 @@ final class WidgetFailureStateTests: XCTestCase {
     // MARK: Reminders
 
     func testRemindersFailureIsNeverZeroOpen() throws {
-        let denied = try evaluate("reminders", sources: ["data": .null], errors: ["data": failure(
-            "exit", code: 1, message: "execution error: Not authorized to send Apple events to Reminders. (-1743)"
-        )])
+        func urls(_ node: UINode) -> [String] {
+            [node.action?.url].compactMap { $0 } + ((node.children ?? []) + (node.items ?? [])).flatMap(urls)
+        }
+        func access(_ error: PersonalDataAccessError) -> [String: JSONValue] {
+            ["data": WorkflowSourceFailure.classify(error)!.value]
+        }
+        let ask = try evaluate("reminders", sources: ["data": .null], errors: access(.notAsked))
+        XCTAssertTrue(texts(ask.viewTree).contains("Allow BarShelf to read Reminders"), "\(texts(ask.viewTree))")
+        XCTAssertTrue(texts(ask.viewTree).contains("macOS asks once. Your reminders stay on this Mac."))
+        XCTAssertFalse(urls(ask.viewTree).contains { $0.contains("Privacy_") }, "not listed in Privacy until macOS asks")
+
+        let denied = try evaluate("reminders", sources: ["data": .null], errors: access(.denied))
         let shown = texts(denied.viewTree)
         XCTAssertTrue(shown.contains("Allow BarShelf to read Reminders"), "\(shown)")
         XCTAssertFalse(shown.contains("0"), "\(shown)")
         XCTAssertEqual(denied.statusLabel, "")
-        func urls(_ node: UINode) -> [String] {
-            [node.action?.url].compactMap { $0 } + ((node.children ?? []) + (node.items ?? [])).flatMap(urls)
-        }
-        XCTAssertTrue(urls(denied.viewTree).contains { $0.contains("Privacy_Automation") })
+        XCTAssertTrue(urls(denied.viewTree).contains { $0.contains("Privacy_Reminders") })
 
-        let slow = try evaluate("reminders", sources: ["data": .null], errors: ["data": failure("timeout")])
-        XCTAssertTrue(texts(slow.viewTree).contains("Reminders didn’t answer in time"))
-        XCTAssertFalse(urls(slow.viewTree).contains { $0.contains("Privacy_Automation") }, "only a denial sends you to Privacy")
+        let broken = try evaluate("reminders", sources: ["data": .null], errors: access(.unavailable))
+        XCTAssertTrue(texts(broken.viewTree).contains("Couldn’t read Reminders"))
+        XCTAssertFalse(urls(broken.viewTree).contains { $0.contains("Privacy_") }, "only a denial sends you to Privacy")
 
         let fine = try evaluate("reminders", sources: ["data": .object(["count": .number(0)])])
         XCTAssertTrue(texts(fine.viewTree).contains("0"))

@@ -11805,6 +11805,17 @@
         }
       }
     },
+    "Read your unfinished reminders": {
+      "comment": "Permission: the widget reads the person's open reminders through macOS",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "끝내지 않은 미리 알림 읽기"
+          }
+        }
+      }
+    },
     "Readings": {
       "comment": "Menu bar settings tab: the widget's values",
       "localizations": {
@@ -11934,6 +11945,27 @@
           "stringUnit": {
             "state": "translated",
             "value": "시스템 정보 읽기: %@"
+          }
+        }
+      }
+    },
+    "Reads your reminders": {
+      "comment": "Gallery permission: reads the person's unfinished reminders",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "미리 알림을 읽음"
+          }
+        }
+      }
+    },
+    "Reads your unfinished reminders on this Mac, after macOS asks you.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS가 물은 뒤, 이 Mac에서 끝내지 않은 미리 알림을 읽습니다."
           }
         }
       }
@@ -12218,6 +12250,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "바꾼 키"
+          }
+        }
+      }
+    },
+    "Reminders": {
+      "comment": "Gallery card permission chip: reads the person's reminders\nPrivacy by capability: widgets that read the person's reminders",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "미리 알림"
           }
         }
       }

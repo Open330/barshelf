@@ -653,7 +653,8 @@ pattern, output limit, an exec entry's position — asks again.
   "keychain": true,                  // allow barshelf.secret.* (Keychain)
   "notifications": true,             // allow barshelf.notify.show
   "system": ["cpu", "memory", "sensors", "network"], // telemetry groups the "system" source may read
-  "quitApps": true                   // allow quitApp actions (user confirms each quit)
+  "quitApps": true,                  // allow quitApp actions (user confirms each quit)
+  "reminders": true                  // 0.7.48: the "reminders" source (EventKit; macOS asks once)
 }
 ```
 
@@ -682,6 +683,21 @@ Gating specifics:
   undeclared group fails the refresh. No subprocess and no file access are
   involved, so no `exec`/`readPaths` entry is needed. `processes` is sampled
   only when a source names it in `metrics` (never by an omitted `metrics`).
+- The workflow **`reminders` source requires `reminders: true`** and
+  `minHostVersion` 0.7.48. `{ "use": "reminders", "optional": true, "with": { "limit": 3 } }`
+  → `{ count, items: [{ title, kind, date, time }] }`: every unfinished
+  reminder counted, the soonest `limit` (default 3, at most 20) listed with
+  day-only dates counting as the end of their day and undated ones last.
+  `kind` is `"overdue"`, `"today"`, `"tomorrow"`, `"date"` or `"none"`;
+  `date` ("Dec 7") and `time` ("3:05 PM", empty for a day-only reminder)
+  are in `widget.locale`. Titles are one line, at most 80 characters. macOS
+  asks for Reminders access only while the card is open or after the card's
+  `refresh` button; until then an optional source fails with
+  `errors.<id>.kind == "auth"` and message `"reminders-access-not-asked"`
+  (offer a `refresh` button), and after a refusal with
+  `"reminders-access-denied"` (link to
+  `x-apple.systempreferences:com.apple.preference.security?Privacy_Reminders`).
+  The widget counts as sensitive: no logged output, no cached renders.
 - `quitApps: true` gates the `quitApp` action. Launching (`openApp`) needs no
   grant; quitting can lose work, so it is declared, approved with the rest of
   the permission set, and still confirmed by the user every time.

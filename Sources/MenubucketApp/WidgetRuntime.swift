@@ -38,10 +38,12 @@ struct LoadedWidget: Identifiable {
     var size: String { manifest.bucket?.size ?? "M" }
 
     /// Sensitive widgets never log stdout and never cache renders to disk.
-    /// A vault widget always is: its card lists item names.
+    /// A vault or reminders widget always is: its card lists item names or
+    /// the person's reminders.
     var isSensitive: Bool {
         (manifest.permissions?.exec?.contains { $0.sensitiveOutput == true } ?? false)
             || manifest.permissions?.vault != nil
+            || manifest.permissions?.reminders == true
     }
 }
 

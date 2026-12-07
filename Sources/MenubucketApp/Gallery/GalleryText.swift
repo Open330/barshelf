@@ -50,6 +50,14 @@ enum GalleryPermissionText {
                 sentence: String(localized: "Reads files in these folders: \(list(paths)).")
             ))
         }
+        if permissions.reminders == true {
+            lines.append(GalleryPermissionLine(
+                symbol: "checklist",
+                label: String(localized: "Reminders", comment: "Gallery card permission chip: reads the person's reminders"),
+                short: String(localized: "Reads your reminders", comment: "Gallery permission: reads the person's unfinished reminders"),
+                sentence: String(localized: "Reads your unfinished reminders on this Mac, after macOS asks you.")
+            ))
+        }
         let telemetry = clean(permissions.system)
         if !telemetry.isEmpty {
             lines.append(GalleryPermissionLine(

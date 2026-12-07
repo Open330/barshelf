@@ -341,6 +341,10 @@ public struct Manifest: Codable, Equatable {
         /// session or a secret: it gets item names and opaque handles, and
         /// asks the host to copy a field.
         public var vault: VaultPermission?
+        /// Read the person's unfinished reminders through a `reminders`
+        /// workflow source (EventKit). macOS still asks once for Reminders
+        /// access; this is the widget's side of that grant.
+        public var reminders: Bool?
 
         public init(
             exec: [ExecPermission]? = nil,
@@ -352,7 +356,8 @@ public struct Manifest: Codable, Equatable {
             storage: StoragePermission? = nil,
             system: [String]? = nil,
             quitApps: Bool? = nil,
-            vault: VaultPermission? = nil
+            vault: VaultPermission? = nil,
+            reminders: Bool? = nil
         ) {
             self.exec = exec
             self.network = network
@@ -364,10 +369,11 @@ public struct Manifest: Codable, Equatable {
             self.system = system
             self.quitApps = quitApps
             self.vault = vault
+            self.reminders = reminders
         }
 
         private enum CodingKeys: String, CodingKey {
-            case exec, network, readPaths, env, keychain, notifications, storage, system, quitApps, vault
+            case exec, network, readPaths, env, keychain, notifications, storage, system, quitApps, vault, reminders
             /// A stale, never-enforced draft shape. Keep the key solely so
             /// ingestion can reject it with an actionable field-level error.
             case files
@@ -392,6 +398,7 @@ public struct Manifest: Codable, Equatable {
             system = try container.decodeIfPresent([String].self, forKey: .system)
             quitApps = try container.decodeIfPresent(Bool.self, forKey: .quitApps)
             vault = try container.decodeIfPresent(VaultPermission.self, forKey: .vault)
+            reminders = try container.decodeIfPresent(Bool.self, forKey: .reminders)
         }
 
         public func encode(to encoder: Encoder) throws {
@@ -406,6 +413,7 @@ public struct Manifest: Codable, Equatable {
             try container.encodeIfPresent(system, forKey: .system)
             try container.encodeIfPresent(quitApps, forKey: .quitApps)
             try container.encodeIfPresent(vault, forKey: .vault)
+            try container.encodeIfPresent(reminders, forKey: .reminders)
         }
     }
 
