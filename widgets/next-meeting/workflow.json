@@ -1,0 +1,281 @@
+{
+  "schemaVersion": 1,
+  "kind": "workflow",
+  "_comment": "The next event that has not ended, from the host's `calendar` source (EventKit, BarShelf 0.7.48+): an event under way stays, with its Join link, until it is over. The host picks it and labels its day and times in the app's language; this workflow words the countdown. macOS asks for Calendar access once, when the card is open or its button is pressed. Event details are personal: the widget is sensitive (never logged or cached, no desktop widget).",
+  "sources": {
+    "data": {
+      "use": "calendar",
+      "optional": true,
+      "with": {
+        "days": "${settings.lookAheadDays}",
+        "includeAllDay": "${settings.includeAllDay}"
+      }
+    }
+  },
+  "transforms": {
+    "ko": {
+      "use": "assign",
+      "from": "or(eq(coalesce(widget.locale, ''), 'ko'), or(eq(text.truncate(coalesce(widget.locale, ''), 3), 'ko-…'), eq(text.truncate(coalesce(widget.locale, ''), 3), 'ko_…')))"
+    },
+    "state": {
+      "use": "assign",
+      "from": "if(eq(errors.data, null), if(eq(sources.data.status, 'ok'), 'ok', if(eq(sources.data.status, 'empty'), 'empty', 'failed')), if(eq(errors.data.message, 'calendar-access-not-asked'), 'ask', if(eq(errors.data.kind, 'auth'), 'denied', 'failed')))"
+    },
+    "title": {
+      "use": "assign",
+      "from": "coalesce(sources.data.title, if(transforms.ko, '제목 없는 일정', 'Untitled event'))"
+    },
+    "relative": {
+      "use": "assign",
+      "from": "if(eq(transforms.state, 'ok'), if(sources.data.running, if(sources.data.allDay, if(transforms.ko, '오늘', 'Today'), if(transforms.ko, concat('진행 중 · ', sources.data.endTime, ' 종료'), concat('Now · ends ', sources.data.endTime))), if(lt(sources.data.minutesUntil, 1), if(transforms.ko, '곧 시작', 'Starting now'), if(lt(sources.data.minutesUntil, 60), if(transforms.ko, concat(string(sources.data.minutesUntil), '분 후'), concat('In ', string(sources.data.minutesUntil), ' min')), if(lt(sources.data.hoursUntil, 24), if(eq(sources.data.minutesPart, 0), if(transforms.ko, concat(string(sources.data.hoursUntil), '시간 후'), concat('In ', string(sources.data.hoursUntil), ' hr')), if(transforms.ko, concat(string(sources.data.hoursUntil), '시간 ', string(sources.data.minutesPart), '분 후'), concat('In ', string(sources.data.hoursUntil), ' hr ', string(sources.data.minutesPart), ' min'))), if(transforms.ko, concat(string(sources.data.daysUntil), '일 후'), concat('In ', string(sources.data.daysUntil), ' day', if(eq(sources.data.daysUntil, 1), '', 's'))))))), '')"
+    },
+    "menuLabel": {
+      "use": "assign",
+      "from": "switch(transforms.state, 'ok', if(sources.data.running, if(transforms.ko, '진행 중', 'Now'), if(lt(sources.data.minutesUntil, 1), if(transforms.ko, '곧 시작', 'Now'), if(lt(sources.data.minutesUntil, 60), if(transforms.ko, concat(string(sources.data.minutesUntil), '분 후'), concat('in ', string(sources.data.minutesUntil), 'm')), if(lt(sources.data.hoursUntil, 24), if(eq(sources.data.minutesPart, 0), if(transforms.ko, concat(string(sources.data.hoursUntil), '시간 후'), concat('in ', string(sources.data.hoursUntil), 'h')), if(transforms.ko, concat(string(sources.data.hoursUntil), '시간 ', string(sources.data.minutesPart), '분 후'), concat('in ', string(sources.data.hoursUntil), 'h ', string(sources.data.minutesPart), 'm'))), if(transforms.ko, concat(string(sources.data.daysUntil), '일 후'), concat('in ', string(sources.data.daysUntil), 'd')))))), 'empty', if(transforms.ko, '일정 없음', 'Clear'), '')"
+    },
+    "range": {
+      "use": "assign",
+      "from": "if(sources.data.allDay, concat(sources.data.day, if(transforms.ko, ' · 종일', ' · All day')), concat(sources.data.day, ' · ', sources.data.startTime, '–', sources.data.endTime))"
+    },
+    "details": {
+      "use": "assign",
+      "from": "if(eq(sources.data.location, ''), sources.data.calendar, if(eq(sources.data.calendar, ''), sources.data.location, concat(sources.data.calendar, ' · ', sources.data.location)))"
+    },
+    "tone": {
+      "use": "assign",
+      "from": "if(sources.data.running, 'good', if(lte(sources.data.minutesUntil, 15), 'warning', 'accent'))"
+    },
+    "clear": {
+      "use": "assign",
+      "from": "if(transforms.ko, concat('앞으로 ', string(coalesce(sources.data.lookAheadDays, 7)), '일 동안 일정이 없습니다.'), concat('Your next ', string(coalesce(sources.data.lookAheadDays, 7)), ' day', if(eq(coalesce(sources.data.lookAheadDays, 7), 1), ' is', 's are'), ' clear.'))"
+    },
+    "tip": {
+      "use": "assign",
+      "from": "switch(transforms.state, 'ok', concat(transforms.title, ' · ', transforms.relative), 'empty', if(transforms.ko, '다가오는 일정 없음', 'No upcoming events'), 'ask', if(transforms.ko, '캘린더 접근 권한이 필요합니다', 'Calendar access is required'), 'denied', if(transforms.ko, '캘린더 접근 권한이 필요합니다', 'Calendar access is required'), if(transforms.ko, '캘린더를 읽지 못함', 'Couldn’t read Calendar'))"
+    }
+  },
+  "view": {
+    "switch": "${transforms.state}",
+    "cases": {
+      "ok": {
+        "type": "vstack",
+        "spacing": 8,
+        "children": [
+          {
+            "type": "card",
+            "tone": "accent",
+            "spacing": 5,
+            "children": [
+              {
+                "type": "hstack",
+                "spacing": 6,
+                "children": [
+                  {
+                    "type": "text",
+                    "text": "${transforms.title}",
+                    "role": "title",
+                    "lineLimit": 2
+                  },
+                  {
+                    "type": "spacer"
+                  },
+                  {
+                    "type": "badge",
+                    "text": "${transforms.relative}",
+                    "tone": "${transforms.tone}"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": "${transforms.range}",
+                "role": "body",
+                "monospacedDigit": true
+              },
+              {
+                "switch": "${if(eq(transforms.details, ''), 'none', 'some')}",
+                "cases": {
+                  "some": {
+                    "type": "text",
+                    "text": "${transforms.details}",
+                    "role": "caption",
+                    "foreground": "secondary",
+                    "lineLimit": 2
+                  }
+                },
+                "default": {
+                  "type": "none"
+                }
+              }
+            ]
+          },
+          {
+            "type": "hstack",
+            "spacing": 6,
+            "children": [
+              {
+                "switch": "${if(eq(sources.data.meetingURL, ''), 'none', 'join')}",
+                "cases": {
+                  "join": {
+                    "type": "button",
+                    "title": "Join",
+                    "icon": "video.fill",
+                    "action": {
+                      "type": "openURL",
+                      "url": "${sources.data.meetingURL}"
+                    }
+                  }
+                },
+                "default": {
+                  "type": "none"
+                }
+              },
+              {
+                "type": "button",
+                "title": "Calendar",
+                "icon": "calendar",
+                "action": {
+                  "type": "openApp",
+                  "value": "com.apple.iCal"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "empty": {
+        "type": "vstack",
+        "spacing": 8,
+        "children": [
+          {
+            "type": "empty",
+            "icon": "calendar.badge.checkmark",
+            "title": "No upcoming events",
+            "subtitle": "${transforms.clear}"
+          },
+          {
+            "type": "button",
+            "title": "Open Calendar",
+            "icon": "calendar",
+            "action": {
+              "type": "openApp",
+              "value": "com.apple.iCal"
+            }
+          }
+        ]
+      },
+      "ask": {
+        "type": "vstack",
+        "spacing": 6,
+        "children": [
+          {
+            "type": "empty",
+            "icon": "calendar.badge.clock",
+            "title": "Allow BarShelf to read your calendars",
+            "subtitle": "macOS asks once. Your calendars stay on this Mac."
+          },
+          {
+            "type": "hstack",
+            "spacing": 6,
+            "children": [
+              {
+                "type": "spacer"
+              },
+              {
+                "type": "button",
+                "title": "Allow…",
+                "icon": "checkmark.shield",
+                "action": {
+                  "type": "refresh"
+                }
+              },
+              {
+                "type": "spacer"
+              }
+            ]
+          }
+        ]
+      },
+      "denied": {
+        "type": "vstack",
+        "spacing": 6,
+        "children": [
+          {
+            "type": "empty",
+            "icon": "lock.shield",
+            "title": "Allow BarShelf to read your calendars",
+            "subtitle": "Turn BarShelf on in System Settings ▸ Privacy & Security ▸ Calendars, then try again."
+          },
+          {
+            "type": "hstack",
+            "spacing": 6,
+            "children": [
+              {
+                "type": "spacer"
+              },
+              {
+                "type": "button",
+                "title": "Open Calendars Settings",
+                "icon": "gearshape",
+                "action": {
+                  "type": "openURL",
+                  "url": "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars"
+                }
+              },
+              {
+                "type": "button",
+                "title": "Try Again",
+                "icon": "arrow.clockwise",
+                "action": {
+                  "type": "refresh"
+                }
+              },
+              {
+                "type": "spacer"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "default": {
+      "type": "vstack",
+      "spacing": 8,
+      "children": [
+        {
+          "type": "banner",
+          "text": "Couldn’t read Calendar. Try again in a moment.",
+          "tone": "warning",
+          "icon": "exclamationmark.triangle"
+        },
+        {
+          "type": "hstack",
+          "spacing": 6,
+          "children": [
+            {
+              "type": "button",
+              "title": "Open Calendar",
+              "icon": "calendar",
+              "action": {
+                "type": "openApp",
+                "value": "com.apple.iCal"
+              }
+            },
+            {
+              "type": "button",
+              "title": "Try Again",
+              "icon": "arrow.clockwise",
+              "action": {
+                "type": "refresh"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "status": {
+    "label": "${transforms.menuLabel}",
+    "tooltip": "${transforms.tip}"
+  }
+}

@@ -3036,6 +3036,17 @@
         }
       }
     },
+    "Calendars": {
+      "comment": "Gallery card permission chip: reads the person's calendar events\nPrivacy by capability: widgets that read the person's calendar events",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "캘린더"
+          }
+        }
+      }
+    },
     "Can also change units, on the Readings tab.": {
       "localizations": {
         "ko": {
@@ -11816,6 +11827,17 @@
         }
       }
     },
+    "Read your upcoming events": {
+      "comment": "Permission: the widget reads the person's calendar events through macOS",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다가오는 일정 읽기"
+          }
+        }
+      }
+    },
     "Readings": {
       "comment": "Menu bar settings tab: the widget's values",
       "localizations": {
@@ -11949,6 +11971,17 @@
         }
       }
     },
+    "Reads your calendars": {
+      "comment": "Gallery permission: reads the person's upcoming events",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "캘린더를 읽음"
+          }
+        }
+      }
+    },
     "Reads your reminders": {
       "comment": "Gallery permission: reads the person's unfinished reminders",
       "localizations": {
@@ -11966,6 +11999,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "macOS가 물은 뒤, 이 Mac에서 끝내지 않은 미리 알림을 읽습니다."
+          }
+        }
+      }
+    },
+    "Reads your upcoming events on this Mac, after macOS asks you.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS가 물은 뒤, 이 Mac에서 다가오는 일정을 읽습니다."
           }
         }
       }
@@ -18689,11 +18732,22 @@
       }
     },
     "Your next calendar event, how long until it starts, and a Join button for video calls. Needs Deno.": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
             "state": "translated",
             "value": "다음 일정과 시작까지 남은 시간을 보여 주며 화상 회의에 바로 참가할 수 있습니다. Deno가 필요합니다."
+          }
+        }
+      }
+    },
+    "Your next calendar event, how long until it starts, and a Join button for video calls. macOS asks once whether BarShelf may read your calendars.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다음 캘린더 일정과 시작까지 남은 시간, 화상 회의 참가 버튼을 보여 줍니다. BarShelf가 캘린더를 읽어도 되는지 macOS가 한 번 묻습니다."
           }
         }
       }

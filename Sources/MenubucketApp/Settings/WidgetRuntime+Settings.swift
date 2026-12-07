@@ -392,6 +392,9 @@ enum WidgetPermissionSummary {
         if permissions.reminders == true {
             lines.append(Line(symbol: "checklist", text: String(localized: "Read your unfinished reminders", comment: "Permission: the widget reads the person's open reminders through macOS"), tone: .sensitive))
         }
+        if permissions.calendar == true {
+            lines.append(Line(symbol: "calendar", text: String(localized: "Read your upcoming events", comment: "Permission: the widget reads the person's calendar events through macOS"), tone: .sensitive))
+        }
         if permissions.quitApps == true {
             lines.append(Line(symbol: "xmark.app", text: String(localized: "Quit apps you choose, asking each time"), tone: .sensitive))
         }

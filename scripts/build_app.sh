@@ -62,6 +62,7 @@ WIDGET_ENTITLEMENTS=${WIDGET_ENTITLEMENTS:-"${PROJECT_ROOT}/WidgetExtension/BarS
 # The app's own entitlements outside the App Store: the App Group it shares
 # with the widget extension.
 HOST_ENTITLEMENTS=${HOST_ENTITLEMENTS:-"${SCRIPT_DIR}/BarShelf.entitlements"}
+ADHOC_ENTITLEMENTS=${ADHOC_ENTITLEMENTS:-"${SCRIPT_DIR}/BarShelf-adhoc.entitlements"}
 
 APP_BUNDLE_PATH="${OUTPUT_DIR}/${APP_BUNDLE_NAME}"
 CONTENTS_DIR="${APP_BUNDLE_PATH}/Contents"
@@ -329,7 +330,7 @@ if command -v codesign >/dev/null 2>&1 && [[ "${APP_STORE_BUILD}" != "1" ]]; the
     # Ad-hoc: no team, so no App Group either. The app's shared-widget
     # publisher stays off, which keeps macOS from prompting about it.
     echo "Ad-hoc signing ${APP_BUNDLE_PATH}"
-    sign_code "${APP_BUNDLE_PATH}"
+    sign_code "${APP_BUNDLE_PATH}" "${ADHOC_ENTITLEMENTS}"
   else
     echo "Signing ${APP_BUNDLE_PATH} with ${SIGN_IDENTITY}"
     sign_code "${APP_BUNDLE_PATH}" "${HOST_ENTITLEMENTS}"

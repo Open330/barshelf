@@ -25,6 +25,7 @@ public enum PermissionNarrowing {
             && flag(new.notifications, within: old.notifications)
             && flag(new.quitApps, within: old.quitApps)
             && flag(new.reminders, within: old.reminders)
+            && flag(new.calendar, within: old.calendar)
             && storage(new.storage, within: old.storage)
             // A vault grant is covered only by the same grant: a longer
             // session or another provider asks again.
@@ -38,7 +39,7 @@ public enum PermissionNarrowing {
 
     private static func isSensitive(_ permissions: Manifest.Permissions) -> Bool {
         (permissions.exec ?? []).contains { $0.sensitiveOutput == true } || permissions.vault != nil
-            || permissions.reminders == true
+            || permissions.reminders == true || permissions.calendar == true
     }
 
     /// Exec entries are tried in order and the first match decides the
