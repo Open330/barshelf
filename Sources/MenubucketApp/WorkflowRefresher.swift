@@ -262,20 +262,27 @@ final class WorkflowRefresher {
                         throw CancellationError()
                     }
                     sourceValues[sourceID] = await broker.itemsSource(widgetID: widget.id, permission: vault)
-                case "reminders":
-                    guard widget.manifest.permissions?.reminders == true else {
-                        throw WidgetRuntime.RuntimeError.invalidWorkflow("reminders source needs permissions.reminders")
+                case "reminders", "calendar":
+                    let isReminders = source.use == "reminders"
+                    let declared = isReminders
+                        ? widget.manifest.permissions?.reminders == true
+                        : widget.manifest.permissions?.calendar == true
+                    guard declared else {
+                        throw WidgetRuntime.RuntimeError.invalidWorkflow(
+                            "\(source.use) source needs permissions.\(source.use)"
+                        )
                     }
                     // macOS may ask for access only while the person is
                     // looking at the card or pressed its button.
                     let context = widgetContext.objectValue
                     let mayAsk = context?["visible"]?.boolValue == true || context?["requested"]?.boolValue == true
-                    sourceValues[sourceID] = try await RemindersSource.read(
-                        params: value, locale: context?["locale"]?.stringValue ?? "en", mayAsk: mayAsk
-                    )
+                    let locale = context?["locale"]?.stringValue ?? "en"
+                    sourceValues[sourceID] = isReminders
+                        ? try await EventKitSources.reminders(params: value, locale: locale, mayAsk: mayAsk)
+                        : try await EventKitSources.calendar(params: value, locale: locale, mayAsk: mayAsk)
                 default:
                     throw WidgetRuntime.RuntimeError.invalidWorkflow(
-                        "unknown source use \"\(source.use)\" (v1: exec, fs.directory, fs.json, http, reminders, system, value, vault.items)"
+                        "unknown source use \"\(source.use)\" (v1: calendar, exec, fs.directory, fs.json, http, reminders, system, value, vault.items)"
                     )
                 }
                 } catch {

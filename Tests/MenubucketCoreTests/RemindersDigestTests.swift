@@ -102,12 +102,12 @@ final class RemindersDigestTests: XCTestCase {
     }
 
     func testAMacOSRefusalIsDataTheWidgetCanActOn() {
-        let failure = WorkflowSourceFailure.classify(PersonalDataAccessError.denied)
+        let failure = WorkflowSourceFailure.classify(PersonalDataAccessError(.reminders, .denied))
         XCTAssertEqual(failure?.kind, .auth)
         XCTAssertEqual(failure?.message, "reminders-access-denied")
-        XCTAssertEqual(WorkflowSourceFailure.classify(PersonalDataAccessError.notAsked)?.message,
+        XCTAssertEqual(WorkflowSourceFailure.classify(PersonalDataAccessError(.reminders, .notAsked))?.message,
                        "reminders-access-not-asked")
-        XCTAssertEqual(WorkflowSourceFailure.classify(PersonalDataAccessError.unavailable)?.kind, .unreachable,
+        XCTAssertEqual(WorkflowSourceFailure.classify(PersonalDataAccessError(.reminders, .unavailable))?.kind, .unreachable,
                        "EventKit answering nothing is the card's \"Couldn't read\" view, not the privacy one")
     }
 

@@ -379,4 +379,18 @@ final class WidgetValidatorTests: XCTestCase {
         """, extra: ["workflow.json": workflow])
         XCTAssertTrue(WidgetValidator.validate(directory: good).isValid)
     }
+
+    func testCalendarNeedsItsOwnPermission() throws {
+        let workflow = #"{"schemaVersion":1,"sources":{"c":{"use":"calendar"}},"view":{"type":"text","text":"x"}}"#
+        let remindersOnly = try writeWidget("""
+        { "schemaVersion": 1, "id": "c", "name": "C", "minHostVersion": "0.7.48", "entry": { "kind": "workflow" },
+          "permissions": { "reminders": true } }
+        """, extra: ["workflow.json": workflow])
+        XCTAssertEqual(WidgetValidator.validate(directory: remindersOnly).issues.map(\.field), ["permissions.calendar"])
+        let good = try writeWidget("""
+        { "schemaVersion": 1, "id": "c", "name": "C", "minHostVersion": "0.7.48", "entry": { "kind": "workflow" },
+          "permissions": { "calendar": true } }
+        """, extra: ["workflow.json": workflow])
+        XCTAssertTrue(WidgetValidator.validate(directory: good).isValid)
+    }
 }

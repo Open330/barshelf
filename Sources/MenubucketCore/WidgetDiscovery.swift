@@ -100,6 +100,9 @@ public enum WidgetDiscovery {
         if manifest.permissions?.reminders == true {
             lines.append("reminders: reads your unfinished reminders")
         }
+        if manifest.permissions?.calendar == true {
+            lines.append("calendar: reads your upcoming events")
+        }
         if manifest.permissions?.quitApps == true {
             lines.append("apps: may quit running apps (asks each time)")
         }

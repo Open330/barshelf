@@ -184,8 +184,8 @@ final class WidgetFailureStateTests: XCTestCase {
         func urls(_ node: UINode) -> [String] {
             [node.action?.url].compactMap { $0 } + ((node.children ?? []) + (node.items ?? [])).flatMap(urls)
         }
-        func access(_ error: PersonalDataAccessError) -> [String: JSONValue] {
-            ["data": WorkflowSourceFailure.classify(error)!.value]
+        func access(_ reason: PersonalDataAccessError.Reason) -> [String: JSONValue] {
+            ["data": WorkflowSourceFailure.classify(PersonalDataAccessError(.reminders, reason))!.value]
         }
         let ask = try evaluate("reminders", sources: ["data": .null], errors: access(.notAsked))
         XCTAssertTrue(texts(ask.viewTree).contains("Allow BarShelf to read Reminders"), "\(texts(ask.viewTree))")

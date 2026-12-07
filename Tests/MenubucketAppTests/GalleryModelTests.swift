@@ -22,10 +22,10 @@ final class GalleryModelTests: XCTestCase {
 
         let cases = [
             (packID: "system", blocked: ["dev.barshelf.system", "dev.barshelf.network"], count: 5),
-            (packID: "everyday", blocked: ["dev.barshelf.weather", "dev.barshelf.reminders"], count: 5),
+            (packID: "everyday", blocked: ["dev.barshelf.weather", "dev.barshelf.next-meeting", "dev.barshelf.reminders"], count: 4),
         ]
-        // Reminders reads through the 0.7.48 `reminders` source.
-        let requiredVersions = ["dev.barshelf.reminders": "0.7.48"]
+        // Reminders and Next Meeting read through the 0.7.48 EventKit sources.
+        let requiredVersions = ["dev.barshelf.reminders": "0.7.48", "dev.barshelf.next-meeting": "0.7.48"]
         let newest = "0.7.48"
         for fixture in cases {
             let pack = try XCTUnwrap(model.packs.first { $0.id == fixture.packID })

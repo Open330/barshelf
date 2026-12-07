@@ -158,6 +158,7 @@ public final class PermissionStore: @unchecked Sendable {
             || permissions?.storage?.granted == true
             || permissions?.vault != nil
             || permissions?.reminders == true
+            || permissions?.calendar == true
     }
 
     /// Told the first time an approval is found to cover a changed, narrower

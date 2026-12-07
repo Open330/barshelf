@@ -654,7 +654,8 @@ pattern, output limit, an exec entry's position — asks again.
   "notifications": true,             // allow barshelf.notify.show
   "system": ["cpu", "memory", "sensors", "network"], // telemetry groups the "system" source may read
   "quitApps": true,                  // allow quitApp actions (user confirms each quit)
-  "reminders": true                  // 0.7.48: the "reminders" source (EventKit; macOS asks once)
+  "reminders": true,                 // 0.7.48: the "reminders" source (EventKit; macOS asks once)
+  "calendar": true                   // 0.7.48: the "calendar" source (EventKit; macOS asks once)
 }
 ```
 
@@ -698,6 +699,22 @@ Gating specifics:
   `"reminders-access-denied"` (link to
   `x-apple.systempreferences:com.apple.preference.security?Privacy_Reminders`).
   The widget counts as sensitive: no logged output, no cached renders.
+- The workflow **`calendar` source requires `calendar: true`** and
+  `minHostVersion` 0.7.48. `{ "use": "calendar", "optional": true, "with": { "days": 7, "includeAllDay": false } }`
+  → `{ status: "empty", lookAheadDays }` or `{ status: "ok", lookAheadDays,
+  title, startMs, endMs, allDay, calendar, location, meetingURL, running,
+  minutesUntil, hoursUntil, minutesPart, daysUntil, day, startTime, endTime }`:
+  the event that starts first among those that have not ended and start
+  within `days` (1–30). One under way counts (`running`, `minutesUntil` 0).
+  `minutesUntil` rounds up; `hoursUntil`, `minutesPart` and `daysUntil`
+  split it, since expressions have no division. `day` ("Mon, Dec 7") and
+  the times ("09:05 AM") are in `widget.locale`. `meetingURL` is a Zoom,
+  Meet, Teams, Webex or Whereby link from the URL field, location or notes,
+  else the URL field's own http(s) link, else `""`. Access works like
+  `reminders`, with messages `"calendar-access-not-asked"` /
+  `"calendar-access-denied"` and the settings URL
+  `x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars`.
+  Note that `coalesce()` skips `""`: test these strings with `eq(x, '')`.
 - `quitApps: true` gates the `quitApp` action. Launching (`openApp`) needs no
   grant; quitting can lose work, so it is declared, approved with the rest of
   the permission set, and still confirmed by the user every time.

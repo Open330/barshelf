@@ -3,7 +3,7 @@ import Foundation
 /// What a `reminders` workflow source hands a widget: how many reminders are
 /// open, and the soonest few with labels for their due day and time.
 ///
-/// The host reads the reminders through EventKit (`RemindersSource` in the
+/// The host reads the reminders through EventKit (`EventKitSources` in the
 /// app); this part only orders and labels them, so it can be tested without
 /// the person's data.
 public enum RemindersDigest {
@@ -109,20 +109,33 @@ public enum RemindersDigest {
     }
 }
 
-/// Why a `reminders` source could not read: macOS has not been asked yet, or
-/// the person (or a profile) said no. An `optional` source reports it as
-/// `errors.<id>` with kind `auth` and this case's raw value as the message,
-/// so the widget can show the right way forward.
-public enum PersonalDataAccessError: String, Error, LocalizedError, Sendable {
-    /// macOS has not asked yet; it asks when the person opens the card or
-    /// presses the card's button.
-    case notAsked = "reminders-access-not-asked"
-    /// The person turned BarShelf off for Reminders.
-    case denied = "reminders-access-denied"
-    /// A configuration profile or parental control blocks it.
-    case restricted = "reminders-access-restricted"
-    /// Access is granted but EventKit answered with nothing at all.
-    case unavailable = "reminders-unavailable"
+/// Why a `reminders` or `calendar` source could not read: macOS has not
+/// been asked yet, or the person (or a profile) said no. An `optional` source
+/// reports it as `errors.<id>` with kind `auth` and `message` as the message
+/// ("reminders-access-denied", "calendar-access-not-asked"), so the widget can
+/// show the right way forward.
+public struct PersonalDataAccessError: Error, LocalizedError, Equatable, Sendable {
+    public enum Store: String, Sendable { case reminders, calendar }
+    public enum Reason: String, Sendable {
+        /// macOS has not asked yet; it asks when the person opens the card or
+        /// presses the card's button.
+        case notAsked = "access-not-asked"
+        /// The person turned BarShelf off for this store.
+        case denied = "access-denied"
+        /// A configuration profile or parental control blocks it.
+        case restricted = "access-restricted"
+        /// Access is granted but EventKit answered with nothing at all.
+        case unavailable
+    }
 
-    public var errorDescription: String? { rawValue }
+    public var store: Store
+    public var reason: Reason
+
+    public init(_ store: Store, _ reason: Reason) {
+        self.store = store
+        self.reason = reason
+    }
+
+    public var message: String { "\(store.rawValue)-\(reason.rawValue)" }
+    public var errorDescription: String? { message }
 }

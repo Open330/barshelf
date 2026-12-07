@@ -44,6 +44,7 @@ struct LoadedWidget: Identifiable {
         (manifest.permissions?.exec?.contains { $0.sensitiveOutput == true } ?? false)
             || manifest.permissions?.vault != nil
             || manifest.permissions?.reminders == true
+            || manifest.permissions?.calendar == true
     }
 }
 

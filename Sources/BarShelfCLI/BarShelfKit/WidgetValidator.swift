@@ -251,16 +251,21 @@ public enum WidgetValidator {
             report.issues.append(Issue(file: manifestFile, field: "permissions.vault",
                                        message: "vault.items sources need permissions.vault"))
         }
-        if workflow?.sources.values.contains(where: { $0.use == "reminders" }) == true {
-            if manifest.permissions?.reminders != true {
+        let personalSources = Set(workflow?.sources.values.map(\.use) ?? []).intersection(["reminders", "calendar"])
+        if !personalSources.isEmpty {
+            if personalSources.contains("reminders"), manifest.permissions?.reminders != true {
                 report.issues.append(Issue(file: manifestFile, field: "permissions.reminders",
                                            message: "reminders sources need permissions.reminders: true"))
+            }
+            if personalSources.contains("calendar"), manifest.permissions?.calendar != true {
+                report.issues.append(Issue(file: manifestFile, field: "permissions.calendar",
+                                           message: "calendar sources need permissions.calendar: true"))
             }
             let required = manifest.minHostVersion?.trimmingCharacters(in: .whitespaces) ?? ""
             if required.isEmpty || SemanticVersionOrder.isNewer(remindersMinHostVersion, than: required) {
                 report.issues.append(Issue(
                     file: manifestFile, field: "minHostVersion",
-                    message: "reminders sources need minHostVersion \(remindersMinHostVersion) or later;"
+                    message: "\(personalSources.sorted().joined(separator: " and ")) sources need minHostVersion \(remindersMinHostVersion) or later;"
                         + " older BarShelf refuses the source"
                 ))
             }
@@ -338,7 +343,7 @@ public enum WidgetValidator {
     /// the key and the widget would silently never notify.
     public static let alertsMinHostVersion = "0.7.21"
 
-    /// The first host with the `reminders` source and `permissions.reminders`.
+    /// The first host with the `reminders` and `calendar` sources and their permissions.
     public static let remindersMinHostVersion = "0.7.48"
 
     static func alertIssues(

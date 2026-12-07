@@ -696,20 +696,18 @@
       "id": "dev.barshelf.next-meeting",
       "accent": "blue",
       "name": "Next Meeting",
-      "description": "Your next macOS Calendar event with time remaining, location, and a one-click Join button for Zoom, Meet, Teams, Webex, and other meeting links.",
-      "version": "0.2.2",
+      "description": "Your next event, a countdown to it and a Join button for its video call. macOS asks you once before BarShelf reads your calendars.",
+      "version": "0.3.0",
       "author": "barshelf",
       "icon": "calendar.badge.clock",
-      "kind": "script",
+      "kind": "workflow",
       "tags": [
         "calendar",
         "meeting",
         "productivity",
-        "automation",
-        "script"
+        "native"
       ],
       "category": "Productivity",
-      "requires": "Deno runtime",
       "screenshot": "https://raw.githubusercontent.com/Open330/barshelf/main/assets/widget-previews/tile-next-meeting.png",
       "readme": "https://github.com/Open330/barshelf/blob/main/widgets/next-meeting/README.md",
       "install": {
@@ -717,13 +715,12 @@
         "bundled": "next-meeting"
       },
       "permissions": {
-        "exec": [
-          "/usr/bin/osascript"
-        ],
         "keychain": false,
-        "notifications": false
+        "notifications": false,
+        "calendar": true
       },
-      "homepage": "https://github.com/Open330/barshelf"
+      "homepage": "https://github.com/Open330/barshelf",
+      "minHostVersion": "0.7.48"
     },
     {
       "id": "dev.barshelf.quick-shelf",
