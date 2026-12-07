@@ -337,6 +337,14 @@ final class WorkflowRefresherTests: XCTestCase {
         XCTAssertEqual(failureMessage(outcome), "vault.items needs permissions.vault")
     }
 
+    func testARemindersSourceWithoutThePermissionFails() async throws {
+        let outcome = try await refresh(try widget(), """
+        {"schemaVersion":1,"sources":{"r":{"use":"reminders","optional":true}},"view":{"type":"text","text":"x"}}
+        """)
+        XCTAssertEqual(failureMessage(outcome), "reminders source needs permissions.reminders",
+                       "a missing grant fails the refresh even for an optional source")
+    }
+
     // MARK: - Storage
 
     func testTheStoreBlockIsCommittedOnlyForAWidgetGrantedStorage() async throws {

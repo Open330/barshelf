@@ -10,7 +10,7 @@ import MenubucketCore
 /// grants beyond what widgets declare.
 enum PermissionInventory {
     enum Kind: CaseIterable, Hashable {
-        case commands, network, files, environment, keychain, vault, notifications, quitApps, storage, system
+        case commands, network, files, environment, keychain, vault, reminders, notifications, quitApps, storage, system
 
         var title: String {
             switch self {
@@ -20,6 +20,7 @@ enum PermissionInventory {
             case .environment: return String(localized: "Environment variables", comment: "Privacy by capability")
             case .keychain: return String(localized: "Keychain secrets", comment: "Privacy by capability")
             case .vault: return String(localized: "Password vault", comment: "Privacy by capability: widgets BarShelf unlocks a password manager for")
+            case .reminders: return String(localized: "Reminders", comment: "Privacy by capability: widgets that read the person's reminders")
             case .notifications: return String(localized: "Notifications", comment: "Privacy by capability")
             case .quitApps: return String(localized: "Quitting apps", comment: "Privacy by capability: widgets that may quit apps, asking each time")
             case .storage: return String(localized: "Saved data", comment: "Privacy by capability: widgets that keep small data on this Mac")
@@ -35,6 +36,7 @@ enum PermissionInventory {
             case .environment: return "list.bullet.rectangle"
             case .keychain: return "key"
             case .vault: return "lock.shield"
+            case .reminders: return "checklist"
             case .notifications: return "bell"
             case .quitApps: return "xmark.app"
             case .storage: return "internaldrive"
@@ -98,6 +100,7 @@ enum PermissionInventory {
             for group in permissions.system ?? [] { add(.system, group, holder) }
             if permissions.keychain == true { add(.keychain, "", holder) }
             if let vault = permissions.vault { add(.vault, vault.provider, holder) }
+            if permissions.reminders == true { add(.reminders, "", holder) }
             if permissions.notifications == true { add(.notifications, "", holder) }
             if permissions.quitApps == true { add(.quitApps, "", holder) }
             if permissions.storage?.granted == true { add(.storage, "", holder) }
@@ -163,7 +166,8 @@ extension PermissionInventory {
             if let exec, exec.isOpenEnded || !exec.toolsAreComplete { return .controlsApps }
             if permissions?.quitApps == true || tools.contains("osascript") { return .controlsApps }
             if !(permissions?.network ?? []).isEmpty || !tools.isDisjoint(with: networkTools) { return .internet }
-            if !tools.isEmpty || !(permissions?.readPaths ?? []).isEmpty || !(permissions?.system ?? []).isEmpty {
+            if !tools.isEmpty || !(permissions?.readPaths ?? []).isEmpty || !(permissions?.system ?? []).isEmpty
+                || permissions?.reminders == true {
                 return .readsMac
             }
             return .notificationsAndStorage

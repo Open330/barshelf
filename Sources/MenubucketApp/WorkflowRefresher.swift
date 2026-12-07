@@ -262,9 +262,20 @@ final class WorkflowRefresher {
                         throw CancellationError()
                     }
                     sourceValues[sourceID] = await broker.itemsSource(widgetID: widget.id, permission: vault)
+                case "reminders":
+                    guard widget.manifest.permissions?.reminders == true else {
+                        throw WidgetRuntime.RuntimeError.invalidWorkflow("reminders source needs permissions.reminders")
+                    }
+                    // macOS may ask for access only while the person is
+                    // looking at the card or pressed its button.
+                    let context = widgetContext.objectValue
+                    let mayAsk = context?["visible"]?.boolValue == true || context?["requested"]?.boolValue == true
+                    sourceValues[sourceID] = try await RemindersSource.read(
+                        params: value, locale: context?["locale"]?.stringValue ?? "en", mayAsk: mayAsk
+                    )
                 default:
                     throw WidgetRuntime.RuntimeError.invalidWorkflow(
-                        "unknown source use \"\(source.use)\" (v1: exec, fs.directory, fs.json, http, system, value, vault.items)"
+                        "unknown source use \"\(source.use)\" (v1: exec, fs.directory, fs.json, http, reminders, system, value, vault.items)"
                     )
                 }
                 } catch {

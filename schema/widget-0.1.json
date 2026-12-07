@@ -482,6 +482,10 @@
         "quitApps": {
           "description": "Allow quitApp actions. Each quit is still confirmed by the user, and only running apps are ever quit, never forced.",
           "type": "boolean"
+        },
+        "reminders": {
+          "description": "BarShelf 0.7.48: let a `reminders` workflow source read the person's unfinished reminders through EventKit. macOS asks once, when the person opens the card. The widget is treated as sensitive (no logged output, no cached renders).",
+          "type": "boolean"
         }
       },
       "additionalProperties": true
