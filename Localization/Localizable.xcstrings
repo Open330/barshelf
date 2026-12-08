@@ -1148,12 +1148,12 @@
         }
       }
     },
-    "A Git project at a glance: branch, uncommitted changes and latest commit. Needs Deno.": {
+    "A Git project at a glance: branch, uncommitted changes and latest commit. Uses the git that comes with Xcode’s Command Line Tools.": {
       "localizations": {
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Git 프로젝트의 브랜치, 커밋하지 않은 변경 사항, 최근 커밋을 확인합니다. Deno가 필요합니다."
+            "value": "Git 프로젝트의 브랜치, 커밋하지 않은 변경 사항, 최근 커밋을 확인합니다. Xcode Command Line Tools에 들어 있는 git을 사용합니다."
           }
         }
       }

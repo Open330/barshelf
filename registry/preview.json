@@ -757,20 +757,19 @@
       "id": "dev.barshelf.project-status",
       "accent": "purple",
       "name": "Project Status",
-      "description": "A glanceable Git repository dashboard: branch, working-tree changes, ahead/behind state, latest commit, Finder, and remote links.",
-      "version": "0.2.3",
+      "description": "One Git project at a glance: branch, uncommitted changes, ahead and behind, and the latest commit.",
+      "version": "0.3.0",
       "author": "barshelf",
       "icon": "point.3.connected.trianglepath.dotted",
-      "kind": "script",
+      "kind": "workflow",
       "tags": [
         "developer",
         "git",
         "repository",
         "status",
-        "script"
+        "native"
       ],
       "category": "Developer",
-      "requires": "Deno runtime",
       "screenshot": "https://raw.githubusercontent.com/Open330/barshelf/main/assets/widget-previews/tile-project-status.png",
       "readme": "https://github.com/Open330/barshelf/blob/main/widgets/project-status/README.md",
       "install": {
@@ -784,7 +783,8 @@
         "keychain": false,
         "notifications": false
       },
-      "homepage": "https://github.com/Open330/barshelf"
+      "homepage": "https://github.com/Open330/barshelf",
+      "minHostVersion": "0.7.48"
     },
     {
       "id": "dev.barshelf.focus-timer",
