@@ -17,7 +17,8 @@ public enum GitStatusDigest {
         }
         let head = header("head") ?? ""
         let detached = head == "(detached)"
-        let oid = String((header("oid") ?? "").prefix(7))
+        let fullOID = header("oid") ?? ""
+        let oid = fullOID == "(initial)" ? "" : String(fullOID.prefix(7))
         var ahead = 0, behind = 0
         if let ab = header("ab") {
             for part in ab.split(separator: " ") {
@@ -34,7 +35,7 @@ public enum GitStatusDigest {
             "path": .string(directory),
             "branch": .string(detached ? "" : head),
             "detached": .bool(detached),
-            "oid": .string(oid == "(initial" ? "" : oid),
+            "oid": .string(oid),
             "upstream": .string(header("upstream") ?? ""),
             "ahead": .number(Double(ahead)),
             "behind": .number(Double(behind)),
@@ -71,10 +72,12 @@ public enum GitStatusDigest {
         guard !trimmed.isEmpty else { return nil }
         // git@host:owner/repo
         if !trimmed.contains("://"), let at = trimmed.firstIndex(of: "@"),
+           !trimmed[..<at].contains("/"),
            let colon = trimmed[at...].firstIndex(of: ":") {
             let host = String(trimmed[trimmed.index(after: at)..<colon])
-            let path = String(trimmed[trimmed.index(after: colon)...])
-            guard !host.isEmpty, !path.isEmpty else { return nil }
+            var path = String(trimmed[trimmed.index(after: colon)...])
+            while path.hasPrefix("/") { path.removeFirst() }
+            guard !host.isEmpty, !host.contains("/"), !path.isEmpty else { return nil }
             return ("https://\(host)/\(path)", host)
         }
         guard var components = URLComponents(string: trimmed), let host = components.host, !host.isEmpty else {

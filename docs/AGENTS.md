@@ -722,9 +722,8 @@ Gating specifics:
   browser address of `origin`, without credentials). A failure's
   `errors.<id>.message` is `"git-tools-missing"` (no Command Line Tools),
   `"git-folder-missing"`, `"git-not-repository"` or `"git-failed"`. Without
-  the Command Line Tools the source runs git only while the card is open or
-  its `refresh` button is pressed, since each run makes macOS offer the
-  install. Needs `minHostVersion` 0.7.48.
+  the Command Line Tools the source runs git only when the card's `refresh`
+  button is pressed, since each run makes macOS offer the install. Needs `minHostVersion` 0.7.48.
 - `quitApps: true` gates the `quitApp` action. Launching (`openApp`) needs no
   grant; quitting can lose work, so it is declared, approved with the rest of
   the permission set, and still confirmed by the user every time.

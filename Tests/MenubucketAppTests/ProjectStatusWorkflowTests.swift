@@ -74,7 +74,7 @@ final class ProjectStatusWorkflowTests: XCTestCase {
         return repo
     }
 
-    private func refresh(_ directory: String, visible: Bool = true) async throws -> WorkflowRender {
+    private func refresh(_ directory: String, locale: String = "en") async throws -> WorkflowRender {
         let manifest = try JSONDecoder().decode(
             Manifest.self, from: Data(contentsOf: widgetDirectory.appendingPathComponent("widget.json"))
         )
@@ -82,7 +82,7 @@ final class ProjectStatusWorkflowTests: XCTestCase {
         let outcome = await refresher.refresh(
             widget: widget, workflowURL: widgetDirectory.appendingPathComponent("workflow.json"),
             settings: .object(["projectDirectory": .string(directory)]),
-            widgetContext: .object(["visible": .bool(visible), "locale": .string("en")]), token: token
+            widgetContext: .object(["visible": .bool(true), "locale": .string(locale)]), token: token
         )
         return try outcome.result.get()
     }
@@ -141,6 +141,26 @@ final class ProjectStatusWorkflowTests: XCTestCase {
         XCTAssertTrue(words(unset.viewTree).contains("Choose a project"))
     }
 
+    func testKoreanWordsAndARepositoryWithoutCommits() async throws {
+        let repo = root.appendingPathComponent("empty", isDirectory: true)
+        try FileManager.default.createDirectory(at: repo, withIntermediateDirectories: true)
+        try git("init", "-q", "-b", "main", in: repo)
+        try Data("x\n".utf8).write(to: repo.appendingPathComponent("x.txt"))
+        let render = try await refresh(repo.path, locale: "ko")
+        let text = words(render.viewTree)
+        XCTAssertTrue(text.contains("1개 변경됨"), "\(text)")
+        XCTAssertTrue(text.contains("업스트림 없음"))
+        XCTAssertTrue(text.contains("This repository has no commits yet."), "the static text is translated by the app's language")
+        XCTAssertEqual(render.statusTooltip, "empty · 1개 변경됨")
+    }
+
+    func testFailureTooltipNamesTheFolder() async throws {
+        let plain = root.appendingPathComponent("plain", isDirectory: true)
+        try FileManager.default.createDirectory(at: plain, withIntermediateDirectories: true)
+        let tooltip = try await refresh(plain.path).statusTooltip
+        XCTAssertEqual(tooltip, "plain")
+    }
+
     func testDigestParsesPorcelainAndRemotes() {
         let value = GitStatusDigest.value(
             directory: "/Users/me/code/app/",
@@ -158,6 +178,11 @@ final class ProjectStatusWorkflowTests: XCTestCase {
         XCTAssertEqual(GitStatusDigest.webRemote("ssh://git@github.com/o/r.git")?.url, "https://github.com/o/r")
         XCTAssertNil(GitStatusDigest.webRemote("/srv/git/repo.git"))
         XCTAssertNil(GitStatusDigest.webRemote("file:///srv/git/repo.git"))
+        XCTAssertEqual(GitStatusDigest.webRemote("deploy:secret@git.example.com:team/app.git")?.url, "https://git.example.com/team/app")
+        XCTAssertEqual(GitStatusDigest.webRemote("git@host.example:/abs/repo.git")?.url, "https://host.example/abs/repo")
+        XCTAssertNil(GitStatusDigest.webRemote("/srv/repos@2024:old"))
+        XCTAssertEqual(GitStatusDigest.value(directory: "/r", status: "# branch.oid (initial)\n# branch.head main\n", log: nil, remote: nil)
+            .objectValue?["oid"]?.stringValue, "")
         XCTAssertEqual(GitSourceError.classify(stderr: "xcode-select: note: No developer tools were found", code: 1).reason, .toolsMissing)
         XCTAssertEqual(GitSourceError.classify(stderr: "fatal: not a git repository (or any of the parent directories): .git", code: 128).reason, .notRepository)
     }

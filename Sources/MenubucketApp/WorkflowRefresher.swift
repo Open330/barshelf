@@ -263,10 +263,11 @@ final class WorkflowRefresher {
                     }
                     sourceValues[sourceID] = await broker.itemsSource(widgetID: widget.id, permission: vault)
                 case "git":
-                    let context = widgetContext.objectValue
-                    let mayAsk = context?["visible"]?.boolValue == true || context?["requested"]?.boolValue == true
+                    // Without the Command Line Tools, git runs only when the
+                    // person asks (Try Again), not on every open or interval.
+                    let requested = widgetContext.objectValue?["requested"]?.boolValue == true
                     sourceValues[sourceID] = try await runWorkflowGitSource(
-                        widget: widget, params: value, mayOfferTools: mayAsk
+                        widget: widget, params: value, mayOfferTools: requested
                     )
                 case "reminders", "calendar":
                     let isReminders = source.use == "reminders"
@@ -556,8 +557,8 @@ final class WorkflowRefresher {
     /// absolute folder is chosen.
     ///
     /// Without Apple's Command Line Tools, every `/usr/bin/git` run asks
-    /// macOS to offer the install, so git runs then only while the person is
-    /// looking at the card (`mayOfferTools`).
+    /// macOS to offer the install, so git runs then only when the person
+    /// asked for a refresh (`mayOfferTools`).
     nonisolated private func runWorkflowGitSource(
         widget: LoadedWidget,
         params: JSONValue,
@@ -634,7 +635,10 @@ final class WorkflowRefresher {
            fileManager.isExecutableFile(atPath: selected + "/usr/bin/git") {
             return true
         }
-        return fileManager.isExecutableFile(atPath: "/Library/Developer/CommandLineTools/usr/bin/git")
+        // With nothing selected, the shim falls back to Xcode, then the tools.
+        return ["/Applications/Xcode.app/Contents/Developer/usr/bin/git",
+                "/Library/Developer/CommandLineTools/usr/bin/git"]
+            .contains(where: fileManager.isExecutableFile(atPath:))
     }
 
     /// Workflow-source launch seam; the caller's matched permission is the

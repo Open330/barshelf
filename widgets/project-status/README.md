@@ -12,7 +12,7 @@ Project Status keeps the essential state of one local Git repository on the shel
 
 Open the widget settings and choose **Project directory**. A path starting with `~` means your home folder; a relative path is not accepted, so Git never runs against an ambiguous working directory.
 
-The widget is a workflow (BarShelf 0.7.48+) and needs no Deno. Git comes with Xcode or Apple's Command Line Tools; without them the card offers the `xcode-select --install` command and runs git again only when you press **Try Again** or open the card, because every run makes macOS offer the install.
+The widget is a workflow (BarShelf 0.7.48+) and needs no Deno. Git comes with Xcode or Apple's Command Line Tools; without them the card offers the `xcode-select --install` command and runs git again only when you press **Try Again**, because every run makes macOS offer the install.
 
 An `origin` remote is optional. GitHub SSH remotes are converted to their HTTPS project page. Other HTTP(S) Git hosts get a generic **Remote** action.
 

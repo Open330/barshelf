@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "kind": "workflow",
-  "_comment": "One Git project's branch, changes, upstream and latest commit, from the host's `git` source (BarShelf 0.7.48+), which runs only the /usr/bin/git commands permissions.exec allows. Without the Command Line Tools git runs only while the card is open or Try Again is pressed, since each run makes macOS offer the install. Paths, branches and commit subjects are personal: exec output is sensitive.",
+  "_comment": "One Git project's branch, changes, upstream and latest commit, from the host's `git` source (BarShelf 0.7.48+), which runs only the /usr/bin/git commands permissions.exec allows. Without the Command Line Tools git runs only when Try Again is pressed, since each run makes macOS offer the install. Paths, branches and commit subjects are personal: exec output is sensitive.",
   "sources": {
     "git": {
       "use": "git",
@@ -66,7 +66,7 @@
     },
     "tip": {
       "use": "assign",
-      "from": "switch(transforms.state, 'ok', concat(sources.git.folder, ' · ', if(transforms.clean, if(transforms.ko, '깨끗함', 'clean'), transforms.changedText)), 'unset', if(transforms.ko, '프로젝트 선택', 'Choose a project'), coalesce(sources.git.folder, if(transforms.ko, '프로젝트 상태', 'Project Status')))"
+      "from": "switch(transforms.state, 'ok', concat(sources.git.folder, ' · ', if(transforms.clean, if(transforms.ko, '깨끗함', 'clean'), transforms.changedText)), 'unset', if(transforms.ko, '프로젝트 선택', 'Choose a project'), coalesce(file.basename(coalesce(settings.projectDirectory, '')), if(transforms.ko, '프로젝트 상태', 'Project Status')))"
     }
   },
   "view": {
