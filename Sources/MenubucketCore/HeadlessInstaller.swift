@@ -442,8 +442,10 @@ public enum HeadlessInstaller {
     /// on disk is checked against it under the same lock as the swap, so an
     /// install that landed in between (the CLI, another window) is never
     /// replaced without being shown (`changedSinceConfirmation`). The check
-    /// compares folder, version and link, not contents: another build under
-    /// the same version number passes it.
+    /// compares folder, version, link and the folder's file identity. Every
+    /// install puts a new folder in place, so another build under the same
+    /// version number is caught too, while a widget writing caches into its
+    /// own folder is not mistaken for one.
     public static func install(
         _ candidate: InstallCandidate, into widgetsDir: URL, hostVersion: String?,
         expecting: Expectation = .anything
@@ -456,7 +458,7 @@ public enum HeadlessInstaller {
         // their record.
         return try BundledWidgetRefresher.withLedgerLock(for: widgetsDir) {
             if case let .installed(approved) = expecting,
-               installedPackages(in: widgetsDir)[candidate.manifest.id] != approved {
+               shownCopy(of: candidate.manifest.id, in: widgetsDir) != approved {
                 throw HeadlessInstallError.changedSinceConfirmation(candidate.manifest.id)
             }
             let installed = try installDirectory(
@@ -560,7 +562,41 @@ public enum HeadlessInstaller {
         /// Whatever is installed (scripts, the CLI after its own prompt).
         case anything
         /// Exactly this copy, or nothing when nil: what a confirmation showed.
-        case installed(InstalledPackage?)
+        case installed(ShownCopy?)
+    }
+
+    /// An installed copy as a confirmation showed it: the package and the
+    /// file identity (device and inode) of its folder. An install swaps in a
+    /// new folder, so a reinstall under the same version no longer matches.
+    /// Files a running widget writes inside the folder don't change it.
+    public struct ShownCopy: Equatable, Sendable {
+        public let package: InstalledPackage
+        let folder: FolderIdentity?
+
+        public init(_ package: InstalledPackage) {
+            self.package = package
+            folder = FolderIdentity(of: package.directory)
+        }
+    }
+
+    struct FolderIdentity: Equatable, Sendable {
+        let device: UInt64
+        let inode: UInt64
+
+        /// Follows a link, the way BarShelf loads the package.
+        init?(of url: URL) {
+            var info = stat()
+            guard stat(url.path, &info) == 0 else { return nil }
+            device = UInt64(bitPattern: Int64(info.st_dev))
+            inode = UInt64(info.st_ino)
+        }
+    }
+
+    /// The copy of `id` BarShelf loads, as a confirmation shows it; nil when
+    /// none is installed. Take it before asking, and pass it as
+    /// `.installed(_:)`.
+    public static func shownCopy(of id: String, in widgetsDir: URL) -> ShownCopy? {
+        installedPackages(in: widgetsDir)[id].map(ShownCopy.init)
     }
 
     /// The copy of a package BarShelf loads.

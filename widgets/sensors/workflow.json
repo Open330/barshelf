@@ -2,7 +2,7 @@
   "$schema": "https://barshelf.jiun.dev/schema/workflow-0.1.json",
   "schemaVersion": 1,
   "kind": "workflow",
-  "_comment": "Hardware sensors from the native `system` source: SMC temperatures and fans, with the Apple Silicon HID sensor plane as the fallback. Every reading is optional, so the view switches on sensors.available. Displayed temperatures are converted per `settings.unit`; the progress thresholds stay in Celsius because that is what they were calibrated against. With the card closed the source is told what the menu bar shows: every SMC key is its own IOKit round trip, so reading one component instead of all of them - and skipping `detail`, which is only the card's sensor list - takes a refresh from ~27 ms to ~4 ms. Opening the card sets widget.visible and the host re-runs the workflow at full breadth. The coalesce defaults keep the widget correct on a host that predates widget.visible: there it simply samples everything, as it always did. The menu bar reading can be any single sensor: the settings picker lists this Mac's sensors as `key:<KEY>`, and the same value in `sensors` asks the source for that key alone, returned as `sensors.picked` (the first) and `sensors.pickedList`. A second reading (`menuBarSecondary`) becomes a second metric; `aggregate: hottest` shows a component's hottest sensor (`cpuMax` etc.) instead of its average.",
+  "_comment": "Hardware sensors from the native `system` source: SMC temperatures and fans, with the Apple Silicon HID sensor plane as the fallback. Every reading is optional, so the view switches on sensors.available. Displayed temperatures are converted per `settings.unit`; the progress thresholds stay in Celsius because that is what they were calibrated against. With the card closed the source is told what the menu bar shows: every SMC key is its own IOKit round trip, so reading one component instead of all of them - and skipping `detail`, which is only the card's sensor list - takes a refresh from ~27 ms to ~4 ms. Opening the card sets widget.visible and the host re-runs the workflow at full breadth. The coalesce defaults keep the widget correct on a host that predates widget.visible: there it simply samples everything, as it always did. The menu bar reading can be any single sensor: the settings picker lists this Mac's sensors as `key:<KEY>`, and the same value in `sensors` asks the source for that key alone, returned as `sensors.picked` (the first) and `sensors.pickedList`. A second reading (`menuBarSecondary`) becomes a second metric; `aggregate: hottest` shows a component's hottest sensor (`cpuMax` etc.) instead of its average. Every reading is rounded to `transforms.decimals` (whole numbers), so the menu bar, the card's big reading and its rows say the same number.",
   "sources": {
     "data": {
       "use": "system",
@@ -166,7 +166,7 @@
               },
               {
                 "type": "text",
-                "text": "${if(eq(sources.data.sensors.power, null), '', concat(string(round(number(sources.data.sensors.power), 1)), ' W'))}",
+                "text": "${if(eq(sources.data.sensors.power, null), '', concat(string(round(number(sources.data.sensors.power), transforms.decimals)), ' W'))}",
                 "role": "caption",
                 "monospacedDigit": true,
                 "foreground": "primary"
@@ -191,7 +191,7 @@
                   },
                   {
                     "type": "text",
-                    "text": "${if(eq(sources.data.sensors.cpu, null), '—', concat(string(round(number(if(eq(settings.unit,'fahrenheit'), add(mul(sources.data.sensors.cpu,1.8),32), sources.data.sensors.cpu)), 1)), if(eq(settings.unit,'fahrenheit'), ' °F', ' °C')))}",
+                    "text": "${if(eq(sources.data.sensors.cpu, null), '—', concat(string(round(number(if(eq(settings.unit,'fahrenheit'), add(mul(sources.data.sensors.cpu,1.8),32), sources.data.sensors.cpu)), transforms.decimals)), if(eq(settings.unit,'fahrenheit'), ' °F', ' °C')))}",
                     "role": "caption",
                     "monospacedDigit": true,
                     "foreground": "${if(gt(sources.data.sensors.cpu, transforms.hot), 'danger', if(gt(sources.data.sensors.cpu, transforms.warm), 'warning', 'secondary'))}"
@@ -221,7 +221,7 @@
               },
               {
                 "type": "text",
-                "text": "${if(eq(sources.data.sensors.gpu, null), '—', concat(string(round(number(if(eq(settings.unit,'fahrenheit'), add(mul(sources.data.sensors.gpu,1.8),32), sources.data.sensors.gpu)), 1)), if(eq(settings.unit,'fahrenheit'), ' °F', ' °C')))}",
+                "text": "${if(eq(sources.data.sensors.gpu, null), '—', concat(string(round(number(if(eq(settings.unit,'fahrenheit'), add(mul(sources.data.sensors.gpu,1.8),32), sources.data.sensors.gpu)), transforms.decimals)), if(eq(settings.unit,'fahrenheit'), ' °F', ' °C')))}",
                 "role": "caption",
                 "monospacedDigit": true,
                 "foreground": "primary"
@@ -243,7 +243,7 @@
               },
               {
                 "type": "text",
-                "text": "${if(eq(sources.data.sensors.battery, null), '—', concat(string(round(number(if(eq(settings.unit,'fahrenheit'), add(mul(sources.data.sensors.battery,1.8),32), sources.data.sensors.battery)), 1)), if(eq(settings.unit,'fahrenheit'), ' °F', ' °C')))}",
+                "text": "${if(eq(sources.data.sensors.battery, null), '—', concat(string(round(number(if(eq(settings.unit,'fahrenheit'), add(mul(sources.data.sensors.battery,1.8),32), sources.data.sensors.battery)), transforms.decimals)), if(eq(settings.unit,'fahrenheit'), ' °F', ' °C')))}",
                 "role": "caption",
                 "monospacedDigit": true,
                 "foreground": "primary"
@@ -344,7 +344,7 @@
                             "role": "caption",
                             "monospacedDigit": true,
                             "foreground": "primary",
-                            "text": "${concat(string(round(number(if(and(eq(reading.kind,'temperature'), transforms.fahrenheit), add(mul(reading.value,1.8),32), reading.value)), 1)), if(and(eq(reading.kind,'temperature'), transforms.fahrenheit), ' °F', concat(' ', reading.unit)))}"
+                            "text": "${concat(string(round(number(if(and(eq(reading.kind,'temperature'), transforms.fahrenheit), add(mul(reading.value,1.8),32), reading.value)), transforms.decimals)), if(and(eq(reading.kind,'temperature'), transforms.fahrenheit), ' °F', concat(' ', reading.unit)))}"
                           }
                         ]
                       }

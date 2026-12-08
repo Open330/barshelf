@@ -8,5 +8,11 @@
 	<array>
 		<string>728FW73BS8.com.barshelf.shared</string>
 	</array>
+	<!-- Hardened runtime: EventKit calendars, for widgets that declare
+	     permissions.calendar. Without it macOS refuses Calendar access
+	     with no prompt (Reminders needs no entitlement). The person is
+	     still asked once. -->
+	<key>com.apple.security.personal-information.calendars</key>
+	<true/>
 </dict>
 </plist>

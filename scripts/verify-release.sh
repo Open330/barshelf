@@ -138,6 +138,12 @@ EXTENSION="${APP}/Contents/PlugIns/BarShelfWidgets.appex"
   ok "widget extension is signed, sandboxed, and shares the App Group"
 }
 
+# Next Meeting reads events through EventKit; under the hardened runtime
+# macOS refuses Calendar access, without asking, unless the app carries this.
+codesign -d --entitlements :- "${APP}" 2>/dev/null | grep -q "com.apple.security.personal-information.calendars" \
+  || fail "the app lacks the Calendar entitlement; Next Meeting could never read events"
+ok "the app may ask for Calendar access"
+
 # --- CLI -------------------------------------------------------------------
 # `barshelf upgrade` extracts these two by member name from the root of the
 # tarball, and pins them to the same Developer ID requirement the app uses.

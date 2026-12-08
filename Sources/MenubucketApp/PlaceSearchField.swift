@@ -38,6 +38,9 @@ final class PlaceSearchModel: ObservableObject {
     var language = WidgetLocalization.appLanguage
 
     private var task: Task<Void, Never>?
+    /// The last search a cancel stopped, kept only so tests can wait for it
+    /// to drop its late answer (`waitForDroppedSearch`).
+    private var dropped: Task<Void, Never>?
     /// Bumped by every search and every cancel: an answer is shown only if
     /// nothing has happened since it was asked for.
     private var generation = 0
@@ -73,6 +76,7 @@ final class PlaceSearchModel: ObservableObject {
     /// Stops a search under way and clears what was shown.
     func cancel() {
         task?.cancel()
+        if let task { dropped = task }
         task = nil
         generation += 1
         state = .idle
@@ -88,6 +92,12 @@ final class PlaceSearchModel: ObservableObject {
     /// The search under way, for tests to wait on.
     func waitForSearch() async {
         await task?.value
+    }
+
+    /// The last stopped search, for tests to wait on after answering it
+    /// late: once this returns, its answer has been dropped or shown.
+    func waitForDroppedSearch() async {
+        await dropped?.value
     }
 }
 
@@ -292,17 +302,27 @@ struct CityPromptView: View {
             // the width alone picks the layout and the settings label.
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: Spacing.xs) {
-                    otherChoices(wraps: false, shortSettings: false)
+                    otherChoices(wraps: false, settings: .full)
                     Spacer(minLength: 0)
                 }
-                // Narrow: one under the other, each on one line.
-                VStack(alignment: .leading, spacing: Spacing.xs) { otherChoices(wraps: false, shortSettings: false) }
-                // Narrower (a half-width card at a larger text size): the
-                // short "Settings…" rather than a wrapped "Open Settings…".
-                VStack(alignment: .leading, spacing: Spacing.xs) { otherChoices(wraps: false, shortSettings: true) }
+                // Narrow (a half-width card at a larger text size): the
+                // short "Settings…", then the settings symbol alone, keep
+                // both choices on one row rather than "Open Settings…"
+                // dropping to a line of its own and the card growing.
+                HStack(spacing: Spacing.xs) {
+                    otherChoices(wraps: false, settings: .short)
+                    Spacer(minLength: 0)
+                }
+                HStack(spacing: Spacing.xxs) {
+                    otherChoices(wraps: false, settings: .symbol)
+                    Spacer(minLength: 0)
+                }
+                // Narrower: one under the other, each on one line.
+                VStack(alignment: .leading, spacing: Spacing.xs) { otherChoices(wraps: false, settings: .full) }
+                VStack(alignment: .leading, spacing: Spacing.xs) { otherChoices(wraps: false, settings: .short) }
                 // Narrower still: a label free to wrap within the card
                 // rather than push past its edge.
-                VStack(alignment: .leading, spacing: Spacing.xs) { otherChoices(wraps: true, shortSettings: true) }
+                VStack(alignment: .leading, spacing: Spacing.xs) { otherChoices(wraps: true, settings: .short) }
             }
             .controlSize(.small)
         }
@@ -313,8 +333,13 @@ struct CityPromptView: View {
         .accessibilityLabel("Choose the city for \(widgetName)")
     }
 
+    /// How the way to Settings is named at a given width.
+    enum SettingsLabel {
+        case full, short, symbol
+    }
+
     @ViewBuilder
-    private func otherChoices(wraps: Bool, shortSettings: Bool) -> some View {
+    private func otherChoices(wraps: Bool, settings: SettingsLabel) -> some View {
         if let defaultPlace, !defaultPlace.isEmpty {
             choice(defaultIsLocal ? String(localized: "Keep \(defaultPlace)") : String(localized: "Keep Default"),
                    style: .secondary, wraps: wraps, action: keepDefault)
@@ -325,10 +350,33 @@ struct CityPromptView: View {
         }
         // Settings has the same search first and the name and coordinates
         // to type in below it. "Open Settings…" where it fits on one line;
-        // "Settings…" fits a half-width card at the largest text size.
-        // One name for VoiceOver at every width: the full one.
-        choice(Self.settingsTitle(short: shortSettings), style: .plain, wraps: wraps,
-               accessibilityLabel: Self.settingsTitle(short: false), action: openSettings)
+        // "Settings…" or its symbol in a half-width card at a larger text
+        // size. One name for VoiceOver at every width: the full one.
+        if settings == .symbol {
+            Self.settingsSymbolButton(action: openSettings)
+        } else {
+            choice(Self.settingsTitle(short: settings == .short), style: .plain, wraps: wraps,
+                   accessibilityLabel: Self.settingsTitle(short: false), action: openSettings)
+        }
+    }
+
+    /// The symbol the card header's own settings button uses.
+    static let settingsSymbol = "slider.horizontal.3"
+
+    /// Settings as its symbol alone. The glass style already pads it to the
+    /// small control height (24 pt) and its side insets; the whole of that
+    /// rectangle, corners included, answers a click, so even the bare symbol
+    /// is a 24 pt target or more. Extra padding would push it off the row.
+    static func settingsSymbolButton(action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: settingsSymbol)
+        }
+        .buttonStyle(.glass(.plain))
+        .cardFont(.callout)
+        .fixedSize()
+        .contentShape(Rectangle())
+        .help(settingsTitle(short: false))
+        .accessibilityLabel(Text(verbatim: settingsTitle(short: false)))
     }
 
     static func settingsTitle(short: Bool) -> String {

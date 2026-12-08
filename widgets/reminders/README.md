@@ -10,22 +10,25 @@ three you have to do, so you can see what is due without opening the app.
 - The next three by due date, undated ones last: each title with Today,
   Tomorrow, its date, or Overdue (in the warning colour), and an Open
   Reminders button. With nothing left, it says so.
-- When Reminders cannot be read, says why instead of showing 0: a button to
-  the Automation settings when macOS refused access, or a retry when Reminders
-  was too slow to answer.
+- When Reminders cannot be read, says why instead of showing 0: an Allow
+  button before macOS has asked, or a button to the Reminders privacy settings
+  when access was turned off.
 
 ## Permissions and refresh
 
-The widget runs one fixed `osascript` (JavaScript for Automation) script that
-asks Reminders for the count and the title and due date of the next three, and
-passes your language for the date labels. The first time it runs, macOS asks whether BarShelf
-may control Reminders; approve it once in the Automation prompt. You can change
-that later in System Settings › Privacy & Security › Automation.
+BarShelf reads your reminders itself, through macOS's Reminders access
+(EventKit), in a few milliseconds and without opening the Reminders app. The
+widget declares `permissions.reminders`; the first time you open its card,
+macOS asks whether BarShelf may access your reminders. You can change that
+later in System Settings › Privacy & Security › Reminders.
 
-The widget reads the count and the titles and due dates of the next three,
-never notes or anything else. Because titles are personal, its output is
-marked sensitive: it is never written to logs or the render cache, and the
-widget is not offered as a desktop widget. Updating from 0.2 asks you to allow
-it again, since it now reads more than the count. It refreshes
-every five minutes while visible and when your Mac wakes. Clicking it opens
-Reminders.
+The widget gets the count and the titles and due dates of the next three,
+never notes or anything else. Because titles are personal, it is marked
+sensitive: its output is never written to logs or the render cache, and the
+widget is not offered as a desktop widget. Updating from 0.3 asks you to allow
+it again, since it no longer runs a script but reads Reminders through macOS.
+It refreshes every five minutes while visible and when your Mac wakes.
+Clicking it opens Reminders.
+
+Versions before 0.4 asked the Reminders app over Apple Events (`osascript`),
+which took 9–17 seconds for two dozen reminders.

@@ -437,7 +437,7 @@
       "accent": "orange",
       "name": "Sensors",
       "description": "Hardware temperatures, fans and power draw from the SMC, with the Apple Silicon HID sensor plane as a fallback. Choose a temperature, any single sensor, power draw, fan speed, or fan load for the menu bar — or two of them — in °C or °F where applicable.",
-      "version": "0.6.0",
+      "version": "0.6.1",
       "minHostVersion": "0.3.11",
       "author": "barshelf",
       "icon": "thermometer.medium",
@@ -667,8 +667,8 @@
       "id": "dev.barshelf.reminders",
       "accent": "orange",
       "name": "Reminders",
-      "description": "How many open (incomplete) reminders you have, and the next three with their due dates. Requires macOS Automation permission for the Reminders app — approve the one-time prompt.",
-      "version": "0.3.2",
+      "description": "How many open (incomplete) reminders you have, and the next three with their due dates. macOS asks you once before BarShelf reads them.",
+      "version": "0.4.0",
       "author": "barshelf",
       "icon": "checklist",
       "kind": "workflow",
@@ -685,33 +685,29 @@
         "bundled": "reminders"
       },
       "permissions": {
-        "exec": [
-          "/usr/bin/osascript"
-        ],
         "keychain": false,
-        "notifications": false
+        "notifications": false,
+        "reminders": true
       },
       "homepage": "https://github.com/Open330/barshelf",
-      "minHostVersion": "0.7.32"
+      "minHostVersion": "0.7.48"
     },
     {
       "id": "dev.barshelf.next-meeting",
       "accent": "blue",
       "name": "Next Meeting",
-      "description": "Your next macOS Calendar event with time remaining, location, and a one-click Join button for Zoom, Meet, Teams, Webex, and other meeting links.",
-      "version": "0.2.2",
+      "description": "Your next event, a countdown to it and a Join button for its video call. macOS asks you once before BarShelf reads your calendars.",
+      "version": "0.3.0",
       "author": "barshelf",
       "icon": "calendar.badge.clock",
-      "kind": "script",
+      "kind": "workflow",
       "tags": [
         "calendar",
         "meeting",
         "productivity",
-        "automation",
-        "script"
+        "native"
       ],
       "category": "Productivity",
-      "requires": "Deno runtime",
       "screenshot": "https://raw.githubusercontent.com/Open330/barshelf/main/assets/widget-previews/tile-next-meeting.png",
       "readme": "https://github.com/Open330/barshelf/blob/main/widgets/next-meeting/README.md",
       "install": {
@@ -719,13 +715,12 @@
         "bundled": "next-meeting"
       },
       "permissions": {
-        "exec": [
-          "/usr/bin/osascript"
-        ],
         "keychain": false,
-        "notifications": false
+        "notifications": false,
+        "calendar": true
       },
-      "homepage": "https://github.com/Open330/barshelf"
+      "homepage": "https://github.com/Open330/barshelf",
+      "minHostVersion": "0.7.48"
     },
     {
       "id": "dev.barshelf.quick-shelf",
@@ -1282,7 +1277,7 @@
       "accent": "blue",
       "name": "World Clock",
       "description": "Local time in up to five cities, with the day offset, the hour difference and dimmed rows outside working hours.",
-      "version": "0.2.3",
+      "version": "0.2.4",
       "author": "barshelf",
       "icon": "globe",
       "kind": "workflow",
@@ -1342,7 +1337,7 @@
       "accent": "green",
       "name": "Air Quality",
       "description": "PM2.5 and PM10 for any latitude/longitude from Open-Meteo (no key), graded on the Korean scale, with US/EU AQI and a notification when PM2.5 gets bad.",
-      "version": "0.2.4",
+      "version": "0.2.5",
       "author": "barshelf",
       "icon": "aqi.medium",
       "kind": "workflow",

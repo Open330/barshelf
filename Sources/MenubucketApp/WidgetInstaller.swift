@@ -678,21 +678,21 @@ final class WidgetInstaller {
         var failed: [String] = discovery.failures.map(WidgetInstallFlow.describeSkipped)
 
         candidates: for candidate in discovery.candidates {
-            func installedCopy() -> HeadlessInstaller.InstalledPackage? {
-                HeadlessInstaller.installedPackages(
-                    in: WidgetInstallFlow.widgetsInstallDirectory
-                )[candidate.manifest.id]
+            func installedCopy() -> HeadlessInstaller.ShownCopy? {
+                HeadlessInstaller.shownCopy(
+                    of: candidate.manifest.id, in: WidgetInstallFlow.widgetsInstallDirectory
+                )
             }
             var existing = installedCopy()
             var replacement: HeadlessInstaller.Replacement
             // Ask again when another install (the CLI, a second window)
-            // changed the copy while the alert was open, so the answer always
-            // covers the version that will be replaced.
+            // replaced the copy while the alert was open, so the answer always
+            // covers the copy that will be replaced.
             while true {
                 replacement = HeadlessInstaller.Replacement(
-                    installed: existing, incomingVersion: candidate.displayVersion
+                    installed: existing?.package, incomingVersion: candidate.displayVersion
                 )
-                guard confirmInstall(candidate, existing: existing, replacement: replacement) else {
+                guard confirmInstall(candidate, existing: existing?.package, replacement: replacement) else {
                     continue candidates
                 }
                 let current = installedCopy()

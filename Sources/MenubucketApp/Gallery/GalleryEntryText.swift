@@ -222,7 +222,7 @@ enum GalleryEntryText {
         case "dev.barshelf.reminders":
             return String(localized: "How many reminders you still have to do. macOS asks once whether BarShelf may read Reminders.")
         case "dev.barshelf.next-meeting":
-            return String(localized: "Your next calendar event, how long until it starts, and a Join button for video calls. Needs Deno.")
+            return String(localized: "Your next calendar event, how long until it starts, and a Join button for video calls. macOS asks once whether BarShelf may read your calendars.")
         case "dev.barshelf.quick-shelf":
             return String(localized: "Open the apps, folders and websites you use most. Needs no permissions.")
         case "dev.barshelf.project-status":

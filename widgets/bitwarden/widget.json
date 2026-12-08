@@ -26,7 +26,8 @@
   },
   "statusItem": {
     "mode": "icon",
-    "icon": "lock.shield.fill"
+    "icon": "lock.shield.fill",
+    "popoverHero": false
   },
   "permissions": {
     "exec": [

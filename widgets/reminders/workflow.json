@@ -1,21 +1,13 @@
 {
   "schemaVersion": 1,
   "kind": "workflow",
-  "_comment": "Unfinished reminders via osascript (JavaScript for Automation). It reads the ids and due dates, picks the three soonest (all-day dates count as their day, undated last), then reads each of those by id, so a title is never paired with another reminder's date. Titles are flattened to one line and capped at 80 characters; anything unexpected falls back to the count alone. Due labels compare calendar days, so all-day, midnight and daylight-saving dates land on the right day. Needs macOS Automation permission for Reminders. Titles are personal: the output is sensitive (never logged or cached, no desktop widget) and the menu bar shows only the count. The app language is the script's one argument, for the date and time labels.",
+  "_comment": "Unfinished reminders from the host's `reminders` source (EventKit, BarShelf 0.7.48+): the count and the three soonest, all-day dates counting as their day and undated ones last. The host labels each due day and time in the app's language, flattens titles to one line and caps them at 80 characters. macOS asks for Reminders access once, when the card is open or its button is pressed; before that the card offers the prompt, and after a refusal it points to Privacy & Security. Titles are personal: the widget is sensitive (never logged or cached, no desktop widget) and the menu bar shows only the count.",
   "sources": {
     "data": {
-      "use": "exec",
+      "use": "reminders",
       "optional": true,
       "with": {
-        "command": [
-          "/usr/bin/osascript",
-          "-l",
-          "JavaScript",
-          "-e",
-          "function run(argv){var lang=argv[0]||'en';var now=argv[1]?new Date(Number(argv[1])):new Date();var R=Application('Reminders');var q=R.reminders.whose({completed:false});var ids=q.id();var count=ids.length;function ord(d){return Math.round(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/86400000);}function clean(t){t=String(t==null?'':t).replace(/[\\r\\n\\t\\u2028\\u2029]+/g,' ').replace(/\\s+/g,' ').trim();return t.length>80?t.slice(0,79)+'\\u2026':t;}try{var dues=q.dueDate();var alls=q.alldayDueDate();if(dues.length!==count||alls.length!==count){return JSON.stringify({count:count,items:[]});}var cand=[];for(var i=0;i<count;i++){var a=alls[i]||null;var d=dues[i]||null;cand.push({id:ids[i],at:a?new Date(a.getFullYear(),a.getMonth(),a.getDate(),23,59).getTime():(d?d.getTime():Infinity)});}cand.sort(function(x,y){return x.at-y.at;});var today=ord(now);var out=[];for(var k=0;k<cand.length&&out.length<3;k++){var r=R.reminders.byId(cand[k].id);var title,due,all;try{if(r.completed()){continue;}title=clean(r.name());due=r.dueDate()||null;all=r.alldayDueDate()||null;}catch(e){continue;}var day=all||due;if(!day){out.push({title:title,kind:'none',date:'',time:''});continue;}var diff=ord(day)-today;var timed=!all&&!!due;var kind=(diff<0||(diff===0&&timed&&due<now))?'overdue':(diff===0?'today':(diff===1?'tomorrow':'date'));out.push({title:title,kind:kind,date:day.toLocaleDateString(lang,{month:'short',day:'numeric'}),time:timed?due.toLocaleTimeString(lang,{hour:'numeric',minute:'2-digit'}):''});}return JSON.stringify({count:count,items:out});}catch(e){return JSON.stringify({count:count,items:[]});}}",
-          "${coalesce(widget.locale, 'en')}"
-        ],
-        "timeoutMs": 20000
+        "limit": 3
       }
     }
   },
@@ -30,7 +22,7 @@
     }
   },
   "view": {
-    "switch": "${if(eq(errors.data, null), if(eq(number(sources.data.count), null), 'failed', 'ok'), if(contains(errors.data.message, '-1743'), 'denied', if(eq(errors.data.kind, 'timeout'), 'timeout', 'failed')))}",
+    "switch": "${if(eq(errors.data, null), if(eq(number(sources.data.count), null), 'failed', 'ok'), if(eq(errors.data.message, 'reminders-access-not-asked'), 'ask', if(eq(errors.data.kind, 'auth'), 'denied', 'failed')))}",
     "cases": {
       "ok": {
         "action": {
@@ -130,22 +122,15 @@
           }
         ]
       },
-      "denied": {
+      "ask": {
         "type": "vstack",
         "spacing": 6,
         "children": [
           {
             "type": "empty",
-            "icon": "lock.shield",
+            "icon": "checklist",
             "title": "Allow BarShelf to read Reminders",
-            "subtitle": "Turn BarShelf on for Reminders in System Settings ▸ Privacy & Security ▸ Automation, then refresh."
-          },
-          {
-            "type": "text",
-            "text": "${coalesce(errors.data.detail, errors.data.message)}",
-            "role": "caption",
-            "foreground": "tertiary",
-            "desktopRole": "hide"
+            "subtitle": "macOS asks once. Your reminders stay on this Mac."
           },
           {
             "type": "hstack",
@@ -156,17 +141,8 @@
               },
               {
                 "type": "button",
-                "title": "Open Automation Settings",
-                "icon": "gearshape",
-                "action": {
-                  "type": "openURL",
-                  "url": "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation"
-                }
-              },
-              {
-                "type": "button",
-                "title": "Try Again",
-                "icon": "arrow.clockwise",
+                "title": "Allow…",
+                "icon": "checkmark.shield",
                 "action": {
                   "type": "refresh"
                 }
@@ -178,22 +154,15 @@
           }
         ]
       },
-      "timeout": {
+      "denied": {
         "type": "vstack",
         "spacing": 6,
         "children": [
           {
             "type": "empty",
-            "icon": "hourglass",
-            "title": "Reminders didn’t answer in time",
-            "subtitle": "Open Reminders once, then try again."
-          },
-          {
-            "type": "text",
-            "text": "${coalesce(errors.data.detail, errors.data.message)}",
-            "role": "caption",
-            "foreground": "tertiary",
-            "desktopRole": "hide"
+            "icon": "lock.shield",
+            "title": "Allow BarShelf to read Reminders",
+            "subtitle": "Turn BarShelf on in System Settings ▸ Privacy & Security ▸ Reminders, then try again."
           },
           {
             "type": "hstack",
@@ -204,11 +173,11 @@
               },
               {
                 "type": "button",
-                "title": "Reminders",
-                "icon": "checklist",
+                "title": "Open Reminders Settings",
+                "icon": "gearshape",
                 "action": {
-                  "type": "openApp",
-                  "value": "com.apple.reminders"
+                  "type": "openURL",
+                  "url": "x-apple.systempreferences:com.apple.preference.security?Privacy_Reminders"
                 }
               },
               {
@@ -235,7 +204,7 @@
           "type": "empty",
           "icon": "exclamationmark.triangle",
           "title": "Couldn’t read Reminders",
-          "subtitle": "Open Reminders once, then try again."
+          "subtitle": "Try again in a moment."
         },
         {
           "type": "text",

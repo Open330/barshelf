@@ -1,27 +1,32 @@
 # Next Meeting
 
-See the next event from macOS Calendar without opening the app. The widget shows
-the event title, its calendar, time, time remaining, and location. When Calendar
-contains a Zoom, Google Meet, Teams, Webex, or other HTTP(S) URL, a **Join**
-button appears automatically. A meeting that has started stays on the card,
-Join button included, as "Now · ends 10:30" until it ends. The menu bar label is
-a short countdown ("in 15m", "Now").
+See the next event from your calendars without opening Calendar. The widget
+shows the event title, its calendar, time, time remaining, and location. When
+the event has a Zoom, Google Meet, Teams, Webex, or Whereby link (or its own URL
+field holds a link), a **Join** button appears. A meeting that has started stays
+on the card, Join button included, as "Now · ends 10:30" until it ends. The menu
+bar label is a short countdown ("in 15m", "Now").
 
 ## Setup
 
-1. Add the widget and approve its single declared command:
-   `/usr/bin/osascript -l JavaScript ./calendar.js <days> <all-day>`.
-2. On the first refresh, macOS may ask for Calendar automation access. Approve
-   it in **System Settings → Privacy & Security → Automation**.
+1. Add the widget and allow it to read your calendars (`permissions.calendar`).
+2. The first time you open its card, macOS asks whether BarShelf may access
+   your calendars. You can change that later in **System Settings → Privacy &
+   Security → Calendars**.
 3. Use widget settings to choose a 1–30 day search window and whether all-day
    events should be included.
 
-Event output is marked sensitive. BarShelf receives only the nearest matching
-event and persists a redacted fallback instead of the title or location.
+BarShelf reads events itself through macOS (EventKit), in milliseconds and
+without opening Calendar. It hands the widget only the nearest matching event.
+The widget is marked sensitive: its output is never logged or written to the
+render cache, and it is not offered as a desktop widget.
+
+Versions before 0.3 asked Calendar over Apple Events (`osascript`) from a Deno
+script. That took up to 30 seconds with many calendars, longer than the
+script's 15-second limit.
 
 ## Files
 
-- `widget.json` declares the script runtime, refresh behavior, settings, and the
-  exact `osascript` allowlist shape.
-- `calendar.js` is a local JXA query executed by macOS `osascript`.
-- `index.ts` formats the result and renders native BarShelf nodes.
+- `widget.json` declares the permission, refresh behavior, and settings.
+- `workflow.json` reads the `calendar` source and words the card and menu bar
+  label in English or Korean.

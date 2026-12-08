@@ -171,6 +171,14 @@
           "type": "boolean",
           "description": "Whether the widget declares notification permission."
         },
+        "reminders": {
+          "type": "boolean",
+          "description": "Whether the widget declares permissions.reminders (BarShelf 0.7.48+)."
+        },
+        "calendar": {
+          "type": "boolean",
+          "description": "Whether the widget declares permissions.calendar (BarShelf 0.7.48+)."
+        },
         "network": {
           "type": "array",
           "items": {
