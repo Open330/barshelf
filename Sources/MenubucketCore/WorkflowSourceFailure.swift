@@ -183,6 +183,8 @@ public struct WorkflowSourceFailure: Equatable, Sendable {
         "could not resolve host", "could not resolve hostname", "no such host",
         "network is unreachable", "not connected to the internet", "temporary failure in name resolution",
         "nodename nor servname",
+        // gh hides the resolver's words behind its own.
+        "error connecting to", "check your internet connection",
     ]
 
     static let authMarkers = [

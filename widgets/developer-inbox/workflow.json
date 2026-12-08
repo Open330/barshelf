@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "kind": "workflow",
-  "_comment": "Review requests and unread notifications through gh (BarShelf 0.7.48+, text.replace). Opt-in review-request alerts: the PR URLs of the last check are kept in widget storage only while the setting is on; a request missing from them is new. Alerts fire on a rising edge, so two alternate on a stored parity: consecutive checks that each bring new requests still notify each time. Everything here is the person's private GitHub activity: exec output is sensitive.",
+  "_comment": "Review requests and unread notifications through gh (BarShelf 0.7.48+, text.replace). Opt-in review-request alerts: the PR URLs of the last check are kept in widget storage only while the setting is on; a request missing from them is new. Alerts fire on a rising edge, so two alternate on a stored parity: consecutive checks that each bring new requests still notify each time. Everything here is the person's private GitHub activity: exec output is sensitive. `seen-review-requests` was the 0.2 script's key; it is cleared.",
   "sources": {
     "prs": {
       "use": "exec",
@@ -65,11 +65,11 @@
     },
     "prCount": {
       "use": "assign",
-      "from": "count(sources.prs)"
+      "from": "count(transforms.prValid)"
     },
     "noteCount": {
       "use": "assign",
-      "from": "if(and(transforms.showNotes, eq(errors.notes, null)), count(sources.notes), 0)"
+      "from": "if(and(transforms.showNotes, eq(errors.notes, null)), count(transforms.noteValid), 0)"
     },
     "total": {
       "use": "assign",
@@ -87,13 +87,22 @@
           "url": "${pr.url}",
           "badge": "${if(eq(pr.isDraft, true), if(transforms.ko, '초안', 'Draft'), concat('#', string(pr.number)))}",
           "badgeTone": "${if(eq(pr.isDraft, true), 'neutral', 'accent')}",
-          "detail": "${concat(date.relative(date.ms(pr.updatedAt)), if(or(eq(pr.author.login, null), eq(pr.author.login, '')), '', if(transforms.ko, concat(' · ', pr.author.login, ' 작성'), concat(' · by ', pr.author.login))))}"
+          "detail": "${concat(date.relative(date.ms(pr.updatedAt)), if(or(eq(pr.author.login, null), eq(pr.author.login, '')), '', concat(if(eq(pr.updatedAt, null), '', ' · '), if(transforms.ko, concat(pr.author.login, ' 작성'), concat('by ', pr.author.login)))))}",
+          "valid": "${and(ne(coalesce(pr.title, ''), null), ne(coalesce(pr.url, ''), null))}"
         }
+      }
+    },
+    "prValid": {
+      "use": "filter",
+      "from": "$.transforms.prRows",
+      "with": {
+        "field": "valid",
+        "equals": true
       }
     },
     "prShown": {
       "use": "limit",
-      "from": "$.transforms.prRows",
+      "from": "$.transforms.prValid",
       "with": {
         "count": "${settings.itemLimit}"
       }
@@ -110,13 +119,22 @@
           "reason": "${if(or(eq(n.reason, null), eq(n.reason, '')), if(transforms.ko, '읽지 않음', 'unread'), if(transforms.ko, switch(n.reason, 'assign', '할당됨', 'author', '작성자', 'comment', '댓글', 'ci_activity', 'CI 활동', 'invitation', '초대', 'manual', '구독함', 'mention', '멘션', 'review_requested', '리뷰 요청', 'security_alert', '보안 알림', 'state_change', '상태 변경', 'subscribed', '지켜보는 중', 'team_mention', '팀 멘션', n.reason), n.reason))}",
           "tone": "${if(eq(n.reason, 'review_requested'), 'warning', 'neutral')}",
           "when": "${date.relative(date.ms(n.updated_at))}",
-          "url": "${if(or(contains(coalesce(n.subject.url, ''), '/pulls/'), contains(coalesce(n.subject.url, ''), '/issues/')), text.replace(text.replace(n.subject.url, 'https://api.github.com/repos/', 'https://github.com/'), '/pulls/', '/pull/'), 'https://github.com/notifications')}"
+          "url": "${if(or(contains(coalesce(n.subject.url, ''), '/pulls/'), contains(coalesce(n.subject.url, ''), '/issues/')), text.replace(text.replace(n.subject.url, 'https://api.github.com/repos/', 'https://github.com/'), '/pulls/', '/pull/'), 'https://github.com/notifications')}",
+          "valid": "${ne(coalesce(n.subject.title, ''), null)}"
         }
+      }
+    },
+    "noteValid": {
+      "use": "filter",
+      "from": "$.transforms.noteRows",
+      "with": {
+        "field": "valid",
+        "equals": true
       }
     },
     "noteShown": {
       "use": "limit",
-      "from": "$.transforms.noteRows",
+      "from": "$.transforms.noteValid",
       "with": {
         "count": "${settings.itemLimit}"
       }
@@ -712,6 +730,9 @@
     },
     "reviewAlertParity": {
       "value": "${if(gt(transforms.freshCount, 0), if(eq(storage.reviewAlertParity, 1), 0, 1), coalesce(storage.reviewAlertParity, 0))}"
+    },
+    "seen-review-requests": {
+      "value": "${null}"
     }
   },
   "alerts": {

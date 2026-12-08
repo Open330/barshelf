@@ -155,5 +155,35 @@ final class DeveloperInboxWorkflowTests: XCTestCase {
         XCTAssertNil(storage["seenReviewRequests"], "turning it off forgets")
         try check([pr(5), pr(6), pr(7)])
         XCTAssertEqual(fired.count, 3, "turning it back on starts with a baseline")
+        try check([pr(5), pr(6), pr(7), pr(8)])
+        XCTAssertEqual(fired.count, 4, "and notifies again after it")
+
+        try checkFailing()
+        try check([pr(5), pr(6), pr(7), pr(8), pr(9)])
+        XCTAssertEqual(fired.count, 5, "a failed check in between loses nothing")
+        XCTAssertEqual(fired.last?.body, "o/r: PR 9")
+
+        func checkFailing() throws {
+            let output = try evaluate(prs: nil, prsError: .object(["kind": .string("offline"), "message": .string("x")]),
+                                      settings: settings(notify: true), storage: storage)
+            for write in output.writes {
+                if write.value == .null { storage.removeValue(forKey: write.key) } else { storage[write.key] = write.value }
+            }
+            XCTAssertTrue(output.alerts.allSatisfy { $0.active == nil }, "no reading while gh fails")
+        }
+    }
+
+    func testIncompleteRowsAreSkippedAndGhOfflineReadsAsOffline() throws {
+        var untitled = pr(2)
+        if case var .object(object) = untitled { object["title"] = .null; untitled = .object(object) }
+        var undated = pr(3)
+        if case var .object(object) = undated { object["updatedAt"] = .null; undated = .object(object) }
+        let output = try evaluate(prs: [pr(1), untitled, undated], notes: [])
+        let text = words(output.viewTree)
+        XCTAssertEqual(output.statusLabel, "2", "a row without a title is not counted")
+        XCTAssertTrue(text.contains("by octo"), "no leading separator without a time: \(text)")
+
+        let stderr = "error connecting to api.github.com\ncheck your internet connection or https://githubstatus.com"
+        XCTAssertEqual(WorkflowSourceFailure.kind(forOutput: stderr), .offline)
     }
 }
