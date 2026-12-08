@@ -178,6 +178,25 @@ final class WorkflowEngineTests: XCTestCase {
         }
     }
 
+    func testTextReplaceIsLiteralAndIgnoresAnEmptyFind() throws {
+        let cases: [(String, String)] = [
+            ("text.replace(settings.s, 'a.b', 'X')", "X-aXb-X"),
+            ("text.replace(settings.s, '', 'X')", "a.b-aXb-a.b"),
+            ("text.replace(settings.s, 'a.b', '')", "-aXb-"),
+            ("text.replace(null, 'a', 'b')", ""),
+        ]
+        for (expression, expected) in cases {
+            let def = try definition("""
+            { "schemaVersion": 1, "sources": {},
+              "view": { "type": "text", "id": "t", "text": "${\(expression)}" } }
+            """)
+            let output = try WorkflowEngine.evaluate(
+                def, sources: [:], settings: .object(["s": .string("a.b-aXb-a.b")]), nowMs: nowMs
+            )
+            XCTAssertEqual(output.viewTree.text, expected, expression)
+        }
+    }
+
     func testLimitTransformCountOutOfIntRangeDoesNotCrash() throws {
         let def = try definition("""
         { "schemaVersion": 1,

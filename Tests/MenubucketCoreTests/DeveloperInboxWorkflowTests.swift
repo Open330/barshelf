@@ -1,0 +1,189 @@
+import XCTest
+@testable import MenubucketCore
+
+/// The shipped Developer Inbox workflow against stand-in gh output: rows,
+/// failure states, web links for notifications, and review-request alerts
+/// across several checks.
+final class DeveloperInboxWorkflowTests: XCTestCase {
+    private func shipped() throws -> WorkflowDefinition {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("widgets/developer-inbox/workflow.json")
+        return try JSONDecoder().decode(WorkflowDefinition.self, from: Data(contentsOf: url))
+    }
+
+    private func pr(_ number: Int, draft: Bool = false, author: String? = "octo") -> JSONValue {
+        var object: [String: JSONValue] = [
+            "number": .number(Double(number)), "title": .string("PR \(number)"),
+            "url": .string("https://github.com/o/r/pull/\(number)"),
+            "repository": .object(["name": .string("r"), "nameWithOwner": .string("o/r")]),
+            "isDraft": .bool(draft), "updatedAt": .string("2026-12-08T10:00:00Z"),
+        ]
+        if let author { object["author"] = .object(["login": .string(author)]) }
+        return .object(object)
+    }
+
+    private func note(_ id: String, type: String, url: String?, reason: String = "mention") -> JSONValue {
+        .object([
+            "id": .string(id), "reason": .string(reason), "updated_at": .string("2026-12-08T11:00:00Z"),
+            "repository": .object(["full_name": .string("o/r")]),
+            "subject": .object(["title": .string("Note \(id)"), "type": .string(type),
+                                "url": url.map(JSONValue.string) ?? .null]),
+        ])
+    }
+
+    private func settings(notify: Bool = false, notes: Bool = true, limit: Int = 5) -> JSONValue {
+        .object(["itemLimit": .number(Double(limit)), "showNotifications": .bool(notes),
+                 "notifyReviewRequests": .bool(notify)])
+    }
+
+    private let now = 1_796_731_200_000.0 // 2026-12-08T12:00:00Z
+
+    private func evaluate(
+        prs: [JSONValue]?, notes: [JSONValue]? = [], prsError: JSONValue? = nil, notesError: JSONValue? = nil,
+        settings: JSONValue? = nil, storage: [String: JSONValue] = [:], locale: String = "en"
+    ) throws -> WorkflowEngine.Output {
+        var errors: [String: JSONValue] = [:]
+        if let prsError { errors["prs"] = prsError }
+        if let notesError { errors["notes"] = notesError }
+        return try WorkflowEngine.evaluate(
+            try shipped(),
+            sources: ["prs": prs.map(JSONValue.array) ?? .null, "notes": notes.map(JSONValue.array) ?? .null],
+            settings: settings ?? self.settings(), storage: .object(storage),
+            widget: .object(["locale": .string(locale)]), errors: errors, nowMs: now
+        )
+    }
+
+    private func words(_ node: UINode) -> [String] {
+        [node.text, node.title, node.subtitle].compactMap { $0 }
+            + ((node.children ?? []) + (node.items ?? [])).filter { $0.hidden != true }.flatMap(words)
+    }
+
+    private func urls(_ node: UINode) -> [String] {
+        [node.action?.url].compactMap { $0 } + ((node.children ?? []) + (node.items ?? [])).flatMap(urls)
+    }
+
+    func testRowsCountsAndNotificationLinks() throws {
+        let output = try evaluate(
+            prs: [pr(1), pr(2, draft: true, author: nil)],
+            notes: [note("a", type: "PullRequest", url: "https://api.github.com/repos/o/r/pulls/7"),
+                    note("b", type: "Issue", url: "https://api.github.com/repos/o/r/issues/8", reason: "review_requested"),
+                    note("c", type: "Release", url: "https://api.github.com/repos/o/r/releases/9")]
+        )
+        let text = words(output.viewTree)
+        XCTAssertEqual(output.statusLabel, "5")
+        XCTAssertTrue(text.contains("PR 1"), "\(text)")
+        XCTAssertTrue(text.contains("#1"))
+        XCTAssertTrue(text.contains("Draft"))
+        XCTAssertTrue(text.contains("2h ago · by octo"), "\(text)")
+        XCTAssertTrue(text.contains("2h ago"), "no author, no ' · by'")
+        XCTAssertTrue(text.contains("review_requested"))
+        XCTAssertFalse(text.contains("Inbox zero"))
+        let links = urls(output.viewTree)
+        XCTAssertTrue(links.contains("https://github.com/o/r/pull/7"), "\(links)")
+        XCTAssertTrue(links.contains("https://github.com/o/r/issues/8"))
+        XCTAssertTrue(links.contains("https://github.com/notifications"), "a release opens the notification list")
+    }
+
+    func testKoreanReasonsAndLimit() throws {
+        let output = try evaluate(prs: (1...8).map { pr($0) }, notes: [note("a", type: "Issue", url: nil, reason: "review_requested")],
+                                  settings: settings(limit: 3), locale: "ko")
+        let text = words(output.viewTree)
+        XCTAssertTrue(text.contains("리뷰 요청"))
+        XCTAssertTrue(text.contains("PR 3"))
+        XCTAssertFalse(text.contains("PR 4"), "three rows per section")
+        XCTAssertEqual(output.statusLabel, "9")
+    }
+
+    func testInboxZeroAndHiddenNotifications() throws {
+        let zero = try evaluate(prs: [], notes: [])
+        XCTAssertTrue(words(zero.viewTree).contains("Inbox zero"))
+        XCTAssertEqual(zero.statusLabel, "0")
+
+        let hidden = try evaluate(prs: [pr(1)], notes: [note("a", type: "Issue", url: nil)], settings: settings(notes: false))
+        XCTAssertEqual(hidden.statusLabel, "1")
+        XCTAssertFalse(words(hidden.viewTree).contains("Note a"))
+    }
+
+    func testFailures() throws {
+        let missing = try evaluate(prs: nil, prsError: .object(["kind": .string("notFound"), "message": .string("gh")]))
+        XCTAssertTrue(words(missing.viewTree).contains("GitHub CLI not found"))
+        XCTAssertEqual(missing.statusLabel, "—")
+        let auth = try evaluate(prs: nil, prsError: .object(["kind": .string("auth"), "message": .string("gh auth login")]))
+        XCTAssertTrue(words(auth.viewTree).contains("GitHub sign-in required"))
+
+        let partial = try evaluate(prs: [], notes: nil, notesError: .object(["kind": .string("exit"), "message": .string("x")]))
+        XCTAssertTrue(words(partial.viewTree).contains("Some GitHub data could not be loaded. Refresh to retry."))
+        XCTAssertFalse(words(partial.viewTree).contains("Inbox zero"))
+        XCTAssertEqual(partial.statusLabel, "—")
+    }
+
+    /// Checks in a row, with each check's storage writes fed to the next
+    /// and rising edges counted the way the host does.
+    func testReviewRequestAlertsAcrossChecks() throws {
+        var storage: [String: JSONValue] = [:]
+        var last: [String: Bool] = [:]
+        var fired: [(title: String, body: String?)] = []
+        func check(_ prs: [JSONValue], notify: Bool = true) throws {
+            let output = try evaluate(prs: prs, settings: settings(notify: notify), storage: storage)
+            for write in output.writes {
+                if write.value == .null { storage.removeValue(forKey: write.key) } else { storage[write.key] = write.value }
+            }
+            for alert in output.alerts {
+                guard let active = alert.active else { continue }
+                if active, last[alert.id] == false { fired.append((alert.title, alert.body)) }
+                last[alert.id] = active
+            }
+        }
+        try check([pr(1)])
+        XCTAssertTrue(fired.isEmpty, "the first check is the baseline")
+        try check([pr(1)])
+        XCTAssertTrue(fired.isEmpty)
+        try check([pr(1), pr(2)])
+        XCTAssertEqual(fired.count, 1)
+        XCTAssertEqual(fired.last?.title, "New review request")
+        XCTAssertEqual(fired.last?.body, "o/r: PR 2")
+        try check([pr(1), pr(2), pr(3), pr(4)])
+        XCTAssertEqual(fired.count, 2, "a new request right after another still notifies")
+        XCTAssertEqual(fired.last?.title, "2 new review requests")
+        try check([pr(1), pr(2), pr(3), pr(4), pr(5)])
+        XCTAssertEqual(fired.count, 3, "and a third in a row")
+        try check([pr(5)])
+        XCTAssertEqual(fired.count, 3, "requests going away do not notify")
+
+        try check([pr(5), pr(6)], notify: false)
+        XCTAssertNil(storage["seenReviewRequests"], "turning it off forgets")
+        try check([pr(5), pr(6), pr(7)])
+        XCTAssertEqual(fired.count, 3, "turning it back on starts with a baseline")
+        try check([pr(5), pr(6), pr(7), pr(8)])
+        XCTAssertEqual(fired.count, 4, "and notifies again after it")
+
+        try checkFailing()
+        try check([pr(5), pr(6), pr(7), pr(8), pr(9)])
+        XCTAssertEqual(fired.count, 5, "a failed check in between loses nothing")
+        XCTAssertEqual(fired.last?.body, "o/r: PR 9")
+
+        func checkFailing() throws {
+            let output = try evaluate(prs: nil, prsError: .object(["kind": .string("offline"), "message": .string("x")]),
+                                      settings: settings(notify: true), storage: storage)
+            for write in output.writes {
+                if write.value == .null { storage.removeValue(forKey: write.key) } else { storage[write.key] = write.value }
+            }
+            XCTAssertTrue(output.alerts.allSatisfy { $0.active == nil }, "no reading while gh fails")
+        }
+    }
+
+    func testIncompleteRowsAreSkippedAndGhOfflineReadsAsOffline() throws {
+        var untitled = pr(2)
+        if case var .object(object) = untitled { object["title"] = .null; untitled = .object(object) }
+        var undated = pr(3)
+        if case var .object(object) = undated { object["updatedAt"] = .null; undated = .object(object) }
+        let output = try evaluate(prs: [pr(1), untitled, undated], notes: [])
+        let text = words(output.viewTree)
+        XCTAssertEqual(output.statusLabel, "2", "a row without a title is not counted")
+        XCTAssertTrue(text.contains("by octo"), "no leading separator without a time: \(text)")
+
+        let stderr = "error connecting to api.github.com\ncheck your internet connection or https://githubstatus.com"
+        XCTAssertEqual(WorkflowSourceFailure.kind(forOutput: stderr), .offline)
+    }
+}

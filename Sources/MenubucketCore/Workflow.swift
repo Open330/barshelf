@@ -938,6 +938,14 @@ public enum WorkflowEngine {
                 default:
                     return .null
                 }
+            case "text.replace":
+                // text.replace(text, find, replacement): every occurrence,
+                // literally (no patterns). An empty `find` changes nothing.
+                guard let text = args.first?.stringValue else { return .string("") }
+                let find = args.dropFirst().first?.stringified ?? ""
+                let replacement = args.dropFirst(2).first?.stringified ?? ""
+                guard !find.isEmpty else { return .string(text) }
+                return .string(text.replacingOccurrences(of: find, with: replacement))
             case "text.truncate":
                 guard let text = args.first?.stringValue else { return .string("") }
                 let limit = Self.clampedInt(args.dropFirst().first?.numberValue ?? 0)

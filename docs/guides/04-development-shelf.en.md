@@ -26,12 +26,12 @@ If the checkout moved or the card can’t find a Git repository, pick the checko
 
 ### Developer Inbox
 
-[Developer Inbox](/widgets/developer-inbox/) shows review requests and unread GitHub notifications. It needs Deno and GitHub CLI (`gh`). Run `gh auth login` in Terminal, then approve the widget’s command permission for two fixed `gh` queries. They reuse your CLI session, so you can leave tokens out of the widget. Alerts for new review requests are off by default and need notification permission when enabled.
+[Developer Inbox](/widgets/developer-inbox/) shows review requests and unread GitHub notifications. It needs GitHub CLI (`gh`), not Deno. Run `gh auth login` in Terminal, then approve the widget’s command permission for two fixed `gh` queries. They reuse your CLI session, so you can leave tokens out of the widget. Alerts for new review requests are off by default and need notification permission when enabled.
 
 A successful refresh shows **Review requests** and **Unread** counts and lists any returned items. With **Show GitHub notifications** on, **Inbox zero** means both queries succeeded and returned no items. With it off, the card skips the notification query, shows **Unread 0**, and can show **Inbox zero** as soon as there are no review requests.
 
 **Partial results** means the review query succeeded and the GitHub notification query failed. The review results are available, and **Unread 0** is a fallback for the failed query. Refresh to retry. If the review query fails, the card shows an error for the cause.
 
-If either script widget reports missing Deno, install it and retry. If Inbox can’t find `gh`, install GitHub CLI. If it reports a sign-in problem, run `gh auth login` again and choose **Try Again**. Reconnect if you’re offline, or wait for the next refresh if GitHub is rate-limiting requests. If you denied access, open **Settings → Privacy** to change that widget’s decision. For more recovery steps, see [Permissions and troubleshooting](/guides/permissions-and-troubleshooting/).
+If Inbox can’t find `gh`, install GitHub CLI. If it reports a sign-in problem, run `gh auth login` again and choose **Try Again**. Reconnect if you’re offline, or wait for the next refresh if GitHub is rate-limiting requests. If you denied access, open **Settings → Privacy** to change that widget’s decision. For more recovery steps, see [Permissions and troubleshooting](/guides/permissions-and-troubleshooting/).
 
 To connect a public JSON service and choose what its card displays, try [Build a BarShelf widget](/guides/build-a-widget/).

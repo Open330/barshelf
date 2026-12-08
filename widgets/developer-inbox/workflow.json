@@ -1,0 +1,752 @@
+{
+  "schemaVersion": 1,
+  "kind": "workflow",
+  "_comment": "Review requests and unread notifications through gh (BarShelf 0.7.48+, text.replace). Opt-in review-request alerts: the PR URLs of the last check are kept in widget storage only while the setting is on; a request missing from them is new. Alerts fire on a rising edge, so two alternate on a stored parity: consecutive checks that each bring new requests still notify each time. Everything here is the person's private GitHub activity: exec output is sensitive. `seen-review-requests` was the 0.2 script's key; it is cleared.",
+  "sources": {
+    "prs": {
+      "use": "exec",
+      "optional": true,
+      "with": {
+        "command": [
+          "gh",
+          "search",
+          "prs",
+          "--review-requested",
+          "@me",
+          "--state",
+          "open",
+          "--limit",
+          "10",
+          "--json",
+          "number,title,url,repository,author,isDraft,updatedAt"
+        ],
+        "discover": [
+          "/opt/homebrew/bin/gh",
+          "/usr/local/bin/gh",
+          "PATH"
+        ],
+        "timeoutMs": 12000
+      }
+    },
+    "notes": {
+      "use": "exec",
+      "optional": true,
+      "with": {
+        "command": [
+          "gh",
+          "api",
+          "notifications?per_page=30"
+        ],
+        "discover": [
+          "/opt/homebrew/bin/gh",
+          "/usr/local/bin/gh",
+          "PATH"
+        ],
+        "timeoutMs": 12000
+      }
+    }
+  },
+  "transforms": {
+    "ko": {
+      "use": "assign",
+      "from": "or(eq(coalesce(widget.locale, ''), 'ko'), or(eq(text.truncate(coalesce(widget.locale, ''), 3), 'ko-…'), eq(text.truncate(coalesce(widget.locale, ''), 3), 'ko_…')))"
+    },
+    "state": {
+      "use": "assign",
+      "from": "if(eq(errors.prs, null), 'ok', switch(errors.prs.kind, 'notFound', 'missing', 'auth', 'auth', 'offline', 'offline', 'rateLimited', 'rateLimited', 'timeout', 'timeout', 'error'))"
+    },
+    "showNotes": {
+      "use": "assign",
+      "from": "ne(settings.showNotifications, false)"
+    },
+    "notesFailed": {
+      "use": "assign",
+      "from": "and(transforms.showNotes, ne(errors.notes, null))"
+    },
+    "prCount": {
+      "use": "assign",
+      "from": "count(transforms.prValid)"
+    },
+    "noteCount": {
+      "use": "assign",
+      "from": "if(and(transforms.showNotes, eq(errors.notes, null)), count(transforms.noteValid), 0)"
+    },
+    "total": {
+      "use": "assign",
+      "from": "add(transforms.prCount, transforms.noteCount)"
+    },
+    "prRows": {
+      "use": "template",
+      "with": {
+        "forEach": "$.sources.prs",
+        "as": "pr",
+        "template": {
+          "id": "pr-${coalesce(pr.repository.nameWithOwner, pr.repository.name, 'repo')}-${string(pr.number)}",
+          "repo": "${coalesce(pr.repository.nameWithOwner, pr.repository.name, if(transforms.ko, '저장소', 'Repository'))}",
+          "title": "${pr.title}",
+          "url": "${pr.url}",
+          "badge": "${if(eq(pr.isDraft, true), if(transforms.ko, '초안', 'Draft'), concat('#', string(pr.number)))}",
+          "badgeTone": "${if(eq(pr.isDraft, true), 'neutral', 'accent')}",
+          "detail": "${concat(date.relative(date.ms(pr.updatedAt)), if(or(eq(pr.author.login, null), eq(pr.author.login, '')), '', concat(if(eq(pr.updatedAt, null), '', ' · '), if(transforms.ko, concat(pr.author.login, ' 작성'), concat('by ', pr.author.login)))))}",
+          "valid": "${and(ne(coalesce(pr.title, ''), null), ne(coalesce(pr.url, ''), null))}"
+        }
+      }
+    },
+    "prValid": {
+      "use": "filter",
+      "from": "$.transforms.prRows",
+      "with": {
+        "field": "valid",
+        "equals": true
+      }
+    },
+    "prShown": {
+      "use": "limit",
+      "from": "$.transforms.prValid",
+      "with": {
+        "count": "${settings.itemLimit}"
+      }
+    },
+    "noteRows": {
+      "use": "template",
+      "with": {
+        "forEach": "$.sources.notes",
+        "as": "n",
+        "template": {
+          "id": "notification-${n.id}",
+          "repo": "${coalesce(n.repository.full_name, n.subject.type, 'GitHub')}",
+          "title": "${coalesce(n.subject.title, n.subject.type, 'GitHub')}",
+          "reason": "${if(or(eq(n.reason, null), eq(n.reason, '')), if(transforms.ko, '읽지 않음', 'unread'), if(transforms.ko, switch(n.reason, 'assign', '할당됨', 'author', '작성자', 'comment', '댓글', 'ci_activity', 'CI 활동', 'invitation', '초대', 'manual', '구독함', 'mention', '멘션', 'review_requested', '리뷰 요청', 'security_alert', '보안 알림', 'state_change', '상태 변경', 'subscribed', '지켜보는 중', 'team_mention', '팀 멘션', n.reason), n.reason))}",
+          "tone": "${if(eq(n.reason, 'review_requested'), 'warning', 'neutral')}",
+          "when": "${date.relative(date.ms(n.updated_at))}",
+          "url": "${if(or(contains(coalesce(n.subject.url, ''), '/pulls/'), contains(coalesce(n.subject.url, ''), '/issues/')), text.replace(text.replace(n.subject.url, 'https://api.github.com/repos/', 'https://github.com/'), '/pulls/', '/pull/'), 'https://github.com/notifications')}",
+          "valid": "${ne(coalesce(n.subject.title, ''), null)}"
+        }
+      }
+    },
+    "noteValid": {
+      "use": "filter",
+      "from": "$.transforms.noteRows",
+      "with": {
+        "field": "valid",
+        "equals": true
+      }
+    },
+    "noteShown": {
+      "use": "limit",
+      "from": "$.transforms.noteValid",
+      "with": {
+        "count": "${settings.itemLimit}"
+      }
+    },
+    "prURLs": {
+      "use": "template",
+      "with": {
+        "forEach": "$.sources.prs",
+        "as": "pr",
+        "template": "${pr.url}"
+      }
+    },
+    "freshRows": {
+      "use": "template",
+      "with": {
+        "forEach": "$.sources.prs",
+        "as": "pr",
+        "template": {
+          "fresh": "${and(ne(storage.seenReviewRequests, null), not(contains(storage.seenReviewRequests, pr.url)))}",
+          "repo": "${coalesce(pr.repository.nameWithOwner, pr.repository.name, 'GitHub')}",
+          "title": "${pr.title}"
+        }
+      }
+    },
+    "fresh": {
+      "use": "filter",
+      "from": "$.transforms.freshRows",
+      "with": {
+        "field": "fresh",
+        "equals": true
+      }
+    },
+    "freshCount": {
+      "use": "assign",
+      "from": "count(transforms.fresh)"
+    },
+    "notifyOn": {
+      "use": "assign",
+      "from": "and(eq(settings.notifyReviewRequests, true), eq(transforms.state, 'ok'))"
+    },
+    "menuLabel": {
+      "use": "assign",
+      "from": "if(eq(transforms.state, 'ok'), if(and(transforms.notesFailed, eq(transforms.total, 0)), '—', string(transforms.total)), '—')"
+    }
+  },
+  "view": {
+    "switch": "${transforms.state}",
+    "cases": {
+      "ok": {
+        "type": "vstack",
+        "spacing": 8,
+        "children": [
+          {
+            "type": "hstack",
+            "spacing": 6,
+            "children": [
+              {
+                "type": "card",
+                "tone": "${if(gt(transforms.prCount, 0), 'warning', 'good')}",
+                "spacing": 3,
+                "children": [
+                  {
+                    "type": "hstack",
+                    "spacing": 4,
+                    "children": [
+                      {
+                        "type": "image",
+                        "source": {
+                          "kind": "sfSymbol",
+                          "name": "arrow.triangle.pull"
+                        },
+                        "size": 13,
+                        "tint": "${if(gt(transforms.prCount, 0), 'warning', 'good')}"
+                      },
+                      {
+                        "type": "text",
+                        "text": "Review requests",
+                        "role": "caption",
+                        "foreground": "secondary",
+                        "lineLimit": 1
+                      }
+                    ]
+                  },
+                  {
+                    "type": "text",
+                    "text": "${string(transforms.prCount)}",
+                    "role": "title",
+                    "monospacedDigit": true,
+                    "lineLimit": 1
+                  }
+                ]
+              },
+              {
+                "type": "card",
+                "tone": "${if(gt(transforms.noteCount, 0), 'accent', 'good')}",
+                "spacing": 3,
+                "children": [
+                  {
+                    "type": "hstack",
+                    "spacing": 4,
+                    "children": [
+                      {
+                        "type": "image",
+                        "source": {
+                          "kind": "sfSymbol",
+                          "name": "bell.fill"
+                        },
+                        "size": 13,
+                        "tint": "${if(gt(transforms.noteCount, 0), 'accent', 'good')}"
+                      },
+                      {
+                        "type": "text",
+                        "text": "Unread",
+                        "role": "caption",
+                        "foreground": "secondary",
+                        "lineLimit": 1
+                      }
+                    ]
+                  },
+                  {
+                    "type": "text",
+                    "text": "${string(transforms.noteCount)}",
+                    "role": "title",
+                    "monospacedDigit": true,
+                    "lineLimit": 1
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "banner",
+            "icon": "exclamationmark.triangle.fill",
+            "tone": "warning",
+            "text": "Some GitHub data could not be loaded. Refresh to retry.",
+            "hidden": "${not(transforms.notesFailed)}"
+          },
+          {
+            "type": "section",
+            "title": "Review requested",
+            "spacing": 6,
+            "hidden": "${eq(transforms.prCount, 0)}",
+            "children": {
+              "forEach": "$.transforms.prShown",
+              "as": "row",
+              "template": {
+                "type": "card",
+                "id": "${row.id}",
+                "spacing": 4,
+                "padding": 7,
+                "children": [
+                  {
+                    "type": "hstack",
+                    "spacing": 5,
+                    "children": [
+                      {
+                        "type": "text",
+                        "text": "${row.repo}",
+                        "role": "caption",
+                        "foreground": "secondary",
+                        "lineLimit": 1
+                      },
+                      {
+                        "type": "spacer"
+                      },
+                      {
+                        "type": "badge",
+                        "text": "${row.badge}",
+                        "tone": "${row.badgeTone}"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "text",
+                    "text": "${row.title}",
+                    "lineLimit": 2
+                  },
+                  {
+                    "type": "hstack",
+                    "spacing": 5,
+                    "children": [
+                      {
+                        "type": "text",
+                        "text": "${row.detail}",
+                        "role": "caption",
+                        "foreground": "secondary",
+                        "lineLimit": 1
+                      },
+                      {
+                        "type": "spacer"
+                      },
+                      {
+                        "type": "button",
+                        "title": "Review",
+                        "icon": "arrow.up.right.square",
+                        "action": {
+                          "type": "openURL",
+                          "url": "${row.url}"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "type": "section",
+            "title": "Notifications",
+            "spacing": 6,
+            "hidden": "${eq(transforms.noteCount, 0)}",
+            "children": {
+              "forEach": "$.transforms.noteShown",
+              "as": "row",
+              "template": {
+                "type": "card",
+                "id": "${row.id}",
+                "spacing": 4,
+                "padding": 7,
+                "children": [
+                  {
+                    "type": "hstack",
+                    "spacing": 5,
+                    "children": [
+                      {
+                        "type": "text",
+                        "text": "${row.repo}",
+                        "role": "caption",
+                        "foreground": "secondary",
+                        "lineLimit": 1
+                      },
+                      {
+                        "type": "spacer"
+                      },
+                      {
+                        "type": "badge",
+                        "text": "${row.reason}",
+                        "tone": "${row.tone}"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "text",
+                    "text": "${row.title}",
+                    "lineLimit": 2
+                  },
+                  {
+                    "type": "text",
+                    "text": "${row.when}",
+                    "role": "caption",
+                    "foreground": "secondary"
+                  },
+                  {
+                    "type": "button",
+                    "title": "Open",
+                    "icon": "arrow.up.right.square",
+                    "action": {
+                      "type": "openURL",
+                      "url": "${row.url}"
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "type": "empty",
+            "icon": "checkmark.circle.fill",
+            "title": "Inbox zero",
+            "subtitle": "No open review requests or unread notifications.",
+            "hidden": "${or(gt(transforms.total, 0), transforms.notesFailed)}"
+          }
+        ]
+      },
+      "missing": {
+        "type": "vstack",
+        "spacing": 8,
+        "children": [
+          {
+            "type": "hstack",
+            "spacing": 8,
+            "children": [
+              {
+                "type": "image",
+                "source": {
+                  "kind": "sfSymbol",
+                  "name": "terminal"
+                },
+                "size": 22,
+                "tint": "warning"
+              },
+              {
+                "type": "vstack",
+                "spacing": 2,
+                "widthFill": true,
+                "children": [
+                  {
+                    "type": "text",
+                    "text": "GitHub CLI not found",
+                    "role": "body"
+                  },
+                  {
+                    "type": "text",
+                    "text": "Install gh (Homebrew: brew install gh), sign in, then try again.",
+                    "role": "caption",
+                    "foreground": "secondary"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "hstack",
+            "spacing": 6,
+            "children": [
+              {
+                "type": "button",
+                "title": "Get GitHub CLI",
+                "icon": "arrow.down.circle",
+                "action": {
+                  "type": "openURL",
+                  "url": "https://cli.github.com"
+                }
+              },
+              {
+                "type": "button",
+                "title": "Try Again",
+                "icon": "arrow.clockwise",
+                "action": {
+                  "type": "refresh"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "auth": {
+        "type": "vstack",
+        "spacing": 8,
+        "children": [
+          {
+            "type": "hstack",
+            "spacing": 8,
+            "children": [
+              {
+                "type": "image",
+                "source": {
+                  "kind": "sfSymbol",
+                  "name": "person.crop.circle.badge.exclamationmark"
+                },
+                "size": 22,
+                "tint": "warning"
+              },
+              {
+                "type": "vstack",
+                "spacing": 2,
+                "widthFill": true,
+                "children": [
+                  {
+                    "type": "text",
+                    "text": "GitHub sign-in required",
+                    "role": "body"
+                  },
+                  {
+                    "type": "text",
+                    "text": "Run gh auth login in Terminal, then try again.",
+                    "role": "caption",
+                    "foreground": "secondary"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "hstack",
+            "spacing": 6,
+            "children": [
+              {
+                "type": "button",
+                "title": "Copy gh auth login",
+                "icon": "doc.on.doc",
+                "action": {
+                  "type": "copyText",
+                  "value": "gh auth login",
+                  "toast": "Copied"
+                }
+              },
+              {
+                "type": "button",
+                "title": "Try Again",
+                "icon": "arrow.clockwise",
+                "action": {
+                  "type": "refresh"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "offline": {
+        "type": "vstack",
+        "spacing": 8,
+        "children": [
+          {
+            "type": "hstack",
+            "spacing": 8,
+            "children": [
+              {
+                "type": "image",
+                "source": {
+                  "kind": "sfSymbol",
+                  "name": "wifi.slash"
+                },
+                "size": 22,
+                "tint": "warning"
+              },
+              {
+                "type": "vstack",
+                "spacing": 2,
+                "widthFill": true,
+                "children": [
+                  {
+                    "type": "text",
+                    "text": "You’re offline",
+                    "role": "body"
+                  },
+                  {
+                    "type": "text",
+                    "text": "Review requests come back when this Mac is online again.",
+                    "role": "caption",
+                    "foreground": "secondary"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "rateLimited": {
+        "type": "vstack",
+        "spacing": 8,
+        "children": [
+          {
+            "type": "hstack",
+            "spacing": 8,
+            "children": [
+              {
+                "type": "image",
+                "source": {
+                  "kind": "sfSymbol",
+                  "name": "hourglass"
+                },
+                "size": 22,
+                "tint": "warning"
+              },
+              {
+                "type": "vstack",
+                "spacing": 2,
+                "widthFill": true,
+                "children": [
+                  {
+                    "type": "text",
+                    "text": "GitHub is limiting requests",
+                    "role": "body"
+                  },
+                  {
+                    "type": "text",
+                    "text": "Trying again on the next refresh.",
+                    "role": "caption",
+                    "foreground": "secondary"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "timeout": {
+        "type": "vstack",
+        "spacing": 8,
+        "children": [
+          {
+            "type": "hstack",
+            "spacing": 8,
+            "children": [
+              {
+                "type": "image",
+                "source": {
+                  "kind": "sfSymbol",
+                  "name": "clock.badge.exclamationmark"
+                },
+                "size": 22,
+                "tint": "warning"
+              },
+              {
+                "type": "vstack",
+                "spacing": 2,
+                "widthFill": true,
+                "children": [
+                  {
+                    "type": "text",
+                    "text": "GitHub didn’t answer in time",
+                    "role": "body"
+                  },
+                  {
+                    "type": "text",
+                    "text": "Trying again on the next refresh.",
+                    "role": "caption",
+                    "foreground": "secondary"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "hstack",
+            "spacing": 6,
+            "children": [
+              {
+                "type": "button",
+                "title": "Try Again",
+                "icon": "arrow.clockwise",
+                "action": {
+                  "type": "refresh"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "default": {
+      "type": "vstack",
+      "spacing": 8,
+      "children": [
+        {
+          "type": "hstack",
+          "spacing": 8,
+          "children": [
+            {
+              "type": "image",
+              "source": {
+                "kind": "sfSymbol",
+                "name": "exclamationmark.triangle"
+              },
+              "size": 22,
+              "tint": "warning"
+            },
+            {
+              "type": "vstack",
+              "spacing": 2,
+              "widthFill": true,
+              "children": [
+                {
+                  "type": "text",
+                  "text": "GitHub couldn’t be read",
+                  "role": "body"
+                },
+                {
+                  "type": "text",
+                  "text": "gh search prs failed. Try again, or run it in Terminal to see why.",
+                  "role": "caption",
+                  "foreground": "secondary"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "hstack",
+          "spacing": 6,
+          "children": [
+            {
+              "type": "button",
+              "title": "Try Again",
+              "icon": "arrow.clockwise",
+              "action": {
+                "type": "refresh"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "status": {
+    "label": "${transforms.menuLabel}",
+    "tooltip": "Developer Inbox"
+  },
+  "store": {
+    "seenReviewRequests": {
+      "value": "${if(transforms.notifyOn, transforms.prURLs, if(eq(settings.notifyReviewRequests, true), storage.seenReviewRequests, null))}"
+    },
+    "reviewAlertParity": {
+      "value": "${if(gt(transforms.freshCount, 0), if(eq(storage.reviewAlertParity, 1), 0, 1), coalesce(storage.reviewAlertParity, 0))}"
+    },
+    "seen-review-requests": {
+      "value": "${null}"
+    }
+  },
+  "alerts": {
+    "newReviewA": {
+      "when": "${if(transforms.notifyOn, and(gt(transforms.freshCount, 0), eq(coalesce(storage.reviewAlertParity, 0), 0)), null)}",
+      "title": "${if(eq(transforms.freshCount, 1), if(transforms.ko, '새 리뷰 요청', 'New review request'), if(transforms.ko, concat('새 리뷰 요청 ', string(transforms.freshCount), '개'), concat(string(transforms.freshCount), ' new review requests')))}",
+      "body": "${concat(transforms.fresh.0.repo, ': ', transforms.fresh.0.title)}",
+      "cooldownSec": 0
+    },
+    "newReviewB": {
+      "when": "${if(transforms.notifyOn, and(gt(transforms.freshCount, 0), eq(coalesce(storage.reviewAlertParity, 0), 1)), null)}",
+      "title": "${if(eq(transforms.freshCount, 1), if(transforms.ko, '새 리뷰 요청', 'New review request'), if(transforms.ko, concat('새 리뷰 요청 ', string(transforms.freshCount), '개'), concat(string(transforms.freshCount), ' new review requests')))}",
+      "body": "${concat(transforms.fresh.0.repo, ': ', transforms.fresh.0.title)}",
+      "cooldownSec": 0
+    }
+  }
+}
