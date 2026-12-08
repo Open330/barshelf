@@ -401,6 +401,7 @@ BarShelf에는 그 함수가 없어 워크플로 평가가 "unknown function" �
 | `duration.short(seconds)` | 남은 시간을 짧게: 1시간 이상 `1:05`, 그다음 `12m`, `40s`. 음수는 0. **BarShelf 0.7.17+** |
 | `file.basename(path)` / `file.extension(path)` | 경로의 파일명 / 확장자. |
 | `text.truncate(s,n)` | 문자열을 최대 길이로 줄인다. |
+| `text.replace(s,a,b)` | `s` 안의 `a`를 모두 `b`로 바꾼다. 패턴이 아닌 글자 그대로 찾고, `a`가 비어 있으면 그대로 둔다. **BarShelf 0.7.48+** |
 | `concat(a,b,...)` | 인자들의 문자열 표현을 이어붙인다. `${}` **안에서** 문자열을 만드는 유일한 방법이라 `if(...)`의 각 가지에 단위를 붙일 때 쓴다. |
 | `coalesce(a,b,...)` | 첫 번째 non-null·non-empty 값을 반환한다(그 뒤는 평가하지 않는다). |
 | `default(v, fallback)` | `v`가 falsy면 `fallback`. |

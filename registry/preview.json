@@ -854,20 +854,20 @@
       "id": "dev.barshelf.developer-inbox",
       "accent": "blue",
       "name": "Developer Inbox",
-      "description": "GitHub review requests and unread notifications in one private, actionable inbox with dedicated setup, empty, and partial-failure states.",
-      "version": "0.2.2",
+      "description": "Your GitHub review requests and unread notifications in one list, read with the GitHub CLI.",
+      "version": "0.3.0",
       "author": "barshelf",
       "icon": "tray.full.fill",
-      "kind": "script",
+      "kind": "workflow",
       "tags": [
         "developer",
         "github",
         "pull-request",
         "notifications",
-        "script"
+        "native"
       ],
       "category": "Developer",
-      "requires": "gh CLI + Deno",
+      "requires": "gh CLI",
       "screenshot": "https://raw.githubusercontent.com/Open330/barshelf/main/assets/widget-previews/tile-developer-inbox.png",
       "readme": "https://github.com/Open330/barshelf/blob/main/widgets/developer-inbox/README.md",
       "install": {
@@ -881,7 +881,8 @@
         "keychain": false,
         "notifications": true
       },
-      "homepage": "https://github.com/Open330/barshelf"
+      "homepage": "https://github.com/Open330/barshelf",
+      "minHostVersion": "0.7.48"
     },
     {
       "id": "dev.barshelf.keep-awake",

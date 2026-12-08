@@ -3,7 +3,8 @@
   "schemaVersion": 1,
   "id": "dev.barshelf.developer-inbox",
   "name": "Developer Inbox",
-  "version": "0.2.2",
+  "description": "Your GitHub review requests and unread notifications in one list, read with the GitHub CLI.",
+  "version": "0.3.0",
   "icon": "tray.full.fill",
   "bucket": {
     "group": "Developer",
@@ -11,29 +12,21 @@
     "size": "L"
   },
   "entry": {
-    "kind": "script",
-    "runtime": "deno-ts@1"
-  },
-  "source": {
-    "kind": "script",
-    "output": "viewtree",
-    "command": [
-      "gh"
-    ],
-    "discover": [
-      "/opt/homebrew/bin/gh",
-      "/usr/local/bin/gh",
-      "PATH"
-    ]
+    "kind": "workflow",
+    "main": "workflow.json"
   },
   "refresh": {
     "onOpen": true,
     "interval": 300,
     "staleAfterSec": 300,
-    "runInBackground": false,
+    "runInBackground": true,
     "triggers": [
       "wake"
     ]
+  },
+  "statusItem": {
+    "mode": "text",
+    "icon": "tray.full.fill"
   },
   "permissions": {
     "exec": [
@@ -62,7 +55,8 @@
         "sensitiveOutput": true
       }
     ],
-    "notifications": true
+    "notifications": true,
+    "storage": true
   },
   "settings": [
     {
@@ -97,11 +91,33 @@
       "Developer Inbox": "개발자 받은편지함",
       "Items per section": "섹션별 항목 수",
       "Show GitHub notifications": "GitHub 알림 보기",
-      "Notify about new review requests": "새 리뷰 요청이 오면 알림"
+      "Notify about new review requests": "새 리뷰 요청이 오면 알림",
+      "Your GitHub review requests and unread notifications in one list, read with the GitHub CLI.": "GitHub 리뷰 요청과 읽지 않은 알림을 GitHub CLI로 읽어 한 목록에 보여 줍니다.",
+      "Try Again": "다시 시도",
+      "Get GitHub CLI": "GitHub CLI 받기",
+      "GitHub CLI not found": "GitHub CLI를 찾을 수 없습니다",
+      "Install gh (Homebrew: brew install gh), sign in, then try again.": "gh를 설치하고(Homebrew: brew install gh) 로그인한 뒤 다시 시도하세요.",
+      "GitHub sign-in required": "GitHub 로그인 필요",
+      "Run gh auth login in Terminal, then try again.": "터미널에서 gh auth login을 실행한 뒤 다시 시도하세요.",
+      "Copy gh auth login": "gh auth login 복사",
+      "Copied": "복사됨",
+      "You’re offline": "오프라인 상태",
+      "Review requests come back when this Mac is online again.": "Mac이 다시 온라인이 되면 리뷰 요청이 돌아옵니다.",
+      "GitHub is limiting requests": "GitHub이 요청을 제한하고 있음",
+      "Trying again on the next refresh.": "다음 새로고침 때 다시 시도합니다.",
+      "GitHub didn’t answer in time": "GitHub이 제때 응답하지 않음",
+      "GitHub couldn’t be read": "GitHub을 읽지 못했습니다",
+      "gh search prs failed. Try again, or run it in Terminal to see why.": "gh search prs가 실패했습니다. 다시 시도하거나 터미널에서 실행해 원인을 확인하세요.",
+      "Review requests": "리뷰 요청",
+      "Unread": "읽지 않음",
+      "Some GitHub data could not be loaded. Refresh to retry.": "일부 GitHub 데이터를 불러오지 못했습니다. 새로 고쳐 다시 시도하세요.",
+      "Review requested": "리뷰 요청됨",
+      "Notifications": "알림",
+      "Review": "리뷰",
+      "Open": "열기",
+      "Inbox zero": "모두 확인함",
+      "No open review requests or unread notifications.": "열린 리뷰 요청도, 읽지 않은 알림도 없습니다."
     }
   },
-  "statusItem": {
-    "mode": "text",
-    "icon": "tray.full.fill"
-  }
+  "minHostVersion": "0.7.48"
 }

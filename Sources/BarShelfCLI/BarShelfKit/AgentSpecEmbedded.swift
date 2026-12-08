@@ -1083,7 +1083,7 @@ unknown language should retain the original text for older hosts.
 From 0.7.47, `date.relative` follows `widget.locale` itself ("5분 전" in Korean,
 "5m ago" otherwise), so do not wrap it in your own translation.
 Built-in expression functions: `string`, `concat`, `now`, `count`,
-`coalesce`, `date.relative`, `date.ms`, `date.clock`, `duration.short`, `file.basename`, `file.extension`, `text.truncate`,
+`coalesce`, `date.relative`, `date.ms`, `date.clock`, `duration.short`, `file.basename`, `file.extension`, `text.truncate`, `text.replace` (0.7.48: every literal occurrence),
 `if`, `and`, `or`, `not`, comparisons and arithmetic, plus (BarShelf 0.3.11+)
 `switch(value, case1, result1, …, fallback)` — pick one of many readings by a
 setting without nesting ifs — and `get(object, key)` for a key chosen at run

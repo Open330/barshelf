@@ -6818,12 +6818,12 @@
         }
       }
     },
-    "GitHub review requests and unread notifications in one list. Needs the gh command-line tool and Deno.": {
+    "GitHub review requests and unread notifications in one list. Needs the gh command-line tool.": {
       "localizations": {
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "GitHub 코드 검토 요청과 읽지 않은 알림을 한곳에서 확인합니다. gh 명령줄 도구와 Deno가 필요합니다."
+            "value": "GitHub 코드 검토 요청과 읽지 않은 알림을 한곳에서 확인합니다. gh 명령줄 도구가 필요합니다."
           }
         }
       }

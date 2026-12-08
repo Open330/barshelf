@@ -232,7 +232,7 @@ enum GalleryEntryText {
         case "dev.barshelf.clipboard-shelf":
             return String(localized: "A searchable history of what you copied, kept only in memory and hiding secrets. Needs Deno.")
         case "dev.barshelf.developer-inbox":
-            return String(localized: "GitHub review requests and unread notifications in one list. Needs the gh command-line tool and Deno.")
+            return String(localized: "GitHub review requests and unread notifications in one list. Needs the gh command-line tool.")
         case "dev.barshelf.bluetooth-battery":
             return String(localized: "Shows the battery level of each connected Bluetooth device, including AirPods earbuds and case, and alerts you when one drops low. Uses only built-in macOS tools.")
         case "dev.barshelf.listening-ports":
