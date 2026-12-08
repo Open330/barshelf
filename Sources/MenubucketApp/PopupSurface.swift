@@ -92,7 +92,9 @@ final class PopoverSurface: NSObject, PopupSurface, NSPopoverDelegate {
     ) {
         self.closesOnEscape = closesOnEscape
         makeContent = {
-            let controller = NSHostingController(rootView: rootView)
+            // Every popover (the shelf, a cluster's card, a menu-bar
+            // widget's) sets Korean by words (`wordBreakingTypesetting`).
+            let controller = NSHostingController(rootView: rootView.wordBreakingTypesetting())
             if fitsContent {
                 controller.sizingOptions = [.preferredContentSize]
             }

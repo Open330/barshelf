@@ -90,7 +90,7 @@ final class AccessibilityHelper: ObservableObject {
         panel.hidesOnDeactivate = false
         panel.isReleasedWhenClosed = false
         panel.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
-        let hosting = NSHostingView(rootView: AccessibilityHelperView(helper: self))
+        let hosting = NSHostingView(rootView: AccessibilityHelperView(helper: self).wordBreakingTypesetting())
         panel.contentView = hosting
         panel.setContentSize(hosting.fittingSize)
         // `assumeIsolated` holds because the observer is delivered on the

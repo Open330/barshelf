@@ -341,7 +341,7 @@
                           "type": "text",
                           "text": "${transforms.server}",
                           "role": "caption",
-                          "lineLimit": 1,
+                          "lineLimit": 2,
                           "truncation": "middle"
                         }
                       ]

@@ -535,7 +535,8 @@ final class ChromeTextSizeTests: XCTestCase {
 
     /// A value keeps its unit when the text wraps: "82% · 3 / h 10 / min
     /// left" split a battery row, and "3시간 10 / 분 남음" its Korean
-    /// value, since macOS breaks between any two Hangul syllables.
+    /// value. That a Korean word stays whole is the typesetting language's
+    /// (`testKoreanBreaksBetweenWordsInAKoreanApp`), not the glue's.
     func testValuesKeepTheirUnits() {
         let nbsp = "\u{00A0}"
         let wj = "\u{2060}"
@@ -545,10 +546,11 @@ final class ChromeTextSizeTests: XCTestCase {
         XCTAssertEqual(TextGlue.keepingValuesWhole("Took longer than 20 seconds."), "Took longer than 20\(nbsp)seconds.")
         XCTAssertEqual(TextGlue.keepingValuesWhole("-3 °C"), "-3\(nbsp)°C")
         XCTAssertEqual(TextGlue.keepingValuesWhole("3시간 10분 남음"),
-                       "3\(wj)시\(wj)간 10\(wj)분 남\(wj)음", "breaks only between words")
-        XCTAssertEqual(TextGlue.keepingValuesWhole("초미세먼지"), "초\(wj)미\(wj)세\(wj)먼\(wj)지")
+                       "3\(wj)시간 10\(wj)분 남음", "a number keeps its Korean unit")
+        XCTAssertEqual(TextGlue.keepingValuesWhole("초미세먼지"), "초미세먼지",
+                       "no joiners inside a word: a Korean app's line breaker ignored them")
         XCTAssertEqual(WordSafeText.words(TextGlue.keepingValuesWhole("3시간 10분 남음")),
-                       ["3\(wj)시\(wj)간", "10\(wj)분", "남\(wj)음"])
+                       ["3\(wj)시간", "10\(wj)분", "남음"])
         XCTAssertEqual(TextGlue.keepingValuesWhole(TextGlue.keepingValuesWhole("3시간 10분")),
                        TextGlue.keepingValuesWhole("3시간 10분"), "drawing a glued text again changes nothing")
         XCTAssertEqual(TextGlue.keepingValuesWhole("Overdue · Nov 28"), "Overdue\(nbsp)· Nov\(nbsp)28")

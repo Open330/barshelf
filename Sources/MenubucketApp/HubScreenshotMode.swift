@@ -110,7 +110,7 @@ enum HubScreenshotMode {
             // permission request.
             if let widget = runtime.widgets.first(where: { $0.id == id }) {
                 let card = WidgetCardView(widget: widget, runtime: runtime).padding(Spacing.s)
-                let height = NSHostingView(rootView: card.frame(width: 360)).fittingSize.height
+                let height = settledFittingSize(card.frame(width: 360)).height
                 _ = render(card, size: NSSize(width: 360, height: max(height, 200)), name: "wx-3-card-choose-city", to: dir)
             }
             // The prompt at the widths a card has (half, full) with larger
@@ -138,7 +138,7 @@ enum HubScreenshotMode {
                         .environment(\.cardTextSize, size)
                         .frame(width: width)
                         .padding(Spacing.xs)
-                        let height = NSHostingView(rootView: prompt).fittingSize.height
+                        let height = settledFittingSize(prompt).height
                         _ = render(prompt, size: NSSize(width: width + Spacing.xs * 2, height: max(height, 120)),
                                    name: "wx-narrow-\(size.rawValue)-\(name)-\(isLocal ? "local" : "default")", to: dir)
                     }
@@ -153,7 +153,7 @@ enum HubScreenshotMode {
                 .environment(\.cardTextSize, .large)
                 .frame(width: halfCard)
                 .padding(RootView.cardGap)
-            let liveHeight = NSHostingView(rootView: liveCard).fittingSize.height
+            let liveHeight = settledFittingSize(liveCard).height
             _ = render(liveCard, size: NSSize(width: halfCard + 2 * RootView.cardGap, height: max(liveHeight, 160)),
                        name: "wx-card-large-half", to: dir)
             // A permission request with a long host and several asks, folded
@@ -177,7 +177,7 @@ enum HubScreenshotMode {
                 .environment(\.cardTextSize, size)
                 .frame(width: width - 2 * Spacing.cardInset)
                 .padding(Spacing.cardInset)
-                let height = NSHostingView(rootView: sample).fittingSize.height
+                let height = settledFittingSize(sample).height
                 _ = render(sample, size: NSSize(width: width, height: max(height, 80)),
                            name: "wx-permission-long-\(name)", to: dir)
             }
@@ -199,7 +199,7 @@ enum HubScreenshotMode {
             RunLoop.main.run(until: Date().addingTimeInterval(0.3))
             if let widget = runtime.widgets.first(where: { $0.id == id }) {
                 let card = WidgetCardView(widget: widget, runtime: runtime).padding(Spacing.s)
-                let height = NSHostingView(rootView: card.frame(width: 360)).fittingSize.height
+                let height = settledFittingSize(card.frame(width: 360)).height
                 _ = render(card, size: NSSize(width: 360, height: max(height, 120)), name: "wx-3b-card-permission", to: dir)
             }
             return !runtime.prefs.needsPlace(id)
@@ -217,7 +217,7 @@ enum HubScreenshotMode {
             print("wx: card now says \"\(runtime.snapshots[id]?.statusTooltip ?? "-")\"")
             if let widget = runtime.widgets.first(where: { $0.id == id }) {
                 let card = WidgetCardView(widget: widget, runtime: runtime).padding(Spacing.s)
-                let height = NSHostingView(rootView: card.frame(width: 360)).fittingSize.height
+                let height = settledFittingSize(card.frame(width: 360)).height
                 _ = render(card, size: NSSize(width: 360, height: max(height, 120)), name: "wx-4-card-reading", to: dir)
             }
             if let widget = runtime.widgets.first(where: { $0.id == id }) {
@@ -388,15 +388,15 @@ enum HubScreenshotMode {
         runtime.stagePreview(widgets: [widget], renders: [try sample(download: .null, upload: .null)])
         let card = WidgetCardView(widget: widget, runtime: runtime).padding(Spacing.xs)
         let cardWidth: CGFloat = 344
-        let pendingHeight = NSHostingView(rootView: card.frame(width: cardWidth)).fittingSize.height
+        let pendingHeight = settledFittingSize(card.frame(width: cardWidth)).height
         let waiting = render(card, size: NSSize(width: cardWidth, height: pendingHeight),
                              name: "developer-path-network-pending", to: dir)
         runtime.stageRender(try sample(download: .number(3_200_000), upload: .number(830_000)))
-        let cardHeight = NSHostingView(rootView: card.frame(width: cardWidth)).fittingSize.height
+        let cardHeight = settledFittingSize(card.frame(width: cardWidth)).height
         let shelf = render(card, size: NSSize(width: cardWidth, height: cardHeight),
                            name: "developer-path-network-card", to: dir)
         let menuBar = MenuBarWidgetPopover(widget: widget, runtime: runtime)
-        let menuBarHeight = NSHostingView(rootView: menuBar).fittingSize.height
+        let menuBarHeight = settledFittingSize(menuBar).height
         let popover = render(menuBar, size: NSSize(width: MenuBarWidgetPopover.width, height: menuBarHeight),
                              name: "developer-path-network-menu-bar-card", to: dir)
 
@@ -617,7 +617,7 @@ enum HubScreenshotMode {
                 print("menubar-card \(widget.id): \(error)")
             }
             // At the height the popover would take: its content's.
-            let fitted = NSHostingView(rootView: MenuBarWidgetPopover(widget: widget, runtime: runtime)).fittingSize
+            let fitted = settledFittingSize(MenuBarWidgetPopover(widget: widget, runtime: runtime))
             ok = render(MenuBarWidgetPopover(widget: widget, runtime: runtime),
                         size: NSSize(width: MenuBarWidgetPopover.width, height: min(fitted.height, MenuBarWidgetPopover.maximumHeight)),
                         name: "menubar-card-\(widget.id)", to: dir) && ok
@@ -754,7 +754,7 @@ enum HubScreenshotMode {
             .cardSurface()
             .padding(gap)
             .environment(\.cardTextSize, textSize)
-            let fitted = NSHostingView(rootView: sample.frame(width: width)).fittingSize
+            let fitted = settledFittingSize(sample.frame(width: width))
             ok = render(sample, size: NSSize(width: width, height: ceil(fitted.height)), name: name, to: dir) && ok
         }
         return ok
@@ -867,7 +867,7 @@ enum HubScreenshotMode {
                     // card whose buttons stack (`ViewThatFits`) cut its
                     // headline ("Reminders didn't…") in this render only.
                     .fixedSize(horizontal: false, vertical: true)
-                    let height = NSHostingView(rootView: card).fittingSize.height
+                    let height = settledFittingSize(card).height
                     ok = render(card, size: NSSize(width: width + 2 * RootView.cardGap, height: max(height, 120)),
                                 name: "everyday-\(name)-\(size.rawValue)-\(label)", to: dir) && ok
                 }
@@ -919,7 +919,7 @@ enum HubScreenshotMode {
                 .environment(\.cardTextSize, size)
                 .padding(RootView.cardGap)
                 .fixedSize(horizontal: false, vertical: true)
-            let height = NSHostingView(rootView: card).fittingSize.height
+            let height = settledFittingSize(card).height
             ok = render(card, size: NSSize(width: width + 2 * RootView.cardGap, height: max(height, 80)),
                         name: "everyday-rows-\(size.rawValue)-half", to: dir) && ok
         }
@@ -933,6 +933,18 @@ enum HubScreenshotMode {
     /// shot made that room look larger than any window shows it.
     static let settingsPageShotSize = NSSize(width: 848, height: 720)
 
+    /// A view's fitting size once its lists have settled on their rows'
+    /// shape (`RowShapeGroup` reads its rows a layout pass later).
+    @MainActor
+    static func settledFittingSize<Content: View>(_ view: Content) -> NSSize {
+        let hosting = NSHostingView(rootView: view.wordBreakingTypesetting())
+        hosting.frame.size = hosting.fittingSize
+        hosting.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.02))
+        hosting.layoutSubtreeIfNeeded()
+        return hosting.fittingSize
+    }
+
     @MainActor
     private static func render<Content: View>(_ view: Content, size: NSSize, name: String, to dir: URL) -> Bool {
         if filter == "card-text-size" {
@@ -942,7 +954,9 @@ enum HubScreenshotMode {
         } else if let filter, !name.hasPrefix(filter) {
             return true
         }
+        // As a popover hosts it (`PopoverSurface`): Korean set by words.
         let hosting = NSHostingView(rootView: view.frame(width: size.width, height: size.height)
+            .wordBreakingTypesetting()
             .environment(\.capturesStillFrame, true)
             .background(Color(nsColor: .windowBackgroundColor)))
         hosting.frame = NSRect(origin: .zero, size: size)

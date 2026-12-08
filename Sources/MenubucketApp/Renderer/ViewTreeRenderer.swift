@@ -181,6 +181,7 @@ struct ViewTreeRenderer: View {
 
     var body: some View {
         NodeView(node: node)
+            .wordBreakingTypesetting()
     }
 }
 
@@ -331,14 +332,42 @@ struct WordSafeText: Layout {
 /// may break between "3 h" and "10 min", never between "3" and "h"; "Nov
 /// 28" stays together; and a " · " separator never starts a line (that
 /// it does not end one either is `SeparatedText`'s: it breaks where a
-/// separator was, when it can). Korean
-/// breaks only between words: macOS otherwise breaks between any two
-/// Hangul syllables ("3시간 10 / 분", "초미세 / 먼지"). Only how the
-/// text is drawn changes (no-break spaces and word joiners); what the
-/// widget wrote, and what VoiceOver reads, stays the same.
+/// separator was, when it can); a Korean unit stays with its number
+/// ("3시간 10 / 분" before). Only how the text is drawn changes (no-break
+/// spaces and word joiners); what the widget wrote, and what VoiceOver
+/// reads, stays the same.
+///
+/// That Korean breaks only between words is `typesettingLanguage`'s, not
+/// the glue's: SwiftUI sets Hangul by the Korean line-breaking rules when
+/// the text's language resolves to Korean (an app running in Korean), and
+/// those break between any two syllables ("만료되었습 / 니다") and ignore a
+/// word joiner.
 enum TextGlue {
     static let noBreakSpace: Character = "\u{00A0}"
     static let wordJoiner: Character = "\u{2060}"
+
+    /// The language widget and app text is set in when the app runs in
+    /// Korean (`setsKoreanByWords`): undetermined, so Hangul breaks between
+    /// words. It is only typesetting: what VoiceOver reads, and in which
+    /// voice, is unchanged.
+    static let typesettingLanguage = Locale.Language(identifier: "und")
+
+    /// Whether the app runs in Korean (its first preferred language, or
+    /// the localization it resolved to). Only then is text set in
+    /// `typesettingLanguage`: in any other language the text keeps its
+    /// own rules, which Japanese and Chinese need for punctuation and
+    /// word breaks, and Thai and Arabic for line spacing.
+    static let setsKoreanByWords: Bool = isKorean(
+        preferredLanguage: Locale.preferredLanguages.first,
+        localization: Bundle.main.preferredLocalizations.first
+    )
+
+    static func isKorean(preferredLanguage: String?, localization: String?) -> Bool {
+        [preferredLanguage, localization].contains { code in
+            guard let code else { return false }
+            return Locale.Language(identifier: code).languageCode == .korean
+        }
+    }
 
     /// The spaces a line may break at: every white space but the no-break
     /// ones (U+00A0, U+2007, U+202F, U+2060).
@@ -366,9 +395,9 @@ enum TextGlue {
                 out.append(noBreakSpace)
                 continue
             }
-            // "3시간", "10분", "초미세먼지": no break inside a Korean word or
-            // between a number and the unit written right after it.
-            if let before, isHangul(character), isHangul(before) || before.isNumber {
+            // "3시간", "10분": no break between a number and the Korean
+            // unit written right after it.
+            if let before, isHangul(character), before.isNumber {
                 out.append(wordJoiner)
             }
             out.append(character)
@@ -396,6 +425,17 @@ enum TextGlue {
         while start > 0, characters[start - 1].isLetter { start -= 1 }
         guard start < index, start == 0 || !characters[start - 1].isLetter else { return false }
         return months.contains(String(characters[start..<index]).lowercased())
+    }
+}
+
+extension View {
+    /// In an app running in Korean, sets every text inside in
+    /// `TextGlue.typesettingLanguage`, so Hangul breaks between words;
+    /// in any other language it changes nothing. Applied once at each
+    /// root: a widget's view tree, the popovers, the Hub, Onboarding, the
+    /// Dock and the panels.
+    func wordBreakingTypesetting() -> some View {
+        typesettingLanguage(TextGlue.typesettingLanguage, isEnabled: TextGlue.setsKoreanByWords)
     }
 }
 
@@ -522,6 +562,17 @@ struct LabelValueRow: Layout {
     var mayStack = true
     var hasMark = false
     var hasProbe = false
+    /// One of a list whose rows stack together (`RowShapeGroup`): the
+    /// value goes under the label at any width. Its ideal size stays the
+    /// one-line row, which is how the list tells whether all of it fits.
+    var stacks = false
+    /// A label held to one line (`lineLimit` 1): beside a value it does
+    /// not fit with, it is cut.
+    var labelHeldToOneLine = false
+    /// Report as the ideal width the narrowest at which the row keeps its
+    /// own shape (`shapeKeepingWidth`) instead of the one-line row's: how
+    /// a list tells whether this row would stack or cut its label.
+    var idealIsShapeKeepingWidth = false
 
     enum Mode: Equatable { case oneLine, labelTruncates, stacked }
 
@@ -593,6 +644,7 @@ struct LabelValueRow: Layout {
            !labelStaysWhole(parts, width: max(0, available - spacing - value.width)) {
             mode = .stacked
         }
+        if stacks, mayStack { mode = .stacked }
         switch mode {
         case .oneLine, .labelTruncates:
             let valueWidth = mayStack
@@ -629,8 +681,39 @@ struct LabelValueRow: Layout {
         }
     }
 
+    /// The narrowest width at which the row, on its own, keeps its value
+    /// beside its label with the label whole: on one line, or (at
+    /// Default) with the label wrapped beside the value, every word kept
+    /// ("Confirm the dentist / appointment  Nov 28"). Narrower, the row
+    /// puts its value under its label or cuts its label ("Downloa…
+    /// Folder"), and then its list stacks together (`RowShapeGroup`).
+    private func shapeKeepingWidth(_ parts: Parts) -> CGFloat {
+        let indent = parts.mark.map { $0.sizeThatFits(.unspecified).width + spacing } ?? 0
+        let label = parts.label.sizeThatFits(.unspecified).width
+        let value = parts.value.sizeThatFits(.unspecified).width
+        let oneLine = label + spacing + value
+        // Only a label that may wrap beside its value keeps it there.
+        guard mayStack, labelMayTruncate, !labelHeldToOneLine else { return indent + oneLine }
+        // Narrower than this the label would not keep half the row
+        // (`mode`), and the value goes under.
+        var low = 2 * (spacing + value)
+        var high = oneLine
+        guard low < high else { return indent + oneLine }
+        func keeps(_ available: CGFloat) -> Bool { labelStaysWhole(parts, width: max(0, available - spacing - value)) }
+        if keeps(low) { return indent + low }
+        while high - low > 0.5 {
+            let middle = (low + high) / 2
+            if keeps(middle) { high = middle } else { low = middle }
+        }
+        return indent + high
+    }
+
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         guard let parts = parts(subviews) else { return .zero }
+        if proposal.width == nil, idealIsShapeKeepingWidth {
+            let width = shapeKeepingWidth(parts)
+            return CGSize(width: width, height: frames(parts, width: width).size.height)
+        }
         return frames(parts, width: proposal.width).size
     }
 
@@ -648,6 +731,72 @@ struct LabelValueRow: Layout {
     }
 }
 
+/// The rows of one list take one shape: when a label–value row of a
+/// stack would, on its own, put its value under its label or cut its
+/// label, every such row of it puts its value under its label, rather
+/// than a list mixing "Finder  App", "Notes / Favorite app" and
+/// "Downloa…  Folder". A label wrapped whole beside its value (a long
+/// reminder beside its date) stacks nothing. A row on its own keeps its
+/// own layout (`LabelValueRow`). Applied to each stack of nodes (a
+/// `vstack`, `list`, `section`, `card`, a `scroll`'s `children`); a stack
+/// inside it is a list of its own.
+struct RowShapeGroup: ViewModifier {
+    /// What a stack's rows report: how many label–value rows that may
+    /// stack it has, and whether any of them would stack or cut its label.
+    struct Report: Equatable {
+        var rows = 0
+        var stacks = false
+    }
+
+    struct Key: PreferenceKey {
+        static let defaultValue = Report()
+        static func reduce(value: inout Report, nextValue: () -> Report) {
+            let next = nextValue()
+            value.rows += next.rows
+            value.stacks = value.stacks || next.stacks
+        }
+    }
+
+    /// What the stack tells its rows: they are a list (two or more), and
+    /// whether they all stack.
+    struct Decision: Equatable {
+        var grouped = false
+        var stacks = false
+    }
+
+    @State private var report = Report()
+    /// The list around this stack's, if any.
+    @Environment(\.rowShape) private var outer
+
+    /// A stack of two or more rows is a list; one with fewer (a list item
+    /// holding its row) leaves its row to the list around it.
+    static func isList(_ report: Report) -> Bool { report.rows >= 2 }
+
+    static func decision(for report: Report, outer: Decision) -> Decision {
+        guard isList(report) else { return outer }
+        return Decision(grouped: true, stacks: report.stacks)
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.rowShape, Self.decision(for: report, outer: outer))
+            .onPreferenceChange(Key.self) { report = $0 }
+            // A list of its own is not one of the rows of the one around it.
+            .transformPreference(Key.self) { if Self.isList($0) { $0 = Report() } }
+    }
+}
+
+private struct RowShapeEnvironmentKey: EnvironmentKey {
+    static let defaultValue = RowShapeGroup.Decision()
+}
+
+extension EnvironmentValues {
+    var rowShape: RowShapeGroup.Decision {
+        get { self[RowShapeEnvironmentKey.self] }
+        set { self[RowShapeEnvironmentKey.self] = newValue }
+    }
+}
+
 struct NodeView: View {
     let node: UINode
     @Environment(\.actionContext) private var actionContext
@@ -656,6 +805,7 @@ struct NodeView: View {
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.cardTextSize) private var textSize
     @Environment(\.buttonLabelsStayOneLine) private var buttonLabelsStayOneLine
+    @Environment(\.rowShape) private var rowShape
 
     /// Custom accent color, or nil when the widget uses the system accent.
     private var accentOverride: Color? { appearance.accentColor }
@@ -838,6 +988,64 @@ struct NodeView: View {
         return probe
     }
 
+    /// A label–spacer–value row (`rowSplit`'s parts): one line when all of
+    /// it fits, the value at the trailing edge. Otherwise the value under
+    /// the label (a leading mark kept beside them), never cut ("Pay…
+    /// Overd…"). At Default a long label may still truncate beside a whole
+    /// value when it keeps half the row; `stacks` puts the value under the
+    /// label at any width (a list whose rows stack together).
+    /// `measuresShape` makes the row's ideal width the narrowest at which
+    /// it keeps its own shape (`LabelValueRow.shapeKeepingWidth`).
+    private func labelValueRow(
+        _ split: (mark: [UINode], leading: [UINode], trailing: [UINode], oneLine: Bool), stacks: Bool,
+        measuresShape: Bool = false
+    ) -> some View {
+        let labelMayTruncate = Typography.cardScale(textSize) == 1
+        let labelLineLimit = split.leading.first?.lineLimit
+        // A label held to a few lines must keep every word beside the
+        // value; one held to one line may give way (a file).
+        let probes = labelMayTruncate && !split.oneLine && (!stacks || measuresShape) && (labelLineLimit ?? 1) > 1
+        return LabelValueRow(
+            spacing: (node.spacing ?? Spacing.stack) * scale,
+            lineGap: Spacing.hair * scale,
+            labelMayTruncate: labelMayTruncate,
+            mayStack: !split.oneLine,
+            hasMark: !split.mark.isEmpty,
+            hasProbe: probes,
+            stacks: stacks,
+            labelHeldToOneLine: labelLineLimit == 1,
+            idealIsShapeKeepingWidth: measuresShape
+        ) {
+            NodeChildrenView(nodes: split.mark)
+            NodeChildrenView(nodes: split.leading)
+            NodeChildrenView(nodes: split.trailing)
+            if probes, let label = split.leading.first {
+                NodeView(node: Self.wholeLabelProbe(label))
+                    .hidden()
+                    .accessibilityHidden(true)
+            }
+        }
+    }
+
+    /// A row of text with a hidden icon-only button (a quit button shown
+    /// only for apps): the button, unhidden and inert, for the row to
+    /// keep its height with. Nil for any other row.
+    static func heldIconButton(_ row: UINode) -> UINode? {
+        guard let children = row.children,
+              children.contains(where: { $0.type == "text" && $0.hidden != true }),
+              let button = children.first(where: {
+                  $0.type == "button" && $0.hidden == true && $0.icon != nil && ($0.title ?? $0.text) == nil
+              })
+        else { return nil }
+        var held = button
+        held.hidden = nil
+        held.action = nil
+        held.help = nil
+        held.accessibility = nil
+        held.id = nil
+        return held
+    }
+
     /// `hstack` cross-axis alignment from the node's `alignment` hint.
     private var hstackAlignment: VerticalAlignment {
         switch node.alignment {
@@ -857,37 +1065,35 @@ struct NodeView: View {
                     NodeChildrenView(nodes: node.children ?? [])
                 }
                 .multilineTextAlignment(.center)
+                .modifier(RowShapeGroup())
             } else {
                 VStack(alignment: .leading, spacing: (node.spacing ?? Spacing.stack) * scale) {
                     NodeChildrenView(nodes: node.children ?? [])
                 }
+                .modifier(RowShapeGroup())
             }
         case .hstack:
             if let split = Self.rowSplit(node, textSize: textSize) {
-                // A label–spacer–value row: one line when all of it fits,
-                // the value at the trailing edge. Otherwise the value under
-                // the label (a leading mark kept beside them), never cut
-                // ("Pay…  Overd…"). At Default a long label may still
-                // truncate beside a whole value when it keeps half the row.
-                let labelMayTruncate = Typography.cardScale(textSize) == 1
-                // A label held to a few lines must keep every word beside
-                // the value; one held to one line may give way (a file).
-                let probes = labelMayTruncate && !split.oneLine && (split.leading.first?.lineLimit ?? 1) > 1
-                LabelValueRow(
-                    spacing: (node.spacing ?? Spacing.stack) * scale,
-                    lineGap: Spacing.hair * scale,
-                    labelMayTruncate: labelMayTruncate,
-                    mayStack: !split.oneLine,
-                    hasMark: !split.mark.isEmpty,
-                    hasProbe: probes
-                ) {
-                    NodeChildrenView(nodes: split.mark)
-                    NodeChildrenView(nodes: split.leading)
-                    NodeChildrenView(nodes: split.trailing)
-                    if probes, let label = split.leading.first {
-                        NodeView(node: Self.wholeLabelProbe(label))
-                            .hidden()
-                            .accessibilityHidden(true)
+                if split.oneLine {
+                    // Held to one line: never stacks, so not one of a
+                    // list's rows that stack together.
+                    labelValueRow(split, stacks: false)
+                } else {
+                    // The one-line row when all of it fits; else the row
+                    // with its label wrapped whole beside its value, when
+                    // it can keep that; else the row that stacks or cuts
+                    // its label. Which of them it is tells its list
+                    // (`RowShapeGroup`) whether this row stacks: only the
+                    // last does, and when any row of the list does, all of
+                    // them do. A title wrapped beside its date stacks
+                    // nothing.
+                    ViewThatFits(in: .horizontal) {
+                        labelValueRow(split, stacks: rowShape.stacks)
+                            .preference(key: RowShapeGroup.Key.self, value: .init(rows: 1, stacks: false))
+                        labelValueRow(split, stacks: rowShape.stacks, measuresShape: true)
+                            .preference(key: RowShapeGroup.Key.self, value: .init(rows: 1, stacks: false))
+                        labelValueRow(split, stacks: rowShape.grouped)
+                            .preference(key: RowShapeGroup.Key.self, value: .init(rows: 1, stacks: true))
                     }
                 }
             } else if let alignment = Self.actionRow(node) {
@@ -937,6 +1143,18 @@ struct NodeView: View {
                         }
                     }
                 }
+            } else if let held = Self.heldIconButton(node) {
+                // A row whose icon button is hidden keeps the button's
+                // height, so a list where only some rows have one (System's
+                // quit button, on apps only) keeps one row height.
+                ZStack(alignment: .leading) {
+                    NodeView(node: held)
+                        .hidden()
+                        .accessibilityHidden(true)
+                    HStack(alignment: hstackAlignment, spacing: (node.spacing ?? Spacing.stack) * scale) {
+                        NodeChildrenView(nodes: node.children ?? [])
+                    }
+                }
             } else {
                 HStack(alignment: hstackAlignment, spacing: (node.spacing ?? Spacing.stack) * scale) {
                     NodeChildrenView(nodes: node.children ?? [])
@@ -956,6 +1174,7 @@ struct NodeView: View {
                     VStack(alignment: .leading, spacing: (node.spacing ?? Spacing.stack) * scale) {
                         NodeChildrenView(nodes: children)
                     }
+                    .modifier(RowShapeGroup())
                 }
             }
         case .list:
@@ -1041,6 +1260,7 @@ struct NodeView: View {
             }
             NodeChildrenView(nodes: node.children ?? [])
         }
+        .modifier(RowShapeGroup())
     }
 
     private var cardView: some View {
@@ -1053,6 +1273,7 @@ struct NodeView: View {
         return VStack(alignment: .leading, spacing: (node.spacing ?? Spacing.stack) * scale) {
             NodeChildrenView(nodes: node.children ?? [])
         }
+        .modifier(RowShapeGroup())
         .padding(node.padding ?? Spacing.xs)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
@@ -1544,6 +1765,7 @@ private struct NodeListView: View {
                 NodeChildrenView(nodes: rows)
             }
         }
+        .modifier(RowShapeGroup())
     }
 
     private func showAllButton(total: Int) -> some View {
