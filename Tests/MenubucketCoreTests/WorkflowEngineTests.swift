@@ -1111,7 +1111,7 @@ final class NativeWidgetsTests: XCTestCase {
         let f = try output(["unit": .string("fahrenheit")])
         XCTAssertEqual(f.statusLabel, "123°F")
         XCTAssertEqual(f.statusTooltip, "CPU temperature 123°F")
-        XCTAssertTrue(flat(f.viewTree).contains("123.3 °F"))
+        XCTAssertTrue(flat(f.viewTree).contains("123 °F"), "the rows say what the menu bar says")
         XCTAssertFalse(flat(f.viewTree).contains("°C"))
     }
 
@@ -1125,7 +1125,7 @@ final class NativeWidgetsTests: XCTestCase {
             settings: .object(["unit": .string("fahrenheit")])
         )
         let text = flat(out.viewTree)
-        XCTAssertTrue(text.contains("123.3 °F"))
+        XCTAssertTrue(text.contains("123 °F"))
         XCTAssertTrue(text.contains("—"))
         // Converting a missing reading would turn "no sensor" into 32 °F.
         XCTAssertFalse(text.contains("32 °F"))
@@ -1146,9 +1146,10 @@ final class NativeWidgetsTests: XCTestCase {
             settings: .object([:])
         )
         let text = flat(out.viewTree)
-        XCTAssertTrue(text.contains("45.6 °C"))
-        XCTAssertTrue(text.contains("29.1 °C"))
-        XCTAssertTrue(text.contains("17.4 W"))
+        // Whole numbers, as the menu bar and the card's big reading say them.
+        XCTAssertTrue(text.contains("46 °C"))
+        XCTAssertTrue(text.contains("29 °C"))
+        XCTAssertTrue(text.contains("17 W"))
         // An absent sensor is never 0 °C: its row is hidden.
         XCTAssertFalse(text.contains("0 °C"))
         let gpuRow = (out.viewTree.children ?? []).first { $0.children?.first?.text == "GPU" }

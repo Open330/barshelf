@@ -61,6 +61,7 @@
     "switch": "${if(eq(errors.air, null), 'ok', if(eq(errors.air.code, 400), 'badPlace', errors.air.kind))}",
     "cases": {
       "ok": {
+        "accessibilityLabel": "${settings.place}, PM2.5 ${transforms.show.pm25} µg/m³ ${transforms.show.w25}, PM10 ${transforms.show.pm10} µg/m³ ${transforms.show.w10}",
         "action": {
           "type": "openApp",
           "value": "com.apple.weather"
@@ -87,14 +88,6 @@
                 "role": "caption",
                 "foreground": "secondary",
                 "lineLimit": 1
-              },
-              {
-                "type": "spacer"
-              },
-              {
-                "type": "badge",
-                "text": "${transforms.show.w25}",
-                "tone": "${transforms.show.t25}"
               }
             ]
           },
@@ -110,13 +103,6 @@
                 "children": [
                   {
                     "type": "text",
-                    "text": "PM2.5",
-                    "role": "caption",
-                    "foreground": "secondary",
-                    "desktopRole": "title"
-                  },
-                  {
-                    "type": "text",
                     "text": "${transforms.show.pm25}",
                     "size": 36,
                     "role": "title",
@@ -125,11 +111,24 @@
                     "desktopRole": "value"
                   },
                   {
-                    "type": "text",
-                    "text": "µg/m³ · ${transforms.show.w25}",
-                    "role": "caption",
-                    "foreground": "secondary",
-                    "desktopRole": "detail"
+                    "type": "vstack",
+                    "spacing": 0,
+                    "children": [
+                      {
+                        "type": "text",
+                        "text": "PM2.5",
+                        "role": "caption",
+                        "foreground": "secondary",
+                        "desktopRole": "title"
+                      },
+                      {
+                        "type": "text",
+                        "text": "µg/m³ · ${transforms.show.w25}",
+                        "role": "caption",
+                        "foreground": "secondary",
+                        "desktopRole": "detail"
+                      }
+                    ]
                   }
                 ]
               },
@@ -144,13 +143,6 @@
                 "children": [
                   {
                     "type": "text",
-                    "text": "PM10",
-                    "role": "caption",
-                    "foreground": "secondary",
-                    "desktopRole": "title"
-                  },
-                  {
-                    "type": "text",
                     "text": "${transforms.show.pm10}",
                     "size": 22,
                     "role": "title",
@@ -159,16 +151,29 @@
                     "desktopRole": "value"
                   },
                   {
-                    "type": "text",
-                    "text": "µg/m³ · ${transforms.show.w10}",
-                    "role": "caption",
-                    "foreground": "secondary",
-                    "desktopRole": "detail"
+                    "type": "vstack",
+                    "spacing": 0,
+                    "children": [
+                      {
+                        "type": "text",
+                        "text": "PM10",
+                        "role": "caption",
+                        "foreground": "secondary",
+                        "desktopRole": "title"
+                      },
+                      {
+                        "type": "text",
+                        "text": "µg/m³ · ${transforms.show.w10}",
+                        "role": "caption",
+                        "foreground": "secondary",
+                        "desktopRole": "detail"
+                      }
+                    ]
                   }
                 ]
               }
             ],
-            "alignment": "top"
+            "alignment": "bottom"
           },
           {
             "type": "text",

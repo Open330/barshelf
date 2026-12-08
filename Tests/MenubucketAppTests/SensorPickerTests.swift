@@ -53,6 +53,22 @@ final class SensorPickerTests: XCTestCase {
         XCTAssertEqual(shown.first?.accessibilityLabel, "CPU temperature 60 °C")
     }
 
+    /// The menu bar, the card's big reading and its rows say one number:
+    /// "12W" up top, never "12 W" beside "12.4 W" below.
+    func testRowsUseTheMenuBarsPrecision() throws {
+        let output = try WorkflowEngine.evaluate(try shipped(), sources: source(),
+                                                 settings: settings(["menuBarSensor": "power"]))
+        XCTAssertEqual(output.statusLabel, "12W")
+        func texts(_ node: UINode) -> [String] {
+            [node.text].compactMap { $0 } + ((node.children ?? []) + (node.items ?? [])).flatMap(texts)
+        }
+        let shown = texts(output.viewTree)
+        XCTAssertTrue(shown.contains("12 W"), "\(shown)")
+        XCTAssertTrue(shown.contains("60 °C"), "\(shown)")
+        XCTAssertFalse(shown.contains { $0.range(of: #"\d\.\d"#, options: .regularExpression) != nil },
+                       "no row with a decimal the menu bar leaves out: \(shown)")
+    }
+
     func testHottestAggregate() throws {
         XCTAssertEqual(try metrics(["aggregate": "hottest"]).first?.number, 78)
         XCTAssertEqual(try metrics(["aggregate": "hottest"]).first?.accessibilityLabel, "Hottest CPU 78 °C")

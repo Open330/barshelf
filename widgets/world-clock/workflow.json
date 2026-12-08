@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "kind": "workflow",
-  "_comment": "World clock: one /bin/sh per refresh runs /bin/date once for the local zone and once per filled-in city (TZ=<zone>; the expression DSL has no time zones). A zone that /usr/share/zoneinfo does not know comes back {invalid:true} instead of silently reading as UTC. Day offset compares each city's date with the local one; the hour difference comes from %z.",
+  "_comment": "World clock: one /bin/sh per refresh runs /bin/date once for the local zone and once per filled-in city (TZ=<zone>; the expression DSL has no time zones). A zone that /usr/share/zoneinfo does not know comes back {invalid:true} instead of silently reading as UTC. Day offset compares each city's date with the local one; the hour difference comes from %z. The bundled default cities (Seoul, San Francisco, New York, London) read in Korean on a Korean card only while both name and zone are the bundled pair; any other name, or a default name moved to another zone, stays as typed.",
   "sources": {
     "clock": {
       "use": "exec",
@@ -84,7 +84,7 @@
         "as": "c",
         "template": {
           "n": "${c.n}",
-          "label": "${c.label}",
+          "label": "${if(transforms.ko, switch(concat(c.label, '|', c.zone), 'Seoul|Asia/Seoul', '서울', 'San Francisco|America/Los_Angeles', '샌프란시스코', 'New York|America/New_York', '뉴욕', 'London|Europe/London', '런던', c.label), c.label)}",
           "zone": "${c.zone}",
           "time": "${c.d.time}",
           "hour": "${sub(c.d.hour, 100)}",

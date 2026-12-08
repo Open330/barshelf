@@ -804,11 +804,17 @@ enum HubScreenshotMode {
             "current": .object(["time": .string("2026-12-07T19:00"), "pm2_5": .number(6), "pm10": .number(6),
                                 "us_aqi": .number(47), "european_aqi": .number(46)]),
         ])]
+        // The longest grade under each value: "PM10 / µg/m³ · Very unhealthy".
+        let badAir: [String: JSONValue] = ["air": .object([
+            "current": .object(["time": .string("2026-12-07T19:00"), "pm2_5": .number(20), "pm10": .number(180),
+                                "us_aqi": .number(160), "european_aqi": .number(120)]),
+        ])]
         let samples: [(name: String, folder: String, sources: [String: JSONValue], errors: [String: JSONValue])] = [
             ("reminders", "reminders", reminders, [:]),
             ("weather", "weather", weather, [:]),
             ("bitwarden", "bitwarden", bitwarden, [:]),
             ("air-quality", "air-quality", air, [:]),
+            ("air-quality-very-unhealthy", "air-quality", badAir, [:]),
             // Its app, folder and website rows named as this Mac names them.
             ("quick-shelf", "quick-shelf", [:], [:]),
             ("reminders-timeout", "reminders", [:], ["data": timeout]),
@@ -836,8 +842,11 @@ enum HubScreenshotMode {
             let halfCard = (CGFloat(360) - 3 * RootView.cardGap) / 2
             let fullCard = CGFloat(360) - 2 * RootView.cardGap
             // The error state at every size and width: its buttons are the
-            // part that runs out of room.
-            let sizes: [AppPreferences.CardTextSize] = errors.isEmpty ? [.standard, .extraLarge] : AppPreferences.CardTextSize.allCases
+            // part that runs out of room. Air Quality too: the grade under
+            // each value. (Extra Large has no half-width cards, so only the
+            // error state renders that pair.)
+            let sizes: [AppPreferences.CardTextSize] = errors.isEmpty && !name.hasPrefix("air-quality")
+                ? [.standard, .extraLarge] : AppPreferences.CardTextSize.allCases
             for size in sizes {
                 for (width, label) in [(halfCard, "half"), (fullCard, "full")]
                 where !errors.isEmpty || !(size == .extraLarge && label == "half") {

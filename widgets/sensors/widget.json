@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "id": "dev.barshelf.sensors",
   "name": "Sensors",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "minHostVersion": "0.3.11",
   "icon": "thermometer.medium",
   "bucket": {

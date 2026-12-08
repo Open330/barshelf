@@ -177,6 +177,35 @@ final class MenuBarCardTests: XCTestCase {
         XCTAssertEqual(PrimaryActionTitle.appName("Some App"), "Some App")
     }
 
+    /// Kubernetes while kubectl fails: the menu bar keeps "—" with a
+    /// warning tint, and its error lives in its own view tree. The card
+    /// must not lead with a big "⚠ —" above that error.
+    func testADashForNoReadingLeavesTheCardWithoutAHero() throws {
+        var failing = WidgetSnapshot(widgetID: "test.card")
+        failing.statusLabel = "—"
+        failing.statusTint = "warning"
+        failing.updatedAt = Date()
+        XCTAssertNil(MenuBarCardHero.Content(widget: try widget(), snapshot: failing, history: [1, 2, 3, 4]))
+        for dash in ["—", " – ", "-", "--", "…", ""] {
+            XCTAssertTrue(MenuBarCardHero.Content.isNoReading(dash), "\(dash) is not a reading")
+        }
+        for reading in ["0", "-3°", "—3", "1:42", "Locked", "3/4"] {
+            XCTAssertFalse(MenuBarCardHero.Content.isNoReading(reading), "\(reading) is a reading")
+        }
+
+        // A dash in the first metric is no hero, not the next metric's
+        // value: the chip leads with that dash, and the card agrees.
+        var metrics = WidgetSnapshot(widgetID: "test.card")
+        metrics.statusMetrics = [StatusMetric(label: "Ready", value: "—"), StatusMetric(label: "Pods", value: "3/4")]
+        XCTAssertNil(MenuBarCardHero.Content(widget: try widget(), snapshot: metrics, history: []))
+        metrics.statusMetrics?.swapAt(0, 1)
+        XCTAssertEqual(MenuBarCardHero.Content(widget: try widget(), snapshot: metrics, history: [])?.value, "3/4")
+
+        // A profile chip showing a dash has no hero either.
+        let chip = ClusterChip(id: "test.card#a", widgetID: "test.card", name: "A", initial: "A", reading: "—")
+        XCTAssertNil(MenuBarCardHero.Content(widget: try widget(), snapshot: metrics, history: [], chip: chip))
+    }
+
     func testAPromotableWidgetKeepsAPlaceholderHeroUntilItHasAReading() throws {
         var empty = WidgetSnapshot(widgetID: "test.card")
         XCTAssertNil(MenuBarCardHero.Content.placeholder(
@@ -203,8 +232,11 @@ final class MenuBarCardTests: XCTestCase {
 
         var dash = WidgetSnapshot(widgetID: "test.card")
         dash.statusLabel = "—"
-        let real = try XCTUnwrap(MenuBarCardHero.Content(widget: try widget(), snapshot: dash, history: []))
-        XCTAssertFalse(real.isPlaceholder, "a widget's own \"—\" is a reading, not a placeholder")
+        dash.updatedAt = Date()
+        XCTAssertNil(MenuBarCardHero.Content(widget: try widget(), snapshot: dash, history: []),
+                     "a widget's own \"—\" holds the menu bar's place; the card leads with its view")
+        XCTAssertNil(MenuBarCardHero.Content.placeholder(widget: try widget(), snapshot: dash),
+                     "and no placeholder dash either once the widget has answered")
 
         XCTAssertNil(MenuBarCardHero.Content.placeholder(
             widget: try widget(statusItem: #"{"mode": "none"}"#), snapshot: empty
