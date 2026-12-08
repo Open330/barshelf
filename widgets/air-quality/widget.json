@@ -81,6 +81,7 @@
       "PM2.5 alert level (µg/m³)": "초미세먼지 알림 기준 (µg/m³)",
       "PM2.5": "초미세",
       "PM10": "미세",
+      "${settings.place}, PM2.5 ${transforms.show.pm25} µg/m³ ${transforms.show.w25}, PM10 ${transforms.show.pm10} µg/m³ ${transforms.show.w10}": "${settings.place}, 초미세먼지 ${transforms.show.pm25} µg/m³ ${transforms.show.w25}, 미세먼지 ${transforms.show.pm10} µg/m³ ${transforms.show.w10}",
       "US AQI ${transforms.show.us} · EU AQI ${transforms.show.eu} · ${transforms.show.at}": "미국 AQI ${transforms.show.us} · 유럽 AQI ${transforms.show.eu} · ${transforms.show.at}",
       "Latitude (−90 to 90, e.g. 37.57)": "위도 (−90~90, 예: 37.57)",
       "Longitude (−180 to 180, e.g. 126.98)": "경도 (−180~180, 예: 126.98)",

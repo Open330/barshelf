@@ -235,6 +235,20 @@ final class AppSettingChooserTests: XCTestCase {
         XCTAssertEqual(height("Seoul", width: 166), height("서울", width: 166))
     }
 
+    /// The symbol-only Settings button is still a 24 pt target or more,
+    /// at the default text size and at Large.
+    @MainActor
+    func testTheSettingsSymbolIsAtLeastA24PointTarget() {
+        for size in [AppPreferences.CardTextSize?.none, .large] {
+            let host = NSHostingView(rootView: CityPromptView.settingsSymbolButton(action: {})
+                .controlSize(.small)
+                .environment(\.cardTextSize, size))
+            host.layoutSubtreeIfNeeded()
+            XCTAssertGreaterThanOrEqual(host.fittingSize.width, 24, "\(String(describing: size))")
+            XCTAssertGreaterThanOrEqual(host.fittingSize.height, 24, "\(String(describing: size))")
+        }
+    }
+
     /// A typed custom name is judged only when it commits: kept as typed
     /// (trimmed) unless it is nothing, the default or the app's own name.
     func testCustomNameCommitKeepsWhatWasTyped() {

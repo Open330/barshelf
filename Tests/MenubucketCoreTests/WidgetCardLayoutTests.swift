@@ -72,30 +72,29 @@ final class WidgetCardLayoutTests: XCTestCase {
         XCTAssertEqual(signInRows.map(buttonTitles), [["Sign In"]], "no Sign Out… before signing in")
     }
 
-    /// The note under the actions is about Unlock, so VoiceOver hears it
-    /// with Unlock (as its hint), not after Sign Out…. And the card leads
-    /// with its own "Locked" title: no big hero saying it again above.
-    func testBitwardenUnlockCarriesItsNote() throws {
+    /// The note under the actions is shown, and VoiceOver reads it there,
+    /// once: Unlock carries no hint repeating it. And the card leads with
+    /// its own "Locked" title: no big hero saying it again above.
+    func testBitwardenSaysUnlocksNoteOnce() throws {
         let locked = try bitwarden(vault: ["state": .string("locked"), "account": .string("signedIn")])
         let unlock = try XCTUnwrap(all(locked).first { $0.type == "button" && $0.title == "Unlock" })
         let note = "BarShelf asks for your master password and keeps only the session."
-        XCTAssertEqual(unlock.accessibility?.hint, note)
-        XCTAssertEqual(unlock.effectiveAccessibilityLabel, "Unlock")
-        XCTAssertTrue(all(locked).contains { $0.type == "text" && $0.text == note }, "still shown under the row")
+        XCTAssertNil(unlock.accessibility?.hint, "the caption right after says it")
+        XCTAssertNil(unlock.accessibility, "its title names it")
+        XCTAssertEqual(all(locked).filter { $0.type == "text" && $0.text == note }.count, 1, "shown under the row")
 
         let touch = try bitwarden(vault: [
             "state": .string("locked"), "account": .string("signedIn"),
             "resumable": .bool(true), "biometry": .string("touchID"),
         ])
         let touchUnlock = try XCTUnwrap(all(touch).first { $0.type == "button" && $0.title == "Unlock with Touch ID" })
-        XCTAssertNotNil(touchUnlock.accessibility?.hint)
-        XCTAssertTrue(all(touch).contains { $0.type == "text" && $0.text == touchUnlock.accessibility?.hint })
+        XCTAssertNil(touchUnlock.accessibility?.hint)
+        XCTAssertTrue(all(touch).contains {
+            $0.type == "text" && $0.text == "Unlocking happens in BarShelf's own prompt. This widget never sees a password."
+        })
 
         let manifest = try Manifest.decode(from: Data(contentsOf: Self.root.appendingPathComponent("widgets/bitwarden/widget.json")))
         XCTAssertEqual(manifest.statusItem?.popoverHero, false, "the card's title already says Locked")
-        // The hint is translated with the rest of the card.
-        let ko = try XCTUnwrap(manifest.localization(for: "ko"))
-        XCTAssertNotEqual(ko.text(note), note)
     }
 
     // MARK: Air Quality
@@ -125,27 +124,31 @@ final class WidgetCardLayoutTests: XCTestCase {
         ]).viewTree
     }
 
-    /// Both captions sit at the bottom of their columns, on one baseline,
-    /// and the category is said once: in the badge, and under PM10 only
-    /// when PM10's differs.
-    func testAirQualityCaptionsShareABaselineAndSayTheCategoryOnce() throws {
+    /// Both captions sit at the bottom of their columns, on one baseline.
+    /// Each value says its own grade once, under it: no badge saying
+    /// PM2.5's again, and the desktop widget's items keep their grades.
+    func testAirQualityCaptionsShareABaselineAndEachSayItsGrade() throws {
         let good = try airQuality(pm25: 6, pm10: 9)
         let row = try XCTUnwrap(all(good).first { node in
             node.type == "hstack" && visible(node.children).filter { $0.desktopRole == "item" }.count == 2
         })
         XCTAssertEqual(row.alignment, "bottom", "the columns' last lines line up")
-        for column in visible(row.children).filter({ $0.desktopRole == "item" }) {
+        let columns = visible(row.children).filter { $0.desktopRole == "item" }
+        for column in columns {
             let last = try XCTUnwrap(visible(column.children).last)
             XCTAssertTrue(all(last).allSatisfy { $0.size == nil }, "each column ends on its caption line")
             XCTAssertTrue(all(last).contains { $0.desktopRole == "title" })
         }
-        let texts = all(good).compactMap(\.text)
-        XCTAssertEqual(texts.filter { $0.contains("Good") }.count, 1, "the badge only: \(texts)")
+        XCTAssertFalse(all(good).contains { $0.type == "badge" }, "the grade is said under its value")
 
         let mixed = try airQuality(pm25: 6, pm10: 45)
-        let mixedTexts = all(mixed).compactMap(\.text)
-        XCTAssertTrue(mixedTexts.contains("µg/m³ · Moderate"), "\(mixedTexts)")
-        XCTAssertEqual(mixedTexts.filter { $0.contains("Good") }.count, 1)
+        let details = all(mixed).filter { $0.desktopRole == "detail" }.compactMap(\.text)
+        XCTAssertEqual(details, ["µg/m³ · Good", "µg/m³ · Moderate"])
+        let items = columns.map { SharedShelf.authorRoles(in: $0) }
+        XCTAssertEqual(items.map { $0["detail"] }, ["µg/m³ · Good", "µg/m³ · Good"], "the desktop shows each grade")
+
+        // VoiceOver: the place, then each reading's name before its number.
+        XCTAssertEqual(mixed.accessibilityLabel, "Seoul, PM2.5 6 µg/m³ Good, PM10 45 µg/m³ Moderate")
     }
 
     // MARK: World Clock
@@ -175,6 +178,11 @@ final class WidgetCardLayoutTests: XCTestCase {
 
         let typed = try evaluate("world-clock", sources: clock, settings: ["label1": .string("Home")], locale: "ko")
         XCTAssertTrue(labels(typed).contains("Home"))
+
+        // "Seoul" kept as the name of another zone is the person's word.
+        let moved = try evaluate("world-clock", sources: clock, settings: ["zone1": .string("Asia/Tokyo")], locale: "ko")
+        XCTAssertTrue(labels(moved).contains("Seoul"), "\(labels(moved))")
+        XCTAssertFalse(labels(moved).contains("서울"))
     }
 
     // MARK: Quick Shelf

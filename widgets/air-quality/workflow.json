@@ -48,10 +48,6 @@
         "menuTint": "${switch(transforms.g25, 2, 'warning', 3, 'danger', '')}"
       }
     },
-    "detail10": {
-      "use": "assign",
-      "from": "if(eq(transforms.g10, transforms.g25), 'µg/m³', concat('µg/m³ · ', transforms.show.w10))"
-    },
     "threshold": {
       "use": "assign",
       "from": "coalesce(number(settings.alertPM25), 36)"
@@ -65,6 +61,7 @@
     "switch": "${if(eq(errors.air, null), 'ok', if(eq(errors.air.code, 400), 'badPlace', errors.air.kind))}",
     "cases": {
       "ok": {
+        "accessibilityLabel": "${settings.place}, PM2.5 ${transforms.show.pm25} µg/m³ ${transforms.show.w25}, PM10 ${transforms.show.pm10} µg/m³ ${transforms.show.w10}",
         "action": {
           "type": "openApp",
           "value": "com.apple.weather"
@@ -91,14 +88,6 @@
                 "role": "caption",
                 "foreground": "secondary",
                 "lineLimit": 1
-              },
-              {
-                "type": "spacer"
-              },
-              {
-                "type": "badge",
-                "text": "${transforms.show.w25}",
-                "tone": "${transforms.show.t25}"
               }
             ]
           },
@@ -122,9 +111,8 @@
                     "desktopRole": "value"
                   },
                   {
-                    "type": "hstack",
-                    "spacing": 4,
-                    "alignment": "baseline",
+                    "type": "vstack",
+                    "spacing": 0,
                     "children": [
                       {
                         "type": "text",
@@ -135,7 +123,7 @@
                       },
                       {
                         "type": "text",
-                        "text": "µg/m³",
+                        "text": "µg/m³ · ${transforms.show.w25}",
                         "role": "caption",
                         "foreground": "secondary",
                         "desktopRole": "detail"
@@ -163,9 +151,8 @@
                     "desktopRole": "value"
                   },
                   {
-                    "type": "hstack",
-                    "spacing": 4,
-                    "alignment": "baseline",
+                    "type": "vstack",
+                    "spacing": 0,
                     "children": [
                       {
                         "type": "text",
@@ -176,7 +163,7 @@
                       },
                       {
                         "type": "text",
-                        "text": "${transforms.detail10}",
+                        "text": "µg/m³ · ${transforms.show.w10}",
                         "role": "caption",
                         "foreground": "secondary",
                         "desktopRole": "detail"

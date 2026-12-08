@@ -455,10 +455,6 @@
                         "style": "borderedProminent",
                         "action": {
                           "type": "vaultUnlock"
-                        },
-                        "accessibility": {
-                          "label": "Unlock with Touch ID",
-                          "hint": "Unlocking happens in BarShelf's own prompt. This widget never sees a password."
                         }
                       },
                       {
@@ -515,10 +511,6 @@
                         "style": "borderedProminent",
                         "action": {
                           "type": "vaultUnlock"
-                        },
-                        "accessibility": {
-                          "label": "Unlock",
-                          "hint": "BarShelf asks for your master password and keeps only the session."
                         }
                       },
                       {

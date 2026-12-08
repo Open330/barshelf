@@ -193,9 +193,12 @@ final class MenuBarCardTests: XCTestCase {
             XCTAssertFalse(MenuBarCardHero.Content.isNoReading(reading), "\(reading) is a reading")
         }
 
-        // A dash metric gives way to the next metric with a value.
+        // A dash in the first metric is no hero, not the next metric's
+        // value: the chip leads with that dash, and the card agrees.
         var metrics = WidgetSnapshot(widgetID: "test.card")
         metrics.statusMetrics = [StatusMetric(label: "Ready", value: "—"), StatusMetric(label: "Pods", value: "3/4")]
+        XCTAssertNil(MenuBarCardHero.Content(widget: try widget(), snapshot: metrics, history: []))
+        metrics.statusMetrics?.swapAt(0, 1)
         XCTAssertEqual(MenuBarCardHero.Content(widget: try widget(), snapshot: metrics, history: [])?.value, "3/4")
 
         // A profile chip showing a dash has no hero either.

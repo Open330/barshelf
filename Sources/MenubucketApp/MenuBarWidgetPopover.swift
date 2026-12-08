@@ -333,7 +333,11 @@ struct MenuBarCardHero: View {
                 self.history = []
                 return
             }
-            if let metric = snapshot.statusMetrics?.first(where: { !Self.isNoReading($0.value) }) {
+            // The card's reading is the chip's first one. A dash there gives
+            // no hero rather than the next metric, so card and chip agree.
+            // (A metric with no text at all, as Sensors' numbers, is skipped.)
+            if let metric = snapshot.statusMetrics?.first(where: { !$0.value.isEmpty }) {
+                guard !Self.isNoReading(metric.value) else { return nil }
                 label = metric.label
                 value = metric.value
                 shown = Self.spacingUnit(of: metric.value, unit: metric.unit)

@@ -343,14 +343,7 @@ struct CityPromptView: View {
         // "Settings…" or its symbol in a half-width card at a larger text
         // size. One name for VoiceOver at every width: the full one.
         if settings == .symbol {
-            Button(action: openSettings) {
-                Image(systemName: Self.settingsSymbol)
-            }
-            .buttonStyle(.glass(.plain))
-            .cardFont(.callout)
-            .fixedSize()
-            .help(Self.settingsTitle(short: false))
-            .accessibilityLabel(Text(verbatim: Self.settingsTitle(short: false)))
+            Self.settingsSymbolButton(action: openSettings)
         } else {
             choice(Self.settingsTitle(short: settings == .short), style: .plain, wraps: wraps,
                    accessibilityLabel: Self.settingsTitle(short: false), action: openSettings)
@@ -359,6 +352,22 @@ struct CityPromptView: View {
 
     /// The symbol the card header's own settings button uses.
     static let settingsSymbol = "slider.horizontal.3"
+
+    /// Settings as its symbol alone. The glass style already pads it to the
+    /// small control height (24 pt) and its side insets; the whole of that
+    /// rectangle, corners included, answers a click, so even the bare symbol
+    /// is a 24 pt target or more. Extra padding would push it off the row.
+    static func settingsSymbolButton(action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: settingsSymbol)
+        }
+        .buttonStyle(.glass(.plain))
+        .cardFont(.callout)
+        .fixedSize()
+        .contentShape(Rectangle())
+        .help(settingsTitle(short: false))
+        .accessibilityLabel(Text(verbatim: settingsTitle(short: false)))
+    }
 
     static func settingsTitle(short: Bool) -> String {
         short ? String(localized: "Settings…") : String(localized: "Open Settings…")
