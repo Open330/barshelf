@@ -3,38 +3,64 @@
   "schemaVersion": 1,
   "id": "dev.barshelf.project-status",
   "name": "Project Status",
-  "version": "0.2.3",
+  "description": "One Git project at a glance: branch, uncommitted changes, ahead and behind, and the latest commit.",
+  "version": "0.3.0",
   "icon": "point.3.connected.trianglepath.dotted",
-  "bucket": { "group": "Developer", "order": 30, "size": "M" },
-
-  "entry": { "kind": "script", "runtime": "deno-ts@1" },
-  "source": { "kind": "script", "output": "viewtree" },
-
+  "bucket": {
+    "group": "Developer",
+    "order": 30,
+    "size": "M"
+  },
+  "entry": {
+    "kind": "workflow",
+    "main": "workflow.json"
+  },
   "refresh": {
     "onOpen": true,
     "interval": 120,
     "staleAfterSec": 60,
-    "triggers": ["wake"]
+    "triggers": [
+      "wake"
+    ]
   },
-
-  "statusItem": { "mode": "text", "icon": "point.3.connected.trianglepath.dotted" },
-
+  "statusItem": {
+    "mode": "text",
+    "icon": "point.3.connected.trianglepath.dotted"
+  },
   "permissions": {
     "exec": [
       {
         "command": "/usr/bin/git",
         "purpose": "Read a Git project’s branch, changes and latest commit",
         "allowedArgs": [
-          ["-C", "*", "status", "--porcelain=v2", "--branch", "--untracked-files=normal"],
-          ["-C", "*", "log", "-1", "--format=%h%x1f%s%x1f%ct"],
-          ["-C", "*", "remote", "get-url", "origin"]
+          [
+            "-C",
+            "*",
+            "status",
+            "--porcelain=v2",
+            "--branch",
+            "--untracked-files=normal"
+          ],
+          [
+            "-C",
+            "*",
+            "log",
+            "-1",
+            "--format=%h%x1f%s%x1f%ct"
+          ],
+          [
+            "-C",
+            "*",
+            "remote",
+            "get-url",
+            "origin"
+          ]
         ],
         "maxOutputBytes": 131072,
         "sensitiveOutput": true
       }
     ]
   },
-
   "settings": [
     {
       "key": "projectDirectory",
@@ -43,16 +69,33 @@
       "default": ""
     }
   ],
-
   "appearance": {
     "accent": "purple"
   },
-
   "localizations": {
     "ko": {
       "Read a Git project’s branch, changes and latest commit": "Git 프로젝트의 브랜치, 변경 사항, 최근 커밋 읽기",
       "Project Status": "프로젝트 상태",
-      "Project directory": "프로젝트 폴더"
+      "Project directory": "프로젝트 폴더",
+      "One Git project at a glance: branch, uncommitted changes, ahead and behind, and the latest commit.": "Git 프로젝트 하나의 브랜치, 커밋하지 않은 변경, 앞섬·뒤처짐, 마지막 커밋을 한눈에 보여 줍니다.",
+      "Open in Finder": "Finder에서 열기",
+      "Try Again": "다시 시도",
+      "Copy Install Command": "설치 명령 복사",
+      "Copied": "복사됨",
+      "Git comes with Apple's Command Line Tools. Run xcode-select --install in Terminal, then try again.": "Git은 Apple Command Line Tools에 들어 있습니다. 터미널에서 xcode-select --install을 실행한 뒤 다시 시도하세요.",
+      "The project folder was moved or deleted. Choose it again in the widget settings.": "프로젝트 폴더가 옮겨졌거나 삭제되었습니다. 위젯 설정에서 다시 고르세요.",
+      "Choose the folder that contains the project's .git in the widget settings.": "위젯 설정에서 .git이 들어 있는 프로젝트 폴더를 고르세요.",
+      "git status failed. Try again, or check the folder in Terminal.": "git status가 실패했습니다. 다시 시도하거나 터미널에서 폴더를 확인하세요.",
+      "Choose a project": "프로젝트 선택",
+      "Open widget settings and select a Git repository.": "위젯 설정을 열고 Git 저장소를 고르세요.",
+      "Branch": "브랜치",
+      "Working tree": "작업 트리",
+      "Upstream": "업스트림",
+      "Last commit": "마지막 커밋",
+      "This repository has no commits yet.": "이 저장소에는 아직 커밋이 없습니다.",
+      "Remote": "원격",
+      "Refresh": "새로고침"
     }
-  }
+  },
+  "minHostVersion": "0.7.48"
 }

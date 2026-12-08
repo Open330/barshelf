@@ -709,6 +709,22 @@ Gating specifics:
   `"calendar-access-denied"` and the settings URL
   `x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars`.
   Note that `coalesce()` skips `""`: test these strings with `eq(x, '')`.
+- The workflow **`git` source** (0.7.48) reads a Git project with the
+  `/usr/bin/git` commands `permissions.exec` allows:
+  `["-C", "*", "status", "--porcelain=v2", "--branch", "--untracked-files=normal"]`
+  (required), plus `["-C", "*", "log", "-1", "--format=%h%x1f%s%x1f%ct"]` and
+  `["-C", "*", "remote", "get-url", "origin"]` for the commit and the remote.
+  `{ "use": "git", "optional": true, "with": { "directory": "${settings.projectDirectory}" } }`
+  → `{ status: "unset" }` without an absolute folder (`~` is expanded), else
+  `{ status: "ok", folder, path, branch, detached, oid, upstream, ahead,
+  behind, changed, hasCommit, commitHash, commitSubject, commitMs, remoteURL,
+  remoteHost, github }` (`branch` is `""` when detached; `remoteURL` is the
+  browser address of `origin`, without credentials). A failure's
+  `errors.<id>.message` is `"git-tools-missing"` (no Command Line Tools),
+  `"git-folder-missing"`, `"git-not-repository"` or `"git-failed"`. Without
+  the Command Line Tools the source runs git only while the card is open or
+  its `refresh` button is pressed, since each run makes macOS offer the
+  install. Needs `minHostVersion` 0.7.48.
 - `quitApps: true` gates the `quitApp` action. Launching (`openApp`) needs no
   grant; quitting can lose work, so it is declared, approved with the rest of
   the permission set, and still confirmed by the user every time.
@@ -1041,7 +1057,7 @@ EOF
   }
 }
 ```
-Workflow sources: `use` is `"exec"`, `"fs.directory"`, `"fs.json"`, `"http"`, `"system"`, or
+Workflow sources: `use` is `"exec"`, `"fs.directory"`, `"fs.json"`, `"git"`, `"http"`, `"system"`, or
 `"value"`. Values flow
 into `${...}` expressions in `transforms`/`view`: reference source output as
 `$.sources.<id>.<path>`, transforms as `transforms.<id>`, settings as

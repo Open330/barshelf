@@ -70,6 +70,7 @@
             "exec",
             "fs.directory",
             "fs.json",
+            "git",
             "http",
             "reminders",
             "system",

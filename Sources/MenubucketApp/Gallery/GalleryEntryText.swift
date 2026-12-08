@@ -226,7 +226,7 @@ enum GalleryEntryText {
         case "dev.barshelf.quick-shelf":
             return String(localized: "Open the apps, folders and websites you use most. Needs no permissions.")
         case "dev.barshelf.project-status":
-            return String(localized: "A Git project at a glance: branch, uncommitted changes and latest commit. Needs Deno.")
+            return String(localized: "A Git project at a glance: branch, uncommitted changes and latest commit. Uses the git that comes with Xcode’s Command Line Tools.")
         case "dev.barshelf.focus-timer":
             return String(localized: "A focus countdown you can start, pause and reset, with a notification when it ends. Needs Deno.")
         case "dev.barshelf.clipboard-shelf":

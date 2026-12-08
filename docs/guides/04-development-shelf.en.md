@@ -18,7 +18,7 @@ If the card reports that you’re offline, reconnect and choose **Try Again**. I
 
 ### Project Status
 
-[Project Status](/widgets/project-status/) shows the current branch or detached commit, changed files, upstream counts as of the last fetch, and the latest commit. It needs Deno. In widget settings, use the **Project directory** picker to select your checkout. Its command permission covers three fixed `/usr/bin/git` calls that read status, the latest commit, and the `origin` URL.
+[Project Status](/widgets/project-status/) shows the current branch or detached commit, changed files, upstream counts as of the last fetch, and the latest commit. It runs without Deno, using the git from Xcode’s Command Line Tools. In widget settings, use the **Project directory** picker to select your checkout. Its command permission covers three fixed `/usr/bin/git` calls that read status, the latest commit, and the `origin` URL.
 
 After selecting a checkout and granting access, look for its branch or detached commit and **Clean** or a changed-file count. A checkout with commits also shows the latest commit subject and short hash. A repository without an upstream can still load and shows **No upstream**.
 

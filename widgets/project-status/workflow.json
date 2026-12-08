@@ -1,0 +1,476 @@
+{
+  "schemaVersion": 1,
+  "kind": "workflow",
+  "_comment": "One Git project's branch, changes, upstream and latest commit, from the host's `git` source (BarShelf 0.7.48+), which runs only the /usr/bin/git commands permissions.exec allows. Without the Command Line Tools git runs only while the card is open or Try Again is pressed, since each run makes macOS offer the install. Paths, branches and commit subjects are personal: exec output is sensitive.",
+  "sources": {
+    "git": {
+      "use": "git",
+      "optional": true,
+      "with": {
+        "directory": "${settings.projectDirectory}"
+      }
+    }
+  },
+  "transforms": {
+    "ko": {
+      "use": "assign",
+      "from": "or(eq(coalesce(widget.locale, ''), 'ko'), or(eq(text.truncate(coalesce(widget.locale, ''), 3), 'ko-…'), eq(text.truncate(coalesce(widget.locale, ''), 3), 'ko_…')))"
+    },
+    "state": {
+      "use": "assign",
+      "from": "if(eq(errors.git, null), if(eq(sources.git.status, 'ok'), 'ok', 'unset'), switch(errors.git.message, 'git-tools-missing', 'tools', 'git-folder-missing', 'missing', 'git-not-repository', 'notRepo', 'failed'))"
+    },
+    "branch": {
+      "use": "assign",
+      "from": "if(sources.git.detached, if(transforms.ko, concat('분리된 HEAD @ ', sources.git.oid), concat('Detached @ ', sources.git.oid)), if(eq(sources.git.branch, ''), if(transforms.ko, '알 수 없음', 'Unknown'), sources.git.branch))"
+    },
+    "clean": {
+      "use": "assign",
+      "from": "eq(sources.git.changed, 0)"
+    },
+    "changedText": {
+      "use": "assign",
+      "from": "if(transforms.ko, concat(string(sources.git.changed), '개 변경됨'), concat(string(sources.git.changed), ' changed'))"
+    },
+    "badge": {
+      "use": "assign",
+      "from": "if(transforms.clean, if(transforms.ko, '깨끗함', 'Clean'), transforms.changedText)"
+    },
+    "tree": {
+      "use": "assign",
+      "from": "if(transforms.clean, if(transforms.ko, '깨끗함', 'Clean'), if(transforms.ko, concat('파일 ', string(sources.git.changed), '개'), concat(string(sources.git.changed), ' files')))"
+    },
+    "hasUpstream": {
+      "use": "assign",
+      "from": "ne(sources.git.upstream, '')"
+    },
+    "sync": {
+      "use": "assign",
+      "from": "if(transforms.hasUpstream, concat('↑', string(sources.git.ahead), '  ↓', string(sources.git.behind)), if(transforms.ko, '업스트림 없음', 'No upstream'))"
+    },
+    "syncCaption": {
+      "use": "assign",
+      "from": "if(transforms.hasUpstream, if(transforms.ko, concat(sources.git.upstream, ' · 마지막 fetch 기준'), concat(sources.git.upstream, ' · as of the last fetch')), if(transforms.ko, '이 브랜치는 원격 브랜치를 추적하지 않습니다.', 'This branch is not tracking a remote branch.'))"
+    },
+    "syncTone": {
+      "use": "assign",
+      "from": "if(gt(sources.git.behind, 0), 'warning', if(gt(sources.git.ahead, 0), 'accent', 'good'))"
+    },
+    "remoteKind": {
+      "use": "assign",
+      "from": "if(eq(sources.git.remoteURL, ''), 'none', if(sources.git.github, 'github', 'other'))"
+    },
+    "menuLabel": {
+      "use": "assign",
+      "from": "switch(transforms.state, 'ok', if(transforms.clean, if(eq(text.truncate(transforms.branch, 14), transforms.branch), transforms.branch, text.truncate(transforms.branch, 13)), concat(if(eq(text.truncate(transforms.branch, 9), transforms.branch), transforms.branch, text.truncate(transforms.branch, 8)), ' • ', string(sources.git.changed))), '—')"
+    },
+    "tip": {
+      "use": "assign",
+      "from": "switch(transforms.state, 'ok', concat(sources.git.folder, ' · ', if(transforms.clean, if(transforms.ko, '깨끗함', 'clean'), transforms.changedText)), 'unset', if(transforms.ko, '프로젝트 선택', 'Choose a project'), coalesce(sources.git.folder, if(transforms.ko, '프로젝트 상태', 'Project Status')))"
+    }
+  },
+  "view": {
+    "switch": "${transforms.state}",
+    "cases": {
+      "ok": {
+        "type": "vstack",
+        "spacing": 8,
+        "children": [
+          {
+            "type": "vstack",
+            "spacing": 2,
+            "children": [
+              {
+                "type": "hstack",
+                "spacing": 6,
+                "children": [
+                  {
+                    "type": "text",
+                    "text": "${sources.git.folder}",
+                    "role": "title",
+                    "lineLimit": 1
+                  },
+                  {
+                    "type": "spacer"
+                  },
+                  {
+                    "type": "badge",
+                    "text": "${transforms.badge}",
+                    "tone": "${if(transforms.clean, 'good', 'warning')}"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": "${transforms.branch}",
+                "role": "caption",
+                "foreground": "secondary",
+                "lineLimit": 1
+              }
+            ]
+          },
+          {
+            "type": "hstack",
+            "spacing": 6,
+            "children": [
+              {
+                "type": "card",
+                "tone": "accent",
+                "spacing": 3,
+                "children": [
+                  {
+                    "type": "hstack",
+                    "spacing": 4,
+                    "children": [
+                      {
+                        "type": "image",
+                        "source": {
+                          "kind": "sfSymbol",
+                          "name": "${if(sources.git.detached, 'link.badge.plus', 'arrow.triangle.branch')}"
+                        },
+                        "size": 13,
+                        "tint": "accent"
+                      },
+                      {
+                        "type": "text",
+                        "text": "Branch",
+                        "role": "caption",
+                        "foreground": "secondary",
+                        "lineLimit": 1
+                      }
+                    ]
+                  },
+                  {
+                    "type": "text",
+                    "text": "${transforms.branch}",
+                    "role": "title",
+                    "monospacedDigit": true,
+                    "lineLimit": 1
+                  }
+                ]
+              },
+              {
+                "type": "card",
+                "tone": "${if(transforms.clean, 'good', 'warning')}",
+                "spacing": 3,
+                "children": [
+                  {
+                    "type": "hstack",
+                    "spacing": 4,
+                    "children": [
+                      {
+                        "type": "image",
+                        "source": {
+                          "kind": "sfSymbol",
+                          "name": "${if(transforms.clean, 'checkmark.circle.fill', 'pencil.circle.fill')}"
+                        },
+                        "size": 13,
+                        "tint": "${if(transforms.clean, 'good', 'warning')}"
+                      },
+                      {
+                        "type": "text",
+                        "text": "Working tree",
+                        "role": "caption",
+                        "foreground": "secondary",
+                        "lineLimit": 1
+                      }
+                    ]
+                  },
+                  {
+                    "type": "text",
+                    "text": "${transforms.tree}",
+                    "role": "title",
+                    "monospacedDigit": true,
+                    "lineLimit": 1
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "card",
+            "tone": "${transforms.syncTone}",
+            "spacing": 3,
+            "children": [
+              {
+                "type": "hstack",
+                "spacing": 4,
+                "children": [
+                  {
+                    "type": "image",
+                    "source": {
+                      "kind": "sfSymbol",
+                      "name": "arrow.up.arrow.down"
+                    },
+                    "size": 13,
+                    "tint": "${transforms.syncTone}"
+                  },
+                  {
+                    "type": "text",
+                    "text": "Upstream",
+                    "role": "caption",
+                    "foreground": "secondary",
+                    "lineLimit": 1
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": "${transforms.sync}",
+                "role": "title",
+                "monospacedDigit": true,
+                "lineLimit": 1
+              },
+              {
+                "type": "text",
+                "text": "${transforms.syncCaption}",
+                "role": "caption",
+                "foreground": "secondary",
+                "lineLimit": 1
+              }
+            ]
+          },
+          {
+            "switch": "${if(sources.git.hasCommit, 'commit', 'none')}",
+            "cases": {
+              "commit": {
+                "type": "card",
+                "tone": "neutral",
+                "spacing": 4,
+                "children": [
+                  {
+                    "type": "hstack",
+                    "children": [
+                      {
+                        "type": "text",
+                        "text": "Last commit",
+                        "role": "caption",
+                        "foreground": "secondary"
+                      },
+                      {
+                        "type": "spacer"
+                      },
+                      {
+                        "type": "badge",
+                        "text": "${sources.git.commitHash}",
+                        "tone": "neutral"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "text",
+                    "text": "${sources.git.commitSubject}",
+                    "lineLimit": 2
+                  },
+                  {
+                    "type": "text",
+                    "text": "${date.relative(sources.git.commitMs)}",
+                    "role": "caption",
+                    "foreground": "secondary"
+                  }
+                ]
+              }
+            },
+            "default": {
+              "type": "banner",
+              "icon": "info.circle",
+              "tone": "neutral",
+              "text": "This repository has no commits yet."
+            }
+          },
+          {
+            "type": "hstack",
+            "spacing": 6,
+            "children": [
+              {
+                "type": "button",
+                "title": "Finder",
+                "icon": "folder",
+                "action": {
+                  "type": "openFile",
+                  "path": "${sources.git.path}"
+                }
+              },
+              {
+                "switch": "${transforms.remoteKind}",
+                "cases": {
+                  "github": {
+                    "type": "button",
+                    "title": "GitHub",
+                    "icon": "arrow.up.right.square",
+                    "action": {
+                      "type": "openURL",
+                      "url": "${sources.git.remoteURL}"
+                    }
+                  },
+                  "other": {
+                    "type": "button",
+                    "title": "Remote",
+                    "icon": "arrow.up.right.square",
+                    "action": {
+                      "type": "openURL",
+                      "url": "${sources.git.remoteURL}"
+                    }
+                  }
+                },
+                "default": {
+                  "type": "none"
+                }
+              },
+              {
+                "type": "button",
+                "title": "Refresh",
+                "icon": "arrow.clockwise",
+                "action": {
+                  "type": "refresh"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "unset": {
+        "type": "empty",
+        "icon": "folder.badge.gearshape",
+        "title": "Choose a project",
+        "subtitle": "Open widget settings and select a Git repository."
+      },
+      "tools": {
+        "type": "vstack",
+        "spacing": 8,
+        "children": [
+          {
+            "type": "banner",
+            "icon": "exclamationmark.triangle.fill",
+            "tone": "warning",
+            "text": "Git comes with Apple's Command Line Tools. Run xcode-select --install in Terminal, then try again."
+          },
+          {
+            "type": "hstack",
+            "spacing": 6,
+            "children": [
+              {
+                "type": "button",
+                "title": "Copy Install Command",
+                "icon": "doc.on.doc",
+                "action": {
+                  "type": "copyText",
+                  "value": "xcode-select --install",
+                  "toast": "Copied"
+                }
+              },
+              {
+                "type": "button",
+                "title": "Try Again",
+                "icon": "arrow.clockwise",
+                "action": {
+                  "type": "refresh"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "missing": {
+        "type": "vstack",
+        "spacing": 8,
+        "children": [
+          {
+            "type": "banner",
+            "icon": "exclamationmark.triangle.fill",
+            "tone": "warning",
+            "text": "The project folder was moved or deleted. Choose it again in the widget settings."
+          },
+          {
+            "type": "hstack",
+            "spacing": 6,
+            "children": [
+              {
+                "type": "button",
+                "title": "Try Again",
+                "icon": "arrow.clockwise",
+                "action": {
+                  "type": "refresh"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "notRepo": {
+        "type": "vstack",
+        "spacing": 8,
+        "children": [
+          {
+            "type": "banner",
+            "icon": "exclamationmark.triangle.fill",
+            "tone": "warning",
+            "text": "Choose the folder that contains the project's .git in the widget settings."
+          },
+          {
+            "type": "hstack",
+            "spacing": 6,
+            "children": [
+              {
+                "type": "button",
+                "title": "Open in Finder",
+                "icon": "folder",
+                "action": {
+                  "type": "openFile",
+                  "path": "${settings.projectDirectory}"
+                }
+              },
+              {
+                "type": "button",
+                "title": "Try Again",
+                "icon": "arrow.clockwise",
+                "action": {
+                  "type": "refresh"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "default": {
+      "type": "vstack",
+      "spacing": 8,
+      "children": [
+        {
+          "type": "banner",
+          "icon": "exclamationmark.triangle.fill",
+          "tone": "warning",
+          "text": "git status failed. Try again, or check the folder in Terminal."
+        },
+        {
+          "type": "hstack",
+          "spacing": 6,
+          "children": [
+            {
+              "type": "button",
+              "title": "Open in Finder",
+              "icon": "folder",
+              "action": {
+                "type": "openFile",
+                "path": "${settings.projectDirectory}"
+              }
+            },
+            {
+              "type": "button",
+              "title": "Try Again",
+              "icon": "arrow.clockwise",
+              "action": {
+                "type": "refresh"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "status": {
+    "label": "${transforms.menuLabel}",
+    "tooltip": "${transforms.tip}"
+  }
+}

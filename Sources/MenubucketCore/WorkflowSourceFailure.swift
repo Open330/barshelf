@@ -133,6 +133,19 @@ public struct WorkflowSourceFailure: Equatable, Sendable {
             // act on (ask again, open Privacy settings), not a manifest breach.
             return .init(kind: access.reason == .unavailable ? .unreachable : .auth, message: access.message)
         }
+        if let git = error as? GitSourceError {
+            // The message names the reason so a view can switch on it; git's
+            // own words go in `detail` when they are all there is.
+            let kind: Kind = switch git.reason {
+            case .toolsMissing, .folderMissing: .notFound
+            case .notRepository: .invalid
+            case .failed: .exit
+            }
+            return .init(kind: kind, code: git.code.map(Int.init),
+                         command: git.reason == .toolsMissing ? "git" : nil,
+                         message: git.message,
+                         detail: git.reason == .failed && !git.stderr.isEmpty ? clip(git.stderr) : nil)
+        }
         if error is DecodingError {
             return .init(kind: .invalid, message: "output is not valid JSON")
         }

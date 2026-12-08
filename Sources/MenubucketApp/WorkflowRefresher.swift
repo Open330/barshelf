@@ -262,6 +262,12 @@ final class WorkflowRefresher {
                         throw CancellationError()
                     }
                     sourceValues[sourceID] = await broker.itemsSource(widgetID: widget.id, permission: vault)
+                case "git":
+                    let context = widgetContext.objectValue
+                    let mayAsk = context?["visible"]?.boolValue == true || context?["requested"]?.boolValue == true
+                    sourceValues[sourceID] = try await runWorkflowGitSource(
+                        widget: widget, params: value, mayOfferTools: mayAsk
+                    )
                 case "reminders", "calendar":
                     let isReminders = source.use == "reminders"
                     let declared = isReminders
@@ -282,7 +288,7 @@ final class WorkflowRefresher {
                         : try await EventKitSources.calendar(params: value, locale: locale, mayAsk: mayAsk)
                 default:
                     throw WidgetRuntime.RuntimeError.invalidWorkflow(
-                        "unknown source use \"\(source.use)\" (v1: calendar, exec, fs.directory, fs.json, http, reminders, system, value, vault.items)"
+                        "unknown source use \"\(source.use)\" (v1: calendar, exec, fs.directory, fs.json, git, http, reminders, system, value, vault.items)"
                     )
                 }
                 } catch {
@@ -542,6 +548,93 @@ final class WorkflowRefresher {
         }
         // Default: JSON (the DSL transforms/templates need structured data).
         return try JSONValue.parse(data)
+    }
+
+    /// `git` workflow source: a Git project's branch, changes, latest commit
+    /// and web remote, read with the three `/usr/bin/git` commands the
+    /// manifest's `permissions.exec` must allow. `{ status: "unset" }` when no
+    /// absolute folder is chosen.
+    ///
+    /// Without Apple's Command Line Tools, every `/usr/bin/git` run asks
+    /// macOS to offer the install, so git runs then only while the person is
+    /// looking at the card (`mayOfferTools`).
+    nonisolated private func runWorkflowGitSource(
+        widget: LoadedWidget,
+        params: JSONValue,
+        mayOfferTools: Bool
+    ) async throws -> JSONValue {
+        let raw = params.objectValue?["directory"]?.stringValue?
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let directory = (raw as NSString).expandingTildeInPath
+        guard directory.hasPrefix("/") else { return .object(["status": .string("unset")]) }
+        if !mayOfferTools, !Self.gitToolsInstalled() {
+            throw GitSourceError(reason: .toolsMissing)
+        }
+
+        let commands: [[String]] = [
+            ["status", "--porcelain=v2", "--branch", "--untracked-files=normal"],
+            ["log", "-1", "--format=%h%x1f%s%x1f%ct"],
+            ["remote", "get-url", "origin"],
+        ].map { ["/usr/bin/git", "-C", directory] + $0 }
+        let permissions = commands.map {
+            ExecAllowlist.match(command: $0, permissions: widget.manifest.permissions?.exec)
+        }
+        guard let statusPermission = permissions[0] else {
+            auditLog.record("exec.blocked", widgetId: widget.id, detail: [
+                "command": .string("/usr/bin/git"),
+                "reason": .string("git source's status command not in permissions.exec allowlist"),
+            ])
+            throw WidgetRuntime.RuntimeError.invalidWorkflow(
+                "git source needs permissions.exec to allow /usr/bin/git -C * status --porcelain=v2 --branch --untracked-files=normal"
+            )
+        }
+        auditLog.record("exec.run", widgetId: widget.id, detail: [
+            "command": .string("/usr/bin/git"),
+            "trigger": .string("workflow"),
+        ])
+        let run: @Sendable ([String], Manifest.ExecPermission?) async -> Result<Data, ExecService.ExecError>? = {
+            [execService] command, permission in
+            guard let permission else { return nil }
+            return await Self.dispatchWorkflowExec(
+                execService: execService, widget: widget, command: command,
+                discover: nil, timeoutMs: 5_000, permission: permission
+            )
+        }
+        async let status = run(commands[0], statusPermission)
+        async let log = run(commands[1], permissions[1])
+        async let remote = run(commands[2], permissions[2])
+        let (statusResult, logResult, remoteResult) = await (status, log, remote)
+
+        let text: (Result<Data, ExecService.ExecError>?) -> String? = { result in
+            guard case let .success(data)? = result else { return nil }
+            return String(decoding: data, as: UTF8.self)
+        }
+        switch statusResult {
+        case let .success(data)?:
+            return GitStatusDigest.value(
+                directory: directory, status: String(decoding: data, as: UTF8.self),
+                log: text(logResult), remote: text(remoteResult)
+            )
+        case let .failure(.nonZeroExit(code, stderr))?:
+            throw GitSourceError.classify(stderr: stderr, code: code)
+        case let .failure(error)?:
+            throw error
+        case nil:
+            throw CancellationError()
+        }
+    }
+
+    /// Whether `/usr/bin/git` has a developer directory to run from (Xcode or
+    /// the Command Line Tools), checked without running the shim.
+    nonisolated static func gitToolsInstalled(fileManager: FileManager = .default) -> Bool {
+        if let developer = ProcessInfo.processInfo.environment["DEVELOPER_DIR"], !developer.isEmpty {
+            return true
+        }
+        if let selected = try? fileManager.destinationOfSymbolicLink(atPath: "/var/db/xcode_select_link"),
+           fileManager.isExecutableFile(atPath: selected + "/usr/bin/git") {
+            return true
+        }
+        return fileManager.isExecutableFile(atPath: "/Library/Developer/CommandLineTools/usr/bin/git")
     }
 
     /// Workflow-source launch seam; the caller's matched permission is the
