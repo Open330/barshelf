@@ -361,4 +361,36 @@ final class WidgetValidatorTests: XCTestCase {
         """, extra: ["workflow.json": #"{"schemaVersion":1,"sources":{"v":{"use":"vault.items"}},"view":{"type":"text","text":"x"}}"#])
         XCTAssertEqual(WidgetValidator.validate(directory: missing).issues.map(\.field), ["permissions.vault"])
     }
+
+    func testRemindersNeedThePermissionAndANewEnoughHost() throws {
+        let workflow = #"{"schemaVersion":1,"sources":{"r":{"use":"reminders"}},"view":{"type":"text","text":"x"}}"#
+        let missing = try writeWidget("""
+        { "schemaVersion": 1, "id": "r", "name": "R", "minHostVersion": "0.7.48", "entry": { "kind": "workflow" } }
+        """, extra: ["workflow.json": workflow])
+        XCTAssertEqual(WidgetValidator.validate(directory: missing).issues.map(\.field), ["permissions.reminders"])
+        let old = try writeWidget("""
+        { "schemaVersion": 1, "id": "r", "name": "R", "minHostVersion": "0.7.47", "entry": { "kind": "workflow" },
+          "permissions": { "reminders": true } }
+        """, extra: ["workflow.json": workflow])
+        XCTAssertEqual(WidgetValidator.validate(directory: old).issues.map(\.field), ["minHostVersion"])
+        let good = try writeWidget("""
+        { "schemaVersion": 1, "id": "r", "name": "R", "minHostVersion": "0.7.48", "entry": { "kind": "workflow" },
+          "permissions": { "reminders": true } }
+        """, extra: ["workflow.json": workflow])
+        XCTAssertTrue(WidgetValidator.validate(directory: good).isValid)
+    }
+
+    func testCalendarNeedsItsOwnPermission() throws {
+        let workflow = #"{"schemaVersion":1,"sources":{"c":{"use":"calendar"}},"view":{"type":"text","text":"x"}}"#
+        let remindersOnly = try writeWidget("""
+        { "schemaVersion": 1, "id": "c", "name": "C", "minHostVersion": "0.7.48", "entry": { "kind": "workflow" },
+          "permissions": { "reminders": true } }
+        """, extra: ["workflow.json": workflow])
+        XCTAssertEqual(WidgetValidator.validate(directory: remindersOnly).issues.map(\.field), ["permissions.calendar"])
+        let good = try writeWidget("""
+        { "schemaVersion": 1, "id": "c", "name": "C", "minHostVersion": "0.7.48", "entry": { "kind": "workflow" },
+          "permissions": { "calendar": true } }
+        """, extra: ["workflow.json": workflow])
+        XCTAssertTrue(WidgetValidator.validate(directory: good).isValid)
+    }
 }

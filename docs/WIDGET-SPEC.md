@@ -233,6 +233,8 @@ Workflow DSL 상세 계약은 [`docs/WORKFLOW.md`](WORKFLOW.md)를 따른다.
 | `readPaths` | 파일 접근의 유일한 정식 권한 선언. `fs.directory`, 파일 썸네일·드래그·열기/Finder 표시가 접근할 수 있는 루트 경로 배열이다. `fs.directory` 목록과 `watch: true` 감시는 승인된 디렉터리 핸들에 묶여 심볼릭 링크 교체로 다른 위치를 가리킬 수 없다. |
 | `storage` | script storage quota와 secret 허용 여부 선언. 스키마의 정식 형식은 `{ "maxBytes": 1048576, "secrets": false }`다. |
 | `system` | workflow `system` source가 읽을 수 있는 측정 그룹 배열: `cpu`, `memory`, `disk`, `sensors`, `network`, `processes`. 선언하지 않은 그룹을 읽으면 refresh가 실패한다. 서브프로세스도 파일 접근도 없으므로 `exec`/`readPaths`는 필요 없다. `processes`는 source의 `metrics`에 이름을 적었을 때만 샘플링한다. |
+| `reminders` | BarShelf 0.7.48+. `true`이면 workflow `reminders` source가 끝내지 않은 미리 알림을 EventKit으로 읽는다. macOS는 카드가 열려 있거나 카드의 `refresh` 버튼을 눌렀을 때 한 번 묻는다. 출력은 `{ count, items: [{ title, kind, date, time }] }`이고, 위젯은 민감 위젯으로 취급된다(출력 로그·렌더 캐시 없음). |
+| `calendar` | BarShelf 0.7.48+. `true`이면 workflow `calendar` source가 다가오는 일정 중 가장 먼저 시작하는(진행 중 포함) 일정 하나를 EventKit으로 읽는다. macOS는 카드가 열려 있거나 카드의 `refresh` 버튼을 눌렀을 때 한 번 묻는다. 위젯은 민감 위젯으로 취급된다. |
 | `notifications` | `true`이면 script 런타임의 `host.notify.show` 요청을 허용한다. |
 | `quitApps` | `true`이면 `quitApp` 액션을 허용한다. 앱 실행(`openApp`)은 권한이 필요 없지만, 종료는 작업을 잃을 수 있으므로 선언하고 다른 권한과 함께 승인받아야 한다. 승인 후에도 종료할 때마다 사용자에게 묻는다. |
 | `env` | 호스트가 읽거나 source 명령 탐색에 사용할 수 있는 환경 변수 이름. |

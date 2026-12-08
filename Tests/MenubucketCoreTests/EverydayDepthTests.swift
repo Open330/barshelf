@@ -1,5 +1,4 @@
 import Foundation
-import JavaScriptCore
 import XCTest
 
 @testable import MenubucketCore
@@ -81,133 +80,16 @@ final class EverydayDepthTests: XCTestCase {
     /// The titles are personal: the command's output is declared sensitive
     /// (never logged or cached, no desktop widget), and it runs only the
     /// script it declares, with the language as its one free argument.
+    /// It reads through the host's `reminders` source and declares just that:
+    /// no command, so nothing else to approve. Ordering and labels are
+    /// `RemindersDigestTests`.
     func testRemindersDeclaresWhatItReads() throws {
         let dir = Self.root.appendingPathComponent("widgets/reminders")
         let manifest = try Manifest.decode(from: Data(contentsOf: dir.appendingPathComponent("widget.json")))
-        let exec = try XCTUnwrap(manifest.permissions?.exec?.first)
-        XCTAssertEqual(exec.command, "/usr/bin/osascript")
-        XCTAssertEqual(exec.sensitiveOutput, true)
-        XCTAssertTrue(exec.purpose?.contains("titles") == true)
-        let workflow = try JSONSerialization.jsonObject(with: Data(contentsOf: dir.appendingPathComponent("workflow.json"))) as? [String: Any]
-        let command = ((workflow?["sources"] as? [String: Any])?["data"] as? [String: Any])
-            .flatMap { ($0["with"] as? [String: Any])?["command"] as? [String] }
-        let args = try XCTUnwrap(command).dropFirst()
-        XCTAssertEqual(Array(args.dropLast()), Array(try XCTUnwrap(exec.allowedArgs?.first).dropLast()))
-        XCTAssertEqual(exec.allowedArgs?.first?.last, "*")
-    }
-
-    // MARK: Reminders script (the real one, with Reminders stubbed)
-
-    /// Runs the shipped osascript (JavaScript for Automation) source in
-    /// JavaScriptCore with `Application('Reminders')` stubbed by `reminders`
-    /// (dates as [y, m, d, h, min] local components; `allday` marks an all-day
-    /// date), at `now` ([y, m, d, h, min]).
-    private func runScript(_ reminders: String, now: [Int], lang: String = "en", breakAllday: Bool = false) throws -> [String: Any] {
-        let dir = Self.root.appendingPathComponent("widgets/reminders")
-        let workflow = try JSONSerialization.jsonObject(with: Data(contentsOf: dir.appendingPathComponent("workflow.json"))) as? [String: Any]
-        let command = try XCTUnwrap((((workflow?["sources"] as? [String: Any])?["data"] as? [String: Any])?["with"] as? [String: Any])?["command"] as? [String])
-        let script = command[4]
-        let context = try XCTUnwrap(JSContext())
-        var exception: String?
-        context.exceptionHandler = { _, value in exception = value?.toString() }
-        context.evaluateScript("""
-        var DATA = \(reminders);
-        function date(c) { return c ? new Date(c[0], c[1] - 1, c[2], c[3] || 0, c[4] || 0) : null; }
-        function Application(name) {
-          var open = DATA.filter(function (r) { return !r.completed; });
-          return { reminders: {
-            whose: function () { return {
-              id: function () { return open.map(function (r) { return r.id; }); },
-              dueDate: function () { return open.map(function (r) { return r.allday ? null : date(r.due); }); },
-              alldayDueDate: function () { if (\(breakAllday)) { throw new Error('no such property'); }
-                return open.map(function (r) { return r.allday ? date(r.due) : null; }); }
-            }; },
-            byId: function (id) { var r = DATA.filter(function (x) { return x.id === id; })[0]; return {
-              completed: function () { return !!r.completedLater; },
-              name: function () { return r.title; },
-              dueDate: function () { return r.allday ? null : date(r.due); },
-              alldayDueDate: function () { return r.allday ? date(r.due) : null; }
-            }; }
-          } };
-        }
-        """)
-        context.evaluateScript(script)
-        let nowMs = context.evaluateScript("date(\(now)).getTime()")!.toDouble()
-        let result = context.evaluateScript("run(['\(lang)', '\(Int(nowMs))'])")
-        XCTAssertNil(exception)
-        let json = try XCTUnwrap(result?.toString())
-        return try XCTUnwrap(JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any])
-    }
-
-    private func kinds(_ output: [String: Any]) -> [String] {
-        (output["items"] as? [[String: Any]] ?? []).compactMap { $0["kind"] as? String }
-    }
-
-    private func titles(_ output: [String: Any]) -> [String] {
-        (output["items"] as? [[String: Any]] ?? []).compactMap { $0["title"] as? String }
-    }
-
-    func testScriptClassifiesAllDayMidnightAndUndated() throws {
-        let output = try runScript("""
-        [{"id":"a","title":"All-day today","due":[2026,11,30],"allday":true},
-         {"id":"b","title":"Midnight tomorrow","due":[2026,12,1,0,0]},
-         {"id":"c","title":"Someday"},
-         {"id":"d","title":"This morning","due":[2026,11,30,8,0]}]
-        """, now: [2026, 11, 30, 10, 0])
-        XCTAssertEqual(output["count"] as? Int, 4)
-        XCTAssertEqual(titles(output), ["This morning", "All-day today", "Midnight tomorrow"])
-        // A timed reminder already past today is overdue; an all-day one is
-        // today all day; an explicit midnight is a time, not "all day".
-        XCTAssertEqual(kinds(output), ["overdue", "today", "tomorrow"])
-        let items = output["items"] as? [[String: Any]] ?? []
-        XCTAssertEqual(items[1]["time"] as? String, "")
-        XCTAssertNotEqual(items[2]["time"] as? String, "")
-    }
-
-    func testScriptCountsCalendarDaysAcrossDaylightSaving() throws {
-        // The night the clocks change (8 March 2026 in the US): calendar
-        // days, not 24-hour spans, decide Tomorrow.
-        let output = try runScript("""
-        [{"id":"a","title":"Next day","due":[2026,3,8,23,0]},
-         {"id":"b","title":"Two days","due":[2026,3,9,0,30]}]
-        """, now: [2026, 3, 7, 23, 30])
-        XCTAssertEqual(kinds(output), ["tomorrow", "date"])
-    }
-
-    /// A reminder finished between the listing and the read is skipped, and
-    /// its slot goes to the next one: titles and dates are read by id.
-    func testScriptSkipsOneCompletedMidReadAndKeepsPairs() throws {
-        let output = try runScript("""
-        [{"id":"a","title":"Done just now","due":[2026,11,30,9,0],"completedLater":true},
-         {"id":"b","title":"Second","due":[2026,11,30,11,0]},
-         {"id":"c","title":"Third","due":[2026,12,2,9,0]},
-         {"id":"d","title":"Fourth","due":[2026,12,3,9,0]}]
-        """, now: [2026, 11, 30, 10, 0])
-        XCTAssertEqual(titles(output), ["Second", "Third", "Fourth"])
-        XCTAssertEqual(kinds(output), ["today", "date", "date"])
-    }
-
-    func testScriptFlattensAndCapsTitles() throws {
-        let long = String(repeating: "가", count: 200)
-        let output = try runScript("""
-        [{"id":"a","title":"Say \\"hi\\" 👋\\nto Mom\\r\\n\\tsoon","due":[2026,11,30,11,0]},
-         {"id":"b","title":"\(long)","due":[2026,11,30,12,0]}]
-        """, now: [2026, 11, 30, 10, 0])
-        let names = titles(output)
-        XCTAssertEqual(names.first, "Say \"hi\" 👋 to Mom soon")
-        XCTAssertEqual(names.last?.count, 80)
-        XCTAssertTrue(names.last?.hasSuffix("…") == true)
-        let json = try JSONSerialization.data(withJSONObject: output)
-        XCTAssertLessThan(json.count, 4096, "well under maxOutputBytes")
-    }
-
-    /// When the dates cannot be read, the count still is.
-    func testScriptFallsBackToTheCount() throws {
-        let output = try runScript("""
-        [{"id":"a","title":"One","due":[2026,11,30,11,0]},{"id":"b","title":"Two"}]
-        """, now: [2026, 11, 30, 10, 0], breakAllday: true)
-        XCTAssertEqual(output["count"] as? Int, 2)
-        XCTAssertEqual(titles(output), [])
+        XCTAssertEqual(manifest.permissions, Manifest.Permissions(reminders: true))
+        let workflow = try WorkflowDefinition.decode(from: Data(contentsOf: dir.appendingPathComponent("workflow.json")))
+        XCTAssertEqual(workflow.sources.values.map(\.use), ["reminders"])
+        XCTAssertEqual(workflow.sources["data"]?.optional, true)
     }
 
     /// Quotes, emoji and a long title render as text, one line each.

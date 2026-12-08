@@ -123,6 +123,8 @@ PERMISSION_LABELS = {
     "notifications": ("Notifications", "알림"),
     "quitApps": ("Quit apps", "앱 종료"),
     "readPaths": ("Read files", "파일 읽기"),
+    "reminders": ("Reminders", "미리 알림"),
+    "calendar": ("Calendars", "캘린더"),
     "system": ("Read system data", "시스템 정보 읽기"),
     "storage": ("Widget storage", "위젯 상태 저장"),
     "vault": ("Vault access", "보관함 액세스"),
@@ -707,7 +709,9 @@ def install_facts(widget: dict, manifest: dict, archive_url: str | None) -> list
         (permission_label,
          permissions_of(permissions or {}) if archive_url or permissions is not None else listed),
     ]
-    if apps := AUTOMATION_APPS.get(slug_of(widget)):
+    # Reminders 0.4 and Next Meeting 0.3 read through macOS's own access, not Automation.
+    if (apps := AUTOMATION_APPS.get(slug_of(widget))) and not any(
+            (permissions or {}).get(key) for key in ("reminders", "calendar")):
         facts.append((localized("macOS Automation", "macOS 자동화"), localized(*apps)))
     return facts
 
@@ -912,7 +916,9 @@ def index_page(widgets: list[dict], previews: set[str],
             description_html = inline(description, REPO_URL)
             requirements = w.get("requires") or ""
             ko_requirements = REQUIRES_KO.get(requirements, requirements)
-            automation = "macOS Automation 자동화 " + " ".join(AUTOMATION_APPS[slug]) if slug in AUTOMATION_APPS else ""
+            automation = ("macOS Automation 자동화 " + " ".join(AUTOMATION_APPS[slug])
+                          if slug in AUTOMATION_APPS and not any(
+                              w.get("permissions", {}).get(key) for key in ("reminders", "calendar")) else "")
             search = e(" ".join((name, ko_name, description, ko_description, slug, category, ko_category,
                                  requirements, ko_requirements, automation, "widget widgets 위젯",
                                  *aliases.get(w["id"], ()), *w.get("tags", ()))))

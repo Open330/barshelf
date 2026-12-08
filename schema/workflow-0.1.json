@@ -66,10 +66,12 @@
         "use": {
           "type": "string",
           "enum": [
+            "calendar",
             "exec",
             "fs.directory",
             "fs.json",
             "http",
+            "reminders",
             "system",
             "value",
             "vault.items"

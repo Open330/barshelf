@@ -38,6 +38,12 @@ enum PermissionCardText {
         if permissions?.notifications == true {
             rows.append(PermissionRequest(symbol: "bell.fill", description: String(localized: "Show notifications")))
         }
+        if permissions?.reminders == true {
+            rows.append(PermissionRequest(symbol: "checklist", description: String(localized: "Read your unfinished reminders", comment: "Permission: the widget reads the person's open reminders through macOS")))
+        }
+        if permissions?.calendar == true {
+            rows.append(PermissionRequest(symbol: "calendar", description: String(localized: "Read your upcoming events", comment: "Permission: the widget reads the person's calendar events through macOS")))
+        }
         if permissions?.quitApps == true {
             rows.append(PermissionRequest(symbol: "xmark.app.fill", description: String(localized: "Quit apps you choose, asking each time")))
         }

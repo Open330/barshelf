@@ -40,7 +40,18 @@
     <key>NSPrincipalClass</key>
     <string>NSApplication</string>
     <key>NSAppleEventsUsageDescription</key>
-    <string>BarShelf widgets can read Now Playing and Reminders when you allow it, to show them in the menu bar.</string>
+    <string>BarShelf widgets can read Now Playing when you allow it, to show it in the menu bar.</string>
+    <!-- What macOS shows under its one-time Reminders and Calendar prompts,
+         asked when the person opens a widget that declared
+         permissions.reminders or permissions.calendar. -->
+    <key>NSRemindersFullAccessUsageDescription</key>
+    <string>A widget you allowed shows your unfinished reminders and when they are due. They stay on this Mac.</string>
+    <key>NSRemindersUsageDescription</key>
+    <string>A widget you allowed shows your unfinished reminders and when they are due. They stay on this Mac.</string>
+    <key>NSCalendarsFullAccessUsageDescription</key>
+    <string>A widget you allowed shows your next event and its video-call link. Your calendars stay on this Mac.</string>
+    <key>NSCalendarsUsageDescription</key>
+    <string>A widget you allowed shows your next event and its video-call link. Your calendars stay on this Mac.</string>
     <!-- What macOS shows under its one-time folder prompt, when a widget
          the user allowed reads a path there (its readPaths). Without these
          the prompt carries no explanation at all. -->

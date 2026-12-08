@@ -251,6 +251,25 @@ public enum WidgetValidator {
             report.issues.append(Issue(file: manifestFile, field: "permissions.vault",
                                        message: "vault.items sources need permissions.vault"))
         }
+        let personalSources = Set(workflow?.sources.values.map(\.use) ?? []).intersection(["reminders", "calendar"])
+        if !personalSources.isEmpty {
+            if personalSources.contains("reminders"), manifest.permissions?.reminders != true {
+                report.issues.append(Issue(file: manifestFile, field: "permissions.reminders",
+                                           message: "reminders sources need permissions.reminders: true"))
+            }
+            if personalSources.contains("calendar"), manifest.permissions?.calendar != true {
+                report.issues.append(Issue(file: manifestFile, field: "permissions.calendar",
+                                           message: "calendar sources need permissions.calendar: true"))
+            }
+            let required = manifest.minHostVersion?.trimmingCharacters(in: .whitespaces) ?? ""
+            if required.isEmpty || SemanticVersionOrder.isNewer(remindersMinHostVersion, than: required) {
+                report.issues.append(Issue(
+                    file: manifestFile, field: "minHostVersion",
+                    message: "\(personalSources.sorted().joined(separator: " and ")) sources need minHostVersion \(remindersMinHostVersion) or later;"
+                        + " older BarShelf refuses the source"
+                ))
+            }
+        }
 
         let requestedMetrics = WidgetDiscovery.requestedSystemMetrics(workflow)
         if !requestedMetrics.isEmpty {
@@ -323,6 +342,9 @@ public enum WidgetValidator {
     /// The first BarShelf that reads workflow `alerts`; older ones ignore
     /// the key and the widget would silently never notify.
     public static let alertsMinHostVersion = "0.7.21"
+
+    /// The first host with the `reminders` and `calendar` sources and their permissions.
+    public static let remindersMinHostVersion = "0.7.48"
 
     static func alertIssues(
         _ alerts: [String: WorkflowDefinition.AlertDef], manifest: Manifest,

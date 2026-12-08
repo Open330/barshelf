@@ -155,7 +155,8 @@ public enum BarShelfMain {
             var failureCount = session.failures.count
             let hostVersion = installedHostVersion()
             for candidate in candidates {
-                let existing = HeadlessInstaller.installedPackages(in: widgetsDir)[candidate.manifest.id]
+                let shown = HeadlessInstaller.shownCopy(of: candidate.manifest.id, in: widgetsDir)
+                let existing = shown?.package
                 let isUpdate = existing != nil
                 let replacement = HeadlessInstaller.Replacement(
                     installed: existing, incomingVersion: candidate.displayVersion
@@ -193,7 +194,7 @@ public enum BarShelfMain {
                             continue
                         }
                         // Replace only what the prompt described.
-                        expecting = .installed(existing)
+                        expecting = .installed(shown)
                     } else {
                         print("  (non-interactive input — proceeding; use --yes to silence this note)")
                     }

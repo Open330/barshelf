@@ -178,6 +178,10 @@ public struct RegistryWidgetEntry: Codable, Equatable, Sendable {
         public var readPaths: [String]?
         /// Telemetry groups the widget declares in `permissions.system`.
         public var system: [String]?
+        /// Whether the widget declares `permissions.reminders`.
+        public var reminders: Bool?
+        /// Whether the widget declares `permissions.calendar`.
+        public var calendar: Bool?
 
         public init(
             exec: [String]? = nil,
@@ -185,7 +189,9 @@ public struct RegistryWidgetEntry: Codable, Equatable, Sendable {
             notifications: Bool? = nil,
             network: [String]? = nil,
             readPaths: [String]? = nil,
-            system: [String]? = nil
+            system: [String]? = nil,
+            reminders: Bool? = nil,
+            calendar: Bool? = nil
         ) {
             self.exec = exec
             self.keychain = keychain
@@ -193,6 +199,8 @@ public struct RegistryWidgetEntry: Codable, Equatable, Sendable {
             self.network = network
             self.readPaths = readPaths
             self.system = system
+            self.reminders = reminders
+            self.calendar = calendar
         }
     }
 }
