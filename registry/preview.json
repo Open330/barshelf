@@ -668,7 +668,7 @@
       "accent": "orange",
       "name": "Reminders",
       "description": "How many open (incomplete) reminders you have, and the next three with their due dates. macOS asks you once before BarShelf reads them.",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "author": "barshelf",
       "icon": "checklist",
       "kind": "workflow",
