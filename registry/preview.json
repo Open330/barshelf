@@ -758,7 +758,7 @@
       "accent": "purple",
       "name": "Project Status",
       "description": "One Git project at a glance: branch, uncommitted changes, ahead and behind, and the latest commit.",
-      "version": "0.3.0",
+      "version": "0.3.1",
       "author": "barshelf",
       "icon": "point.3.connected.trianglepath.dotted",
       "kind": "workflow",
