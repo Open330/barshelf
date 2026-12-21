@@ -51,10 +51,13 @@ final class SnapshotDiskCacheTests: XCTestCase {
         cache.writeNow(written)
         cache.waitForWrites()
 
-        XCTAssertEqual(cache.load(widgetID: written.widgetID), written)
+        // Written with the language it was rendered in.
+        var expected = written
+        expected.language = cache.language
+        XCTAssertEqual(cache.load(widgetID: written.widgetID), expected)
         // Same format the runtime has always read and written.
         let data = try? Data(contentsOf: directory.appendingPathComponent("dev.test.round-trip.json"))
-        XCTAssertEqual(data.flatMap { try? WidgetSnapshot.deserialize($0) }, written)
+        XCTAssertEqual(data.flatMap { try? WidgetSnapshot.deserialize($0) }, expected)
     }
 
     func testThrottleHoldsTheWriteUntilTheWindowCloses() {

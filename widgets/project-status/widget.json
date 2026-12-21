@@ -4,7 +4,7 @@
   "id": "dev.barshelf.project-status",
   "name": "Project Status",
   "description": "One Git project at a glance: branch, uncommitted changes, ahead and behind, and the latest commit.",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "icon": "point.3.connected.trianglepath.dotted",
   "bucket": {
     "group": "Developer",

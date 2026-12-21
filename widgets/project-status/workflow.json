@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "kind": "workflow",
-  "_comment": "One Git project's branch, changes, upstream and latest commit, from the host's `git` source (BarShelf 0.7.48+), which runs only the /usr/bin/git commands permissions.exec allows. Without the Command Line Tools git runs only when Try Again is pressed, since each run makes macOS offer the install. Paths, branches and commit subjects are personal: exec output is sensitive. At half width (`widget.size` S) the Branch and Working tree tiles stack, so neither value is cut; the command in the tools banner carries word joiners after its hyphens so `--install` never splits.",
+  "_comment": "One Git project's branch, changes, upstream and latest commit, from the host's `git` source (BarShelf 0.7.48+), which runs only the /usr/bin/git commands permissions.exec allows. Without the Command Line Tools git runs only when Try Again is pressed, since each run makes macOS offer the install. Paths, branches and commit subjects are personal: exec output is sensitive. At half width (`widget.size` S) the Branch and Working tree tiles stack, so neither value is cut, and the last commit's short hash moves from beside \"Last commit\" to the line with its time, so the label stays on one line; the command in the tools banner carries word joiners after its hyphens so `--install` never splits.",
   "sources": {
     "git": {
       "use": "git",
@@ -218,12 +218,14 @@
                         "foreground": "secondary"
                       },
                       {
-                        "type": "spacer"
+                        "type": "spacer",
+                        "hidden": "${transforms.half}"
                       },
                       {
                         "type": "badge",
                         "text": "${sources.git.commitHash}",
-                        "tone": "neutral"
+                        "tone": "neutral",
+                        "hidden": "${transforms.half}"
                       }
                     ]
                   },
@@ -234,7 +236,7 @@
                   },
                   {
                     "type": "text",
-                    "text": "${date.relative(sources.git.commitMs)}",
+                    "text": "${if(transforms.half, concat(sources.git.commitHash, ' · ', date.relative(sources.git.commitMs)), date.relative(sources.git.commitMs))}",
                     "role": "caption",
                     "foreground": "secondary"
                   }
