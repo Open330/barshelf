@@ -41,13 +41,19 @@ public struct WidgetSnapshot: Codable, Equatable, Sendable {
     /// True only for a widget-supplied, explicitly redacted fallback tree.
     /// Optional so caches written before this field existed still decode.
     public var safeForSensitiveCache: Bool?
+    /// The app language (`WidgetLocalization.appLanguage`) the cached render
+    /// was made in, stamped by the render cache when it writes the snapshot.
+    /// A cache read back in another language is drawn but counts as never
+    /// refreshed, so its first refresh redraws it in the current language.
+    /// Nil in memory and in caches written before 0.7.49.
+    public var language: String?
     /// Transient — not persisted.
     public var isLoading: Bool = false
 
     private enum CodingKeys: String, CodingKey {
         case widgetID, viewTree, menuBarCardTree, updatedAt, error, safeForSensitiveCache
         case statusLabel, statusMetrics, statusTooltip, statusPrefix, statusIcon, statusTint, statusPresentation
-        case statusProblem
+        case statusProblem, language
     }
 
     public init(

@@ -461,10 +461,14 @@ final class MenuBarSyncTests: XCTestCase {
                 try FileManager.default.createDirectory(
                     at: cache.deletingLastPathComponent(), withIntermediateDirectories: true
                 )
-                try WidgetSnapshot(
+                var snapshot = WidgetSnapshot(
                     widgetID: id, viewTree: UINode(type: "text", text: "cached"), updatedAt: Date(),
                     statusMetrics: [StatusMetric(id: "load", label: "Load", number: reading, format: "percent")]
-                ).serialized().write(to: cache)
+                )
+                // Rendered in the language the app runs in: a cache from
+                // another language (or none recorded) loads as stale.
+                snapshot.language = WidgetLocalization.appLanguage
+                try snapshot.serialized().write(to: cache)
                 files.append(cache)
             }
             manifests.append(manifest)

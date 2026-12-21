@@ -41,7 +41,7 @@ final class DeveloperInboxWorkflowTests: XCTestCase {
 
     private func evaluate(
         prs: [JSONValue]?, notes: [JSONValue]? = [], prsError: JSONValue? = nil, notesError: JSONValue? = nil,
-        settings: JSONValue? = nil, storage: [String: JSONValue] = [:], locale: String = "en"
+        settings: JSONValue? = nil, storage: [String: JSONValue] = [:], locale: String = "en", size: String? = nil
     ) throws -> WorkflowEngine.Output {
         var errors: [String: JSONValue] = [:]
         if let prsError { errors["prs"] = prsError }
@@ -50,7 +50,8 @@ final class DeveloperInboxWorkflowTests: XCTestCase {
             try shipped(),
             sources: ["prs": prs.map(JSONValue.array) ?? .null, "notes": notes.map(JSONValue.array) ?? .null],
             settings: settings ?? self.settings(), storage: .object(storage),
-            widget: .object(["locale": .string(locale)]), errors: errors, nowMs: now
+            widget: .object(["locale": .string(locale)].merging(size.map { ["size": .string($0)] } ?? [:]) { $1 }),
+            errors: errors, nowMs: now
         )
     }
 
@@ -110,12 +111,45 @@ final class DeveloperInboxWorkflowTests: XCTestCase {
         XCTAssertTrue(words(missing.viewTree).contains("GitHub CLI not found"))
         XCTAssertEqual(missing.statusLabel, "—")
         let auth = try evaluate(prs: nil, prsError: .object(["kind": .string("auth"), "message": .string("gh auth login")]))
-        XCTAssertTrue(words(auth.viewTree).contains("GitHub sign-in required"))
+        // A word joiner after the hyphen: "sign- / in" never splits.
+        XCTAssertTrue(words(auth.viewTree).contains("GitHub sign-\u{2060}in required"))
+        XCTAssertTrue(words(auth.viewTree).contains("Copy Command"))
 
         let partial = try evaluate(prs: [], notes: nil, notesError: .object(["kind": .string("exit"), "message": .string("x")]))
         XCTAssertTrue(words(partial.viewTree).contains("Some GitHub data could not be loaded. Refresh to retry."))
         XCTAssertFalse(words(partial.viewTree).contains("Inbox zero"))
         XCTAssertEqual(partial.statusLabel, "—")
+    }
+
+    /// At half width (`widget.size` S) nothing sits beside what it would
+    /// cut: each problem's icon goes above its text, the count tiles stack,
+    /// and a review row's button goes under its time. Wider cards keep rows.
+    func testHalfWidthStacksWhatWouldBeCut() throws {
+        func stackTypes(_ output: WorkflowEngine.Output) -> [String] {
+            func walk(_ node: UINode) -> [UINode] { [node] + (node.children ?? []).flatMap(walk) }
+            return walk(output.viewTree).filter { $0.hidden != true && ($0.type == "hstack" || $0.type == "vstack") }.map(\.type)
+        }
+        let kinds = ["auth", "notFound", "offline", "rateLimited", "timeout", "exit"]
+        for kind in kinds {
+            let error: JSONValue = .object(["kind": .string(kind), "message": .string("x")])
+            let half = try evaluate(prs: nil, prsError: error, size: "S")
+            // After the root: the icon-and-text row, stacked.
+            XCTAssertEqual(stackTypes(half).dropFirst().first, "vstack", kind)
+            let full = try evaluate(prs: nil, prsError: error, size: "L")
+            XCTAssertEqual(stackTypes(full).dropFirst().first, "hstack", kind)
+        }
+        let half = try evaluate(prs: [pr(1)], size: "S")
+        // After the root: the count tiles, stacked.
+        XCTAssertEqual(stackTypes(half)[1], "vstack")
+        let full = try evaluate(prs: [pr(1)], size: "L")
+        XCTAssertEqual(stackTypes(full)[1], "hstack")
+        // The review row's action is under its time at half width.
+        func reviewRow(_ output: WorkflowEngine.Output) -> UINode? {
+            func walk(_ node: UINode) -> [UINode] { [node] + (node.children ?? []).flatMap(walk) }
+            return walk(output.viewTree).first { $0.children?.contains { $0.title == "Review" } == true }
+        }
+        XCTAssertEqual(reviewRow(half)?.type, "vstack")
+        XCTAssertEqual(reviewRow(full)?.type, "hstack")
     }
 
     /// Checks in a row, with each check's storage writes fed to the next

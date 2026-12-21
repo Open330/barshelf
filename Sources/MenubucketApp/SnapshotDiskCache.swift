@@ -41,6 +41,9 @@ final class SnapshotDiskCache {
 
     private let directory: URL?
     private let throttleInterval: TimeInterval
+    /// The language this process renders in: written into every snapshot,
+    /// and compared with the one a loaded snapshot was written in.
+    let language: String
     /// A scheduled write per widget (on the main queue), and the snapshot it
     /// will write — replaced by every newer snapshot until it fires.
     private var pendingPersists: [String: DispatchWorkItem] = [:]
@@ -54,10 +57,12 @@ final class SnapshotDiskCache {
 
     init(
         directory: URL? = SnapshotDiskCache.defaultDirectory,
-        throttleInterval: TimeInterval = SnapshotDiskCache.defaultThrottleInterval
+        throttleInterval: TimeInterval = SnapshotDiskCache.defaultThrottleInterval,
+        language: String = WidgetLocalization.appLanguage
     ) {
         self.directory = directory
         self.throttleInterval = throttleInterval
+        self.language = language
     }
 
     nonisolated func fileURL(for widgetID: String) -> URL? {
@@ -68,11 +73,23 @@ final class SnapshotDiskCache {
         return directory?.appendingPathComponent(String(sanitized) + ".json")
     }
 
+    /// The widget's cached snapshot. One rendered in another language (the
+    /// app's language changed since, which takes a relaunch), or in a cache
+    /// written before snapshots recorded their language, is still drawn,
+    /// so the card does not go blank, but loses its `updatedAt`: it counts
+    /// as never refreshed, so the first refresh trigger (opening the popup,
+    /// promotion to the menu bar) redraws it in the current language rather
+    /// than keeping "App / Folder / Website" under a Korean app until its
+    /// staleness window (a day for Quick Shelf) runs out.
     func load(widgetID: String) -> WidgetSnapshot? {
         guard let url = fileURL(for: widgetID),
-              let data = try? Data(contentsOf: url)
+              let data = try? Data(contentsOf: url),
+              var snapshot = try? WidgetSnapshot.deserialize(data)
         else { return nil }
-        return try? WidgetSnapshot.deserialize(data)
+        if snapshot.language != language {
+            snapshot.updatedAt = nil
+        }
+        return snapshot
     }
 
     /// Holds `snapshot` as the widget's latest and, if no window is open for
@@ -148,7 +165,7 @@ final class SnapshotDiskCache {
         }
         for snapshot in held { onThrottledWrite?(snapshot) }
         let directory = directory
-        let targets = held.map { ($0, fileURL(for: $0.widgetID)) }
+        let targets = held.map { (stamped($0), fileURL(for: $0.widgetID)) }
         Self.writeQueue.sync {
             for (snapshot, url) in targets {
                 Self.write(snapshot, to: url, in: directory)
@@ -165,7 +182,15 @@ final class SnapshotDiskCache {
     private func enqueueWrite(_ snapshot: WidgetSnapshot) {
         let directory = directory
         let url = fileURL(for: snapshot.widgetID)
-        Self.writeQueue.async { Self.write(snapshot, to: url, in: directory) }
+        let stamped = stamped(snapshot)
+        Self.writeQueue.async { Self.write(stamped, to: url, in: directory) }
+    }
+
+    /// `snapshot` as written to disk: with the language it was rendered in.
+    private func stamped(_ snapshot: WidgetSnapshot) -> WidgetSnapshot {
+        var stamped = snapshot
+        stamped.language = language
+        return stamped
     }
 
     nonisolated private static func write(
