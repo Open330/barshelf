@@ -76,10 +76,23 @@ final class TextShapeConsistencyTests: XCTestCase {
                            Bundle(for: Self.self).bundlePath]
         // The child is a plain test run of its own: none of the variables
         // Xcode or `swift test` hand this run (a configuration file that
-        // names this test, injected libraries), only the probe's.
+        // names this test, injected libraries), only the probe's and a
+        // sanitizer's runtime: the test bundle is built against it, and
+        // under `swift test --sanitize=thread` the child stops at launch
+        // unless the runtime is injected before the bundle loads.
         var environment = ProcessInfo.processInfo.environment.filter { key, _ in
             // XCTestConfigurationFilePath, XCTestSessionIdentifier, …
             !key.hasPrefix("XCTest") && !key.hasPrefix("XCInject") && key != "DYLD_INSERT_LIBRARIES"
+        }
+        // This process loaded it with the bundle rather than through the
+        // variable, so take its path from the loaded images.
+        let sanitizers = (0..<_dyld_image_count()).compactMap { index -> String? in
+            guard let name = _dyld_get_image_name(index) else { return nil }
+            let path = String(cString: name)
+            return path.contains("libclang_rt.") ? path : nil
+        }
+        if !sanitizers.isEmpty {
+            environment["DYLD_INSERT_LIBRARIES"] = sanitizers.joined(separator: ":")
         }
         environment[Self.probeVariable] = "1"
         child.environment = environment
