@@ -260,6 +260,10 @@ final class CalendarDigestTests: XCTestCase {
                                     "Work", "Join", "Calendar"])
         let both = try render(.object(value([event("sync", at(7, 14, 0), location: "Room 4 \(zoom)")])))
         XCTAssertTrue(both.texts.contains("Work · Room 4 \(zoom)"), "\(both.texts)")
+        for wrapped in ["\(zoom),", "<\(zoom)>", " \(zoom) ", "(\(zoom));"] {
+            let padded = try render(.object(value([event("sync", at(7, 14, 0), location: wrapped)])))
+            XCTAssertTrue(padded.texts.contains("Work"), "\(wrapped): \(padded.texts)")
+        }
         let notACall = try render(.object(value([event("sync", at(7, 14, 0), location: "https://example.com/room")])))
         XCTAssertTrue(notACall.texts.contains("Work · https://example.com/room"), "\(notACall.texts)")
     }

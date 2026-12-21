@@ -39,7 +39,7 @@
     },
     "place": {
       "use": "assign",
-      "from": "if(eq(text.replace(string(coalesce(sources.data.location, '')), string(coalesce(sources.data.meetingURL, '')), ''), ''), '', string(coalesce(sources.data.location, '')))"
+      "from": "if(eq(text.replace(text.replace(text.replace(text.replace(text.replace(text.replace(text.replace(text.replace(string(coalesce(sources.data.location, '')), string(coalesce(sources.data.meetingURL, '')), ''), ' ', ''), ',', ''), ';', ''), '<', ''), '>', ''), '(', ''), ')', ''), ''), '', string(coalesce(sources.data.location, '')))"
     },
     "details": {
       "use": "assign",

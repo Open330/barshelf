@@ -63,8 +63,10 @@ final class SnapshotCacheLanguageTests: XCTestCase {
         XCTAssertTrue(WidgetRuntime.needsMenuBarPopoverRefresh(snapshot: loaded!, staleAfterSec: 86_400, now: updatedAt))
     }
 
-    func testACacheWrittenBeforeLanguagesWereRecordedIsStale() throws {
-        // A 0.7.48 cache file: no "language" key.
+    func testACacheWrittenBeforeLanguagesWereRecordedKeepsItsTime() throws {
+        // A 0.7.48 cache file: no "language" key. It counts as the current
+        // language, so the first launch after the update does not dim every
+        // menu bar item until each refreshes.
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let old = try snapshot("dev.test.old", "Website").serialized()
         XCTAssertFalse(String(decoding: old, as: UTF8.self).contains("\"language\""))
@@ -73,7 +75,7 @@ final class SnapshotCacheLanguageTests: XCTestCase {
 
         let loaded = cache.load(widgetID: "dev.test.old")
         XCTAssertEqual(loaded?.viewTree, UINode(type: "text", text: "Website"))
-        XCTAssertNil(loaded?.updatedAt)
+        XCTAssertNotNil(loaded?.updatedAt)
         XCTAssertNil(loaded?.language)
     }
 }

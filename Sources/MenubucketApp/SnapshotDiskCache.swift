@@ -74,19 +74,21 @@ final class SnapshotDiskCache {
     }
 
     /// The widget's cached snapshot. One rendered in another language (the
-    /// app's language changed since, which takes a relaunch), or in a cache
-    /// written before snapshots recorded their language, is still drawn,
+    /// app's language changed since, which takes a relaunch) is still drawn,
     /// so the card does not go blank, but loses its `updatedAt`: it counts
     /// as never refreshed, so the first refresh trigger (opening the popup,
     /// promotion to the menu bar) redraws it in the current language rather
     /// than keeping "App / Folder / Website" under a Korean app until its
-    /// staleness window (a day for Quick Shelf) runs out.
+    /// staleness window (a day for Quick Shelf) runs out. A cache written
+    /// before snapshots recorded their language counts as the current one:
+    /// treating every such file as stale would dim every menu bar item on
+    /// the first launch after the update until each refreshed.
     func load(widgetID: String) -> WidgetSnapshot? {
         guard let url = fileURL(for: widgetID),
               let data = try? Data(contentsOf: url),
               var snapshot = try? WidgetSnapshot.deserialize(data)
         else { return nil }
-        if snapshot.language != language {
+        if let cached = snapshot.language, cached != language {
             snapshot.updatedAt = nil
         }
         return snapshot
