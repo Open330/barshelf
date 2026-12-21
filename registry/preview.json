@@ -1085,7 +1085,7 @@
       "accent": "green",
       "name": "GitHub Actions",
       "description": "Recent GitHub Actions runs for a repository you choose, with status colors; click a run to open it. The menu bar shows the watched branch's latest result, with optional notifications when it starts failing and when it passes again. Tells you when gh is missing or signed out.",
-      "version": "0.2.3",
+      "version": "0.2.4",
       "author": "barshelf",
       "icon": "bolt.horizontal.circle.fill",
       "kind": "workflow",
