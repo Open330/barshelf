@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "kind": "workflow",
-  "_comment": "The next event that has not ended, from the host's `calendar` source (EventKit, BarShelf 0.7.48+): an event under way stays, with its Join link, until it is over. The host picks it and labels its day and times in the app's language; this workflow words the countdown. A location that is only the call's link is left out (the Join button opens it). macOS asks for Calendar access once, when the card is open or its button is pressed. Event details are personal: the widget is sensitive (never logged or cached, no desktop widget).",
+  "_comment": "The next event that has not ended, from the host's `calendar` source (EventKit, BarShelf 0.7.48+): an event under way stays, with its Join link, until it is over. The host picks it and labels its day and times in the app's language; this workflow words the countdown. A location that is only the call's link is left out (the Join button opens it). At half width (`widget.size` S) the countdown badge goes under the title, so a long one never squeezes the title. macOS asks for Calendar access once, when the card is open or its button is pressed. Event details are personal: the widget is sensitive (never logged or cached, no desktop widget).",
   "sources": {
     "data": {
       "use": "calendar",
@@ -71,24 +71,46 @@
             "spacing": 5,
             "children": [
               {
-                "type": "hstack",
-                "spacing": 6,
-                "children": [
-                  {
-                    "type": "text",
-                    "text": "${transforms.title}",
-                    "role": "title",
-                    "lineLimit": 2
-                  },
-                  {
-                    "type": "spacer"
-                  },
-                  {
-                    "type": "badge",
-                    "text": "${transforms.relative}",
-                    "tone": "${transforms.tone}"
+                "switch": "${if(eq(string(coalesce(widget.size, 'M')), 'S'), 'stacked', 'row')}",
+                "cases": {
+                  "stacked": {
+                    "type": "vstack",
+                    "spacing": 4,
+                    "children": [
+                      {
+                        "type": "text",
+                        "text": "${transforms.title}",
+                        "role": "title",
+                        "lineLimit": 2
+                      },
+                      {
+                        "type": "badge",
+                        "text": "${transforms.relative}",
+                        "tone": "${transforms.tone}"
+                      }
+                    ]
                   }
-                ]
+                },
+                "default": {
+                  "type": "hstack",
+                  "spacing": 6,
+                  "children": [
+                    {
+                      "type": "text",
+                      "text": "${transforms.title}",
+                      "role": "title",
+                      "lineLimit": 2
+                    },
+                    {
+                      "type": "spacer"
+                    },
+                    {
+                      "type": "badge",
+                      "text": "${transforms.relative}",
+                      "tone": "${transforms.tone}"
+                    }
+                  ]
+                }
               },
               {
                 "type": "text",

@@ -91,6 +91,7 @@ public enum CalendarDigest {
         rangeStyle.calendar = calendar
         rangeStyle.timeZone = calendar.timeZone
         let title = event.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        func time(_ date: Date) -> String { keepingDayPeriod(date.formatted(timeStyle.locale(locale)), locale: locale, calendar: calendar) }
         return .object([
             "status": .string("ok"),
             "lookAheadDays": .number(Double(days)),
@@ -107,11 +108,31 @@ public enum CalendarDigest {
             "minutesPart": .number(Double(minutes % 60)),
             "daysUntil": .number(Double(hours / 24)),
             "day": .string(event.start.formatted(dayStyle.locale(locale))),
-            "startTime": .string(event.start.formatted(timeStyle.locale(locale))),
-            "endTime": .string(event.end.formatted(timeStyle.locale(locale))),
-            "timeRange": .string((event.start..<max(event.start, event.end)).formatted(rangeStyle.locale(locale))),
+            "startTime": .string(time(event.start)),
+            "endTime": .string(time(event.end)),
+            "timeRange": .string(keepingDayPeriod(
+                (event.start..<max(event.start, event.end)).formatted(rangeStyle.locale(locale)),
+                locale: locale, calendar: calendar
+            )),
             "spansDays": .bool(spansDays),
         ])
+    }
+
+    /// The formatter's string with the space between an AM/PM word and its
+    /// time made a no-break space, so a narrow card never ends a line on
+    /// "오전" and starts the next with "11:30". Nothing else changes; English
+    /// already joins "4:11 AM" with a narrow no-break space.
+    static func keepingDayPeriod(_ text: String, locale: Locale, calendar: Calendar) -> String {
+        var symbols = calendar
+        symbols.locale = locale
+        var text = text
+        for symbol in [symbols.amSymbol, symbols.pmSymbol] where !symbol.isEmpty {
+            let word = NSRegularExpression.escapedPattern(for: symbol)
+            text = text
+                .replacingOccurrences(of: "(\(word)) (?=\\d)", with: "$1\u{00A0}", options: .regularExpression)
+                .replacingOccurrences(of: "(?<=\\d) (\(word))", with: "\u{00A0}$1", options: .regularExpression)
+        }
+        return text
     }
 
     private static let preferredHosts = [

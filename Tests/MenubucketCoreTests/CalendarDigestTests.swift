@@ -75,15 +75,17 @@ final class CalendarDigestTests: XCTestCase {
         XCTAssertEqual(en["timeRange"], .string("9:05\u{2009}\u{2013}\u{2009}9:30\u{202F}AM"))
         let ko = value([event("sync", at(8, 9, 5), minutes: 25)], locale: "ko")
         XCTAssertEqual(ko["day"], .string("12월 8일 (화)"))
-        XCTAssertEqual(ko["startTime"], .string("오전 9:05"))
-        XCTAssertEqual(ko["timeRange"], .string("오전 9:05~9:30"))
+        XCTAssertEqual(ko["startTime"], .string("오전\u{00A0}9:05"))
+        XCTAssertEqual(ko["timeRange"], .string("오전\u{00A0}9:05~9:30"))
     }
 
     /// Times read the way macOS writes them, not "04:11 AM–05:11 AM" or
     /// "오전 04:12–오전 05:12": one AM/PM for a range within it, the hour
     /// without a leading zero on a 12-hour clock, and the locale's own
-    /// 24-hour form. The strings are Foundation's; the locales are fixed,
-    /// so the machine's own settings do not matter.
+    /// 24-hour form. The strings are Foundation's, with the space after
+    /// "오전"/"오후" made no-break so a narrow card never splits it from its
+    /// time; the locales are fixed, so the machine's own settings do not
+    /// matter.
     func testTimesAndRangesAreWrittenTheWayMacOSWritesThem() {
         var h23 = Locale.Components(identifier: "en")
         h23.hourCycle = .zeroToTwentyThree
@@ -96,19 +98,19 @@ final class CalendarDigestTests: XCTestCase {
         let cases: [(Date, Date, [[String]])] = [
             (at(8, 4, 11), at(8, 5, 11), [
                 ["4:11\(thin)5:11\(nb)AM", "4:11\(nb)AM", "5:11\(nb)AM"],
-                ["오전 4:11~5:11", "오전 4:11", "오전 5:11"],
+                ["오전\u{00A0}4:11~5:11", "오전\u{00A0}4:11", "오전\u{00A0}5:11"],
                 ["04:11\(thin)05:11", "04:11", "05:11"],
                 ["04:11\(thin)05:11", "04:11", "05:11"],
             ]),
             (at(8, 11, 30), at(8, 13, 0), [
                 ["11:30\(nb)AM\(thin)1:00\(nb)PM", "11:30\(nb)AM", "1:00\(nb)PM"],
-                ["오전 11:30 ~ 오후 1:00", "오전 11:30", "오후 1:00"],
+                ["오전\u{00A0}11:30 ~ 오후\u{00A0}1:00", "오전\u{00A0}11:30", "오후\u{00A0}1:00"],
                 ["11:30\(thin)13:00", "11:30", "13:00"],
                 ["11:30\(thin)13:00", "11:30", "13:00"],
             ]),
             (at(8, 16, 11), at(8, 17, 11), [
                 ["4:11\(thin)5:11\(nb)PM", "4:11\(nb)PM", "5:11\(nb)PM"],
-                ["오후 4:11~5:11", "오후 4:11", "오후 5:11"],
+                ["오후\u{00A0}4:11~5:11", "오후\u{00A0}4:11", "오후\u{00A0}5:11"],
                 ["16:11\(thin)17:11", "16:11", "17:11"],
                 ["16:11\(thin)17:11", "16:11", "17:11"],
             ]),
@@ -135,7 +137,7 @@ final class CalendarDigestTests: XCTestCase {
         let thin = "\u{2009}\u{2013}\u{2009}", nb = "\u{202F}"
         let cases: [(Locale, Date, Date, String)] = [
             (Locale(identifier: "en_US"), at(8, 23, 0), at(9, 1, 0), "Tue, Dec 8 at 11:00\(nb)PM\(thin)Wed, Dec 9 at 1:00\(nb)AM"),
-            (Locale(identifier: "ko_KR"), at(8, 23, 0), at(9, 1, 0), "12월 8일 (화) 오후 11:00 ~ 12월 9일 (수) 오전 1:00"),
+            (Locale(identifier: "ko_KR"), at(8, 23, 0), at(9, 1, 0), "12월 8일 (화) 오후\u{00A0}11:00 ~ 12월 9일 (수) 오전\u{00A0}1:00"),
             (Locale(identifier: "en_GB"), at(8, 23, 0), at(9, 1, 0), "Tue 8 Dec at 23:00\(thin)Wed 9 Dec at 01:00"),
             (Locale(components: h23), at(8, 23, 0), at(9, 1, 0), "Tue, Dec 8 at 23:00\(thin)Wed, Dec 9 at 01:00"),
             (Locale(identifier: "en_US"), at(8, 10, 0), at(10, 11, 0), "Tue, Dec 8 at 10:00\(nb)AM\(thin)Thu, Dec 10 at 11:00\(nb)AM"),
@@ -171,7 +173,13 @@ final class CalendarDigestTests: XCTestCase {
 
     // MARK: The widget's words
 
-    private func render(_ data: JSONValue, locale: String = "en", errors: [String: JSONValue] = [:]) throws -> (status: String?, tooltip: String?, texts: [String]) {
+    private func render(_ data: JSONValue, locale: String = "en", size: String = "M",
+                        errors: [String: JSONValue] = [:]) throws -> (status: String?, tooltip: String?, texts: [String]) {
+        try renderTree(data, locale: locale, size: size, errors: errors).summary
+    }
+
+    private func renderTree(_ data: JSONValue, locale: String = "en", size: String = "M",
+                            errors: [String: JSONValue] = [:]) throws -> (tree: UINode, summary: (status: String?, tooltip: String?, texts: [String])) {
         let dir = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().appendingPathComponent("widgets/next-meeting")
         let manifest = try Manifest.decode(from: Data(contentsOf: dir.appendingPathComponent("widget.json")))
@@ -179,12 +187,33 @@ final class CalendarDigestTests: XCTestCase {
         let definition = manifest.localization(for: locale)?.workflow(workflow) ?? workflow
         let output = try WorkflowEngine.evaluate(
             definition, sources: ["data": data], settings: manifest.settingsDefaults(),
-            widget: .object(["locale": .string(locale)]), errors: errors
+            widget: .object(["locale": .string(locale), "size": .string(size)]), errors: errors
         )
         func texts(_ node: UINode) -> [String] {
             [node.text, node.title, node.subtitle].compactMap { $0 } + (node.children ?? []).flatMap(texts)
         }
-        return (output.statusLabel, output.statusTooltip, texts(output.viewTree))
+        return (output.viewTree, (output.statusLabel, output.statusTooltip, texts(output.viewTree)))
+    }
+
+    /// At half width the countdown badge goes under the title: beside it, a
+    /// long one ("22시간 30분 후") squeezed the title to "디자 / 인…". At
+    /// full width they share a row.
+    func testTheBadgeGoesUnderTheTitleAtHalfWidth() throws {
+        func all(_ node: UINode) -> [UINode] { [node] + (node.children ?? []).flatMap(all) }
+        func titleRow(_ tree: UINode) -> UINode? {
+            all(tree).first { $0.children?.contains { $0.type == "badge" } == true }
+        }
+        for locale in ["en", "ko"] {
+            let data = JSONValue.object(value([event("Design review", at(8, 11, 30), minutes: 90)], locale: locale))
+            let half = try XCTUnwrap(titleRow(renderTree(data, locale: locale, size: "S").tree), locale)
+            XCTAssertEqual(half.type, "vstack", locale)
+            XCTAssertEqual(half.children?.map(\.type), ["text", "badge"], locale)
+            XCTAssertEqual(half.children?.last?.text, locale == "ko" ? "22시간 30분 후" : "In 22 hr 30 min")
+            let full = try XCTUnwrap(titleRow(renderTree(data, locale: locale, size: "M").tree), locale)
+            XCTAssertEqual(full.type, "hstack", locale)
+            XCTAssertEqual(try render(data, locale: locale, size: "S").texts, try render(data, locale: locale).texts,
+                           "same words in the same order (\(locale))")
+        }
     }
 
     func testTheCardReadsLikeTheScriptDid() throws {
@@ -196,7 +225,7 @@ final class CalendarDigestTests: XCTestCase {
                                   "Work · Room 4", "Join", "Calendar"])
         let ko = try render(.object(value([event("디자인 리뷰", at(7, 14, 5))], locale: "ko")), locale: "ko")
         XCTAssertEqual(ko.status, "1시간 5분 후")
-        XCTAssertEqual(ko.texts, ["디자인 리뷰", "1시간 5분 후", "12월 7일 (월) · 오후 2:05~2:35", "Work", "캘린더"])
+        XCTAssertEqual(ko.texts, ["디자인 리뷰", "1시간 5분 후", "12월 7일 (월) · 오후\u{00A0}2:05~2:35", "Work", "캘린더"])
     }
 
     /// The card's time line: the day, then the range as macOS writes it;
@@ -210,7 +239,7 @@ final class CalendarDigestTests: XCTestCase {
         XCTAssertEqual(try line(value([event("late", at(7, 23, 0), minutes: 120)])),
                        "Mon, Dec 7 at 11:00\u{202F}PM\u{2009}\u{2013}\u{2009}Tue, Dec 8 at 1:00\u{202F}AM")
         XCTAssertEqual(try line(value([event("late", at(7, 23, 0), minutes: 120)], locale: "ko"), locale: "ko"),
-                       "12월 7일 (월) 오후 11:00 ~ 12월 8일 (화) 오전 1:00")
+                       "12월 7일 (월) 오후\u{00A0}11:00 ~ 12월 8일 (화) 오전\u{00A0}1:00")
         XCTAssertEqual(try line(value([event("off", at(8, 0, 0), minutes: 1440, allDay: true)], includeAllDay: true)),
                        "Tue, Dec 8 · All day")
         XCTAssertEqual(try line(value([event("off", at(8, 0, 0), minutes: 1440, allDay: true)], includeAllDay: true, locale: "ko"), locale: "ko"),
