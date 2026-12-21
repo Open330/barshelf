@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "kind": "workflow",
-  "_comment": "The next event that has not ended, from the host's `calendar` source (EventKit, BarShelf 0.7.48+): an event under way stays, with its Join link, until it is over. The host picks it and labels its day and times in the app's language; this workflow words the countdown. macOS asks for Calendar access once, when the card is open or its button is pressed. Event details are personal: the widget is sensitive (never logged or cached, no desktop widget).",
+  "_comment": "The next event that has not ended, from the host's `calendar` source (EventKit, BarShelf 0.7.48+): an event under way stays, with its Join link, until it is over. The host picks it and labels its day and times in the app's language; this workflow words the countdown. A location that is only the call's link is left out (the Join button opens it). macOS asks for Calendar access once, when the card is open or its button is pressed. Event details are personal: the widget is sensitive (never logged or cached, no desktop widget).",
   "sources": {
     "data": {
       "use": "calendar",
@@ -35,11 +35,15 @@
     },
     "range": {
       "use": "assign",
-      "from": "if(sources.data.allDay, concat(sources.data.day, if(transforms.ko, ' · 종일', ' · All day')), concat(sources.data.day, ' · ', sources.data.startTime, '–', sources.data.endTime))"
+      "from": "if(sources.data.allDay, concat(sources.data.day, if(transforms.ko, ' · 종일', ' · All day')), if(eq(sources.data.timeRange, null), concat(sources.data.day, ' · ', sources.data.startTime, '–', sources.data.endTime), if(sources.data.spansDays, sources.data.timeRange, concat(sources.data.day, ' · ', sources.data.timeRange))))"
+    },
+    "place": {
+      "use": "assign",
+      "from": "if(eq(text.replace(string(coalesce(sources.data.location, '')), string(coalesce(sources.data.meetingURL, '')), ''), ''), '', string(coalesce(sources.data.location, '')))"
     },
     "details": {
       "use": "assign",
-      "from": "if(eq(sources.data.location, ''), sources.data.calendar, if(eq(sources.data.calendar, ''), sources.data.location, concat(sources.data.calendar, ' · ', sources.data.location)))"
+      "from": "if(eq(transforms.place, ''), sources.data.calendar, if(eq(sources.data.calendar, ''), transforms.place, concat(sources.data.calendar, ' · ', transforms.place)))"
     },
     "tone": {
       "use": "assign",
@@ -215,7 +219,7 @@
               },
               {
                 "type": "button",
-                "title": "Open Calendars Settings",
+                "title": "Open Settings",
                 "icon": "gearshape",
                 "action": {
                   "type": "openURL",
