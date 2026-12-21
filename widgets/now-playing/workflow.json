@@ -92,7 +92,7 @@
               },
               {
                 "type": "button",
-                "title": "Open Automation Settings",
+                "title": "Open Settings",
                 "icon": "gearshape",
                 "action": {
                   "type": "openURL",

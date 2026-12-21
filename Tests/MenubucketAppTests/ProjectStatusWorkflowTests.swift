@@ -209,60 +209,85 @@ final class ProjectStatusHalfWidthTests: XCTestCase {
         ])
     }
 
-    private func tree(size: String, remote: String = "", github: Bool = false,
+    /// The card in `locale`, with widget.json's localization applied as the
+    /// host does.
+    private func tree(size: String, locale: String = "en", remote: String = "", github: Bool = false,
                       errors: [String: JSONValue] = [:]) throws -> UINode {
+        let manifest = try Manifest.decode(
+            from: Data(contentsOf: widgetDirectory.appendingPathComponent("widget.json")))
         let workflow = try WorkflowDefinition.decode(
             from: Data(contentsOf: widgetDirectory.appendingPathComponent("workflow.json")))
+        let definition = manifest.localization(for: locale)?.workflow(workflow) ?? workflow
         let sources: [String: JSONValue] = errors.isEmpty ? ["git": git(remote: remote, github: github)] : [:]
         return try WorkflowEngine.evaluate(
-            workflow, sources: sources, settings: .object(["projectDirectory": .string("/Users/example/barshelf")]),
-            widget: .object(["locale": .string("en"), "size": .string(size)]), errors: errors
+            definition, sources: sources, settings: .object(["projectDirectory": .string("/Users/example/barshelf")]),
+            widget: .object(["locale": .string(locale), "size": .string(size)]), errors: errors
         ).viewTree
     }
+
+    /// The words the tests look for, per language.
+    private static let words: [String: [String: String]] = [
+        "en": ["changed": "3 changed", "Branch": "Branch", "Working tree": "Working tree", "Upstream": "Upstream",
+               "fetch": "origin/feat/git-source · as of the last fetch", "Finder": "Finder", "Refresh": "Refresh",
+               "GitHub": "GitHub", "Remote": "Remote"],
+        "ko": ["changed": "3개 변경됨", "Branch": "브랜치", "Working tree": "작업 트리", "Upstream": "업스트림",
+               "fetch": "origin/feat/git-source · 마지막 fetch 기준", "Finder": "Finder", "Refresh": "새로고침",
+               "GitHub": "GitHub", "Remote": "원격"],
+    ]
 
     private func all(_ node: UINode) -> [UINode] {
         [node] + ((node.children ?? []) + (node.items ?? [])).flatMap(all)
     }
 
     func testValuesAreNotHeldToOneLineAndTilesStackAtHalfWidth() throws {
-        let half = try tree(size: "S")
-        let nodes = all(half)
-        // Each value once: the branch only in its tile, the count only in
-        // the Working tree tile.
-        XCTAssertEqual(nodes.filter { $0.text == "feat/git-source" }.count, 1)
-        XCTAssertEqual(nodes.filter { $0.text == "3 changed" }.count, 1)
-        for text in ["feat/git-source", "3 changed", "Branch", "Working tree", "Upstream",
-                     "origin/feat/git-source · as of the last fetch"] {
-            let node = try XCTUnwrap(nodes.first { $0.text == text }, text)
-            XCTAssertNotEqual(node.lineLimit, 1, "\(text) is cut to one line at half width")
-        }
-        // The Branch and Working tree tiles: one under another at half
-        // width, side by side at full width.
-        func tiles(_ nodes: [UINode]) -> UINode? {
-            nodes.first { node in
-                node.children?.count == 2 && node.children?.allSatisfy { $0.type == "card" } == true
-                    && all(node).contains { $0.text == "Branch" }
+        for (locale, word) in Self.words {
+            let half = try tree(size: "S", locale: locale)
+            let nodes = all(half)
+            // Each value once: the branch only in its tile, the count only in
+            // the Working tree tile.
+            XCTAssertEqual(nodes.filter { $0.text == "feat/git-source" }.count, 1, locale)
+            XCTAssertEqual(nodes.filter { $0.text == word["changed"] }.count, 1, locale)
+            for key in ["changed", "Branch", "Working tree", "Upstream", "fetch"] {
+                let text = try XCTUnwrap(word[key])
+                let node = try XCTUnwrap(nodes.first { $0.text == text }, "\(locale): \(text)")
+                XCTAssertNotEqual(node.lineLimit, 1, "\(text) is cut to one line at half width (\(locale))")
             }
+            XCTAssertNotEqual(try XCTUnwrap(nodes.first { $0.text == "feat/git-source" }).lineLimit, 1, locale)
+            // The Branch and Working tree tiles: one under another at half
+            // width, side by side at full width.
+            func tiles(_ nodes: [UINode]) -> UINode? {
+                nodes.first { node in
+                    node.children?.count == 2 && node.children?.allSatisfy { $0.type == "card" } == true
+                        && all(node).contains { $0.text == word["Branch"] }
+                }
+            }
+            XCTAssertEqual(tiles(nodes)?.type, "vstack", "two tiles side by side cut both at half width (\(locale))")
+            XCTAssertEqual(tiles(all(try tree(size: "M", locale: locale)))?.type, "hstack", locale)
         }
-        XCTAssertEqual(tiles(nodes)?.type, "vstack", "two tiles side by side cut both at half width")
-        XCTAssertEqual(tiles(all(try tree(size: "M")))?.type, "hstack")
     }
 
     /// A row of buttons alone stacks them when they do not fit side by
     /// side (`NodeView.actionRow`); any other part in the row (a `none`
     /// left by a missing remote) made it a plain row that cut them.
     func testButtonRowsCanStackWithAndWithoutARemote() throws {
-        for (remote, github) in [("", false), ("https://github.com/o/r", true), ("https://git.example.com/o/r", false)] {
-            let rows = all(try tree(size: "S", remote: remote, github: github))
-                .filter { $0.type == "hstack" && $0.children?.contains { $0.type == "button" } == true }
-            XCTAssertFalse(rows.isEmpty)
-            for row in rows { XCTAssertNotNil(NodeView.actionRow(row), "remote \(remote)") }
-            let shown = rows.flatMap { $0.children ?? [] }.filter { $0.hidden != true }.compactMap(\.title)
-            XCTAssertEqual(shown, remote.isEmpty ? ["Finder", "Refresh"] : ["Finder", github ? "GitHub" : "Remote", "Refresh"])
+        for (locale, word) in Self.words {
+            for (remote, github) in [("", false), ("https://github.com/o/r", true), ("https://git.example.com/o/r", false)] {
+                let rows = all(try tree(size: "S", locale: locale, remote: remote, github: github))
+                    .filter { $0.type == "hstack" && $0.children?.contains { $0.type == "button" } == true }
+                XCTAssertFalse(rows.isEmpty)
+                for row in rows { XCTAssertNotNil(NodeView.actionRow(row), "\(locale) remote \(remote)") }
+                let shown = rows.flatMap { $0.children ?? [] }.filter { $0.hidden != true }.compactMap(\.title)
+                let expected = remote.isEmpty ? ["Finder", "Refresh"] : ["Finder", github ? "GitHub" : "Remote", "Refresh"]
+                XCTAssertEqual(shown, expected.map { word[$0]! }, locale)
+            }
+            let tools = all(try tree(size: "S", locale: locale,
+                                     errors: ["git": WorkflowSourceFailure(kind: .notFound, message: "git-tools-missing").value]))
+            for row in tools where row.type == "hstack" { XCTAssertNotNil(NodeView.actionRow(row), locale) }
+            // The command's flag never splits from its dashes ("-- / install"),
+            // in the Korean sentence too.
+            let banner = try XCTUnwrap(tools.first { $0.text?.contains("xcode-") == true }?.text, locale)
+            XCTAssertTrue(banner.contains("xcode-\u{2060}select -\u{2060}-\u{2060}install"), "\(locale): \(banner)")
+            XCTAssertEqual(banner.hasPrefix("Git은"), locale == "ko", "\(locale) banner untranslated: \(banner)")
         }
-        let tools = all(try tree(size: "S", errors: ["git": WorkflowSourceFailure(kind: .notFound, message: "git-tools-missing").value]))
-        for row in tools where row.type == "hstack" { XCTAssertNotNil(NodeView.actionRow(row)) }
-        // The command's flag never splits from its dashes ("-- / install").
-        XCTAssertTrue(tools.contains { $0.text?.contains("xcode-\u{2060}select -\u{2060}-\u{2060}install") == true })
     }
 }

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "kind": "workflow",
-  "_comment": "Review requests and unread notifications through gh (BarShelf 0.7.48+, text.replace). Opt-in review-request alerts: the PR URLs of the last check are kept in widget storage only while the setting is on; a request missing from them is new. Alerts fire on a rising edge, so two alternate on a stored parity: consecutive checks that each bring new requests still notify each time. Everything here is the person's private GitHub activity: exec output is sensitive. `seen-review-requests` was the 0.2 script's key; it is cleared.",
+  "_comment": "Review requests and unread notifications through gh (BarShelf 0.7.48+, text.replace). Opt-in review-request alerts: the PR URLs of the last check are kept in widget storage only while the setting is on; a request missing from them is new. Alerts fire on a rising edge, so two alternate on a stored parity: consecutive checks that each bring new requests still notify each time. Everything here is the person's private GitHub activity: exec output is sensitive. `seen-review-requests` was the 0.2 script's key; it is cleared. At half width (`widget.size` S) the count tiles stack, a review row's button goes under its time, and each problem's icon sits above its text, so no heading or button is cut; \"sign-in\" carries a word joiner after its hyphen so it never splits.",
   "sources": {
     "prs": {
       "use": "exec",
@@ -50,6 +50,10 @@
     "ko": {
       "use": "assign",
       "from": "or(eq(coalesce(widget.locale, ''), 'ko'), or(eq(text.truncate(coalesce(widget.locale, ''), 3), 'ko-…'), eq(text.truncate(coalesce(widget.locale, ''), 3), 'ko_…')))"
+    },
+    "half": {
+      "use": "assign",
+      "from": "eq(coalesce(widget.size, 'L'), 'S')"
     },
     "state": {
       "use": "assign",
@@ -188,7 +192,7 @@
         "spacing": 8,
         "children": [
           {
-            "type": "hstack",
+            "type": "${if(transforms.half, 'vstack', 'hstack')}",
             "spacing": 6,
             "children": [
               {
@@ -313,7 +317,7 @@
                     "lineLimit": 2
                   },
                   {
-                    "type": "hstack",
+                    "type": "${if(transforms.half, 'vstack', 'hstack')}",
                     "spacing": 5,
                     "children": [
                       {
@@ -324,7 +328,8 @@
                         "lineLimit": 1
                       },
                       {
-                        "type": "spacer"
+                        "type": "spacer",
+                        "hidden": "${transforms.half}"
                       },
                       {
                         "type": "button",
@@ -414,7 +419,7 @@
         "spacing": 8,
         "children": [
           {
-            "type": "hstack",
+            "type": "${if(transforms.half, 'vstack', 'hstack')}",
             "spacing": 8,
             "children": [
               {
@@ -476,7 +481,7 @@
         "spacing": 8,
         "children": [
           {
-            "type": "hstack",
+            "type": "${if(transforms.half, 'vstack', 'hstack')}",
             "spacing": 8,
             "children": [
               {
@@ -495,7 +500,7 @@
                 "children": [
                   {
                     "type": "text",
-                    "text": "GitHub sign-in required",
+                    "text": "GitHub sign-\u2060in required",
                     "role": "body"
                   },
                   {
@@ -514,7 +519,7 @@
             "children": [
               {
                 "type": "button",
-                "title": "Copy gh auth login",
+                "title": "Copy Command",
                 "icon": "doc.on.doc",
                 "action": {
                   "type": "copyText",
@@ -539,7 +544,7 @@
         "spacing": 8,
         "children": [
           {
-            "type": "hstack",
+            "type": "${if(transforms.half, 'vstack', 'hstack')}",
             "spacing": 8,
             "children": [
               {
@@ -578,7 +583,7 @@
         "spacing": 8,
         "children": [
           {
-            "type": "hstack",
+            "type": "${if(transforms.half, 'vstack', 'hstack')}",
             "spacing": 8,
             "children": [
               {
@@ -617,7 +622,7 @@
         "spacing": 8,
         "children": [
           {
-            "type": "hstack",
+            "type": "${if(transforms.half, 'vstack', 'hstack')}",
             "spacing": 8,
             "children": [
               {
@@ -671,7 +676,7 @@
       "spacing": 8,
       "children": [
         {
-          "type": "hstack",
+          "type": "${if(transforms.half, 'vstack', 'hstack')}",
           "spacing": 8,
           "children": [
             {

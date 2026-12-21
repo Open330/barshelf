@@ -94,7 +94,7 @@ enum EventKitSources {
         // events(matching:) cannot report a failure: a store that has broken
         // reads as an empty calendar ("No upcoming events").
         return CalendarDigest.value(of: events, days: days, includeAllDay: includeAllDay, now: now,
-                                    calendar: gregorian, locale: Self.locale(locale))
+                                    calendar: gregorian, locale: Self.clockLocale(locale))
     }
 
     // MARK: Access
@@ -146,6 +146,15 @@ enum EventKitSources {
 
     private static func locale(_ identifier: String) -> Locale {
         Locale(identifier: identifier.isEmpty ? "en" : identifier)
+    }
+
+    /// The app's language with this Mac's clock: its 24-hour setting (or its
+    /// region's custom), so a meeting reads "16:11 – 17:11" where the menu
+    /// bar clock does, whichever language the app is in.
+    static func clockLocale(_ identifier: String, hourCycle: Locale.HourCycle = Locale.autoupdatingCurrent.hourCycle) -> Locale {
+        var components = Locale.Components(locale: locale(identifier))
+        components.hourCycle = hourCycle
+        return Locale(components: components)
     }
 
     /// A whole number from `value`, clamped before converting: Int(_:) traps

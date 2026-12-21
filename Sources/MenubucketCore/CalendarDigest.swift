@@ -39,7 +39,7 @@ public enum CalendarDigest {
     /// `{ status: "empty", lookAheadDays }`, or `{ status: "ok", lookAheadDays,
     /// title, startMs, endMs, allDay, calendar, location, meetingURL, running,
     /// minutesUntil, hoursUntil, minutesPart, daysUntil, day, startTime,
-    /// endTime }` for the event that starts first among those that have not
+    /// endTime, timeRange, spansDays }` for the event that starts first among those that have not
     /// ended and start before `now + days`. An event under way counts, so its
     /// Join link stays until it is over. All-day events count only with
     /// `includeAllDay`.
@@ -47,7 +47,9 @@ public enum CalendarDigest {
     /// `minutesUntil` rounds up and is 0 once the event has started;
     /// `hoursUntil`, `minutesPart` and `daysUntil` split it (the workflow has
     /// no division). `day` ("Mon, Dec 7"), `startTime` and `endTime`
-    /// ("09:05 AM") are in `locale`.
+    /// ("9:05 AM") and `timeRange` ("9:05 – 9:30 AM") are in `locale`, as
+    /// macOS writes them; `timeRange` names both days when `spansDays`
+    /// ("Mon, Dec 7 at 11:00 PM – Tue, Dec 8 at 1:00 AM").
     public static func value(
         of events: [Event],
         days: Int = defaultDays,
@@ -71,11 +73,25 @@ public enum CalendarDigest {
         var dayStyle = Date.FormatStyle(date: .omitted, time: .omitted).weekday(.abbreviated).month(.abbreviated).day()
         dayStyle.calendar = calendar
         dayStyle.timeZone = calendar.timeZone
-        var timeStyle = Date.FormatStyle(date: .omitted, time: .omitted)
-            .hour(.twoDigits(amPM: .abbreviated)).minute(.twoDigits)
+        // The system's own short time and time range, so the card reads the
+        // way macOS writes them: "4:11 – 5:11 AM", "오전 4:12~5:12",
+        // "16:11 – 17:11" with a 24-hour clock (`locale`'s hour cycle).
+        // (`.hour()` is the locale's own hour: "4:11 AM", "오전 4:11", "04:11"
+        // in en_GB, as DateFormatter's short time; `time: .shortened` drops
+        // en_GB's leading zero.)
+        var timeStyle = Date.FormatStyle(date: .omitted, time: .omitted).hour().minute()
         timeStyle.calendar = calendar
         timeStyle.timeZone = calendar.timeZone
+        // An event that ends on a later day (past midnight, or over several
+        // days) names both days: "Tue, Dec 8 at 11:00 PM – Wed, Dec 9 at 1:00 AM".
+        let spansDays = !calendar.isDate(event.start, inSameDayAs: event.end)
+        var rangeStyle = spansDays
+            ? Date.IntervalFormatStyle().weekday(.abbreviated).month(.abbreviated).day().hour().minute()
+            : Date.IntervalFormatStyle().hour().minute()
+        rangeStyle.calendar = calendar
+        rangeStyle.timeZone = calendar.timeZone
         let title = event.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        func time(_ date: Date) -> String { keepingDayPeriod(date.formatted(timeStyle.locale(locale)), locale: locale, calendar: calendar) }
         return .object([
             "status": .string("ok"),
             "lookAheadDays": .number(Double(days)),
@@ -92,9 +108,31 @@ public enum CalendarDigest {
             "minutesPart": .number(Double(minutes % 60)),
             "daysUntil": .number(Double(hours / 24)),
             "day": .string(event.start.formatted(dayStyle.locale(locale))),
-            "startTime": .string(event.start.formatted(timeStyle.locale(locale))),
-            "endTime": .string(event.end.formatted(timeStyle.locale(locale))),
+            "startTime": .string(time(event.start)),
+            "endTime": .string(time(event.end)),
+            "timeRange": .string(keepingDayPeriod(
+                (event.start..<max(event.start, event.end)).formatted(rangeStyle.locale(locale)),
+                locale: locale, calendar: calendar
+            )),
+            "spansDays": .bool(spansDays),
         ])
+    }
+
+    /// The formatter's string with the space between an AM/PM word and its
+    /// time made a no-break space, so a narrow card never ends a line on
+    /// "오전" and starts the next with "11:30". Nothing else changes; English
+    /// already joins "4:11 AM" with a narrow no-break space.
+    static func keepingDayPeriod(_ text: String, locale: Locale, calendar: Calendar) -> String {
+        var symbols = calendar
+        symbols.locale = locale
+        var text = text
+        for symbol in [symbols.amSymbol, symbols.pmSymbol] where !symbol.isEmpty {
+            let word = NSRegularExpression.escapedPattern(for: symbol)
+            text = text
+                .replacingOccurrences(of: "(\(word)) (?=\\d)", with: "$1\u{00A0}", options: .regularExpression)
+                .replacingOccurrences(of: "(?<=\\d) (\(word))", with: "\u{00A0}$1", options: .regularExpression)
+        }
+        return text
     }
 
     private static let preferredHosts = [

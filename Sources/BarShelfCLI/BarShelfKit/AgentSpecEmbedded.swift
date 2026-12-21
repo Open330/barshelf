@@ -703,12 +703,16 @@ Gating specifics:
   `minHostVersion` 0.7.48. `{ "use": "calendar", "optional": true, "with": { "days": 7, "includeAllDay": false } }`
   → `{ status: "empty", lookAheadDays }` or `{ status: "ok", lookAheadDays,
   title, startMs, endMs, allDay, calendar, location, meetingURL, running,
-  minutesUntil, hoursUntil, minutesPart, daysUntil, day, startTime, endTime }`:
+  minutesUntil, hoursUntil, minutesPart, daysUntil, day, startTime, endTime,
+  timeRange, spansDays }`:
   the event that starts first among those that have not ended and start
   within `days` (1–30). One under way counts (`running`, `minutesUntil` 0).
   `minutesUntil` rounds up; `hoursUntil`, `minutesPart` and `daysUntil`
-  split it, since expressions have no division. `day` ("Mon, Dec 7") and
-  the times ("09:05 AM") are in `widget.locale`. `meetingURL` is a Zoom,
+  split it, since expressions have no division. `day` ("Mon, Dec 7"), the
+  times ("9:05 AM") and `timeRange` ("9:05 – 9:30 AM", "오전 9:05~9:30",
+  "16:11 – 17:11" on a 24-hour clock; host 0.7.49+) are in
+  `widget.locale`, as macOS writes them. When `spansDays`, `timeRange` names
+  both days ("Mon, Dec 7 at 11:00 PM – Tue, Dec 8 at 1:00 AM"). `meetingURL` is a Zoom,
   Meet, Teams, Webex or Whereby link from the URL field, location or notes,
   else the URL field's own http(s) link, else `""`. Access works like
   `reminders`, with messages `"calendar-access-not-asked"` /

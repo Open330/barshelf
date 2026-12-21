@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "id": "dev.barshelf.github-actions",
   "name": "GitHub Actions",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "minHostVersion": "0.7.32",
   "icon": "bolt.horizontal.circle.fill",
   "bucket": {
@@ -101,7 +101,7 @@
       "Enter owner/name, for example cli/cli, and the branch to watch.": "소유자/이름(예: cli/cli)과 지켜볼 브랜치를 입력하세요.",
       "Sign in to GitHub CLI": "GitHub CLI에 로그인하세요",
       "Run gh auth login in Terminal, then try again.": "터미널에서 gh auth login을 실행한 뒤 다시 시도하세요.",
-      "Copy gh auth login": "gh auth login 복사",
+      "Copy Command": "명령 복사",
       "Copied": "복사됨",
       "Try Again": "다시 시도",
       "GitHub CLI isn’t installed": "GitHub CLI가 설치되어 있지 않음",

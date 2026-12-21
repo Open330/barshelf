@@ -238,7 +238,7 @@
                 "children": [
                   {
                     "type": "button",
-                    "title": "Copy gh auth login",
+                    "title": "Copy Command",
                     "icon": "doc.on.doc",
                     "action": {
                       "type": "copyText",
