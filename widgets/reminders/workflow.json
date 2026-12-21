@@ -173,7 +173,7 @@
               },
               {
                 "type": "button",
-                "title": "Open Reminders Settings",
+                "title": "Open Settings",
                 "icon": "gearshape",
                 "action": {
                   "type": "openURL",

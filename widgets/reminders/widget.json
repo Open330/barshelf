@@ -4,7 +4,7 @@
   "id": "dev.barshelf.reminders",
   "name": "Reminders",
   "description": "Shows how many reminders are open and the next three with their due dates. macOS asks you once before BarShelf reads them.",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "icon": "checklist",
   "bucket": {
     "group": "Everyday",
@@ -40,7 +40,7 @@
       "Nothing left to do": "남은 미리 알림이 없습니다",
       "Reminders you add show up here, the soonest first.": "추가한 미리 알림이 마감이 가까운 순서로 여기에 나타납니다.",
       "Turn BarShelf on in System Settings ▸ Privacy & Security ▸ Reminders, then try again.": "시스템 설정 ▸ 개인정보 보호 및 보안 ▸ 미리 알림에서 BarShelf를 켠 뒤 다시 시도하세요.",
-      "Open Reminders Settings": "미리 알림 설정 열기",
+      "Open Settings": "설정 열기",
       "macOS asks once. Your reminders stay on this Mac.": "macOS가 한 번 묻습니다. 미리 알림은 이 Mac 밖으로 나가지 않습니다.",
       "Allow…": "허용…",
       "Try again in a moment.": "잠시 후 다시 시도하세요.",
