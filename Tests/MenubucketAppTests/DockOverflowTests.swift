@@ -272,6 +272,9 @@ final class DockOverflowTests: XCTestCase {
                 }
             }
             .fixedSize()
+            // Animations do not advance while the display sleeps, so the
+            // scroll to the focused tile would never arrive.
+            .environment(\._accessibilityReduceMotion, true)
         }
     }
 
