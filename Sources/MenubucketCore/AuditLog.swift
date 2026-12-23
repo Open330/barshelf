@@ -120,7 +120,7 @@ public final class AuditLog: @unchecked Sendable {
             default: return "?"
             }
         }
-        return [event, widgetId, text("command"), text("url"), text("trigger"), text("exitCode")]
+        return [event, widgetId, text("command"), text("url"), text("trigger"), text("exitCode"), text("withheld")]
             .joined(separator: "\u{1F}")
     }
 

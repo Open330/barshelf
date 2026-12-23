@@ -1,4 +1,5 @@
 import AppKit
+import MenubucketCore
 
 /// Secrets on the clipboard (one-time codes, passwords), marked the way
 /// clipboard managers agree on (nspasteboard.org): concealed, so it is not
@@ -17,6 +18,10 @@ enum SecretPasteboard {
         pasteboard.setString("", forType: concealedType)
         pasteboard.setString("", forType: transientType)
         return pasteboard.changeCount
+    }
+
+    static func state(of pasteboard: NSPasteboard) -> ClipboardState {
+        ClipboardState(holdsSecret: holdsSecret(pasteboard), changeCount: pasteboard.changeCount)
     }
 
     /// Whether the clipboard holds something its owner marked as a secret.
