@@ -58,11 +58,17 @@ final class HubSplitColumnTests: XCTestCase {
         let model = HubModel(tab: .shelf)
         model.settingsWidgetID = manifest.id
         let size = NSSize(width: 1040, height: 720)
+        let displayIsAsleep = CGDisplayIsAsleep(CGMainDisplayID()) != 0
         let hosting = NSHostingView(rootView: HubView(runtime: runtime, appPrefs: prefs, model: model)
             .frame(width: size.width, height: size.height)
             // Animations do not advance while the display sleeps, so the
-            // inspector would stay closed.
-            .transaction { $0.animation = nil; $0.disablesAnimations = true })
+            // inspector would stay closed. Awake, it slides in as it does in
+            // the app and `settleSplitColumns` has to wait for it.
+            .transaction {
+                guard displayIsAsleep else { return }
+                $0.animation = nil
+                $0.disablesAnimations = true
+            })
         hosting.frame = NSRect(origin: .zero, size: size)
         let window = NSWindow(contentRect: NSRect(x: -10_000, y: -10_000, width: size.width, height: size.height),
                               styleMask: [.titled], backing: .buffered, defer: true)
