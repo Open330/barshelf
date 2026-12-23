@@ -14,6 +14,9 @@ duplicates, and lets you copy, pin, delete, search, or clear recent entries.
   over the network.
 - Private keys, common API-token formats, JWTs, password/secret assignments, and
   valid-looking payment-card numbers are skipped rather than displayed.
+- Anything the app you copied from marks as concealed or transient (password
+  managers, and BarShelf's own passwords and one-time codes) is never read:
+  BarShelf 0.7.50+ hands the widget an empty clipboard meanwhile.
 - `/usr/bin/pbpaste` is the only executable permission. Its output and every
   render are marked sensitive, and the cold-start cache contains only a redacted
   placeholder.

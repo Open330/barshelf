@@ -106,6 +106,10 @@ public struct RuntimeSupervisorConfiguration: @unchecked Sendable {
     /// Rechecked for every script request and before launching or acting.
     /// Hosts with a permission store must supply its current approval decision.
     public var isApproved: @Sendable (Manifest) -> Bool
+    /// Whether the clipboard holds something marked as a secret (a password
+    /// or one-time code). `pbpaste` cannot tell, so a script that reads the
+    /// clipboard with it is given an empty one meanwhile.
+    public var clipboardHoldsSecret: @Sendable () -> Bool = { false }
     /// Injectable scheduler boundary for deterministic request-ownership tests.
     var beforeRequest: (@Sendable (String) async -> Void)?
 
@@ -871,6 +875,10 @@ public actor RuntimeSupervisor {
 
     // MARK: host.exec.run
 
+    static func isClipboardReader(_ command: String) -> Bool {
+        command == "/usr/bin/pbpaste" || command == "pbpaste"
+    }
+
     private func handleExecRun(widgetId: String, params: JSONValue?) async throws -> JSONValue {
         let exec = try decodeParams(ExecRunParams.self, from: params)
         let manifest = try manifest(for: widgetId)
@@ -907,6 +915,8 @@ public actor RuntimeSupervisor {
         let directory = descriptors[widgetId]?.directory
         let environment = extraEnvironment.isEmpty ? nil : extraEnvironment
         let stdoutLimit = permission.maxOutputBytes ?? ExecService.maxStdoutBytes
+        let readsClipboard = Self.isClipboardReader(exec.command)
+        let secretBefore = readsClipboard && configuration.clipboardHoldsSecret()
         let execution = Task {
             await ExecService.capture(
                 command: argv, discover: discover, timeoutMs: timeoutMs,
@@ -955,12 +965,16 @@ public actor RuntimeSupervisor {
                     "durationMs": .number((capture.durationMs * 10).rounded() / 10),
                 ]
             )
-            let stdout = String(data: capture.stdout, encoding: .utf8) ?? ""
+            // Asked again after the read: a secret may have been copied while
+            // pbpaste started.
+            let withheld = secretBefore || (readsClipboard && configuration.clipboardHoldsSecret())
+            let output = withheld ? Data() : capture.stdout
+            let stdout = String(data: output, encoding: .utf8) ?? ""
             let stderr = String(data: capture.stderr, encoding: .utf8) ?? ""
             var json: JSONValue?
             switch exec.parse {
             case "json":
-                json = try? JSONValue.parse(capture.stdout)
+                json = try? JSONValue.parse(output)
             case "lines":
                 json = .array(
                     stdout.split(separator: "\n", omittingEmptySubsequences: true)

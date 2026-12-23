@@ -194,7 +194,7 @@ final class ScriptRuntimeBridge {
         permissionStore: PermissionStore,
         notificationService: NotificationService
     ) -> RuntimeSupervisorConfiguration {
-        RuntimeSupervisorConfiguration(
+        var configuration = RuntimeSupervisorConfiguration(
             makeLaunchPlan: { widget in
                 try DenoRuntime.makeLaunchPlan(
                     widget: widget,
@@ -216,6 +216,8 @@ final class ScriptRuntimeBridge {
                 try await notificationService.show(title: title, body: body, authorization: authorization)
             }
         )
+        configuration.clipboardHoldsSecret = { SecretPasteboard.holdsSecret(.general) }
+        return configuration
     }
 
     // MARK: - Supervisor

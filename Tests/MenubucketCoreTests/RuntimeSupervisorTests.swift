@@ -883,4 +883,46 @@ final class JsonRpcTests: XCTestCase {
         )
         XCTAssertEqual(response?.error?.code, -32601)
     }
+
+    /// `pbpaste` prints a password as readily as anything else, so Clipboard
+    /// Shelf kept codes and passwords their owner had marked concealed. The
+    /// `pbpaste` here is a stand-in: the test never reads the clipboard.
+    func testAScriptReadsAnEmptyClipboardWhileItHoldsASecret() async throws {
+        let bin = tempDir.appendingPathComponent("pbpaste")
+        try "#!/bin/sh\nprintf 'copied text'\n".write(to: bin, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: bin.path)
+        for (secret, expected) in [(false, "copied text"), (true, "")] {
+            var manifest = try makeManifest(permissionsJSON: #"{"exec":[{"command":"pbpaste"}]}"#)
+            manifest.source = try JSONDecoder().decode(Manifest.Source.self, from: Data(
+                #"{"kind":"exec","command":["pbpaste"],"discover":["\#(bin.path)"]}"#.utf8))
+            let reply = tempDir.appendingPathComponent("reply-\(secret)")
+            let script = tempDir.appendingPathComponent("clipboard-\(secret).sh")
+            try """
+            IFS= read -r load
+            printf '%s\\n' '{"jsonrpc":"2.0","id":1,"method":"host.exec.run","params":{"command":"pbpaste","args":[],"parse":"text"}}'
+            IFS= read -r reply
+            printf '%s\\n' "$reply" > "$1.tmp" && /bin/mv "$1.tmp" "$1"
+            while IFS= read -r line; do :; done
+            """.write(to: script, atomically: true, encoding: .utf8)
+            var configuration = RuntimeSupervisorConfiguration(
+                makeLaunchPlan: { _ in
+                    ScriptLaunchPlan(executable: URL(fileURLWithPath: "/bin/bash"), arguments: [script.path, reply.path])
+                },
+                storage: StorageService(directory: tempDir.appendingPathComponent("clip-storage-\(secret)")),
+                secrets: InMemorySecretStore()
+            )
+            configuration.clipboardHoldsSecret = { secret }
+            let supervisor = RuntimeSupervisor(configuration: configuration, events: RuntimeSupervisorEvents())
+            try await supervisor.load(ScriptWidgetDescriptor(manifest: manifest, directory: tempDir), reason: "manual")
+            let deadline = Date().addingTimeInterval(15)
+            while !FileManager.default.fileExists(atPath: reply.path), Date() < deadline {
+                try await Task.sleep(nanoseconds: 10_000_000)
+            }
+            let response = try JSONDecoder().decode(JsonRpcResponse.self, from: Data(contentsOf: reply))
+            XCTAssertNil(response.error)
+            XCTAssertEqual(response.result?["stdout"]?.stringValue, expected, "secret: \(secret)")
+            await supervisor.stopAll()
+        }
+        XCTAssertTrue(RuntimeSupervisor.isClipboardReader("/usr/bin/pbpaste"))
+    }
 }
