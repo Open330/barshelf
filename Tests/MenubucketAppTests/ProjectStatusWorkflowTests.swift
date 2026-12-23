@@ -157,7 +157,7 @@ final class ProjectStatusWorkflowTests: XCTestCase {
         XCTAssertTrue(shapes.contains(["-C", "*", "status", "--porcelain=v2", "--branch", "--untracked-files=normal"]),
                       "installed copies granted this exact argv; changing it re-prompts and walks untracked trees")
         XCTAssertFalse(shapes.flatMap { $0 }.contains("--untracked-files=all"))
-        XCTAssertEqual(raw?["version"] as? String, "0.3.2", "the folder note ships after 0.3.1 (0.7.48)")
+        XCTAssertEqual(raw?["version"] as? String, "0.3.3", "the folder note ships after 0.3.2 (0.7.49)")
         let ko = (raw?["localizations"] as? [String: Any])?["ko"] as? [String: String]
         XCTAssertEqual(ko?["A new folder counts as one"], "새 폴더는 1개로 셉니다")
     }
@@ -271,10 +271,10 @@ final class ProjectStatusHalfWidthTests: XCTestCase {
 
     /// The words the tests look for, per language.
     private static let words: [String: [String: String]] = [
-        "en": ["changed": "3 changed", "Branch": "Branch", "Working tree": "Working tree", "Upstream": "Upstream",
+        "en": ["changed": "3 changes", "Branch": "Branch", "Working tree": "Working tree", "Upstream": "Upstream",
                "fetch": "origin/feat/git-source · as of the last fetch", "Finder": "Finder", "Refresh": "Refresh",
                "GitHub": "GitHub", "Remote": "Remote"],
-        "ko": ["changed": "3개 변경됨", "Branch": "브랜치", "Working tree": "작업 트리", "Upstream": "업스트림",
+        "ko": ["changed": "변경 3개", "Branch": "브랜치", "Working tree": "작업 트리", "Upstream": "업스트림",
                "fetch": "origin/feat/git-source · 마지막 fetch 기준", "Finder": "Finder", "Refresh": "새로고침",
                "GitHub": "GitHub", "Remote": "원격"],
     ]
