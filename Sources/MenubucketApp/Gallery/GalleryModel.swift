@@ -36,6 +36,10 @@ final class GalleryModel: ObservableObject {
     /// Requirement (`requires`) PATH status keyed by entry id. Computed off the
     /// main thread; `.unknown` until the first probe resolves.
     @Published private(set) var requirementStatus: [String: RequirementChecker.Status] = [:]
+    /// Why a bundled entry can never be a desktop widget, from its manifest,
+    /// keyed by entry id. Read off the main thread once per load.
+    @Published private(set) var bundledDesktopReasons: [String: GalleryDesktopText.Reason] = [:]
+    private var desktopReasonTask: Task<Void, Never>?
     @Published private(set) var isLoading = false
     @Published private(set) var loadError: String?
     @Published private(set) var warnings: [String] = []
@@ -398,6 +402,36 @@ final class GalleryModel: ObservableObject {
         self.entries = entries
         self.packs = packs
         self.hasLoadedOnce = true
+        self.bundledDesktopReasons = Self.bundledDesktopReasons(for: entries)
+    }
+
+    /// The desktop line for an entry: its bundled manifest when there is
+    /// one, else whatever the registry summary settles.
+    func desktopUnavailableReason(for entry: RegistryWidgetEntry) -> GalleryDesktopText.Reason? {
+        bundledDesktopReasons[entry.id] ?? GalleryDesktopText.reason(for: entry.permissions)
+    }
+
+    nonisolated static func bundledDesktopReasons(
+        for entries: [RegistryWidgetEntry]
+    ) -> [String: GalleryDesktopText.Reason] {
+        var reasons: [String: GalleryDesktopText.Reason] = [:]
+        for entry in entries {
+            if let reason = GalleryDesktopText.bundledReason(for: entry) { reasons[entry.id] = reason }
+        }
+        return reasons
+    }
+
+    private func recomputeDesktopReasons() {
+        desktopReasonTask?.cancel()
+        let entries = entries
+        let generation = loadGeneration
+        desktopReasonTask = Task { [weak self] in
+            let reasons = await Task.detached(priority: .utility) {
+                Self.bundledDesktopReasons(for: entries)
+            }.value
+            guard !Task.isCancelled, let self, self.loadGeneration == generation else { return }
+            self.bundledDesktopReasons = reasons
+        }
     }
 
     func refresh(force: Bool) {
@@ -427,6 +461,7 @@ final class GalleryModel: ObservableObject {
                 self.registryNotice = Self.notice(for: result)
                 self.hasLoadedOnce = true
                 self.recomputeRequirements()
+                self.recomputeDesktopReasons()
             } catch {
                 guard !Task.isCancelled, let self,
                       self.loadGeneration == generation

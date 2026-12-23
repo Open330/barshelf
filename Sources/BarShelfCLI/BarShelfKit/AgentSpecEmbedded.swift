@@ -472,6 +472,27 @@ shows the host's own message ("This widget couldn't refresh"). Mark a source
 - Hosts before 0.7.32 ignore `optional`. Set `minHostVersion` to `0.7.32`
   when the view relies on `errors`.
 
+### Skipping a source (`when`) — BarShelf 0.7.50
+
+A source may carry `"when": "${…}"`, read against `settings`, `storage` and
+`widget` (not `sources`) before the source runs. When it is falsy (the same
+truthiness as `if`: `false`, `null`, `0`, `""`, an empty list or object), the
+source is skipped: its `with` is not expanded, no command, request or file read
+happens (not even the permission check), and both `sources.<id>` and
+`errors.<id>` read `null`. A source without `when` always runs.
+
+```jsonc
+"notifications": { "use": "exec", "optional": true,
+  "when": "${ne(settings.showNotifications, false)}",
+  "with": { "command": ["gh", "api", "notifications"] } }
+```
+
+Write the condition so a missing setting reads the way you want
+(`ne(settings.x, false)` runs until the person turns it off). Use a `${…}`
+expression: a plain string such as `"false"` is non-empty, so it runs. Hosts
+before 0.7.50 ignore `when` and always run the source; set `minHostVersion` to
+`0.7.50` when skipping matters (a command that should not run).
+
 ## 8A. Menu-bar promotion (`statusItem`)
 
 A promoted widget draws a live value in the menu bar, next to (or instead of
@@ -1088,6 +1109,11 @@ From 0.7.47, `date.relative` follows `widget.locale` itself ("5분 전" in Korea
 "5m ago" otherwise), so do not wrap it in your own translation.
 Built-in expression functions: `string`, `concat`, `now`, `count`,
 `coalesce`, `date.relative`, `date.ms`, `date.clock`, `duration.short`, `file.basename`, `file.extension`, `text.truncate`, `text.replace` (0.7.48: every literal occurrence),
+`array.recent(current, previous, limit)` (0.7.50: a bounded "seen" history —
+both lists front to back, first occurrence kept, as strings; null or a non-list
+is empty; null/empty/object items are skipped; `limit` is clamped to 0–1000 and
+a missing one means 1000. Store its result and pass it back as `previous` next
+refresh instead of growing a joined string),
 `if`, `and`, `or`, `not`, comparisons and arithmetic, plus (BarShelf 0.3.11+)
 `switch(value, case1, result1, …, fallback)` — pick one of many readings by a
 setting without nesting ifs — and `get(object, key)` for a key chosen at run

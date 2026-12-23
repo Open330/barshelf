@@ -57,8 +57,9 @@ public struct WorkflowDefinition: Codable, Equatable, Sendable {
     /// otherwise keep showing the cheap result until its next scheduled tick.
     /// The host watches this flag so it can refresh the instant the card opens.
     public var readsWidgetVisibility: Bool {
-        for source in sources.values where Self.mentionsVisibility(source.with) {
-            return true
+        for source in sources.values {
+            if Self.mentionsVisibility(source.with) { return true }
+            if source.when?.contains(Self.visibilityPath) == true { return true }
         }
         for transform in (transforms ?? [:]).values {
             if Self.mentionsVisibility(transform.with) { return true }
@@ -110,11 +111,18 @@ public struct WorkflowDefinition: Codable, Equatable, Sendable {
         /// `errors.<id>` describes what happened (`WorkflowSourceFailure`).
         /// Permission failures still fail the refresh.
         public var optional: Bool?
+        /// BarShelf 0.7.50: a `${...}` template evaluated against `settings`,
+        /// `storage` and `widget` before anything else. When it reads falsy
+        /// (same truthiness as `if`), the source is skipped: its `with` is not
+        /// expanded, nothing runs, and both `sources.<id>` and `errors.<id>`
+        /// read `null`. Omitted means always run.
+        public var when: String?
 
-        public init(use: String, with: JSONValue? = nil, optional: Bool? = nil) {
+        public init(use: String, with: JSONValue? = nil, optional: Bool? = nil, when: String? = nil) {
             self.use = use
             self.with = with
             self.optional = optional
+            self.when = when
         }
     }
 
@@ -393,7 +401,9 @@ public enum WorkflowEngine {
     }
 
     /// Phase 1 — interpolates each source's `with` params against `settings`
-    /// so the caller can execute the I/O (exec / fs.directory).
+    /// so the caller can execute the I/O (exec / fs.directory). A source whose
+    /// `when` reads falsy has no entry; callers that run sources use
+    /// `sourcePlan` so they can tell a skipped source from one without params.
     public static func resolvedSourceParams(
         _ definition: WorkflowDefinition,
         settings: JSONValue,
@@ -401,6 +411,30 @@ public enum WorkflowEngine {
         widget: JSONValue = .object([:]),
         nowMs: Double = Date().timeIntervalSince1970 * 1000
     ) throws -> [String: JSONValue] {
+        try sourcePlan(definition, settings: settings, storage: storage, widget: widget, nowMs: nowMs).params
+    }
+
+    /// Phase 1 result: the expanded params of every source that runs, and the
+    /// ids of the sources whose `when` read falsy (they are fed `null`).
+    public struct SourcePlan: Equatable, Sendable {
+        public var params: [String: JSONValue]
+        public var skipped: Set<String>
+
+        public init(params: [String: JSONValue], skipped: Set<String>) {
+            self.params = params
+            self.skipped = skipped
+        }
+    }
+
+    /// Phase 1 — decides each source's `when`, then expands the `with` of the
+    /// sources that run. A skipped source's `with` is never expanded.
+    public static func sourcePlan(
+        _ definition: WorkflowDefinition,
+        settings: JSONValue,
+        storage: JSONValue = .object([:]),
+        widget: JSONValue = .object([:]),
+        nowMs: Double = Date().timeIntervalSince1970 * 1000
+    ) throws -> SourcePlan {
         var context = Context(
             root: [
                 "settings": settings,
@@ -413,14 +447,19 @@ public enum WorkflowEngine {
             nowMs: nowMs
         )
         var resolved: [String: JSONValue] = [:]
+        var skipped: Set<String> = []
         for (id, source) in definition.sources {
+            if let when = source.when, !Context.truthy(try context.interpolate(when)) {
+                skipped.insert(id)
+                continue
+            }
             if source.use == "value" {
                 resolved[id] = source.with ?? .null
             } else {
                 resolved[id] = try context.expand(source.with ?? .object([:]))
             }
         }
-        return resolved
+        return SourcePlan(params: resolved, skipped: skipped)
     }
 
     /// Phase 2 — runs transforms and expands the view template.
@@ -682,6 +721,42 @@ public enum WorkflowEngine {
             if value >= Double(Int.max) { return Int.max }
             if value <= Double(Int.min) { return Int.min }
             return Int(value)
+        }
+
+        /// Longest list `array.recent` returns, whatever limit is asked for.
+        static let recentCap = 1000
+
+        /// `array.recent(current, previous, limit)`: a bounded "seen" history.
+        /// `current` then `previous`, front to back, keeping each value's first
+        /// occurrence, cut to `limit` (missing → `recentCap`; clamped to
+        /// 0…`recentCap`). Strings, numbers and booleans count by their string
+        /// form; null, empty strings, objects and nested arrays are skipped. A
+        /// non-array argument (null on the first run) is an empty list.
+        static func recent(current: JSONValue, previous: JSONValue, limit: Double?) -> [String] {
+            let cap: Int
+            if let limit, !limit.isNaN {
+                cap = min(max(clampedInt(limit), 0), recentCap)
+            } else {
+                cap = recentCap
+            }
+            guard cap > 0 else { return [] }
+            var result: [String] = []
+            var seen: Set<String> = []
+            for list in [current, previous] {
+                guard case let .array(items) = list else { continue }
+                for item in items {
+                    let key: String
+                    switch item {
+                    case let .string(text): key = text
+                    case .number, .bool: key = item.stringified
+                    default: continue
+                    }
+                    guard !key.isEmpty, seen.insert(key).inserted else { continue }
+                    result.append(key)
+                    if result.count >= cap { return result }
+                }
+            }
+            return result
         }
 
         // MARK: template expansion
@@ -946,6 +1021,12 @@ public enum WorkflowEngine {
                 let replacement = args.dropFirst(2).first?.stringified ?? ""
                 guard !find.isEmpty else { return .string(text) }
                 return .string(text.replacingOccurrences(of: find, with: replacement))
+            case "array.recent":
+                return .array(Self.recent(
+                    current: args.first ?? .null,
+                    previous: args.dropFirst().first ?? .null,
+                    limit: Self.asNumber(args.dropFirst(2).first)
+                ).map(JSONValue.string))
             case "text.truncate":
                 guard let text = args.first?.stringValue else { return .string("") }
                 let limit = Self.clampedInt(args.dropFirst().first?.numberValue ?? 0)

@@ -44,8 +44,9 @@ ready-made ones in the gallery; there is nothing to write.
 - **📊 Live in the menu bar**: turn it on for a widget and its value updates
   right on the bar (`✦ 42% · 61% · 58°`), sharing the BarShelf icon or on its
   own. Or show them as a cluster of small chips beside the icon.
-- **🖥️ On the desktop too**: any widget can appear as a macOS desktop widget,
-  mirrored from the same view.
+- **🖥️ On the desktop too**: most widgets can also appear as macOS desktop
+  widgets, mirrored from the same view. Ones that read your calendars,
+  reminders, vault or other private output stay inside BarShelf.
 - **🧭 A dock, if you want one**: put apps, folders, links, Shortcuts, and live
   widgets on a screen-edge dock, alongside the Apple Dock or instead of it, and
   switch profiles (⌃⌥1–9, swipe, Focus). The Apple Dock's apps can follow.

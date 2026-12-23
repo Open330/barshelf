@@ -4,7 +4,7 @@
   "id": "dev.barshelf.developer-inbox",
   "name": "Developer Inbox",
   "description": "Your GitHub review requests and unread notifications in one list, read with the GitHub CLI.",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "icon": "tray.full.fill",
   "bucket": {
     "group": "Developer",
@@ -116,8 +116,9 @@
       "Review": "리뷰",
       "Open": "열기",
       "Inbox zero": "모두 확인함",
-      "No open review requests or unread notifications.": "열린 리뷰 요청도, 읽지 않은 알림도 없습니다."
+      "No open review requests or unread notifications.": "열린 리뷰 요청도, 읽지 않은 알림도 없습니다.",
+      "No open review requests.": "열린 리뷰 요청이 없습니다."
     }
   },
-  "minHostVersion": "0.7.48"
+  "minHostVersion": "0.7.50"
 }

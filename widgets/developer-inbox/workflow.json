@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "kind": "workflow",
-  "_comment": "Review requests and unread notifications through gh (BarShelf 0.7.48+, text.replace). Opt-in review-request alerts: the PR URLs of the last check are kept in widget storage only while the setting is on; a request missing from them is new. Alerts fire on a rising edge, so two alternate on a stored parity: consecutive checks that each bring new requests still notify each time. Everything here is the person's private GitHub activity: exec output is sensitive. `seen-review-requests` was the 0.2 script's key; it is cleared. At half width (`widget.size` S) the count tiles stack, a review row's button goes under its time, and each problem's icon sits above its text, so no heading or button is cut; \"sign-in\" carries a word joiner after its hyphen so it never splits.",
+  "_comment": "Review requests and unread notifications through gh (BarShelf 0.7.50+: source `when` and array.recent; text.replace is 0.7.48). Opt-in review-request alerts: while the setting is on, widget storage keeps the PR URLs seen so far in `seenReviewRequests` (array.recent: newest first, at most 100, oldest dropped), so a request that slips out of the 10-row window and comes back is not new again. A failed check keeps the list; turning the setting off deletes it. Only complete rows (title and URL) count or alert. Alerts fire on a rising edge, so two alternate on a stored parity: consecutive checks that each bring new requests still notify each time. The notifications query is skipped (source `when`) while notifications are hidden. Everything here is the person's private GitHub activity: exec output is sensitive. `seen-review-requests` (the 0.2 script) is cleared. At half width (`widget.size` S) the count tiles stack, a review row's button goes under its time, and each problem's icon sits above its text, so no heading or button is cut; \"sign-in\" carries a word joiner after its hyphen so it never splits.",
   "sources": {
     "prs": {
       "use": "exec",
@@ -31,6 +31,7 @@
     "notes": {
       "use": "exec",
       "optional": true,
+      "when": "${ne(settings.showNotifications, false)}",
       "with": {
         "command": [
           "gh",
@@ -78,6 +79,22 @@
     "total": {
       "use": "assign",
       "from": "add(transforms.prCount, transforms.noteCount)"
+    },
+    "prCapped": {
+      "use": "assign",
+      "from": "gte(count(sources.prs), 10)"
+    },
+    "notesCapped": {
+      "use": "assign",
+      "from": "and(transforms.showNotes, eq(errors.notes, null), gte(count(sources.notes), 30))"
+    },
+    "prCountText": {
+      "use": "assign",
+      "from": "concat(string(transforms.prCount), if(transforms.prCapped, '+', ''))"
+    },
+    "noteCountText": {
+      "use": "assign",
+      "from": "concat(string(transforms.noteCount), if(transforms.notesCapped, '+', ''))"
     },
     "prRows": {
       "use": "template",
@@ -146,19 +163,23 @@
     "prURLs": {
       "use": "template",
       "with": {
-        "forEach": "$.sources.prs",
+        "forEach": "$.transforms.prValid",
         "as": "pr",
         "template": "${pr.url}"
       }
     },
+    "seenNext": {
+      "use": "assign",
+      "from": "array.recent(transforms.prURLs, storage.seenReviewRequests, 100)"
+    },
     "freshRows": {
       "use": "template",
       "with": {
-        "forEach": "$.sources.prs",
+        "forEach": "$.transforms.prValid",
         "as": "pr",
         "template": {
           "fresh": "${and(ne(storage.seenReviewRequests, null), not(contains(storage.seenReviewRequests, pr.url)))}",
-          "repo": "${coalesce(pr.repository.nameWithOwner, pr.repository.name, 'GitHub')}",
+          "repo": "${pr.repo}",
           "title": "${pr.title}"
         }
       }
@@ -181,7 +202,7 @@
     },
     "menuLabel": {
       "use": "assign",
-      "from": "if(eq(transforms.state, 'ok'), if(and(transforms.notesFailed, eq(transforms.total, 0)), '—', string(transforms.total)), '—')"
+      "from": "if(eq(transforms.state, 'ok'), if(and(transforms.notesFailed, eq(transforms.total, 0)), '—', concat(string(transforms.total), if(or(transforms.prCapped, transforms.notesCapped), '+', ''))), '—')"
     }
   },
   "view": {
@@ -224,7 +245,7 @@
                   },
                   {
                     "type": "text",
-                    "text": "${string(transforms.prCount)}",
+                    "text": "${transforms.prCountText}",
                     "role": "title",
                     "monospacedDigit": true,
                     "lineLimit": 1
@@ -260,7 +281,7 @@
                   },
                   {
                     "type": "text",
-                    "text": "${string(transforms.noteCount)}",
+                    "text": "${transforms.noteCountText}",
                     "role": "title",
                     "monospacedDigit": true,
                     "lineLimit": 1
@@ -410,7 +431,14 @@
             "icon": "checkmark.circle.fill",
             "title": "Inbox zero",
             "subtitle": "No open review requests or unread notifications.",
-            "hidden": "${or(gt(transforms.total, 0), transforms.notesFailed)}"
+            "hidden": "${or(gt(transforms.total, 0), transforms.notesFailed, not(transforms.showNotes))}"
+          },
+          {
+            "type": "empty",
+            "icon": "checkmark.circle.fill",
+            "title": "Inbox zero",
+            "subtitle": "No open review requests.",
+            "hidden": "${or(gt(transforms.prCount, 0), transforms.showNotes)}"
           }
         ]
       },
@@ -731,10 +759,10 @@
   },
   "store": {
     "seenReviewRequests": {
-      "value": "${if(transforms.notifyOn, transforms.prURLs, if(eq(settings.notifyReviewRequests, true), storage.seenReviewRequests, null))}"
+      "value": "${if(transforms.notifyOn, transforms.seenNext, if(eq(settings.notifyReviewRequests, true), storage.seenReviewRequests, null))}"
     },
     "reviewAlertParity": {
-      "value": "${if(gt(transforms.freshCount, 0), if(eq(storage.reviewAlertParity, 1), 0, 1), coalesce(storage.reviewAlertParity, 0))}"
+      "value": "${if(eq(settings.notifyReviewRequests, true), if(and(transforms.notifyOn, gt(transforms.freshCount, 0)), if(eq(storage.reviewAlertParity, 1), 0, 1), coalesce(storage.reviewAlertParity, 0)), null)}"
     },
     "seen-review-requests": {
       "value": "${null}"

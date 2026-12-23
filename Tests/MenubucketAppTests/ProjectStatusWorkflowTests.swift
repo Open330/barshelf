@@ -113,9 +113,53 @@ final class ProjectStatusWorkflowTests: XCTestCase {
         try Data("two\n".utf8).write(to: repo.appendingPathComponent("a.txt"))
         try Data("new\n".utf8).write(to: repo.appendingPathComponent("b.txt"))
         let render = try await refresh(repo.path)
-        XCTAssertTrue(words(render.viewTree).contains("2 changed"))
+        XCTAssertTrue(words(render.viewTree).contains("2 changes"))
         XCTAssertEqual(render.statusLabel, "feature/… • 2")
-        XCTAssertEqual(render.statusTooltip, "demo · 2 changed")
+        XCTAssertEqual(render.statusTooltip, "demo · 2 changes")
+    }
+
+    /// The count is git status entries under --untracked-files=normal, so a
+    /// new folder of three files is one change, and the card says so.
+    func testNewFolderCountsAsOneChangeAndTheCardSaysSo() async throws {
+        let repo = try repository()
+        let folder = repo.appendingPathComponent("notes", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        for name in ["a.md", "b.md", "c.md"] {
+            try Data("x\n".utf8).write(to: folder.appendingPathComponent(name))
+        }
+        let render = try await refresh(repo.path)
+        let text = words(render.viewTree)
+        XCTAssertTrue(text.contains("1 change"), "\(text)")
+        XCTAssertFalse(text.contains(where: { $0.contains("file") }), "the count is not a file count: \(text)")
+        XCTAssertTrue(text.contains("A new folder counts as one"), "\(text)")
+        XCTAssertEqual(render.statusLabel, "main • 1")
+        XCTAssertEqual(render.statusTooltip, "demo · 1 change")
+
+        let korean = try await refresh(repo.path, locale: "ko")
+        XCTAssertTrue(words(korean.viewTree).contains("변경 1개"))
+        XCTAssertEqual(korean.statusTooltip, "demo · 변경 1개")
+
+        try Data("y\n".utf8).write(to: repo.appendingPathComponent("a.txt"))
+        let mixed = try await refresh(repo.path)
+        XCTAssertTrue(words(mixed.viewTree).contains("2 changes"), "a modified file and a new folder")
+    }
+
+    func testCleanCardHasNoFolderNoteAndStatusStaysOnNormalUntrackedMode() async throws {
+        let repo = try repository()
+        let text = words(try await refresh(repo.path).viewTree)
+        XCTAssertFalse(text.contains("A new folder counts as one"), "\(text)")
+
+        let raw = try JSONSerialization.jsonObject(
+            with: Data(contentsOf: widgetDirectory.appendingPathComponent("widget.json"))
+        ) as? [String: Any]
+        let exec = (raw?["permissions"] as? [String: Any])?["exec"] as? [[String: Any]]
+        let shapes = exec?.first?["allowedArgs"] as? [[String]] ?? []
+        XCTAssertTrue(shapes.contains(["-C", "*", "status", "--porcelain=v2", "--branch", "--untracked-files=normal"]),
+                      "installed copies granted this exact argv; changing it re-prompts and walks untracked trees")
+        XCTAssertFalse(shapes.flatMap { $0 }.contains("--untracked-files=all"))
+        XCTAssertEqual(raw?["version"] as? String, "0.3.2", "the folder note ships after 0.3.1 (0.7.48)")
+        let ko = (raw?["localizations"] as? [String: Any])?["ko"] as? [String: String]
+        XCTAssertEqual(ko?["A new folder counts as one"], "새 폴더는 1개로 셉니다")
     }
 
     func testDetachedHead() async throws {
@@ -148,10 +192,10 @@ final class ProjectStatusWorkflowTests: XCTestCase {
         try Data("x\n".utf8).write(to: repo.appendingPathComponent("x.txt"))
         let render = try await refresh(repo.path, locale: "ko")
         let text = words(render.viewTree)
-        XCTAssertTrue(text.contains("1개 변경됨"), "\(text)")
+        XCTAssertTrue(text.contains("변경 1개"), "\(text)")
         XCTAssertTrue(text.contains("업스트림 없음"))
         XCTAssertTrue(text.contains("This repository has no commits yet."), "the static text is translated by the app's language")
-        XCTAssertEqual(render.statusTooltip, "empty · 1개 변경됨")
+        XCTAssertEqual(render.statusTooltip, "empty · 변경 1개")
     }
 
     func testFailureTooltipNamesTheFolder() async throws {
