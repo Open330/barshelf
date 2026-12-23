@@ -845,6 +845,7 @@ final class RuntimeSupervisorTests: XCTestCase {
         let cases = [
             ([text, text], "copied text"), ([secretFirst, secretFirst], ""), ([secretFirst, otherText], ""),
             ([text, secretLater], ""), ([text, otherText], ""), // a secret may have come and gone
+            ([text, secretFirst], ""), // marked as a secret without a new change count
         ]
         for (index, (answers, expected)) in cases.enumerated() {
             let asked = AnswerQueue(answers)
@@ -852,6 +853,7 @@ final class RuntimeSupervisorTests: XCTestCase {
             manifest.source = try JSONDecoder().decode(Manifest.Source.self, from: Data(
                 #"{"kind":"exec","command":["pbpaste"],"discover":["\#(bin.path)"]}"#.utf8))
             let reply = tempDir.appendingPathComponent("reply-\(index)")
+            let auditFile = tempDir.appendingPathComponent("clipboard-audit-\(index).log")
             let script = tempDir.appendingPathComponent("clipboard-\(index).sh")
             try """
             IFS= read -r load
@@ -865,7 +867,7 @@ final class RuntimeSupervisorTests: XCTestCase {
                     ScriptLaunchPlan(executable: URL(fileURLWithPath: "/bin/bash"), arguments: [script.path, reply.path])
                 },
                 storage: StorageService(directory: tempDir.appendingPathComponent("clip-storage-\(index)")),
-                secrets: InMemorySecretStore()
+                secrets: InMemorySecretStore(), audit: AuditLog(fileURL: auditFile)
             )
             configuration.clipboardState = { await asked.next() }
             let supervisor = RuntimeSupervisor(configuration: configuration, events: RuntimeSupervisorEvents())
@@ -879,6 +881,9 @@ final class RuntimeSupervisorTests: XCTestCase {
             XCTAssertEqual(response.result?["stdout"]?.stringValue, expected, "before, after: \(answers)")
             let unasked = await asked.remaining
             XCTAssertEqual(unasked, 0, "checked before and after the read")
+            let audit = try String(contentsOf: auditFile, encoding: .utf8)
+            XCTAssertTrue(audit.contains("exec.run"), audit)
+            XCTAssertEqual(audit.contains("withheld"), expected.isEmpty, "before, after: \(answers)")
             await supervisor.stopAll()
         }
         XCTAssertTrue(RuntimeSupervisor.isClipboardReader("/usr/bin/pbpaste"))

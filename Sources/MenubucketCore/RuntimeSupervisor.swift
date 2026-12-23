@@ -121,7 +121,8 @@ public struct RuntimeSupervisorConfiguration: @unchecked Sendable {
     public var isApproved: @Sendable (Manifest) -> Bool
     /// The clipboard's state. `pbpaste` cannot tell a secret from other text,
     /// so a script that reads the clipboard with it is given an empty one
-    /// while it holds a secret. nil: every read is let through.
+    /// while it holds a secret, or if it changed during the read. nil: every
+    /// read is let through.
     public var clipboardState: (@Sendable () async -> ClipboardState)?
     /// Injectable scheduler boundary for deterministic request-ownership tests.
     var beforeRequest: (@Sendable (String) async -> Void)?
