@@ -19,6 +19,18 @@ enum ActionRouter {
         switch action.type {
         case "copyText":
             guard let value = action.value else { return }
+            // An old one-time code (the popup reopened on its last codes, or
+            // a refresh failed): a code that will be refused is not worth
+            // copying, so get a new one.
+            if action.isExpired(at: Date()) {
+                Task { @MainActor in
+                    ToastCenter.shared.show(String(localized: "Expired. Getting a new one…",
+                                                   comment: "Pressed a one-time code that is no longer valid"),
+                                            on: surface)
+                    runtime?.requestRefresh(widgetID: widgetID, feedbackOn: surface)
+                }
+                return
+            }
             // Sensitive values (OTP codes): marked so clipboard managers do
             // not keep them, and auto-cleared after N seconds, but only if
             // the pasteboard still holds our copy (changeCount check).

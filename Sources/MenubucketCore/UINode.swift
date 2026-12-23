@@ -398,6 +398,25 @@ extension UINode {
         return terms.allSatisfy { haystack.range(of: $0, options: options) != nil }
     }
 
+    /// What Return in a list's search field does to `rows`: the action of the
+    /// only row `query` matches, if that row has just one and it copies or
+    /// opens something. Never a command, quitting an app or a vault action:
+    /// those take a click on the button that says so.
+    public static func returnKeyAction(in rows: [UINode], query: String) -> NodeAction? {
+        guard query.contains(where: { !$0.isWhitespace }) else { return nil }
+        let matches = rows.filter { $0.matchesSearch(query) }
+        guard matches.count == 1, let actions = matches.first?.visibleActions(), actions.count == 1,
+              ["copyText", "openURL", "openFile", "revealFile", "openApp"].contains(actions[0].type)
+        else { return nil }
+        return actions[0]
+    }
+
+    private func visibleActions() -> [NodeAction] {
+        if hidden == true { return [] }
+        return [action].compactMap { $0 }
+            + ((children ?? []) + (items ?? []) + [child?.node].compactMap { $0 }).flatMap { $0.visibleActions() }
+    }
+
     private func searchableText() -> String {
         // A row that opens an app also answers to the app's bundle ID, so a
         // label in the app's language ("메모") is still found by "Notes".
@@ -546,6 +565,10 @@ public struct NodeAction: Codable, Equatable {
     /// `copyText`: clear the clipboard after N seconds (only if the pasteboard
     /// was not changed by someone else in the meantime). For sensitive values.
     public var clearAfterSec: Int?
+    /// `copyText`: epoch milliseconds after which `value` is no use (a
+    /// one-time code). From then on a press refreshes the widget instead of
+    /// copying, and a button is drawn faded.
+    public var expiresAt: Double?
     /// `vaultCopy`: which field of the item `value` (an opaque handle)
     /// names — "username", "password" or "totp".
     public var field: String?
@@ -560,6 +583,7 @@ public struct NodeAction: Codable, Equatable {
         command: [String]? = nil,
         thenRefresh: Bool? = nil,
         clearAfterSec: Int? = nil,
+        expiresAt: Double? = nil,
         field: String? = nil
     ) {
         self.type = type
@@ -571,11 +595,12 @@ public struct NodeAction: Codable, Equatable {
         self.command = command
         self.thenRefresh = thenRefresh
         self.clearAfterSec = clearAfterSec
+        self.expiresAt = expiresAt
         self.field = field
     }
 
     private enum CodingKeys: String, CodingKey {
-        case type, value, url, path, id, toast, command, thenRefresh, clearAfterSec, field
+        case type, value, url, path, id, toast, command, thenRefresh, clearAfterSec, expiresAt, field
     }
 
     public init(from decoder: Decoder) throws {
@@ -596,7 +621,17 @@ public struct NodeAction: Codable, Equatable {
         command = try container.decodeIfPresent([String].self, forKey: .command)
         thenRefresh = try container.decodeIfPresent(Bool.self, forKey: .thenRefresh)
         clearAfterSec = try container.decodeIfPresent(Int.self, forKey: .clearAfterSec)
+        expiresAt = try container.decodeIfPresent(Double.self, forKey: .expiresAt)
         field = try container.decodeIfPresent(String.self, forKey: .field)
+    }
+
+    /// When `value` stops being worth copying; nil when it never does.
+    public var expiry: Date? {
+        expiresAt.map { Date(timeIntervalSince1970: $0 / 1000) }
+    }
+
+    public func isExpired(at date: Date) -> Bool {
+        expiry.map { date >= $0 } ?? false
     }
 }
 
