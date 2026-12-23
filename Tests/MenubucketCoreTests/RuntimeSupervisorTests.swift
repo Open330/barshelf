@@ -833,6 +833,7 @@ final class RuntimeSupervisorTests: XCTestCase {
     /// `pbpaste` prints a password as readily as anything else, so Clipboard
     /// Shelf kept codes and passwords their owner had marked concealed. The
     /// `pbpaste` here is a stand-in: the test never reads the clipboard.
+    @MainActor // XCTest dropped some failures reported off the main thread
     func testAScriptReadsAnEmptyClipboardWhileItHoldsASecret() async throws {
         let bin = tempDir.appendingPathComponent("pbpaste")
         try "#!/bin/sh\nprintf 'copied text'\n".write(to: bin, atomically: true, encoding: .utf8)
