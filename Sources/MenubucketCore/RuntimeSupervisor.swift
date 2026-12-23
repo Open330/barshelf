@@ -109,7 +109,7 @@ public struct RuntimeSupervisorConfiguration: @unchecked Sendable {
     /// Whether the clipboard holds something marked as a secret (a password
     /// or one-time code). `pbpaste` cannot tell, so a script that reads the
     /// clipboard with it is given an empty one meanwhile.
-    public var clipboardHoldsSecret: @Sendable () -> Bool = { false }
+    public var clipboardHoldsSecret: @Sendable () async -> Bool = { false }
     /// Injectable scheduler boundary for deterministic request-ownership tests.
     var beforeRequest: (@Sendable (String) async -> Void)?
 
@@ -908,15 +908,20 @@ public actor RuntimeSupervisor {
         let discover = (argv.first == source?.command?.first) ? source?.discover : nil
         let sensitive = exec.sensitive == true || permission.sensitiveOutput == true
 
-        guard let instance = instances[widgetId], !instance.stopping else {
+        // The instance that asked: it may stop, or be replaced by a reload,
+        // while the clipboard check waits.
+        let caller = instances[widgetId]
+        let readsClipboard = Self.isClipboardReader(exec.command)
+        var clipboardIsSecret = false
+        if readsClipboard { clipboardIsSecret = await configuration.clipboardHoldsSecret() }
+        guard let instance = caller, instances[widgetId] === instance, !instance.stopping else {
             throw JsonRpcError.permissionDenied("script instance has stopped")
         }
+        try requireApproval(widgetId: widgetId)
         let timeoutMs = exec.timeoutMs ?? configuration.defaultExecTimeoutMs
         let directory = descriptors[widgetId]?.directory
         let environment = extraEnvironment.isEmpty ? nil : extraEnvironment
         let stdoutLimit = permission.maxOutputBytes ?? ExecService.maxStdoutBytes
-        let readsClipboard = Self.isClipboardReader(exec.command)
-        let secretBefore = readsClipboard && configuration.clipboardHoldsSecret()
         let execution = Task {
             await ExecService.capture(
                 command: argv, discover: discover, timeoutMs: timeoutMs,
@@ -931,6 +936,9 @@ public actor RuntimeSupervisor {
         } onCancel: {
             execution.cancel()
         }
+        // Asked again after the read: a secret may have been copied while
+        // pbpaste started.
+        if readsClipboard, !clipboardIsSecret { clipboardIsSecret = await configuration.clipboardHoldsSecret() }
         guard instances[widgetId] === instance, !instance.stopping, !Task.isCancelled else {
             throw JsonRpcError.permissionDenied("script instance stopped during command execution")
         }
@@ -965,10 +973,7 @@ public actor RuntimeSupervisor {
                     "durationMs": .number((capture.durationMs * 10).rounded() / 10),
                 ]
             )
-            // Asked again after the read: a secret may have been copied while
-            // pbpaste started.
-            let withheld = secretBefore || (readsClipboard && configuration.clipboardHoldsSecret())
-            let output = withheld ? Data() : capture.stdout
+            let output = clipboardIsSecret ? Data() : capture.stdout
             let stdout = String(data: output, encoding: .utf8) ?? ""
             let stderr = String(data: capture.stderr, encoding: .utf8) ?? ""
             var json: JSONValue?

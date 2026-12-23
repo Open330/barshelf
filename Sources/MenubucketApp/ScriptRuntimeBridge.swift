@@ -216,7 +216,10 @@ final class ScriptRuntimeBridge {
                 try await notificationService.show(title: title, body: body, authorization: authorization)
             }
         )
-        configuration.clipboardHoldsSecret = { SecretPasteboard.holdsSecret(.general) }
+        configuration.clipboardHoldsSecret = {
+            // The app writes the clipboard on the main actor, so read it there too.
+            await MainActor.run { SecretPasteboard.holdsSecret(.general) }
+        }
         return configuration
     }
 
