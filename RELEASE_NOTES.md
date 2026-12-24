@@ -13,3 +13,4 @@
 - A widget's gallery page says when it cannot be used as a macOS desktop widget, and why.
 - Workflow widgets can skip a source with `when` and keep a bounded history with `array.recent`.
 - An auto-hidden BarShelf Dock no longer slides out while you work on a display beside or below it, stays out while a folder's grid is open, and notices a full-screen app on the display it follows the pointer to.
+- With the dock set to Instead of the Apple Dock, updating from inside BarShelf no longer leaves the Apple Dock showing beside it.
