@@ -822,7 +822,7 @@
       "accent": "purple",
       "name": "Clipboard Shelf",
       "description": "A privacy-first clipboard history that keeps collecting every 5 seconds while the popup is closed (optional), with search, re-copy, pin, delete, secret detection and redacted caching. Only pinned items are kept on disk.",
-      "version": "0.2.1",
+      "version": "0.2.2",
       "author": "barshelf",
       "icon": "clipboard.fill",
       "kind": "script",

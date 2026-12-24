@@ -284,7 +284,10 @@ Manifest 핵심:
 - refresh 트리거 시 프로세스가 살아 있으면 `widget.load` notification을 재전송한다.
 - 프로세스가 죽어 있으면 호스트가 재기동한다.
 - stdout 라인은 1MB로 제한된다.
-- 응답 없는 요청 timeout은 20초이다.
+- refresh로 보낸 `load`가 끝나지 않은 채 스크립트가 20초 동안 호스트에 아무 요청도 보내지 않으면 호스트가 그 프로세스를 멈추고 카드에 오류를 표시한다. 새 프로세스가 첫 메시지를 보내기 전에는 60초까지 기다린다. 호스트가 처리 중인 요청(예: 실행 중인 `host.exec.run`)이 있는 동안은 세지 않는다. crash로 세지 않으며, 등록한 timer는 남고, 다음 refresh나 timer가 프로세스를 다시 띄운다.
+- 화면이 잠겼거나 디스플레이가 꺼져 있는 동안 `timer.every`는 멈추고, 다시 보일 때 밀린 만큼을 한 번으로 묶어 전달한다. `timer.once`와 `timer.after`는 그대로 울린다.
+- `host.exec.run`은 `timeoutMs`가 없으면 20초 뒤 `Timeout`으로 끝난다.
+- 호스트는 스크립트가 stdin을 읽기를 기다리지 않는다. 읽지 않은 메시지가 8MB를 넘으면 스크립트를 종료하며, 이는 crash로 센다.
 - stderr는 위젯 로그로 스트리밍된다.
 - 5분 안에 3회 crash가 발생하면 위젯은 `disabled` 상태가 되고 마지막 snapshot을 유지한다.
 - disabled 상태에서는 "Restart Widget" 액션으로 사용자가 명시적으로 재시작한다.

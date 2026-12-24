@@ -87,7 +87,7 @@ own output; the host never translates rendered user data.
   "source": {                         // exec/script data source (see §4/§6)
     "kind": "exec",                   // "exec" | "script"
     "command": ["./widget.sh"],       // exec: argv
-    "discover": ["$MYTOOL", "~/bin/tool", "PATH"], // optional binary discovery
+    "discover": ["$MYTOOL", "~/bin/tool", "PATH"], // optional binary discovery; a bare name never resolves to a file inside a widget folder
     "timeoutMs": 5000,
     "output": "viewtree",             // "viewtree" (emit UINode) | "data" (feed adapter)
     "adapter": "aas.usage"            // only when output="data"; builtin adapter name
@@ -257,8 +257,16 @@ Host APIs (all `async`, reachable via `barshelf.*`, the short alias `bsf.*`, or 
   unless the user enables **Pause while the popup is closed**. With that option,
   hidden script timers have no active timer source; overdue callbacks resume once
   on visibility, without replaying every missed interval. Visible menu-bar and
-  Dock widgets continue running. `refresh.runInBackground` governs the host's
+  Dock widgets continue running. While the screen is locked or the display is
+  asleep, `every` is held back for all widgets and resumes with one callback;
+  `once` and `after` still fire, so set one of those for a moment that must
+  notify. `refresh.runInBackground` governs the host's
   interval refreshes, not these script-created timers.
+  When any widget folder changes, a running script keeps going unless its own
+  `widget.json`, entry file or code files (`.ts`, `.js`, `.wasm` and the like)
+  changed; one that had a timer is then started again. Edits to JSON or other
+  data files do not restart it: turn the widget off and on after changing a
+  JSON file it imports.
 - `barshelf.notify.show({ title, body? })` — system notification. Needs `permissions.notifications`.
 - `barshelf.log(level, message)` — `"debug" | "info" | "warn" | "error"`.
 - `ui.*` / `action.*` — typed UINode / NodeAction builders plus higher-level UI components (`header`, `metricCard`, `meterRow`, `stat`) for production-looking widgets (see §10).

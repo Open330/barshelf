@@ -695,8 +695,17 @@ public final class ExecService: Sendable {
             )
         }
 
+        var refused: [String] = []
+        defer { searched += refused }
         func authorizedExecutableURL(atPath path: String) -> URL? {
             guard let candidate = executableURL(atPath: path), matchesCommandIdentity(candidate) else {
+                return nil
+            }
+            // The approval names a bare command (`gh`), which means the
+            // user's own. A file of that name a widget brought along is a
+            // different program; it has to be declared by its path (`./gh`).
+            if !command0.contains("/"), isInsideWidgetPackage(candidate) {
+                refused.append("\(path) is inside a widget's folder")
                 return nil
             }
             return candidate
@@ -743,7 +752,34 @@ public final class ExecService: Sendable {
             return executableURL(atPath: expanded)
         }
         searched.append("PATH")
-        return searchPATH(for: command0, executableURL: executableURL)
+        return searchPATH(for: command0, executableURL: { path in
+            guard let file = executableURL(atPath: path) else { return nil }
+            guard isInsideWidgetPackage(file) else { return file }
+            refused.append("\(path) is inside a widget's folder")
+            return nil
+        })
+    }
+
+    /// Whether the file, or what it links to, lies in a widget's folder: this
+    /// one's, or another's. A `widget.json` that is no manifest (it names no
+    /// `entry`) is some other project's file.
+    static func isInsideWidgetPackage(_ file: URL) -> Bool {
+        let locations = [file.standardizedFileURL, file.standardizedFileURL.resolvingSymlinksInPath()]
+        return locations.contains { location in
+            var folder = location.deletingLastPathComponent()
+            while true {
+                let file = folder.appendingPathComponent("widget.json")
+                if FileManager.default.fileExists(atPath: file.path) {
+                    // One that cannot be parsed here counts: the manifest
+                    // decoder may accept what this parser does not.
+                    let parsed = (try? Data(contentsOf: file)).flatMap { try? JSONSerialization.jsonObject(with: $0) }
+                    guard let object = parsed as? [String: Any], object["entry"] == nil else { return true }
+                }
+                let parent = folder.deletingLastPathComponent()
+                guard folder.path != "/", parent.path != folder.path else { return false }
+                folder = parent
+            }
+        }
     }
 
     static func executableMatchesCommandIdentity(

@@ -33,7 +33,14 @@ enum GalleryPermissionText {
             ))
         }
         let hosts = clean(permissions.network)
-        if !hosts.isEmpty {
+        if PermissionCardText.allowsAnyHost(hosts) {
+            lines.append(GalleryPermissionLine(
+                symbol: "network",
+                label: String(localized: "Network", comment: "Gallery card permission chip: connects to websites"),
+                short: String(localized: "Network: any server", comment: "Gallery permission; the widget may reach every host"),
+                sentence: String(localized: "Connects to any server on the internet.", comment: "Gallery permission; the widget may reach every host")
+            ))
+        } else if !hosts.isEmpty {
             lines.append(GalleryPermissionLine(
                 symbol: "network",
                 label: String(localized: "Network", comment: "Gallery card permission chip: connects to websites"),

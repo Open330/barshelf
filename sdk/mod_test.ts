@@ -3,6 +3,7 @@ import {
   menuBar,
   type MenuBarPresentation,
   type StatusMetric,
+  ui,
 } from "./mod.ts";
 
 function assert(condition: unknown, message = "assertion failed"): asserts condition {
@@ -84,4 +85,31 @@ Deno.test("menuBar rejects invalid numeric and presentation inputs", () => {
 
   const invalid: StatusMetric = { id: "cpu", number: Infinity };
   assertThrows(() => menuBar.status([invalid]), "finite number");
+});
+
+// Half of a surrogate pair is legal in a JS string but not in JSON: the host
+// cannot parse the line, so its reply names no request and the call that sent
+// it would wait for good, with every later load and timer behind it.
+Deno.test("a cut emoji never reaches the host as half a character", async () => {
+  const lines: string[] = [];
+  const original = Deno.stdout.write;
+  Deno.stdout.write = (bytes: Uint8Array) => {
+    lines.push(new TextDecoder().decode(bytes));
+    return Promise.resolve(bytes.length);
+  };
+  try {
+    const cut = "ab😀".slice(0, 3);
+    void barshelf.render(ui.vstack([
+      ui.text(cut),
+      ui.text("whole 😀 and a literal \\ud83d"),
+    ], { id: cut }));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  } finally {
+    Deno.stdout.write = original;
+  }
+  assertEquals(lines.length, 1);
+  assert(!/(^|[^\\])(\\\\)*\\ud[89a-f]/i.test(lines[0]), `lone surrogate sent: ${lines[0]}`);
+  const sent = JSON.stringify(JSON.parse(lines[0]));
+  assert(sent.includes("ab\ufffd"), "the cut half becomes a replacement character");
+  assert(sent.includes("whole 😀 and a literal \\\\ud83d"), "other text is unchanged");
 });
