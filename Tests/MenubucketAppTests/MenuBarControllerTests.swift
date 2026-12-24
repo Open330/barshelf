@@ -154,6 +154,19 @@ final class MenuBarControllerTests: XCTestCase {
         XCTAssertEqual(items.map(\.title), ["Clock · Home — 9:41", "Quick Shelf", "Clock · Work — 17:41"])
         XCTAssertEqual(items.map(\.widgetID), ["clock--home", "shelf", "clock--work"])
     }
+
+    func testACardClosesOnlyWhenItsOwnItemGoesAway() {
+        var separate = entry("cpu", label: "42%")
+        separate.separate = true
+        let other = entry("temp", label: "58°")
+        func loses(_ entries: [MenuBarEntry], hasOwnItem: Bool = true) -> Bool {
+            StatusItemController.cardLosesItsItem("cpu", hasOwnItem: hasOwnItem, entries: entries)
+        }
+        XCTAssertFalse(loses([separate, other]), "a new reading keeps the card")
+        XCTAssertTrue(loses([other]), "removed or hidden by its level")
+        XCTAssertTrue(loses([entry("cpu", label: "42%"), other]), "merged into the strip")
+        XCTAssertFalse(loses([other], hasOwnItem: false), "the card hangs off the BarShelf icon")
+    }
 }
 
 /// A tooltip that moves while the drawn reading does not must not redraw the

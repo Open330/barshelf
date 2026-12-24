@@ -171,8 +171,14 @@ final class StatusItemController: NSObject {
         runtime.menuBar.$entries
             .receive(on: RunLoop.main)
             .sink { [weak self] entries in
-                self?.menuBar.apply(entries)
-                self?.scheduleVisibilityCheck()
+                guard let self else { return }
+                if let id = self.widgetPopover?.widgetID, Self.cardLosesItsItem(
+                    id, hasOwnItem: self.menuBar.separateStatusItems[id] != nil, entries: entries
+                ) {
+                    self.widgetPopover?.surface.hide()
+                }
+                self.menuBar.apply(entries)
+                self.scheduleVisibilityCheck()
             }
             .store(in: &cancellables)
         // A chip is drawn in its widget's accent, which is not part of the
@@ -407,6 +413,14 @@ final class StatusItemController: NSObject {
         surface.show(relativeTo: button)
         runtime.countUsage(.menuBarCardOpen, widgetID: widgetID)
         runtime.refreshMenuBarPopoverIfNeeded(widget)
+    }
+
+    /// Whether an open card's own status item goes away with these entries:
+    /// the widget is off the bar, hidden by its level, or back in the strip.
+    /// The card is closed first, as AppKit does not promise to close a
+    /// popover whose anchor is gone. A card on the BarShelf icon stays.
+    static func cardLosesItsItem(_ widgetID: String, hasOwnItem: Bool, entries: [MenuBarEntry]) -> Bool {
+        hasOwnItem && !MenuBarPolicy.partition(entries).separate.contains { $0.widgetID == widgetID }
     }
 
     // MARK: - Menu bar visibility
