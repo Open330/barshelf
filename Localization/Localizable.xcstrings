@@ -6233,6 +6233,28 @@
         }
       }
     },
+    "Expired": {
+      "comment": "VoiceOver: a one-time code that is no longer valid",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "만료됨"
+          }
+        }
+      }
+    },
+    "Expired. Getting a new one…": {
+      "comment": "Pressed a one-time code that is no longer valid",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "만료된 코드입니다. 새 코드를 가져오는 중…"
+          }
+        }
+      }
+    },
     "Export…": {
       "localizations": {
         "ko": {

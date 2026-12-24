@@ -16,6 +16,8 @@ public enum OtpeekAdapter {
 
     public static let clipboardClearSeconds = 30
     static let deadlineSlackMs: Double = 250
+    /// How long past its window a code can still be copied.
+    static let expiredCodeGraceMs: Double = 5_000
 
     /// Keychain guidance shown when otpeek rejects the vault password.
     public static let keychainSetupHint = """
@@ -206,7 +208,10 @@ extension OtpeekAdapter {
                     type: "copyText",
                     value: code.code,
                     toast: "Copied — clears in \(clipboardClearSeconds)s",
-                    clearAfterSec: clipboardClearSeconds
+                    clearAfterSec: clipboardClearSeconds,
+                    // The refresh due at `validUntil` normally replaces the
+                    // code first, and services accept one just past.
+                    expiresAt: code.validUntil + expiredCodeGraceMs
                 )
             ),
             UINode(

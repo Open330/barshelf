@@ -272,6 +272,10 @@ final class DockOverflowTests: XCTestCase {
                 }
             }
             .fixedSize()
+            // Animations do not advance while the display sleeps, so the
+            // scroll to the focused tile would never arrive. Awake, it is
+            // animated, as it is without Reduce Motion.
+            .environment(\._accessibilityReduceMotion, CGDisplayIsAsleep(CGMainDisplayID()) != 0)
         }
     }
 

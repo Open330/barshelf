@@ -91,6 +91,8 @@ final class OtpeekAdapterTests: XCTestCase {
         XCTAssertEqual(codeButton.action?.type, "copyText")
         XCTAssertEqual(codeButton.action?.value, "728419", "copy the raw, ungrouped code")
         XCTAssertEqual(codeButton.action?.clearAfterSec, 30)
+        XCTAssertEqual(codeButton.action?.expiresAt, 1_783_442_435_000, "5 s past the end of its window")
+        XCTAssertEqual(UINode.returnKeyAction(in: result.viewTree.items ?? [], query: "github"), codeButton.action)
 
         let identity = try XCTUnwrap(children.first { $0.type == "vstack" })
         let texts = (identity.children ?? []).compactMap(\.text)

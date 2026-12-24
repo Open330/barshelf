@@ -1483,7 +1483,16 @@ struct NodeView: View {
         }
     }
 
+    @ViewBuilder
     private var buttonView: some View {
+        if let expiry = node.action?.expiry {
+            ExpiringContent(expiry: expiry) { plainButtonView }
+        } else {
+            plainButtonView
+        }
+    }
+
+    private var plainButtonView: some View {
         // Its natural one-line width when that fits; only a button too wide
         // for its card wraps (it used to wrap at any larger size, even with
         // room: "Open / Reminders").
@@ -1615,6 +1624,34 @@ enum CountdownLabel {
     }
 }
 
+/// Fades `content` once `expiry` passes. It can still be pressed: that
+/// refreshes the widget (`ActionRouter`).
+private struct ExpiringContent<Content: View>: View {
+    let expiry: Date
+    @ViewBuilder let content: Content
+    @Environment(\.widgetContentIsActive) private var contentIsActive
+    @Environment(\.widgetPinnedNow) private var pinnedNow
+
+    var body: some View {
+        if let pinnedNow {
+            faded(pinnedNow >= expiry)
+        } else if contentIsActive {
+            let now = Date()
+            TimelineView(.explicit(expiry > now ? [now, expiry] : [now])) { timeline in
+                faded(timeline.date >= expiry)
+            }
+        } else {
+            faded(Date() >= expiry)
+        }
+    }
+
+    private func faded(_ expired: Bool) -> some View {
+        content
+            .opacity(expired ? Fill.staleOpacity : 1)
+            .accessibilityValue(expired ? String(localized: "Expired", comment: "VoiceOver: a one-time code that is no longer valid") : "")
+    }
+}
+
 private struct CountdownProgressView: View {
     let node: UINode
     @Environment(\.widgetAppearance) private var appearance
@@ -1693,6 +1730,7 @@ private struct NodeListView: View {
     @State private var query = ""
     @State private var showsAll = false
     @State private var rowsHeight: CGFloat = 0
+    @Environment(\.actionContext) private var actionContext
     @Environment(\.widgetStillRender) private var stillRender
     @Environment(\.widgetCardScrolls) private var cardScrolls
 
@@ -1728,6 +1766,12 @@ private struct NodeListView: View {
                 TrailingInset(inset: Spacing.xl * 2 + Spacing.s,
                               minimumWidth: SearchField.minimumWidth(placeholder: searchPlaceholder)) {
                     SearchField(text: $query, placeholder: searchPlaceholder,
+                                onSubmit: {
+                                    // No title: a code's button is named by the code.
+                                    if let action = UINode.returnKeyAction(in: items, query: query) {
+                                        actionContext.perform(action, nil)
+                                    }
+                                },
                                 onCancel: { query = "" })
                         .frame(height: 24)
                 }

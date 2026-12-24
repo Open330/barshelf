@@ -836,12 +836,7 @@ final class VaultBroker {
                 let value = try await work.value
                 guard let self, self.isCurrent(provider, generation) else { return }
                 let pasteboard = self.pasteboard
-                pasteboard.clearContents()
-                pasteboard.declareTypes([.string, Self.concealedType, Self.transientType], owner: nil)
-                pasteboard.setString(value, forType: .string)
-                pasteboard.setString("", forType: Self.concealedType)
-                pasteboard.setString("", forType: Self.transientType)
-                let changeCount = pasteboard.changeCount
+                let changeCount = SecretPasteboard.write(value, to: pasteboard)
                 self.ownedChangeCount = changeCount
                 DispatchQueue.main.asyncAfter(deadline: .now() + .seconds(max(clearAfter, 5))) { [weak self] in
                     MainActor.assumeIsolated { self?.clearOwnedPasteboard(ifChangeCount: changeCount) }
@@ -1104,9 +1099,6 @@ final class VaultBroker {
     }
 
     // MARK: Pieces
-
-    static let concealedType = NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType")
-    static let transientType = NSPasteboard.PasteboardType("org.nspasteboard.TransientType")
 
     static func copiedMessage(_ field: VaultField) -> String {
         switch field {
