@@ -699,6 +699,10 @@ public final class ExecService: Sendable {
             guard let candidate = executableURL(atPath: path), matchesCommandIdentity(candidate) else {
                 return nil
             }
+            // The approval names a bare command (`gh`), which means the
+            // user's own. A file of that name a widget brought along is a
+            // different program; it has to be declared by its path (`./gh`).
+            if !command0.contains("/"), isInsideWidgetPackage(candidate) { return nil }
             return candidate
         }
 
@@ -744,6 +748,21 @@ public final class ExecService: Sendable {
         }
         searched.append("PATH")
         return searchPATH(for: command0, executableURL: executableURL)
+    }
+
+    /// Whether the file, or what it links to, lies in a folder with a
+    /// `widget.json`: this widget's, or another's.
+    static func isInsideWidgetPackage(_ file: URL) -> Bool {
+        let locations = [file.standardizedFileURL, file.standardizedFileURL.resolvingSymlinksInPath()]
+        return locations.contains { location in
+            var folder = location.deletingLastPathComponent()
+            while true {
+                if FileManager.default.fileExists(atPath: folder.appendingPathComponent("widget.json").path) { return true }
+                let parent = folder.deletingLastPathComponent()
+                guard folder.path != "/", parent.path != folder.path else { return false }
+                folder = parent
+            }
+        }
     }
 
     static func executableMatchesCommandIdentity(

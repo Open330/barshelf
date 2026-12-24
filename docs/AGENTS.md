@@ -87,7 +87,7 @@ own output; the host never translates rendered user data.
   "source": {                         // exec/script data source (see §4/§6)
     "kind": "exec",                   // "exec" | "script"
     "command": ["./widget.sh"],       // exec: argv
-    "discover": ["$MYTOOL", "~/bin/tool", "PATH"], // optional binary discovery
+    "discover": ["$MYTOOL", "~/bin/tool", "PATH"], // optional binary discovery; a bare name never resolves to a file inside a widget folder
     "timeoutMs": 5000,
     "output": "viewtree",             // "viewtree" (emit UINode) | "data" (feed adapter)
     "adapter": "aas.usage"            // only when output="data"; builtin adapter name
