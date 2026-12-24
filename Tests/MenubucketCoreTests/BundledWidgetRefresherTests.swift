@@ -318,6 +318,123 @@ final class BundledWidgetRefresherTests: XCTestCase {
         XCTAssertEqual(try body(ofInstalled: "dev.barshelf.system"), "v031")
     }
 
+    // MARK: Copies of replaced edits
+
+    private let systemID = "dev.barshelf.system"
+
+    private func ship(_ version: String, body: String) throws {
+        try writeWidget(into: bundledDir, directoryName: "system", id: systemID, version: version, body: body)
+    }
+
+    private func putOnDisk(_ version: String?, body: String) throws {
+        try writeWidget(into: userWidgetsDir, directoryName: systemID, id: systemID, version: version, body: body)
+    }
+
+    /// The `workflow.json` of every folder kept beside the widgets folder.
+    private func keptBodies() throws -> [String] {
+        let folder = appSupportDir.appendingPathComponent("replaced-widgets", isDirectory: true)
+        guard FileManager.default.fileExists(atPath: folder.path) else { return [] }
+        return try FileManager.default.contentsOfDirectory(atPath: folder.path).sorted().map {
+            try String(contentsOf: folder.appendingPathComponent("\($0)/workflow.json"), encoding: .utf8)
+        }
+    }
+
+    /// The user edits the files and `version` too: the next bundled version
+    /// still lands, and the edit is kept.
+    func testAnEditThatChangedTheVersionIsKeptWhenReplaced() throws {
+        try ship("0.3.0", body: "v030")
+        try putOnDisk("0.3.0", body: "v030")
+        XCTAssertFalse(refresh().didRefresh)
+
+        try putOnDisk("0.3.1", body: "hand edited")
+        try ship("0.4.0", body: "v040")
+
+        XCTAssertEqual(refresh().refreshed.map(\.to), ["0.4.0"])
+        XCTAssertEqual(try body(ofInstalled: systemID), "v040")
+        XCTAssertEqual(try keptBodies(), ["hand edited"])
+        XCTAssertEqual(
+            BundledWidgetRefresher.installedWidgets(in: userWidgetsDir).count, 1,
+            "the copy must not load as a widget"
+        )
+
+        // The update itself is BarShelf's own: the next one keeps nothing.
+        try ship("0.5.0", body: "v050")
+        XCTAssertTrue(refresh().didRefresh)
+        XCTAssertEqual(try keptBodies(), ["hand edited"])
+    }
+
+    /// The same edit, with a launch in between that takes it as the baseline.
+    func testAnAdoptedEditIsKeptWhenReplaced() throws {
+        try ship("0.3.0", body: "v030")
+        try putOnDisk("0.3.0", body: "v030")
+        XCTAssertFalse(refresh().didRefresh)
+
+        try putOnDisk("0.3.1", body: "hand edited")
+        XCTAssertFalse(refresh().didRefresh)
+        XCTAssertFalse(refresh().didRefresh)
+
+        try ship("0.4.0", body: "v040")
+        XCTAssertEqual(refresh().refreshed.map(\.to), ["0.4.0"])
+        XCTAssertEqual(try keptBodies(), ["hand edited"])
+    }
+
+    /// Losing the ledger while an edit is held back must not lose the edit.
+    func testAHeldBackEditIsKeptWhenTheLedgerIsUnusable() throws {
+        let ledgers: [Data?] = [nil, Data("not json".utf8), Data(#"{"version": 99, "widgets": {}}"#.utf8)]
+        for (index, ledger) in ledgers.enumerated() {
+            try? FileManager.default.removeItem(at: appSupportDir)
+            try ship("0.3.0", body: "v030")
+            try putOnDisk("0.3.0", body: "v030")
+            XCTAssertFalse(refresh().didRefresh)
+            try putOnDisk("0.3.0", body: "hand edited")
+            try ship("0.4.0", body: "v040")
+            XCTAssertEqual(refresh().skippedLocallyModified, [systemID])
+
+            try FileManager.default.removeItem(at: ledgerURL)
+            try ledger?.write(to: ledgerURL)
+
+            XCTAssertTrue(refresh().didRefresh, "ledger \(index)")
+            XCTAssertEqual(try keptBodies(), ["hand edited"], "ledger \(index)")
+        }
+    }
+
+    /// No room for the copy: the edited widget stays instead.
+    func testAnEditThatCannotBeKeptIsNotReplaced() throws {
+        try ship("0.4.0", body: "v040")
+        try putOnDisk("0.3.1", body: "hand edited")
+        try Data().write(to: appSupportDir.appendingPathComponent("replaced-widgets"))
+
+        XCTAssertFalse(refresh().didRefresh)
+        XCTAssertEqual(try body(ofInstalled: systemID), "hand edited")
+    }
+
+    /// A seeded starter, then update after update: nothing is kept.
+    func testUneditedUpdatesKeepNoCopies() throws {
+        try ship("0.3.0", body: "v030")
+        try putOnDisk("0.3.0", body: "v030")
+        XCTAssertFalse(refresh().didRefresh)
+        for version in ["0.4.0", "0.5.0"] {
+            try ship(version, body: version)
+            XCTAssertTrue(refresh().didRefresh)
+        }
+        XCTAssertEqual(try keptBodies(), [])
+    }
+
+    /// Ledgers from before the mark cannot tell the two apart. They count as
+    /// written by BarShelf, or the first update would copy every widget.
+    func testAnUnmarkedOldRecordKeepsNoCopy() throws {
+        try putOnDisk("0.3.0", body: "v030")
+        let digest = BundledWidgetRefresher.digest(
+            of: userWidgetsDir.appendingPathComponent(systemID)
+        )
+        let old = #"{"version": 1, "widgets": {"\#(systemID)": {"version": "0.3.0", "digest": "\#(digest)"}}}"#
+        try Data(old.utf8).write(to: ledgerURL)
+        try ship("0.4.0", body: "v040")
+
+        XCTAssertTrue(refresh().didRefresh)
+        XCTAssertEqual(try keptBodies(), [])
+    }
+
     /// Installing the same version again with other files (a Gallery
     /// reinstall, `barshelf install` of a fixed package) used to leave the
     /// old record behind: the fresh files no longer matched it, so they were
