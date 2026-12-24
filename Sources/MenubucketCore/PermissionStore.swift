@@ -91,9 +91,11 @@ public final class PermissionStore: @unchecked Sendable {
     public init(fileURL: URL) {
         self.fileURL = fileURL
         // Record by record: one this build cannot read is dropped, not every
-        // approval the user ever gave.
-        records = JSONFile.load(
-            LenientDictionary<Record>.self, from: fileURL, decoder: Self.makeDecoder()
+        // approval the user ever gave, and the file is kept before a save
+        // makes that final.
+        records = JSONFile.loadSettings(
+            LenientDictionary<Record>.self, from: fileURL,
+            decoder: Self.makeDecoder(), encoder: Self.makeEncoder(), saved: \.entries
         )?.entries ?? [:]
     }
 
@@ -241,10 +243,14 @@ public final class PermissionStore: @unchecked Sendable {
     }
 
     private func persistLocked() {
+        JSONFile.save(records, to: fileURL, encoder: Self.makeEncoder())
+    }
+
+    private static func makeEncoder() -> JSONEncoder {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .prettyPrinted]
         encoder.dateEncodingStrategy = .iso8601
-        JSONFile.save(records, to: fileURL, encoder: encoder)
+        return encoder
     }
 
     private static func makeDecoder() -> JSONDecoder {

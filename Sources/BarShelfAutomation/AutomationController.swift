@@ -61,9 +61,10 @@ package final class AutomationController: ObservableObject {
         }
         self.isTrusted = isTrusted
         self.hammerspoonRunning = hammerspoonRunning
-        guard FileManager.default.fileExists(atPath: fileURL.path) else { return }
         do {
-            let config = try JSONDecoder().decode(Configuration.self, from: Data(contentsOf: fileURL))
+            // One that cannot be read stays where it is until a save, which
+            // sets it aside: it holds a script the user wrote.
+            guard let config = try JSONFile.read(Configuration.self, from: fileURL) else { return }
             source = config.source
             launchEnabled = config.enabled
         } catch { message = String(localized: "Could not read saved automation: \(error.localizedDescription)") }
@@ -321,9 +322,8 @@ package final class AutomationController: ObservableObject {
     }
 
     private func save(_ config: Configuration) throws {
-        try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        try encoder.encode(config).write(to: fileURL, options: .atomic)
+        try JSONFile.write(config, to: fileURL, encoder: encoder)
     }
 }
