@@ -234,4 +234,35 @@ final class ScriptRuntimeLimitsTests: XCTestCase {
         XCTAssertFalse(running)
         await supervisor.stopAll()
     }
+
+    // MARK: - While the screen is locked
+
+    func testPausingRepeatingTimersLeavesTheOthersRunning() async throws {
+        let supervisor = makeSupervisor(["timers": #"""
+        while IFS= read -r line; do
+          case "$line" in
+            *widget.timer*tick*) echo tick >> ticks ;;
+            *widget.timer*end*) echo end >> ends ;;
+            *widget.load*)
+              printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"host.timer.every","params":{"id":"tick","intervalMs":100}}'
+              printf '%s\n' '{"jsonrpc":"2.0","id":2,"method":"host.timer.after","params":{"id":"end","delayMs":900}}' ;;
+          esac
+        done
+        """#]) { $0.minTimerIntervalMs = 100 }
+        try await supervisor.load(try descriptor("timers"), reason: "open")
+        try await wait { !lines("ticks").isEmpty }
+        XCTAssertFalse(lines("ticks").isEmpty)
+
+        await supervisor.setTimerActivity(allowing: nil, pausingRepeating: true)
+        try await Task.sleep(nanoseconds: 200_000_000) // one already on its way
+        let paused = lines("ticks").count
+        try await wait { !lines("ends").isEmpty }
+        XCTAssertEqual(lines("ends"), ["end"], "the end of a focus session must still ring")
+        XCTAssertEqual(lines("ticks").count, paused)
+
+        await supervisor.setTimerActivity(allowing: nil, pausingRepeating: false)
+        try await wait { lines("ticks").count > paused + 1 }
+        XCTAssertGreaterThan(lines("ticks").count, paused + 1)
+        await supervisor.stopAll()
+    }
 }

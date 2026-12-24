@@ -527,6 +527,9 @@ final class WidgetRuntime: ObservableObject {
         scriptBridge.syncTimerActivity()
     }
 
+    /// How many times the timer policy changed. Test surface.
+    var scriptTimerPolicyRevision: UInt { scriptBridge.timerPolicyRevision }
+
     /// What the script supervisor is given to report through: the way a
     /// script's render, completion or state change enters the runtime.
     var scriptSupervisorEvents: RuntimeSupervisorEvents { scriptBridge.supervisorEvents }

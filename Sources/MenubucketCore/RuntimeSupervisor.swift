@@ -353,7 +353,10 @@ public actor RuntimeSupervisor {
     /// nil preserves unrestricted timer activity; a finite set allows only
     /// visible/promoted widgets. Inactive registrations keep their deadlines
     /// without keeping a DispatchSource alive or respawning script processes.
-    public func setTimerActivity(allowing widgetIDs: Set<String>?, revision: UInt? = nil) {
+    /// `pausingRepeating` holds back every repeating timer, and no other.
+    public func setTimerActivity(
+        allowing widgetIDs: Set<String>?, pausingRepeating: Bool = false, revision: UInt? = nil
+    ) {
         if let revision {
             guard revision >= timerActivityRevision else { return }
             timerActivityRevision = revision

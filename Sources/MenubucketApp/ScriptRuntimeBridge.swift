@@ -88,6 +88,10 @@ struct ScriptTimerPolicy: Equatable {
     /// The widget whose card is open in its own menu bar popover, if any.
     var menuBarPopoverWidgetID: String?
     var disabledWidgetIDs: Set<String> = []
+    /// The screen is locked or the display asleep: nobody sees a countdown
+    /// tick, so repeating timers wait. One set for a moment still fires, or
+    /// a focus session would end without its notification.
+    var screenIsHidden = false
 
     /// Nil is unrestricted; a set allows only those widgets.
     var allowedWidgetIDs: Set<String>? {
