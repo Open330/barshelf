@@ -36,4 +36,16 @@ final class PermissionCardNetworkTests: XCTestCase {
         XCTAssertEqual(WidgetPermissionSummary.lines(for: manifest).map(\.text),
                        ["Connect to any server on the internet"])
     }
+
+    func testTheWidestWildcardIsNamedFirst() throws {
+        let hosts = ["*.a.example.com", "*.b.example.com", "*.c.example.com", "*.d.example.com", "*.com"]
+        XCTAssertTrue(try request(hosts).description.hasPrefix("Connect to *.com, *.a.example.com"))
+    }
+
+    @MainActor func testTheOtherScreensSayAnyServerToo() {
+        let permissions = RegistryWidgetEntry.PermissionsSummary(network: ["a.com", "*"])
+        XCTAssertEqual(GalleryPermissionText.lines(for: permissions).map(\.sentence),
+                       ["Connects to any server on the internet."])
+        XCTAssertEqual(WidgetInstaller.permissionPhrases(permissions), ["connect to any server on the internet"])
+    }
 }
