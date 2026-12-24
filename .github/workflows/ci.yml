@@ -156,7 +156,7 @@ jobs:
   # Xcode and for arm64 (`--arch`, and ARCHS in the extension's project), so
   # it checks the code that ships. The tests stay on Apple silicon: clock
   # ticks, page size and the sensor path differ on Intel, so a pass there
-  # proves less. So does the packaging job, which runs what it built.
+  # proves less. Packaging stays there too, since it runs what it built.
   strict-and-extension:
     name: Strict concurrency and widget extension
     needs: changes
