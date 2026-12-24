@@ -105,8 +105,15 @@ final class UnrecognizedSettingsTests: XCTestCase {
         XCTAssertEqual(try copies(), [original])
     }
 
-    func testDroppedListItemsAndNestedValuesAreKept() throws {
-        let original = #"{"profiles": [{"id": "a", "name": "A", "symbol": "star", "items": [], "glow": true}, 7]}"#
+    func testADroppedListItemIsKept() throws {
+        let original = #"{"profiles": [{"id": "a", "name": "A", "symbol": "star", "items": []}, 7]}"#
+        try write(original)
+        try DockConfiguration.load(from: url).save(to: url)
+        XCTAssertEqual(try copies(), [original])
+    }
+
+    func testAnUnknownNestedKeyIsKept() throws {
+        let original = #"{"profiles": [{"id": "a", "name": "A", "symbol": "star", "items": [], "glow": true}]}"#
         try write(original)
         try DockConfiguration.load(from: url).save(to: url)
         XCTAssertEqual(try copies(), [original])
