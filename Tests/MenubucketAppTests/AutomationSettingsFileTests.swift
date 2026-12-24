@@ -27,7 +27,7 @@ final class AutomationSettingsFileTests: XCTestCase {
         let original = Data(#"{"source": "// mine", "enabled": "#.utf8)
         try original.write(to: url)
         let controller = AutomationController(fileURL: url)
-        XCTAssertNotNil(controller.message)
+        XCTAssertTrue(try XCTUnwrap(controller.message).contains("corrupt"), "says where the script will be")
         XCTAssertEqual(try Data(contentsOf: url), original, "reading leaves it alone")
         XCTAssertEqual(try others(), [])
 

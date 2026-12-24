@@ -263,6 +263,33 @@ final class AutomationHelperTests: XCTestCase {
         XCTAssertLessThan(Date().timeIntervalSince(started), 3, "a helper that exits at once is not waited for")
     }
 
+    /// The app could not read automation.json; the helper has since written a
+    /// good one. Turning the extension off must not treat that as damaged.
+    func testAFileTheHelperWroteIsNotSetAsideAsDamaged() throws {
+        let engine = StubEngine()
+        let (server, _) = makeServer(engine: engine, owner: 1)
+        server.start()
+        let client = AutomationHelperClient(executable: URL(fileURLWithPath: "/usr/bin/false"),
+                                            channel: channel, build: "test", appPID: 31337,
+                                            exitTimeout: 0.2, forceQuit: { _ in })
+        let appDirectory = directory.appendingPathComponent("app-damaged", isDirectory: true)
+        try FileManager.default.createDirectory(at: appDirectory, withIntermediateDirectories: true)
+        let url = appDirectory.appendingPathComponent("automation.json")
+        try Data("{".utf8).write(to: url)
+        let app = AutomationController(
+            fileURL: url,
+            makeEngine: { _ in XCTFail("the app must not run the engine itself"); return StubEngine() },
+            isTrusted: { true }, hammerspoonRunning: { false })
+        app.useHelper(client)
+
+        // The test server saves elsewhere; stand in for its save.
+        try JSONEncoder().encode(AutomationController.Configuration(
+            source: AutomationScript.example, enabled: true)).write(to: url)
+        XCTAssertTrue(app.apply(source: AutomationScript.example, enabled: true))
+        app.disable()
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: appDirectory.path), ["automation.json"])
+    }
+
     func testRetiringRemovesTheStatusFile() throws {
         let (server, _) = makeServer()
         server.start()
