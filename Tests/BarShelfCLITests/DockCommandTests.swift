@@ -112,6 +112,50 @@ final class DockCommandTests: XCTestCase {
         XCTAssertEqual(DockConfiguration.load(from: fileURL).mode, .replace)
     }
 
+    /// Damages dock.json, runs the command, and checks the file is still
+    /// there as it was: setting it aside is the app's to do, with a warning.
+    private func runWithDamagedFile(_ arguments: [String], defaults: FakeDefaults = FakeDefaults()) throws -> Int32 {
+        let damaged = Data("{\"mode\": \"replace\", ".utf8)
+        try damaged.write(to: fileURL)
+        let status = DockCommand.run(
+            arguments: arguments, configurationURL: fileURL,
+            openURL: { _ in XCTFail("nothing to ask the app"); return true },
+            appleDock: { AppleDock(defaults: defaults) {} },
+            appIsRunning: { false }
+        )
+        XCTAssertEqual(try? Data(contentsOf: fileURL), damaged)
+        let siblings = try FileManager.default.contentsOfDirectory(
+            atPath: fileURL.deletingLastPathComponent().path
+        )
+        XCTAssertEqual(siblings.filter { $0.hasPrefix(fileURL.lastPathComponent) }, [fileURL.lastPathComponent])
+        return status
+    }
+
+    func testListFailsOnADamagedFileAndLeavesIt() throws {
+        XCTAssertEqual(try runWithDamagedFile(["list"]), 1)
+    }
+
+    func testUseFailsOnADamagedFileAndLeavesIt() throws {
+        // "Default" would match the profile a fresh configuration has.
+        XCTAssertEqual(try runWithDamagedFile(["use", "Default"]), 1)
+    }
+
+    /// Without a readable backup the Dock still comes back.
+    func testRestoreShowsTheDockDespiteADamagedFile() throws {
+        let defaults = FakeDefaults()
+        defaults.values[AppleDock.autohideKey] = true
+        defaults.values[AppleDock.autohideDelayKey] = AppleDock.hiddenDelay
+        XCTAssertEqual(try runWithDamagedFile(["restore-apple-dock"], defaults: defaults), 0)
+        XCTAssertNil(defaults.values[AppleDock.autohideDelayKey])
+    }
+
+    /// No dock.json is a Dock never set up, not an error.
+    func testListWithoutAFileShowsTheDefaultProfile() throws {
+        try FileManager.default.removeItem(at: fileURL)
+        XCTAssertEqual(DockCommand.run(arguments: ["list"], configurationURL: fileURL), 0)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: fileURL.path))
+    }
+
     func testUnknownSubcommandFails() {
         XCTAssertEqual(DockCommand.run(arguments: ["fly"], configurationURL: fileURL), 1)
         XCTAssertEqual(DockCommand.run(arguments: [], configurationURL: fileURL), 1)
