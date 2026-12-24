@@ -106,7 +106,59 @@ public enum JSONFile {
     /// a newer build is dropped, and the next save would erase it: the file
     /// as it was is kept beside it (`unrecognizedCopy(of:)`) before that.
     public static func loadSettings<T: Codable>(_ type: T.Type, from url: URL) -> T? {
-        load(type, from: url)
+        let original = try? Data(contentsOf: url)
+        guard let value = load(type, from: url) else { return nil }
+        let path = url.standardizedFileURL.path
+        let drops = original.flatMap { original -> Bool? in
+            guard let before = try? JSONSerialization.jsonObject(with: original, options: .fragmentsAllowed),
+                  let encoded = try? JSONEncoder().encode(value),
+                  let after = try? JSONSerialization.jsonObject(with: encoded, options: .fragmentsAllowed)
+            else { return nil }
+            return loses(before, in: after)
+        } ?? false
+        unrecognized.lock.lock(); defer { unrecognized.lock.unlock() }
+        unrecognized.files[path] = drops ? original : nil
+        return value
+    }
+
+    /// Settings files as they were read, holding something their next save
+    /// drops. By path, until that save.
+    private final class Unrecognized: @unchecked Sendable {
+        let lock = NSLock()
+        var files: [String: Data] = [:]
+    }
+    private static let unrecognized = Unrecognized()
+
+    /// Whether `before` holds anything `after` does not say the same way.
+    private static func loses(_ before: Any, in after: Any) -> Bool {
+        if let before = before as? [String: Any] {
+            guard let after = after as? [String: Any] else { return true }
+            return before.contains { key, value in
+                guard let kept = after[key] else { return !(value is NSNull) }
+                return loses(value, in: kept)
+            }
+        }
+        if let before = before as? [Any] {
+            guard let after = after as? [Any], after.count == before.count else { return true }
+            return zip(before, after).contains { loses($0, in: $1) }
+        }
+        return !(before as AnyObject).isEqual(after)
+    }
+
+    /// Best effort: the save goes on without the copy, as it always did.
+    private static func keepUnrecognized(_ url: URL) {
+        let path = url.standardizedFileURL.path
+        unrecognized.lock.lock()
+        let original = unrecognized.files.removeValue(forKey: path)
+        unrecognized.lock.unlock()
+        guard let original else { return }
+        let copy = unrecognizedCopy(of: url)
+        do {
+            try original.write(to: copy, options: .atomic)
+            NSLog("barshelf: \(url.lastPathComponent) held values this version does not know; kept as \(copy.lastPathComponent)")
+        } catch {
+            NSLog("barshelf: could not keep a copy of \(url.path): \(error)")
+        }
     }
 
     /// Where a settings file goes before a save drops values from it. One
@@ -141,6 +193,7 @@ public enum JSONFile {
         try FileManager.default.createDirectory(
             at: url.deletingLastPathComponent(), withIntermediateDirectories: true
         )
+        keepUnrecognized(url)
         try data.write(to: url, options: .atomic)
     }
 
