@@ -367,15 +367,25 @@ struct DockSettingsPage: View {
         let isSelected = profile.id == selectedProfile.id
         let isActive = profile.id == config.activeProfileID
         return HStack(spacing: Spacing.xs) {
-            Image(systemName: profile.symbol)
-                .frame(width: 20)
-                .foregroundStyle(isSelected ? Color.accentColor : .secondary)
-            Text(profile.displayName)
-                .fontWeight(isSelected ? .semibold : .regular)
-            if isActive {
-                Pill(text: String(localized: "Active"), color: .accentColor)
+            // A button, so keyboard and VoiceOver users can choose the
+            // profile to edit without switching to it.
+            Button { selectedProfileID = profile.id } label: {
+                HStack(spacing: Spacing.xs) {
+                    Image(systemName: profile.symbol)
+                        .frame(width: 20)
+                        .foregroundStyle(isSelected ? Color.accentColor : .secondary)
+                        .accessibilityHidden(true)
+                    Text(profile.displayName)
+                        .fontWeight(isSelected ? .semibold : .regular)
+                    if isActive {
+                        Pill(text: String(localized: "Active"), color: .accentColor)
+                    }
+                    Spacer()
+                }
+                .contentShape(Rectangle())
             }
-            Spacer()
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(isSelected ? .isSelected : [])
             if config.profileHotkeysEnabled, let label = DockHotkeys.label(forPosition: position) {
                 if hotkeyStatus.heldByAutomation.contains(position) {
                     Label("\(label) used by Automation", systemImage: "keyboard")
@@ -396,9 +406,9 @@ struct DockSettingsPage: View {
                     .controlSize(.small)
             }
         }
+        // The rest of the row (its shortcut) still selects on a click.
         .contentShape(Rectangle())
         .onTapGesture { selectedProfileID = profile.id }
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     // MARK: Items of the selected profile
