@@ -376,7 +376,9 @@ enum WidgetPermissionSummary {
             }
         }
         let network = permissions.network ?? []
-        if !network.isEmpty {
+        if PermissionCardText.allowsAnyHost(network) {
+            lines.append(Line(symbol: "network", text: PermissionCardText.anyHost))
+        } else if !network.isEmpty {
             lines.append(Line(symbol: "network", text: String(localized: "Connect to \(list(network))", comment: "Permission summary: hosts the widget may reach")))
         }
         let paths = permissions.readPaths ?? []
