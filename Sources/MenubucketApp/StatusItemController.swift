@@ -154,6 +154,10 @@ final class StatusItemController: NSObject {
             self?.showWidgetMenu(for: widgetID, with: event, in: button)
         }
         configureCluster()
+        // Before the first entries arrive: they are delivered ahead of the
+        // preferences, and a cluster would first make the separate items
+        // of the default layout, only to remove them again.
+        menuBar.setLayout(appPrefs.preferences.menuBarLayout)
         // Only a page the popup was actually on is worth remembering: the
         // pager's index also moves while it is closed (pages removed).
         pager.$index
