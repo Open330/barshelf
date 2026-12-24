@@ -150,18 +150,18 @@ jobs:
   # runners are the scarce resource here (with several pull requests open,
   # jobs waited 15-20 minutes for one), so each run takes two, not three.
   #
-  # On a pull request it runs on an Intel runner, which is free far sooner:
-  # on 2026-12-24 Apple silicon jobs were cancelled three times in a row
-  # without ever getting one. This job only compiles, with the same Xcode and
-  # for arm64 (`--arch`, and ARCHS in the extension's project), so it checks
-  # the code that ships. The tests stay on Apple silicon: clock ticks, page
-  # size and the sensor path differ on Intel, so a pass there proves less.
-  # The merge queue and main keep both jobs on Apple silicon.
+  # It runs on an Intel runner, which is free far sooner: on 2026-12-24 and
+  # 25 the merge queue dropped one pull request seven times because an Apple
+  # silicon job never got a runner. This job only compiles, with the same
+  # Xcode and for arm64 (`--arch`, and ARCHS in the extension's project), so
+  # it checks the code that ships. The tests stay on Apple silicon: clock
+  # ticks, page size and the sensor path differ on Intel, so a pass there
+  # proves less. So does the packaging job, which runs what it built.
   strict-and-extension:
     name: Strict concurrency and widget extension
     needs: changes
     if: needs.changes.outputs.code == 'true'
-    runs-on: ${{ github.event_name == 'pull_request' && 'macos-26-intel' || 'macos-26' }}
+    runs-on: macos-26-intel
     steps:
       - uses: actions/checkout@v7
       - uses: maxim-lobanov/setup-xcode@v1
