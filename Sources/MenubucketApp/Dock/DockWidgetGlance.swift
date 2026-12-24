@@ -86,7 +86,9 @@ struct DockWidgetGlance: View {
         let metrics = (summary?.metrics ?? []).prefix(2)
         guard !metrics.isEmpty else { return WidgetSpeech.joined([name, summary?.value ?? ""]) }
         return WidgetSpeech.joined([name] + metrics.map { metric in
-            [metric.label, metric.value].compactMap { $0 }.joined(separator: " ")
+            // A bar without a number is spoken as how full it is.
+            let value = metric.value ?? metric.fraction?.formatted(.percent.precision(.fractionLength(0)))
+            return [metric.label, value].compactMap { $0 }.joined(separator: " ")
         })
     }
 

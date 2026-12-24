@@ -28,6 +28,9 @@ final class WidgetSpeechTests: XCTestCase {
                        "System, CPU 23%, Memory 61%", "the two it shows")
         XCTAssertEqual(DockWidgetGlance.spoken(name: "Today", summary: .init(value: "30"), error: nil), "Today, 30")
         XCTAssertEqual(DockWidgetGlance.spoken(name: "Notes", summary: nil, error: nil), "Notes")
+        let bar = SharedShelf.Summary(metrics: [.init(label: "Memory", fraction: 0.61)])
+        XCTAssertEqual(DockWidgetGlance.spoken(name: "System", summary: bar, error: nil),
+                       "System, Memory \(0.61.formatted(.percent.precision(.fractionLength(0))))")
 
         let explanation = ErrorExplainer.explain("timed out")
         XCTAssertEqual(DockWidgetGlance.spoken(name: "System", summary: load, error: "timed out"),

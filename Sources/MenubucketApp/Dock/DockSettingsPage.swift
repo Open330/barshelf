@@ -367,25 +367,28 @@ struct DockSettingsPage: View {
         let isSelected = profile.id == selectedProfile.id
         let isActive = profile.id == config.activeProfileID
         return HStack(spacing: Spacing.xs) {
-            // A button, so keyboard and VoiceOver users can choose the
-            // profile to edit without switching to it.
-            Button { selectedProfileID = profile.id } label: {
-                HStack(spacing: Spacing.xs) {
-                    Image(systemName: profile.symbol)
-                        .frame(width: 20)
-                        .foregroundStyle(isSelected ? Color.accentColor : .secondary)
-                        .accessibilityHidden(true)
-                    Text(profile.displayName)
-                        .fontWeight(isSelected ? .semibold : .regular)
-                    if isActive {
-                        Pill(text: String(localized: "Active"), color: .accentColor)
-                    }
-                    Spacer()
+            // Reached by keyboard and VoiceOver as a button would be. Not a
+            // Button: that could take the mouse-down that starts a reorder.
+            HStack(spacing: Spacing.xs) {
+                Image(systemName: profile.symbol)
+                    .frame(width: 20)
+                    .foregroundStyle(isSelected ? Color.accentColor : .secondary)
+                    .accessibilityHidden(true)
+                Text(profile.displayName)
+                    .fontWeight(isSelected ? .semibold : .regular)
+                if isActive {
+                    Pill(text: String(localized: "Active"), color: .accentColor)
                 }
-                .contentShape(Rectangle())
+                Spacer()
             }
-            .buttonStyle(.plain)
-            .accessibilityAddTraits(isSelected ? .isSelected : [])
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+            .accessibilityAction { selectedProfileID = profile.id }
+            .focusable()
+            .onKeyPress(keys: [.space, .return]) { _ in
+                selectedProfileID = profile.id
+                return .handled
+            }
             if config.profileHotkeysEnabled, let label = DockHotkeys.label(forPosition: position) {
                 if hotkeyStatus.heldByAutomation.contains(position) {
                     Label("\(label) used by Automation", systemImage: "keyboard")
@@ -406,7 +409,6 @@ struct DockSettingsPage: View {
                     .controlSize(.small)
             }
         }
-        // The rest of the row (its shortcut) still selects on a click.
         .contentShape(Rectangle())
         .onTapGesture { selectedProfileID = profile.id }
     }
