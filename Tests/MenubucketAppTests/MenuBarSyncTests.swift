@@ -187,6 +187,30 @@ final class MenuBarSyncTests: XCTestCase {
         XCTAssertEqual(MenuBarController.clusterChips(for: restarted.menuBar.entries).map(\.widgetID), expected)
     }
 
+    func testAMoveInTheStripKeepsTheSeparateItemsPlaceInTheCluster() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        // Named so that a tie would put Bravo ahead of the separate item.
+        let separate = try fixture.addWidget("s", name: "Zulu", reading: 1)
+        let alpha = try fixture.addWidget("a", name: "Alpha", reading: 2)
+        let bravo = try fixture.addWidget("b", name: "Bravo", reading: 3)
+        let runtime = try fixture.makeRuntime()
+        runtime.appPrefs.update { $0.menuBarLayout = .items }
+        runtime.prefs.setMenuBarPlacements([
+            separate: .init(enabled: true, separate: true, order: 0),
+            alpha: .init(enabled: true, order: 1),
+            bravo: .init(enabled: true, order: 2),
+        ])
+        runtime.syncMenuBar(now: t0)
+
+        XCTAssertTrue(runtime.moveVisibleMenuBarWidget(bravo, before: alpha, visibleIDs: [alpha, bravo]))
+        XCTAssertEqual(runtime.menuBarStripOrder, [bravo, alpha])
+
+        runtime.appPrefs.update { $0.menuBarLayout = .cluster }
+        XCTAssertEqual(MenuBarController.clusterChips(for: runtime.menuBar.entries).map(\.widgetID),
+                       [separate, bravo, alpha])
+    }
+
     // MARK: - Disabled widgets
 
     func testDisabledWidgetIsNoCandidateAndLosesItsChartHistoryAndShowWhenStamp() throws {

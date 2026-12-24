@@ -1348,21 +1348,21 @@ final class WidgetRuntime: ObservableObject {
         }
     }
 
-    /// Widget ids currently drawn in the shared strip, left to right. This is
-    /// what "move left" and "move right" operate on — the separate items are
-    /// rearranged by dragging them in the menu bar itself.
+    /// The owned widgets that share the strip, left to right. "Move left" and
+    /// "move right" move among these — the separate items are rearranged by
+    /// dragging them in the menu bar itself.
     var menuBarStripOrder: [String] {
         // Owned, not drawn: a hidden item keeps its place, so a move among
         // the others cannot renumber around it.
         MenuBarPolicy.partition(ownedMenuBarEntries).strip.map(\.widgetID)
     }
 
-    /// The run "left" and "right" move within: the items sharing the
-    /// BarShelf icon, or, as a cluster, every chip (all items become chips).
+    /// The order a move renumbers: every owned widget, in either layout.
+    /// A move among the strip's items leaves the separate ones in their
+    /// slots, but they are numbered with the rest: with keys of their own
+    /// they would tie with the strip's once all become chips.
     var menuBarMoveOrder: [String] {
-        appPrefs.preferences.menuBarLayout == .cluster
-            ? ownedMenuBarEntries.map(\.widgetID)
-            : menuBarStripOrder
+        ownedMenuBarEntries.map(\.widgetID)
     }
 
     @discardableResult
