@@ -489,7 +489,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@: Automation에서 사용 중"
+            "value": "%@: 자동화에서 사용 중"
           }
         }
       }
@@ -4452,12 +4452,12 @@
         }
       }
     },
-    "Couldn't change login items: ": {
+    "Couldn't change Open at login. Turn BarShelf on or off in System Settings ▸ General ▸ Login Items.": {
       "localizations": {
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "로그인 항목을 변경할 수 없음: "
+            "value": "‘로그인 시 열기’를 변경할 수 없습니다. 시스템 설정 ▸ 일반 ▸ 로그인 항목에서 BarShelf를 켜거나 끄세요."
           }
         }
       }
@@ -10722,6 +10722,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "갤러리 열기"
+          }
+        }
+      }
+    },
+    "Open Login Items": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "로그인 항목 열기"
           }
         }
       }

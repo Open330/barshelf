@@ -90,6 +90,7 @@ final class StringCatalogTests: XCTestCase {
             ("팝오버", "팝업"),
             ("허락", "허용"),
             ("Gallery", "갤러리"),
+            ("Automation", "자동화"),
             ("메뉴바", "메뉴 막대"),
         ]
         // Keys allowed to keep a banned word, with the reason. Keep it short.

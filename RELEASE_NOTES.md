@@ -18,3 +18,5 @@
 - With the dock set to Instead of the Apple Dock, updating from inside BarShelf no longer leaves the Apple Dock showing beside it.
 - `barshelf dock list` and `barshelf dock use` report a damaged Dock settings file and leave it in place. They used to move it away and show an empty profile, so BarShelf never warned about it.
 - Turning a widget on while the menu bar is full no longer pushes out one that is already there.
+- VoiceOver reads a widget's value in the Classic Dock, or why it couldn't refresh, instead of only its name.
+- When Open at login can't be changed, BarShelf says where to change it and opens Login Items for you.

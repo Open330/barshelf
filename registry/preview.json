@@ -637,7 +637,7 @@
       "accent": "pink",
       "name": "Now Playing",
       "description": "The current track from Music or Spotify. Requires macOS Automation permission — approve the one-time prompt so BarShelf can read Now Playing.",
-      "version": "0.2.2",
+      "version": "0.2.3",
       "author": "barshelf",
       "icon": "music.note",
       "kind": "workflow",

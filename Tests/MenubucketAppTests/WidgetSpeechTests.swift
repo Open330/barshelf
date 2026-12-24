@@ -18,6 +18,25 @@ final class WidgetSpeechTests: XCTestCase {
         XCTAssertNil(WidgetSpeech.tone(for: nil))
     }
 
+    /// The Classic Dock speaks what its glance shows, not just the name.
+    func testADockGlanceSpeaksItsReadingOrWhyItCouldNotRefresh() {
+        let load = SharedShelf.Summary(value: "23%", metrics: [
+            .init(label: "CPU", value: "23%"), .init(label: "Memory", value: "61%"),
+            .init(label: "Disk", value: "40%"),
+        ])
+        XCTAssertEqual(DockWidgetGlance.spoken(name: "System", summary: load, error: nil),
+                       "System, CPU 23%, Memory 61%", "the two it shows")
+        XCTAssertEqual(DockWidgetGlance.spoken(name: "Today", summary: .init(value: "30"), error: nil), "Today, 30")
+        XCTAssertEqual(DockWidgetGlance.spoken(name: "Notes", summary: nil, error: nil), "Notes")
+        let bar = SharedShelf.Summary(metrics: [.init(label: "Memory", fraction: 0.61)])
+        XCTAssertEqual(DockWidgetGlance.spoken(name: "System", summary: bar, error: nil),
+                       "System, Memory \(0.61.formatted(.percent.precision(.fractionLength(0))))")
+
+        let explanation = ErrorExplainer.explain("timed out")
+        XCTAssertEqual(DockWidgetGlance.spoken(name: "System", summary: load, error: "timed out"),
+                       "System, \(explanation.cause) \(explanation.fix)", "an error stands in for the reading")
+    }
+
     func testACardSummaryIsNameReadingAndTone() {
         XCTAssertEqual(
             WidgetSpeech.cardSummary(name: "System", reading: "CPU 96%", tone: .warning),
