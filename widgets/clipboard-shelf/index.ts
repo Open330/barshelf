@@ -92,7 +92,9 @@ function looksSensitive(value: string): boolean {
 
 function preview(value: string): string {
   const compact = value.replace(/\s+/g, " ").trim();
-  return compact.length > 78 ? `${compact.slice(0, 75)}…` : compact;
+  if (compact.length <= 78) return compact;
+  // Never end on the first half of an emoji.
+  return `${compact.slice(0, 75).replace(/[\ud800-\udbff]$/, "")}…`;
 }
 
 function trimHistory(): void {

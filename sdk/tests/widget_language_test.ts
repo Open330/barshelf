@@ -169,7 +169,7 @@ Deno.test("Clipboard Shelf shortens long text without cutting an emoji in half",
   host.exec = () => ({ stdout: `${"a".repeat(74)}😀${"b".repeat(20)}` });
   await clipboardShelf.handlers.load!(load("en-US"));
   const texts = strings(host.lastRender.root);
-  assert(texts.includes(`${"a".repeat(74)}😀…`), `cut in half: ${JSON.stringify(texts)}`);
+  assert(texts.includes(`${"a".repeat(74)}…`), `cut in half: ${JSON.stringify(texts)}`);
 });
 
 // MARK: Battery, Next Meeting
