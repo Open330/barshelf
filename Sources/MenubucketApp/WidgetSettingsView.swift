@@ -142,6 +142,11 @@ struct WidgetSettingsView: View {
         .frame(minWidth: 320, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .onAppear(perform: load)
         .onDisappear(perform: flush)
+        // BarShelf is quitting: save, but start no refresh that would outlive it.
+        .onReceive(NotificationCenter.default.publisher(for: .saveChangedSettings)) { _ in
+            pendingCommit?.cancel()
+            commit(refreshing: false)
+        }
         .onChange(of: snapshot) { scheduleCommit() }
         // An undo or redo saved these settings without this view: show them.
         .onReceive(NotificationCenter.default.publisher(for: .widgetSettingsDidChange)) { note in
@@ -525,7 +530,7 @@ struct WidgetSettingsView: View {
         commit()
     }
 
-    private func commit() {
+    private func commit(refreshing: Bool = true) {
         pendingCommit = nil
         guard let previous = committed, previous != snapshot else { return }
         var current = snapshot
@@ -533,7 +538,8 @@ struct WidgetSettingsView: View {
             settings: entries.filter { hostDirectoryKeys.contains($0.key ?? "") },
             roots: widget.manifest.permissions?.readPaths ?? [])
         guard current != previous else { return }
-        Self.apply(current, over: previous, widget: widget, runtime: runtime, undoManager: undoManager)
+        Self.apply(current, over: previous, widget: widget, runtime: runtime, undoManager: undoManager,
+                   refreshing: refreshing)
         menuBarLoaded = current.menuBar
         committed = current
     }
@@ -547,9 +553,10 @@ struct WidgetSettingsView: View {
     private static func apply(
         _ current: Snapshot, over previous: Snapshot,
         widget: LoadedWidget, runtime: WidgetRuntime, undoManager: UndoManager?,
-        announce: Bool = false
+        announce: Bool = false, refreshing: Bool = true
     ) {
         persist(current, over: previous, widget: widget, runtime: runtime)
+        if refreshing { runtime.refresh(widgetID: widget.id) }
         if announce {
             NotificationCenter.default.post(name: .widgetSettingsDidChange, object: widget.id)
         }
@@ -611,7 +618,6 @@ struct WidgetSettingsView: View {
             )
             runtime.setMenuBarPlacement(placement == menuBarBase ? nil : placement, for: widget.id)
         }
-        runtime.refresh(widgetID: widget.id)
     }
 
     /// What changed between two drafts, as one write: integer min/max
