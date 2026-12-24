@@ -16,6 +16,7 @@ final class UnsavedEditsTests: XCTestCase {
         func synchronizeChanges() throws {}
     }
 
+    private static let widgetID = "dev.test.unsaved-edits"
     private var root: URL!
 
     override func setUp() async throws {
@@ -27,7 +28,10 @@ final class UnsavedEditsTests: XCTestCase {
     }
 
     override func tearDown() async throws {
-        if let root { try? FileManager.default.removeItem(at: root) }
+        guard let root else { return }
+        // Every runtime shares the home's widget prefs.
+        WidgetPrefs().setSettings(widgetID: Self.widgetID, ["note": nil, "app": nil, "appName": nil])
+        try? FileManager.default.removeItem(at: root)
     }
 
     private func settle() { RunLoop.main.run(until: Date().addingTimeInterval(0.1)) }
@@ -42,7 +46,8 @@ final class UnsavedEditsTests: XCTestCase {
     }
 
     /// Replaces the text of the field now showing `shown`, as typing does.
-    private func type(_ text: String, over shown: String, in window: NSWindow) throws {
+    @discardableResult
+    private func type(_ text: String, over shown: String, in window: NSWindow) throws -> NSTextView {
         func fields(_ view: NSView) -> [NSTextField] {
             (view as? NSTextField).map { [$0] } ?? view.subviews.flatMap(fields)
         }
@@ -52,6 +57,7 @@ final class UnsavedEditsTests: XCTestCase {
         let editor = try XCTUnwrap(field.currentEditor() as? NSTextView)
         editor.selectAll(nil)
         editor.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
+        return editor
     }
 
     private func pane() throws -> (NSWindow, WidgetRuntime, String) {
@@ -84,6 +90,17 @@ final class UnsavedEditsTests: XCTestCase {
         XCTAssertEqual(runtime.prefs.settings[id]?["appName"], .string("Work Files"))
     }
 
+    /// "메모" with its last syllable not yet ended by the input method.
+    func testASyllableStillBeingComposedIsSaved() throws {
+        let (window, runtime, id) = try pane()
+        let editor = try type("메", over: "My Files", in: window)
+        editor.setMarkedText("모", selectedRange: NSRange(location: 1, length: 0),
+                             replacementRange: NSRange(location: NSNotFound, length: 0))
+        XCTAssertTrue(editor.hasMarkedText())
+        UnsavedEdits.save()
+        XCTAssertEqual(runtime.prefs.settings[id]?["appName"], .string("메모"))
+    }
+
     func testADockProfileNameStillBeingTypedIsSaved() throws {
         let file = root.appendingPathComponent("dock.json")
         var config = DockConfiguration()
@@ -107,13 +124,27 @@ final class UnsavedEditsTests: XCTestCase {
         withExtendedLifetime(window) {}
     }
 
-    func testQuittingAsksForItBeforeAnythingElse() throws {
-        let source = URL(fileURLWithPath: #filePath)
+    private func source(_ path: String) throws -> String {
+        let root = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("Sources/MenubucketApp/AppMain.swift")
-        let text = try String(contentsOf: source, encoding: .utf8)
+        return try String(contentsOf: root.appendingPathComponent(path), encoding: .utf8)
+    }
+
+    func testQuittingAsksForItBeforeAnythingElse() throws {
+        let text = try source("Sources/MenubucketApp/AppMain.swift")
         let start = try XCTUnwrap(text.range(of: "func applicationWillTerminate(_ notification: Notification) {"))
-        let first = text[start.upperBound...].split(separator: "\n").first { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
+        let first = text[start.upperBound...].split(separator: "\n").first
         XCTAssertEqual(first?.trimmingCharacters(in: .whitespaces), "UnsavedEdits.save()")
+    }
+
+    /// The new copy reads the settings files as it starts, before the old one
+    /// quits: saved only then, the text would be written over by the new copy.
+    func testAnUpdateSavesBeforeItStartsTheNewCopy() throws {
+        let text = try source("Sources/MenubucketApp/UpdateChecker.swift")
+        let start = try XCTUnwrap(text.range(of: "private static func relaunch("))
+        let body = text[start.upperBound...]
+        let save = try XCTUnwrap(body.range(of: "UnsavedEdits.save()"), "never saved")
+        let open = try XCTUnwrap(body.range(of: "openApplication(at:"))
+        XCTAssertLessThan(save.lowerBound, open.lowerBound)
     }
 }
