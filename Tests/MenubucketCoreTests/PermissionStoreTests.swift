@@ -40,6 +40,36 @@ final class PermissionStoreTests: XCTestCase {
         XCTAssertNil(reloaded.record(forWidget: "dev.test.broken"))
     }
 
+    /// A decision this build cannot read is still the user's: the next one
+    /// saved must not be the end of it.
+    func testAnUnreadableRecordIsKeptBeforeTheNextDecisionIsSaved() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("barshelf-permissions-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("permissions.json")
+        let widget = manifest(permissions: .init(network: ["example.com"]))
+        PermissionStore(fileURL: url).approve(widget)
+        XCTAssertEqual(try files(in: directory), ["permissions.json"])
+
+        // Read in full and saved again: nothing to keep.
+        PermissionStore(fileURL: url).approve(widget)
+        XCTAssertEqual(try files(in: directory), ["permissions.json"])
+
+        var object = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        object["dev.test.newer"] = ["hash": "abc", "decision": ["kind": "until", "date": 1]]
+        let original = try JSONSerialization.data(withJSONObject: object)
+        try original.write(to: url)
+
+        PermissionStore(fileURL: url).deny(widget)
+        let copies = try files(in: directory).filter { $0.hasPrefix("permissions.json.unrecognized") }
+        XCTAssertEqual(copies.count, 1)
+        XCTAssertEqual(try copies.first.map { try Data(contentsOf: directory.appendingPathComponent($0)) }, original)
+    }
+
+    private func files(in directory: URL) throws -> [String] {
+        try FileManager.default.contentsOfDirectory(atPath: directory.path).sorted()
+    }
+
     func testPermissionFreeWidgetIsApprovedWithoutRecord() {
         let store = store()
         let widget = manifest()
