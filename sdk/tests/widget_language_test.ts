@@ -164,6 +164,14 @@ Deno.test("Clipboard Shelf keeps collecting from its timer and keeps pins", asyn
   shows("1 pinned · pins are kept on this Mac");
 });
 
+Deno.test("Clipboard Shelf shortens long text without cutting an emoji in half", async () => {
+  host.reset();
+  host.exec = () => ({ stdout: `${"a".repeat(74)}😀${"b".repeat(20)}` });
+  await clipboardShelf.handlers.load!(load("en-US"));
+  const texts = strings(host.lastRender.root);
+  assert(texts.includes(`${"a".repeat(74)}😀…`), `cut in half: ${JSON.stringify(texts)}`);
+});
+
 // MARK: Battery, Next Meeting
 
 const PMSET =
