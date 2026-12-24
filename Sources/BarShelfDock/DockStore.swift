@@ -29,6 +29,7 @@ package final class DockStore: ObservableObject {
     private let fileURL: URL
     private let persistConfiguration: (DockConfiguration, URL) throws -> Void
     private var announceTask: Task<Void, Never>?
+    private var exitSources: [pid_t: DispatchSourceProcess] = [:]
 
     package init(
         fileURL: URL = DockStore.defaultFileURL,
@@ -324,6 +325,24 @@ package final class DockStore: ObservableObject {
         }
         // Someone who never opened the Dock page gets no dock.json.
         if configuration != before { save() }
+    }
+
+    /// An update starts the new app while the old one still runs. The old
+    /// one's quit then shows the Apple Dock and saves its own dock.json, so
+    /// each copy found running at launch is watched, and `replace` hides the
+    /// Dock again once it is gone.
+    package func reconcileAppleDock(afterExitOf pids: [pid_t]) {
+        for pid in pids where exitSources[pid] == nil {
+            let source = DispatchSource.makeProcessSource(identifier: pid, eventMask: .exit, queue: .main)
+            source.setEventHandler { [weak self] in self?.otherCopyExited(pid) }
+            source.resume()
+            exitSources[pid] = source
+        }
+    }
+
+    private func otherCopyExited(_ pid: pid_t) {
+        exitSources.removeValue(forKey: pid)?.cancel()
+        reconcileAppleDockAtLaunch()
     }
 
     /// At quit the Apple Dock comes back, so the Mac is never left without a

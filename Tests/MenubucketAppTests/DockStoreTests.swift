@@ -252,6 +252,40 @@ final class DockStoreTests: XCTestCase {
         XCTAssertTrue(relaunched.appleDock.isHidden)
     }
 
+    /// An in-app update: the new build launches beside the old one, whose
+    /// quit then shows the Apple Dock and drops the backup.
+    func testAnUpdateHidesTheAppleDockAgainOnceTheOldBuildHasQuit() throws {
+        let original = AppleDockVisibility(autohide: false, autohideDelay: 0.25)
+        defaults.values[AppleDock.autohideKey] = original.autohide
+        defaults.values[AppleDock.autohideDelayKey] = original.autohideDelay
+        let old = makeStore()
+        old.update { $0.mode = .replace }
+
+        // Stands in for the old build's process.
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/sleep")
+        process.arguments = ["60"]
+        try process.run()
+        defer { if process.isRunning { process.terminate() } }
+
+        let dockRestarted = expectation(description: "the new build restarts the Apple Dock")
+        dockRestarted.assertForOverFulfill = false
+        let new = DockStore(fileURL: fileURL, appleDock: AppleDock(defaults: defaults) { dockRestarted.fulfill() })
+        new.reconcileAppleDockAtLaunch()
+        new.reconcileAppleDock(afterExitOf: [process.processIdentifier])
+
+        old.restoreAppleDockForTermination()
+        XCTAssertFalse(new.appleDock.isHidden, "quitting always shows it, in case no new build is there")
+        XCTAssertNil(DockConfiguration.load(from: fileURL).appleDockBackup)
+        process.terminate()
+        wait(for: [dockRestarted], timeout: 10)
+
+        XCTAssertTrue(new.appleDock.isHidden)
+        XCTAssertEqual(DockConfiguration.load(from: fileURL).appleDockBackup, original)
+        new.restoreAppleDockForTermination()
+        XCTAssertEqual(new.appleDock.visibility, original)
+    }
+
     func testSwitchingAppliesTheSavedAppleDockLayoutOnlyWhenTurnedOn() {
         defaults.values[AppleDock.appsKey] = [AppleDockTiles.appTile(path: "/Applications/Mail.app")]
         let store = makeStore()
