@@ -182,6 +182,10 @@ final class WidgetRuntime: ObservableObject {
     /// stop cannot terminate the newly launched process.
     private var scriptDisableStopTokens: [String: UInt] = [:]
     private var scriptReloadBarrier: Task<Void, Never>?
+    /// Script widgets whose process this runtime started and has not stopped.
+    /// A rescan replaces every process, so these are the ones to start again:
+    /// their timers (a Focus Timer counting down) live in the process.
+    private var residentScriptIDs: Set<String> = []
     /// Selected-page widgets plus pinned widgets. Automatic refresh and
     /// permission-triggering work is lazy outside this set.
     private(set) var visibleWidgetIDs: Set<String> = []
@@ -621,6 +625,7 @@ final class WidgetRuntime: ObservableObject {
             guard let self else { return }
             do {
                 try await self.scriptBridge.supervisor.restart(widgetId: widgetID)
+                if !self.prefs.isDisabled(widgetID) { self.residentScriptIDs.insert(widgetID) }
             } catch {
                 // Descriptor unknown (fresh app start) — fall back to a refresh.
                 self.refresh(widgetID: widgetID, manual: true)
@@ -843,7 +848,13 @@ final class WidgetRuntime: ObservableObject {
         // would let old code continue under the previous descriptor.
         cardOverlays.forgetCrashLoops(notIn: seenIDs)
         if let supervisor = scriptBridge.existingSupervisor {
-            scriptReloadBarrier = Task { await supervisor.retain(widgetIds: []) }
+            // After the last rescan's, or that one could stop what this
+            // rescan starts again.
+            let previousBarrier = scriptReloadBarrier
+            scriptReloadBarrier = Task {
+                await previousBarrier?.value
+                await supervisor.retain(widgetIds: [])
+            }
         }
 
         let enabled = loaded.filter { !prefs.isDisabled($0.id) }
@@ -855,6 +866,24 @@ final class WidgetRuntime: ObservableObject {
         dockWidgetIDs.formIntersection(seenIDs)
         scheduler.setMenuBarWidgetIDs(menuBarWidgetIDs.union(dockWidgetIDs))
         desktopMirror.publishIndex()
+        resumeResidentScripts()
+    }
+
+    /// Loads the scripts a rescan has just stopped. Not `refresh`: its
+    /// backoff would leave a script that failed a moment ago without timers.
+    private func resumeResidentScripts() {
+        residentScriptIDs.formIntersection(widgets.map(\.id))
+        for widget in widgets where residentScriptIDs.contains(widget.id) {
+            guard widget.manifest.entry.kind == "script",
+                  !isStagedPreview,
+                  !prefs.isDisabled(widget.id),
+                  scriptDisableStopTokens[widget.id] == nil,
+                  !library.isRemoving(widget.id),
+                  widget.manifest.incompatibility(hostVersion: Self.hostVersion) == nil,
+                  permissionStore.status(for: widget.manifest) == .approved
+            else { continue }
+            refreshScript(widget, manual: false)
+        }
     }
 
     nonisolated static func discoverWidgets(in searchDirectories: [URL]) -> [LoadedWidget] {
@@ -1053,6 +1082,7 @@ final class WidgetRuntime: ObservableObject {
         scriptBridge.callbackGate.invalidate(widgetID: id)
         _ = scriptBridge.cancelRefresh(widgetID: id)
         refreshCoordinator.endWithoutRerun(id)
+        residentScriptIDs.remove(id)
         guard let supervisor = scriptBridge.existingSupervisor else { return }
         let stopToken = scriptBridge.callbackGate.token(for: id)
         let stop = Task { await supervisor.stop(widgetId: id) }
@@ -1820,6 +1850,8 @@ final class WidgetRuntime: ObservableObject {
                     ),
                     loadGeneration: generation
                 )
+                // Stopped while the load was sent: not one to start again.
+                if authorization.isValid { self.residentScriptIDs.insert(id) }
             } catch {
                 guard self.scriptBridge.cancelRefresh(
                     widgetID: id, generation: generation
@@ -2818,6 +2850,8 @@ extension WidgetRuntime: ScriptRuntimeBridgeHost {
                 )
             }
         case let .disabled(reason):
+            // Restart Widget starts it again, not the next rescan.
+            residentScriptIDs.remove(widgetId)
             cardOverlays.showCrashLoopCard(reason: reason, for: widgetId)
             updateSnapshot(widgetId) {
                 $0.isLoading = false
