@@ -12,3 +12,4 @@
 - Project Status says "3 changes" rather than "3 changed", and notes that a new folder counts as one.
 - A widget's gallery page says when it cannot be used as a macOS desktop widget, and why.
 - Workflow widgets can skip a source with `when` and keep a bounded history with `array.recent`.
+- VoiceOver reads a widget's value in the Classic Dock, or why it couldn't refresh, instead of only its name.

@@ -47,7 +47,7 @@ struct DockWidgetGlance: View {
 
             if let error = model.snapshot.error {
                 // Icon height has room for a few words; the explanation the
-                // card gives is the tooltip, and what VoiceOver reads.
+                // card gives is the tooltip, and what VoiceOver reads (`spoken`).
                 let explanation = ErrorExplainer.explain(error)
                 Label("Couldn’t refresh", systemImage: StatusTone.warning.symbol)
                     .font(.system(size: max(9, height * 0.26), weight: .semibold))
@@ -55,7 +55,6 @@ struct DockWidgetGlance: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
                     .help(Text(verbatim: "\(explanation.cause) \(explanation.fix)"))
-                    .accessibilityLabel(Text(verbatim: "\(explanation.cause) \(explanation.fix)"))
             } else if !metrics.isEmpty {
                 ForEach(Array(metrics.enumerated()), id: \.offset) { _, metric in
                     meter(metric)
@@ -71,7 +70,24 @@ struct DockWidgetGlance: View {
         .padding(.horizontal, height * 0.16)
         .frame(height: height, alignment: .leading)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: Self.spoken(
+            name: widget.displayName, summary: summary, error: model.snapshot.error
+        )))
+    }
+
+    /// The glance as one phrase: the name, then why it could not refresh, or
+    /// else the readings it shows.
+    static func spoken(name: String, summary: SharedShelf.Summary?, error: String?) -> String {
+        if let error {
+            let explanation = ErrorExplainer.explain(error)
+            return WidgetSpeech.joined([name, "\(explanation.cause) \(explanation.fix)"])
+        }
+        let metrics = (summary?.metrics ?? []).prefix(2)
+        guard !metrics.isEmpty else { return WidgetSpeech.joined([name, summary?.value ?? ""]) }
+        return WidgetSpeech.joined([name] + metrics.map { metric in
+            [metric.label, metric.value].compactMap { $0 }.joined(separator: " ")
+        })
     }
 
     private func meter(_ metric: SharedShelf.Metric) -> some View {

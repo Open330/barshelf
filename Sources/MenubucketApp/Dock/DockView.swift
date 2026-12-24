@@ -660,8 +660,8 @@ struct DockView: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            // No label here: it would replace what the glance says.
             .help(widget.displayName)
-            .accessibilityLabel(Text(widget.displayName))
         } else if let widget = runtime.widgets.first(where: { $0.id == widgetID }) {
             WidgetCardView(widget: widget, runtime: runtime, compactHeight: frame.height, placement: .single)
                 .frame(width: frame.width, height: frame.height)
