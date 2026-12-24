@@ -409,6 +409,50 @@ final class DockStoreTests: XCTestCase {
         XCTAssertFalse(entries.first { $0.name == "new.txt" }!.opensInPlace)
     }
 
+    // MARK: Auto-hide
+
+    /// A display beyond the dock's edge is not the edge: working there must
+    /// not pull an auto-hidden dock out.
+    func testTheRevealEdgeEndsAtTheDisplay() {
+        let full = NSRect(x: 0, y: 0, width: 1512, height: 982)
+        func atEdge(_ x: CGFloat, _ y: CGFloat, _ edge: DockConfiguration.Edge) -> Bool {
+            DockPanelController.isAtEdge(NSPoint(x: x, y: y), edge: edge, of: full)
+        }
+        XCTAssertFalse(atEdge(-1200, 500, .left))
+        XCTAssertFalse(atEdge(700, -600, .bottom))
+        XCTAssertFalse(atEdge(2400, 500, .right))
+        // The outermost points of the display itself, and just inside.
+        for x in [0, 1, 2] as [CGFloat] { XCTAssertTrue(atEdge(x, 500, .left), "\(x)") }
+        for y in [0, 1, 2] as [CGFloat] { XCTAssertTrue(atEdge(700, y, .bottom), "\(y)") }
+        for x in [1509, 1511, 1512] as [CGFloat] { XCTAssertTrue(atEdge(x, 500, .right), "\(x)") }
+        XCTAssertFalse(atEdge(3.5, 500, .left))
+        XCTAssertFalse(atEdge(700, 3.5, .bottom))
+        XCTAssertFalse(atEdge(1508, 500, .right))
+    }
+
+    /// Going from one folder's grid to another's never reports "closed",
+    /// when the second opens before the first is gone.
+    @MainActor
+    func testFolderGridsHoldTheDockUntilTheLastOneCloses() {
+        let limits = DockLayoutLimits()
+        var opened = 0
+        var closed = 0
+        limits.onFolderPopoversOpened = { opened += 1 }
+        limits.onFolderPopoversClosed = { closed += 1 }
+        limits.folderPopoverAppeared()
+        limits.folderPopoverAppeared()
+        limits.folderPopoverDisappeared()
+        XCTAssertEqual(limits.openFolderPopovers, 1)
+        XCTAssertEqual(opened, 1)
+        XCTAssertEqual(closed, 0)
+        limits.folderPopoverDisappeared()
+        XCTAssertEqual(limits.openFolderPopovers, 0)
+        XCTAssertEqual(closed, 1)
+        limits.folderPopoverDisappeared()
+        XCTAssertEqual(limits.openFolderPopovers, 0)
+        XCTAssertEqual(closed, 1)
+    }
+
     // MARK: Full screen
 
     func testFullScreenMeansAWindowCoveringTheWholeScreen() {
