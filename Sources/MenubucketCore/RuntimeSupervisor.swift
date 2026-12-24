@@ -465,6 +465,11 @@ public actor RuntimeSupervisor {
         pendingShutdowns.removeValue(forKey: widgetId)
     }
 
+    /// The widgets with a timer that has yet to fire or repeat.
+    public func widgetIDsWithTimers() -> Set<String> {
+        Set(timers.filter { !$0.value.isEmpty }.keys)
+    }
+
     /// Stops every widget not in `keeping` (hot-reload cleanup).
     public func retain(widgetIds keeping: Set<String>) {
         let staleDescriptorIDs = Set(descriptors.keys).subtracting(keeping)

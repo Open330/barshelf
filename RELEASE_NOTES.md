@@ -20,7 +20,7 @@
 - Turning a widget on while the menu bar is full no longer pushes out one that is already there.
 - VoiceOver reads a widget's value in the Classic Dock, or why it couldn't refresh, instead of only its name.
 - When Open at login can't be changed, BarShelf says where to change it and opens Login Items for you.
-- A running Focus Timer or Break Reminder keeps counting and still notifies after you install, update or edit a widget. The timer used to stop silently until you opened its card again.
+- A running Focus Timer or Break Reminder keeps counting and still notifies after you install, update or edit a widget. The timer used to stop silently until you opened its card again. Clipboard Shelf also keeps its unpinned history when another widget changes.
 - Copying long text with an emoji near the 75th character no longer freezes Clipboard Shelf. Script widgets that cut an emoji in half when shortening text keep working too.
 - A permission request says when a widget may connect to any server, and how many servers it asks for beyond the first four, with the full list under Details.
 - A widget allowed to run a command such as `gh` runs the one installed on your Mac, never a file of the same name from a widget's folder. A widget that ships its own script declares it by path (`./gh`).

@@ -636,7 +636,9 @@ final class WidgetInstaller {
             phrases.append(String(localized: "run \(exec.joined(separator: ", "))", comment: "Pack confirmation: commands"))
         }
         if let hosts = permissions.network, !hosts.isEmpty {
-            phrases.append(String(localized: "connect to \(hosts.joined(separator: ", "))", comment: "Pack confirmation: hosts"))
+            phrases.append(PermissionCardText.allowsAnyHost(hosts)
+                ? String(localized: "connect to any server on the internet", comment: "Pack confirmation: the widget may reach every host")
+                : String(localized: "connect to \(hosts.joined(separator: ", "))", comment: "Pack confirmation: hosts"))
         }
         if let paths = permissions.readPaths, !paths.isEmpty {
             phrases.append(String(localized: "read \(paths.joined(separator: ", "))", comment: "Pack confirmation: paths"))
