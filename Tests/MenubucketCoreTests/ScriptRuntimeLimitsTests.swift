@@ -71,7 +71,7 @@ final class ScriptRuntimeLimitsTests: XCTestCase {
             .split(separator: "\n").map(String.init)
     }
 
-    private func wait(_ seconds: TimeInterval = 5, until condition: () -> Bool) async throws {
+    private func wait(_ seconds: TimeInterval = 15, until condition: () -> Bool) async throws {
         let deadline = Date().addingTimeInterval(seconds)
         while !condition(), Date() < deadline { try await Task.sleep(nanoseconds: 20_000_000) }
     }
@@ -94,7 +94,7 @@ final class ScriptRuntimeLimitsTests: XCTestCase {
         echo started >> starts
         ok=; [ "$(wc -l < starts)" -gt 1 ] && ok=yes
         while IFS= read -r line; do [ -n "$ok" ] && answer; done
-        """], events: events) { $0.loadTimeoutSec = 0.4 }
+        """], events: events) { $0.loadTimeoutSec = 2; $0.startupTimeoutSec = 2 }
         let widget = try descriptor("stuck")
 
         try await supervisor.load(widget, reason: "open", loadGeneration: "first")
@@ -115,7 +115,7 @@ final class ScriptRuntimeLimitsTests: XCTestCase {
         let events = Events()
         let supervisor = makeSupervisor(
             ["stuck": "while IFS= read -r line; do :; done"], events: events
-        ) { $0.loadTimeoutSec = 0.2 }
+        ) { $0.loadTimeoutSec = 0.2; $0.startupTimeoutSec = 0.2 }
         let widget = try descriptor("stuck")
         for index in 0..<4 {
             try await supervisor.load(widget, reason: "open", loadGeneration: "load-\(index)")
@@ -132,11 +132,11 @@ final class ScriptRuntimeLimitsTests: XCTestCase {
         let supervisor = makeSupervisor(["slow": Self.answerLoad + #"""
 
         IFS= read -r line
-        printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"host.exec.run","params":{"command":"/bin/sleep","args":["1.2"]}}'
+        printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"host.exec.run","params":{"command":"/bin/sleep","args":["3"]}}'
         IFS= read -r reply
         answer
         while IFS= read -r line; do :; done
-        """#], events: events) { $0.loadTimeoutSec = 0.4 }
+        """#], events: events) { $0.loadTimeoutSec = 2; $0.startupTimeoutSec = 2 }
         try await supervisor.load(try descriptor("slow"), reason: "open", loadGeneration: "slow")
         try await wait { events.completion("slow") != nil }
         XCTAssertNotNil(events.completion("slow"))
@@ -152,10 +152,10 @@ final class ScriptRuntimeLimitsTests: XCTestCase {
         while IFS= read -r line; do
           case "$line" in
             *widget.timer*) echo fired >> fired ;;
-            *widget.load*) printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"host.timer.after","params":{"id":"end","delayMs":1500}}' ;;
+            *widget.load*) printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"host.timer.after","params":{"id":"end","delayMs":4000}}' ;;
           esac
         done
-        """#], events: events) { $0.loadTimeoutSec = 0.4 }
+        """#], events: events) { $0.loadTimeoutSec = 2; $0.startupTimeoutSec = 2 }
         try await supervisor.load(try descriptor("timer"), reason: "open", loadGeneration: "stuck")
         try await wait { !lines("fired").isEmpty }
         XCTAssertNotNil(events.completion("stuck")?.error)
@@ -164,7 +164,35 @@ final class ScriptRuntimeLimitsTests: XCTestCase {
         await supervisor.stopAll()
     }
 
+    /// Until its first word a process may still be starting up.
+    func testANewProcessGetsLongerForItsFirstWord() async throws {
+        let events = Events()
+        let supervisor = makeSupervisor(["late": Self.answerLoad + """
+
+        IFS= read -r line; sleep 1.5; answer
+        while IFS= read -r line; do :; done
+        """], events: events) { $0.loadTimeoutSec = 0.3; $0.startupTimeoutSec = 15 }
+        try await supervisor.load(try descriptor("late"), reason: "open", loadGeneration: "first")
+        try await wait { events.completion("first") != nil }
+        XCTAssertNotNil(events.completion("first"))
+        XCTAssertNil(events.completion("first")?.error)
+
+        try await supervisor.load(try descriptor("late"), reason: "open", loadGeneration: "second")
+        try await wait(8) { events.completion("second") != nil }
+        XCTAssertNotNil(events.completion("second")?.error, "it has spoken, so the usual limit counts")
+        await supervisor.stopAll()
+    }
+
     // MARK: - A script that does not read its stdin
+
+    func testAMessageLargerThanTheLimitLeavesRoomForSmallOnes() throws {
+        let pipe = RuntimeSupervisor.makeStdinPipe()
+        let input = ScriptInput(handle: pipe.fileHandleForWriting, limit: 100_000)
+        defer { input.close() }
+        try input.write(Data(repeating: 1, count: 400_000))
+        XCTAssertNoThrow(try input.write(Data(repeating: 2, count: 1_000)))
+        XCTAssertThrowsError(try input.write(Data(repeating: 3, count: 400_000)))
+    }
 
     /// More than a pipe holds (64 KB).
     private let bigPayload = JSONValue.string(String(repeating: "x", count: 200_000))

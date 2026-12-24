@@ -140,6 +140,9 @@ public struct RuntimeSupervisorConfiguration: @unchecked Sendable {
     /// How long a load may go without a word from the script, while nothing
     /// it asked the host for is running, before the script counts as stuck.
     public var loadTimeoutSec: TimeInterval = 20
+    /// The same limit until a new process says its first word: starting Deno
+    /// on a busy Mac is not being stuck.
+    public var startupTimeoutSec: TimeInterval = 60
     /// Bound the messages waiting for a script that does not read its stdin.
     public var maxPendingStdinBytes = 8 * 1_048_576
     public var maxTimersPerWidget = 128
@@ -225,6 +228,9 @@ public actor RuntimeSupervisor {
         var lastHeard = SuspendingClock.now
         /// Its requests the host is still working on.
         var openRequests = 0
+        var hasSpoken = false
+        /// Too much was left unread; it is being terminated.
+        var inputFailed = false
 
         init(widgetId: String, process: Process, input: ScriptInput, dispatcher: JsonRpcDispatcher, epoch: UUID, authorization: ScriptRequestAuthorization) {
             self.widgetId = widgetId
@@ -445,12 +451,15 @@ public actor RuntimeSupervisor {
     private func remainingLoadTime(_ generation: String, of instance: ScriptInstance) -> Duration? {
         guard instances[instance.widgetId] === instance, !instance.stopping,
               instance.pendingLoad == generation else { return nil }
-        let limit = Duration.seconds(configuration.loadTimeoutSec)
+        let limitSec = instance.hasSpoken
+            ? configuration.loadTimeoutSec
+            : max(configuration.startupTimeoutSec, configuration.loadTimeoutSec)
+        let limit = Duration.seconds(limitSec)
         guard instance.openRequests == 0 else { return limit }
         let remaining = limit - instance.lastHeard.duration(to: .now)
         guard remaining <= .zero else { return remaining }
 
-        let seconds = Int(configuration.loadTimeoutSec.rounded())
+        let seconds = Int(limitSec.rounded())
         let message = "The script did not answer for \(seconds) seconds and was stopped. "
             + "The next refresh starts it again."
         widgetLog(instance.widgetId, "error", message)
@@ -597,6 +606,12 @@ public actor RuntimeSupervisor {
         if let stale = instances.removeValue(forKey: widget.id) {
             rememberShutdown(widgetId: widget.id, instance: stale)
             stale.authorization.invalidate()
+            stale.loadWatch?.cancel()
+            // Replaced before its exit was reported: that report no longer
+            // ends the load, so it would stay in flight for good.
+            if let generation = stale.pendingLoad {
+                events.onLoadComplete(widget.id, generation, "script exited unexpectedly")
+            }
             for task in stale.executions.values { task.cancel() }
             stale.readTask?.cancel()
             stale.input.close()
@@ -747,6 +762,7 @@ public actor RuntimeSupervisor {
         // Reader tasks outlive pipe cancellation briefly.  Never route an old
         // process's request through a replacement process with the same id.
         guard instances[widgetId] === instance, !instance.stopping else { return }
+        instance.hasSpoken = true
         instance.openRequests += 1
         defer {
             instance.openRequests -= 1
@@ -788,6 +804,7 @@ public actor RuntimeSupervisor {
             instances.removeValue(forKey: widgetId)
         }
         instance.readTask?.cancel()
+        instance.loadWatch?.cancel()
         for task in instance.executions.values { task.cancel() }
         instance.input.close()
 
@@ -854,11 +871,15 @@ public actor RuntimeSupervisor {
 
     private func write(_ message: JsonRpcMessage, to instance: ScriptInstance) throws {
         let widgetId = instance.widgetId
+        guard !instance.inputFailed else {
+            throw JsonRpcError.internalError("script does not read its messages")
+        }
         var data = try JsonRpcCodec.encode(message)
         data.append(0x0A)
         do {
             try instance.input.write(data)
         } catch let ScriptInput.Failure.full(limit) {
+            instance.inputFailed = true
             let reason = "script left more than \(limit) bytes of messages unread — terminating it"
             widgetLog(widgetId, "error", reason)
             ExecService.terminate(instance.process) // counts as a crash

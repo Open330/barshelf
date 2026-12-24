@@ -14,6 +14,9 @@ final class ScriptInput: @unchecked Sendable {
     private let queue = DispatchQueue(label: "dev.barshelf.script-input")
     private let handle: FileHandle
     private let limit: Int
+    /// `limit`, plus the message alone in the queue when that is larger: a
+    /// script still reading it is slow, not deaf.
+    private var bound: Int
     private var pending = Data()
     private var sent = 0
     /// Alive only while something waits. Its handler holds `self` until the
@@ -26,6 +29,7 @@ final class ScriptInput: @unchecked Sendable {
     init(handle: FileHandle, limit: Int) {
         self.handle = handle
         self.limit = limit
+        bound = limit
         let descriptor = handle.fileDescriptor
         // Applies to this end only; the script still reads as usual.
         _ = fcntl(descriptor, F_SETFL, fcntl(descriptor, F_GETFL) | O_NONBLOCK)
@@ -36,7 +40,9 @@ final class ScriptInput: @unchecked Sendable {
         try queue.sync {
             guard !closed else { throw POSIXError(.EPIPE) }
             let waiting = pending.count - sent
-            guard waiting == 0 || waiting + data.count <= limit else {
+            if waiting == 0 {
+                bound = data.count > limit ? data.count + limit : limit
+            } else if waiting + data.count > bound {
                 throw Failure.full(limit: limit)
             }
             if sent > 0 {
