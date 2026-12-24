@@ -10221,6 +10221,39 @@
         }
       }
     },
+    "Not available as a macOS desktop widget, so what it shows stays inside BarShelf.": {
+      "comment": "Gallery widget page: this widget's output is sensitive (marked so, or from a password vault), so it is never mirrored to a desktop widget",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "보여 주는 내용이 BarShelf 밖으로 나가지 않도록 macOS 데스크톱 위젯으로는 쓸 수 없습니다."
+          }
+        }
+      }
+    },
+    "Not available as a macOS desktop widget, so your calendar and reminder details stay inside BarShelf.": {
+      "comment": "Gallery widget page: this widget reads calendars or reminders, so it is never mirrored to a desktop widget",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "캘린더와 미리 알림 내용이 BarShelf 밖으로 나가지 않도록 macOS 데스크톱 위젯으로는 쓸 수 없습니다."
+          }
+        }
+      }
+    },
+    "Not available as a macOS desktop widget: its author keeps it in the menu bar.": {
+      "comment": "Gallery widget page: the widget's author turned off its desktop widget (desktop.offer false)",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "제작자가 메뉴 막대에서만 쓰도록 해 두어 macOS 데스크톱 위젯으로는 쓸 수 없습니다."
+          }
+        }
+      }
+    },
     "Not checked yet": {
       "localizations": {
         "ko": {

@@ -758,7 +758,7 @@
       "accent": "purple",
       "name": "Project Status",
       "description": "One Git project at a glance: branch, uncommitted changes, ahead and behind, and the latest commit.",
-      "version": "0.3.2",
+      "version": "0.3.3",
       "author": "barshelf",
       "icon": "point.3.connected.trianglepath.dotted",
       "kind": "workflow",
@@ -855,7 +855,7 @@
       "accent": "blue",
       "name": "Developer Inbox",
       "description": "Your GitHub review requests and unread notifications in one list, read with the GitHub CLI.",
-      "version": "0.3.1",
+      "version": "0.3.2",
       "author": "barshelf",
       "icon": "tray.full.fill",
       "kind": "workflow",
@@ -882,7 +882,7 @@
         "notifications": true
       },
       "homepage": "https://github.com/Open330/barshelf",
-      "minHostVersion": "0.7.48"
+      "minHostVersion": "0.7.50"
     },
     {
       "id": "dev.barshelf.keep-awake",
@@ -1117,7 +1117,7 @@
       "accent": "blue",
       "name": "Site Monitor",
       "description": "Checks one http(s) URL with curl: up or down, response time, and why it failed. The menu bar shows milliseconds or \"down\", with notifications when the site goes down and when it recovers (and, optionally, when it gets slow). A Mac that is itself offline is not counted as down.",
-      "version": "0.2.2",
+      "version": "0.2.3",
       "author": "barshelf",
       "icon": "antenna.radiowaves.left.and.right",
       "kind": "workflow",

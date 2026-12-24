@@ -18,17 +18,17 @@ If the card reports that you’re offline, reconnect and choose **Try Again**. I
 
 ### Project Status
 
-[Project Status](/widgets/project-status/) shows the current branch or detached commit, changed files, upstream counts as of the last fetch, and the latest commit. It runs without Deno, using the git from Xcode’s Command Line Tools. In widget settings, use the **Project directory** picker to select your checkout. Its command permission covers three fixed `/usr/bin/git` calls that read status, the latest commit, and the `origin` URL.
+[Project Status](/widgets/project-status/) shows the current branch or detached commit, the number of changes, upstream counts as of the last fetch, and the latest commit. In BarShelf 0.7.48 or later it runs without Deno, using the git from Xcode’s Command Line Tools. In widget settings, use the **Project directory** picker to select your checkout. Its command permission covers three fixed `/usr/bin/git` calls that read status, the latest commit, and the `origin` URL.
 
-After selecting a checkout and granting access, look for its branch or detached commit and **Clean** or a changed-file count. A checkout with commits also shows the latest commit subject and short hash. A repository without an upstream can still load and shows **No upstream**.
+After selecting a checkout and granting access, look for its branch or detached commit and **Clean** or a change count. The count is `git status` entries, not files: a new folder Git doesn’t track yet counts as one change however many files it holds, and the card notes **A new folder counts as one**. Run `git status --untracked-files=all` in Terminal to list every file. A checkout with commits also shows the latest commit subject and short hash. A repository without an upstream can still load and shows **No upstream**.
 
 If the checkout moved or the card can’t find a Git repository, pick the checkout again. If Git needs Apple’s Command Line Tools, run `xcode-select --install` in Terminal, then choose **Try Again**.
 
 ### Developer Inbox
 
-[Developer Inbox](/widgets/developer-inbox/) shows review requests and unread GitHub notifications. It needs GitHub CLI (`gh`), not Deno. Run `gh auth login` in Terminal, then approve the widget’s command permission for two fixed `gh` queries. They reuse your CLI session, so you can leave tokens out of the widget. Alerts for new review requests are off by default and need notification permission when enabled.
+[Developer Inbox](/widgets/developer-inbox/) shows review requests and unread GitHub notifications. It needs GitHub CLI (`gh`); in BarShelf 0.7.48 or later it doesn’t need Deno. Run `gh auth login` in Terminal, then approve the widget’s command permission for two fixed `gh` queries. They reuse your CLI session, so you can leave tokens out of the widget. Alerts for new review requests are off by default and need notification permission when enabled.
 
-A successful refresh shows **Review requests** and **Unread** counts and lists any returned items. With **Show GitHub notifications** on, **Inbox zero** means both queries succeeded and returned no items. With it off, the card skips the notification query, shows **Unread 0**, and can show **Inbox zero** as soon as there are no review requests.
+A successful refresh shows **Review requests** and **Unread** counts and lists any returned items. `gh` returns at most 10 review requests and 30 notifications; when a list is full, its count and the menu bar add `+` (for example `10+`). With **Show GitHub notifications** on, **Inbox zero** means both queries succeeded and returned no items. With it off, the card skips the notification query, shows **Unread 0**, and can show **Inbox zero** as soon as there are no review requests.
 
 **Partial results** means the review query succeeded and the GitHub notification query failed. The review results are available, and **Unread 0** is a fallback for the failed query. Refresh to retry. If the review query fails, the card shows an error for the cause.
 

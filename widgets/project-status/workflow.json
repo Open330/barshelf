@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "kind": "workflow",
-  "_comment": "One Git project's branch, changes, upstream and latest commit, from the host's `git` source (BarShelf 0.7.48+), which runs only the /usr/bin/git commands permissions.exec allows. Without the Command Line Tools git runs only when Try Again is pressed, since each run makes macOS offer the install. Paths, branches and commit subjects are personal: exec output is sensitive. At half width (`widget.size` S) the Branch and Working tree tiles stack, so neither value is cut, and the last commit's short hash moves from beside \"Last commit\" to the line with its time, so the label stays on one line; the command in the tools banner carries word joiners after its hyphens so `--install` never splits.",
+  "_comment": "One Git project's branch, changes, upstream and latest commit. The change count is git status entries, not files: with --untracked-files=normal a new untracked folder is one entry however many files it holds, which keeps status cheap on large untracked trees and keeps the exec allowlist installed copies already granted. Data comes from the host's `git` source (BarShelf 0.7.48+), which runs only the /usr/bin/git commands permissions.exec allows. Without the Command Line Tools git runs only when Try Again is pressed, since each run makes macOS offer the install. Paths, branches and commit subjects are personal: exec output is sensitive. At half width (`widget.size` S) the Branch and Working tree tiles stack, so neither value is cut, and the last commit's short hash moves from beside \"Last commit\" to the line with its time, so the label stays on one line; the command in the tools banner carries word joiners after its hyphens so `--install` never splits.",
   "sources": {
     "git": {
       "use": "git",
@@ -34,7 +34,7 @@
     },
     "changedText": {
       "use": "assign",
-      "from": "if(transforms.ko, concat(string(sources.git.changed), '개 변경됨'), concat(string(sources.git.changed), ' changed'))"
+      "from": "if(transforms.ko, concat('변경 ', string(sources.git.changed), '개'), if(eq(sources.git.changed, 1), '1 change', concat(string(sources.git.changed), ' changes')))"
     },
     "tree": {
       "use": "assign",
@@ -154,6 +154,20 @@
                     "role": "title",
                     "monospacedDigit": true,
                     "lineLimit": 3
+                  },
+                  {
+                    "switch": "${if(transforms.clean, 'clean', 'dirty')}",
+                    "cases": {
+                      "dirty": {
+                        "type": "text",
+                        "text": "A new folder counts as one",
+                        "role": "caption",
+                        "foreground": "secondary"
+                      }
+                    },
+                    "default": {
+                      "type": "none"
+                    }
                   }
                 ]
               }

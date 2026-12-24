@@ -178,13 +178,20 @@ final class WorkflowRefresher {
             let storageSnapshot: JSONValue = storageAllowed
                 ? .object(storage.snapshot(widgetId: widget.id))
                 : .object([:])
-            let params = try WorkflowEngine.resolvedSourceParams(
+            let plan = try WorkflowEngine.sourcePlan(
                 definition, settings: settings, storage: storageSnapshot, widget: widgetContext
             )
+            let params = plan.params
 
             var sourceValues: [String: JSONValue] = [:]
             var sourceErrors: [String: JSONValue] = [:]
             for (sourceID, source) in definition.sources {
+                // A falsy `when`: nothing runs, and the view reads `null` for
+                // both `sources.<id>` and `errors.<id>`.
+                if plan.skipped.contains(sourceID) {
+                    sourceValues[sourceID] = .null
+                    continue
+                }
                 // Each source runs after the previous one's suspension.
                 try await checkMayContinue(widget, token: token)
                 let value = params[sourceID] ?? .object([:])

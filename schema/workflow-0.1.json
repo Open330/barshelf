@@ -84,6 +84,10 @@
         "optional": {
           "type": "boolean",
           "description": "BarShelf 0.7.32: a failure of the data itself makes the source null and fills errors.<id> instead of failing the refresh."
+        },
+        "when": {
+          "type": "string",
+          "description": "BarShelf 0.7.50: a ${...} template read against settings, storage and widget before the source runs. Falsy (same truthiness as if) skips the source: with is not expanded, nothing runs, and sources.<id> and errors.<id> are null. Omitted means always run."
         }
       },
       "allOf": [

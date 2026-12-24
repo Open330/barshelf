@@ -4,7 +4,7 @@
   "id": "dev.barshelf.project-status",
   "name": "Project Status",
   "description": "One Git project at a glance: branch, uncommitted changes, ahead and behind, and the latest commit.",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "icon": "point.3.connected.trianglepath.dotted",
   "bucket": {
     "group": "Developer",
@@ -90,6 +90,7 @@
       "Open widget settings and select a Git repository.": "위젯 설정을 열고 Git 저장소를 고르세요.",
       "Branch": "브랜치",
       "Working tree": "작업 트리",
+      "A new folder counts as one": "새 폴더는 1개로 셉니다",
       "Upstream": "업스트림",
       "Last commit": "마지막 커밋",
       "This repository has no commits yet.": "이 저장소에는 아직 커밋이 없습니다.",

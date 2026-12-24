@@ -105,6 +105,74 @@ enum GalleryPermissionText {
     }
 }
 
+/// Why a gallery entry can never become a macOS desktop widget, said only
+/// when its manifest or registry summary settles it. Mirrors the app's own
+/// rule (`DesktopWidgetMirror`: `LoadedWidget.isSensitive` or
+/// `desktop.offer: false`). Runtime-only reasons — a sensitive render, a
+/// widget switched off or not yet allowed — are never claimed here, and an
+/// entry with nothing settled gets no line at all (not "available").
+enum GalleryDesktopText {
+    enum Reason: Equatable, Sendable {
+        /// Reads calendars or reminders.
+        case personalData
+        /// Sensitive command output or a password vault.
+        case sensitive
+        /// The author turned the desktop widget off (`desktop.offer: false`).
+        case notOffered
+    }
+
+    /// From a widget's own manifest — for bundled entries, whose manifest
+    /// is the one the gallery installs.
+    static func reason(for manifest: Manifest) -> Reason? {
+        let permissions = manifest.permissions
+        if permissions?.calendar == true || permissions?.reminders == true { return .personalData }
+        if permissions?.vault != nil
+            || (permissions?.exec?.contains { $0.sensitiveOutput == true } ?? false) {
+            return .sensitive
+        }
+        if manifest.desktop?.offer == false { return .notOffered }
+        return nil
+    }
+
+    /// From the registry summary alone, which carries only calendars and
+    /// reminders of these — for entries installed from elsewhere.
+    static func reason(for permissions: RegistryWidgetEntry.PermissionsSummary?) -> Reason? {
+        permissions?.calendar == true || permissions?.reminders == true ? .personalData : nil
+    }
+
+    /// Reads a bundled entry's manifest from disk. Call off the main thread,
+    /// once per load — never from a view body.
+    static func bundledReason(for entry: RegistryWidgetEntry) -> Reason? {
+        guard let bundled = entry.install.bundled,
+              let directory = WidgetInstallFlow.bundledWidgetDirectory(named: bundled),
+              let data = try? Data(contentsOf: directory.appendingPathComponent("widget.json")),
+              let manifest = try? Manifest.decode(from: data),
+              manifest.id == entry.id
+        else { return nil }
+        return reason(for: manifest)
+    }
+
+    static func sentence(for reason: Reason) -> String {
+        switch reason {
+        case .personalData:
+            return String(
+                localized: "Not available as a macOS desktop widget, so your calendar and reminder details stay inside BarShelf.",
+                comment: "Gallery widget page: this widget reads calendars or reminders, so it is never mirrored to a desktop widget"
+            )
+        case .sensitive:
+            return String(
+                localized: "Not available as a macOS desktop widget, so what it shows stays inside BarShelf.",
+                comment: "Gallery widget page: this widget's output is sensitive (marked so, or from a password vault), so it is never mirrored to a desktop widget"
+            )
+        case .notOffered:
+            return String(
+                localized: "Not available as a macOS desktop widget: its author keeps it in the menu bar.",
+                comment: "Gallery widget page: the widget's author turned off its desktop widget (desktop.offer false)"
+            )
+        }
+    }
+}
+
 /// One tool a widget needs on this Mac (`requires`, split on `+`, `&`, `,`).
 struct GalleryRequirement: Hashable, Sendable {
     /// As written in the registry: "Deno", "tend CLI".

@@ -211,6 +211,13 @@ struct GalleryDetailView: View {
                         Text(line.sentence)
                     }
                 }
+            }
+            if let desktop = model.desktopUnavailableReason(for: entry) {
+                row(symbol: "eye.slash", tint: .secondary) {
+                    Text(GalleryDesktopText.sentence(for: desktop))
+                }
+            }
+            if !lines.isEmpty {
                 Text("BarShelf asks you to allow these the first time the widget runs.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
