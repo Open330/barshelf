@@ -104,21 +104,26 @@ public enum JSONFile {
 
     /// `load` for a settings file. Settings decode leniently, so a value from
     /// a newer build is dropped, and the next save would erase it: the file
-    /// as it was is kept beside it (`unrecognizedCopy(of:)`) before that.
+    /// as it was is kept beside it (`prefs.json.unrecognized-<date>`) before
+    /// that.
     public static func loadSettings<T: Codable>(_ type: T.Type, from url: URL) -> T? {
         let original = try? Data(contentsOf: url)
         guard let value = load(type, from: url) else { return nil }
-        let path = url.standardizedFileURL.path
-        let drops = original.flatMap { original -> Bool? in
-            guard let before = try? JSONSerialization.jsonObject(with: original, options: .fragmentsAllowed),
-                  let encoded = try? JSONEncoder().encode(value),
-                  let after = try? JSONSerialization.jsonObject(with: encoded, options: .fragmentsAllowed)
-            else { return nil }
-            return loses(before, in: after)
-        } ?? false
-        unrecognized.lock.lock(); defer { unrecognized.lock.unlock() }
-        unrecognized.files[path] = drops ? original : nil
+        if let original { noteUnrecognized(original, readAs: value, from: url) }
         return value
+    }
+
+    /// Remembers `original` until the next save when `value` does not say all
+    /// of it. What cannot be compared counts as dropped.
+    private static func noteUnrecognized<T: Encodable>(_ original: Data, readAs value: T, from url: URL) {
+        var drops = true
+        if let before = try? JSONSerialization.jsonObject(with: original, options: .fragmentsAllowed),
+           let encoded = try? JSONEncoder().encode(value),
+           let after = try? JSONSerialization.jsonObject(with: encoded, options: .fragmentsAllowed) {
+            drops = loses(before, in: after)
+        }
+        unrecognized.lock.lock(); defer { unrecognized.lock.unlock() }
+        unrecognized.files[url.standardizedFileURL.path] = drops ? original : nil
     }
 
     /// Settings files as they were read, holding something their next save
@@ -129,12 +134,14 @@ public enum JSONFile {
     }
     private static let unrecognized = Unrecognized()
 
-    /// Whether `before` holds anything `after` does not say the same way.
+    /// Whether `before` holds anything `after` does not say the same way. A
+    /// null says nothing, and spaces around a text are the user's typing.
     private static func loses(_ before: Any, in after: Any) -> Bool {
         if let before = before as? [String: Any] {
             guard let after = after as? [String: Any] else { return true }
             return before.contains { key, value in
-                guard let kept = after[key] else { return !(value is NSNull) }
+                if value is NSNull { return false }
+                guard let kept = after[key] else { return true }
                 return loses(value, in: kept)
             }
         }
@@ -142,35 +149,41 @@ public enum JSONFile {
             guard let after = after as? [Any], after.count == before.count else { return true }
             return zip(before, after).contains { loses($0, in: $1) }
         }
+        if let before = before as? String, let after = after as? String {
+            return before.trimmingCharacters(in: .whitespacesAndNewlines)
+                != after.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
         return !(before as AnyObject).isEqual(after)
     }
 
-    /// Best effort: the save goes on without the copy, as it always did.
-    private static func keepUnrecognized(_ url: URL) {
+    /// Copies the file as it was read, if this save would drop some of it.
+    /// Throws when it cannot: the save then fails too, leaving the file as it
+    /// is, and the next one tries again. An earlier copy is never replaced;
+    /// it may be the only one with the values that matter.
+    private static func keepUnrecognized(_ url: URL) throws {
         let path = url.standardizedFileURL.path
-        unrecognized.lock.lock()
-        let original = unrecognized.files.removeValue(forKey: path)
-        unrecognized.lock.unlock()
-        guard let original else { return }
-        let copy = unrecognizedCopy(of: url)
-        do {
-            try original.write(to: copy, options: .atomic)
-            NSLog("barshelf: \(url.lastPathComponent) held values this version does not know; kept as \(copy.lastPathComponent)")
-        } catch {
-            NSLog("barshelf: could not keep a copy of \(url.path): \(error)")
+        unrecognized.lock.lock(); defer { unrecognized.lock.unlock() }
+        guard let original = unrecognized.files[path] else { return }
+        let prefix = url.lastPathComponent + ".unrecognized-"
+        let directory = url.deletingLastPathComponent()
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: directory.path)) ?? []
+        let isKept = names.contains {
+            $0.hasPrefix(prefix) && (try? Data(contentsOf: directory.appendingPathComponent($0))) == original
         }
-    }
-
-    /// Where a settings file goes before a save drops values from it. One
-    /// file, replaced the next time that happens.
-    public static func unrecognizedCopy(of url: URL) -> URL {
-        URL(fileURLWithPath: url.path + ".unrecognized")
+        if !isKept {
+            let copy = freePath(url.path + ".unrecognized-" + timestamp(Date()))
+            try original.write(to: URL(fileURLWithPath: copy), options: .atomic)
+            try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: copy)
+            NSLog("barshelf: \(url.lastPathComponent) held values this version does not know; kept as \(copy)")
+        }
+        unrecognized.files[path] = nil
     }
 
     /// The decoded file for a reader that does not own it (the CLI): nil when
     /// there is none. One that cannot be read throws and is left where it is,
-    /// for the owner to set aside and announce.
-    public static func read<T: Decodable>(
+    /// for the owner to set aside and announce. A save after it keeps what
+    /// this build does not know, as after `loadSettings`.
+    public static func read<T: Codable>(
         _ type: T.Type, from url: URL, decoder: JSONDecoder = JSONDecoder()
     ) throws -> T? {
         let data: Data
@@ -180,7 +193,9 @@ public enum JSONFile {
             if isMissing(error) { return nil }
             throw error
         }
-        return try decoder.decode(T.self, from: data)
+        let value = try decoder.decode(T.self, from: data)
+        noteUnrecognized(data, readAs: value, from: url)
+        return value
     }
 
     /// Encodes `value` and writes it atomically, creating the directory.
@@ -193,7 +208,7 @@ public enum JSONFile {
         try FileManager.default.createDirectory(
             at: url.deletingLastPathComponent(), withIntermediateDirectories: true
         )
-        keepUnrecognized(url)
+        try keepUnrecognized(url)
         try data.write(to: url, options: .atomic)
     }
 
@@ -224,25 +239,33 @@ public enum JSONFile {
     /// failed.
     @discardableResult
     public static func moveAside(_ url: URL, now: Date = Date()) -> URL? {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = TimeZone.current
-        formatter.dateFormat = "yyyyMMdd-HHmmss"
-        let base = url.path + ".corrupt-" + formatter.string(from: now)
-        let fm = FileManager.default
-        var candidate = base
-        var counter = 2
-        while fm.fileExists(atPath: candidate) {
-            candidate = base + "-\(counter)"
-            counter += 1
-        }
+        let candidate = freePath(url.path + ".corrupt-" + timestamp(now))
         do {
-            try fm.moveItem(atPath: url.path, toPath: candidate)
+            try FileManager.default.moveItem(atPath: url.path, toPath: candidate)
             return URL(fileURLWithPath: candidate)
         } catch {
             NSLog("barshelf: could not move \(url.path) aside: \(error)")
             return nil
         }
+    }
+
+    private static func timestamp(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone.current
+        formatter.dateFormat = "yyyyMMdd-HHmmss"
+        return formatter.string(from: date)
+    }
+
+    /// `base`, or with a counter when something is there already.
+    private static func freePath(_ base: String) -> String {
+        var candidate = base
+        var counter = 2
+        while FileManager.default.fileExists(atPath: candidate) {
+            candidate = base + "-\(counter)"
+            counter += 1
+        }
+        return candidate
     }
 
     private static func isMissing(_ error: Error) -> Bool {
