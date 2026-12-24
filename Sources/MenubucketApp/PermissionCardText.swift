@@ -29,7 +29,12 @@ enum PermissionCardText {
     private static func networkRequest(_ hosts: [String]) -> PermissionRequest {
         if allowsAnyHost(hosts) { return PermissionRequest(symbol: "network", description: anyHost) }
         let limit = 4
-        let ordered = hosts.filter { $0.contains("*") } + hosts.filter { !$0.contains("*") }
+        // `*.com` before `*.example.com`: the fewer labels, the more it covers.
+        let wildcards = hosts.filter { $0.contains("*") }.enumerated().sorted {
+            let labels = ($0.element.split(separator: ".").count, $1.element.split(separator: ".").count)
+            return labels.0 == labels.1 ? $0.offset < $1.offset : labels.0 < labels.1
+        }.map(\.element)
+        let ordered = wildcards + hosts.filter { !$0.contains("*") }
         let named = ordered.prefix(limit).joined(separator: ", ")
         guard hosts.count > limit else {
             return PermissionRequest(symbol: "network", description: String(localized: "Connect to \(named)"))

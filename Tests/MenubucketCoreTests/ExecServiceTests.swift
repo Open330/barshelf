@@ -398,7 +398,7 @@ final class ExecServiceTests: XCTestCase {
         for folder in [widget.appendingPathComponent("bin"), other, outside] {
             try fm.createDirectory(at: folder, withIntermediateDirectories: true)
         }
-        for folder in [widget, other] { try Data("{}".utf8).write(to: folder.appendingPathComponent("widget.json")) }
+        for folder in [widget, other] { try Data(#"{"entry": {"kind": "exec"}}"#.utf8).write(to: folder.appendingPathComponent("widget.json")) }
         func install(_ folder: URL) throws -> URL {
             let file = folder.appendingPathComponent("gh")
             try Data("#!/bin/sh\n".utf8).write(to: file)
@@ -425,6 +425,10 @@ final class ExecServiceTests: XCTestCase {
         XCTAssertEqual(resolve("gh", [shipped.path, own.path])?.path, own.path)
         XCTAssertNotNil(resolve("./gh", nil))
         XCTAssertNotNil(resolve("./gh", [shipped.path]))
+
+        // A tool whose own project happens to have a file of that name.
+        try Data(#"{"color": "red"}"#.utf8).write(to: outside.appendingPathComponent("widget.json"))
+        XCTAssertEqual(resolve("gh", [own.path])?.path, own.path)
     }
 
     func testDiscoveryRejectsBareCommandSymlinkedToDifferentExecutableIdentity() throws {

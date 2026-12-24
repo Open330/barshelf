@@ -4205,6 +4205,17 @@
         }
       }
     },
+    "Connects to any server on the internet.": {
+      "comment": "Gallery permission; the widget may reach every host",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "인터넷의 모든 서버에 연결합니다."
+          }
+        }
+      }
+    },
     "Connects to the internet": {
       "comment": "Privacy: waiting widgets that reach the network",
       "localizations": {
@@ -9883,6 +9894,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "네트워크: %@"
+          }
+        }
+      }
+    },
+    "Network: any server": {
+      "comment": "Gallery permission; the widget may reach every host",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "네트워크: 모든 서버"
           }
         }
       }
@@ -18981,6 +19003,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ 접속"
+          }
+        }
+      }
+    },
+    "connect to any server on the internet": {
+      "comment": "Pack confirmation: the widget may reach every host",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "인터넷의 모든 서버에 연결"
           }
         }
       }
