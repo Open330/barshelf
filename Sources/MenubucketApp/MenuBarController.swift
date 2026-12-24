@@ -853,7 +853,7 @@ final class MenuBarController {
     private func applySeparateItems(_ entries: [MenuBarEntry]) {
         let live = Set(entries.map(\.widgetID))
         for (id, item) in separateItems where !live.contains(id) {
-            NSStatusBar.system.removeStatusItem(item)
+            Self.keepingSavedPosition(of: id) { NSStatusBar.system.removeStatusItem(item) }
             separateItems.removeValue(forKey: id)
             appliedSeparate.removeValue(forKey: id)
             widthFloors.removeValue(forKey: id)
@@ -1067,6 +1067,18 @@ final class MenuBarController {
 
     static func autosaveName(for widgetID: String) -> String {
         "BarShelf.\(widgetID)"
+    }
+
+    /// Runs `remove` and puts back the item's saved position if that deleted
+    /// it, so an item that comes and goes returns to its place. macOS 14 and
+    /// 15 are reported to delete it; with none saved, none is written.
+    static func keepingSavedPosition(
+        of widgetID: String, in defaults: UserDefaults = .standard, during remove: () -> Void
+    ) {
+        let key = "NSStatusItem Preferred Position \(autosaveName(for: widgetID))"
+        let position = defaults.object(forKey: key)
+        remove()
+        if let position { defaults.set(position, forKey: key) }
     }
 
     private func makeSeparateItem(for widgetID: String) -> NSStatusItem {

@@ -70,4 +70,19 @@ final class MenuBarVisibilityTests: XCTestCase {
     func testZeroWidthItemIsHidden() {
         XCTAssertFalse(MenuBarVisibility.isVisible(itemFrame: item(x: 1200, width: 0), screens: [notched]))
     }
+
+    @MainActor
+    func testRemovingAnItemKeepsItsSavedPosition() throws {
+        let suite = "menubar-position-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let key = "NSStatusItem Preferred Position BarShelf.cpu"
+
+        MenuBarController.keepingSavedPosition(of: "cpu", in: defaults) {}
+        XCTAssertNil(defaults.object(forKey: key), "none saved, none written")
+
+        defaults.set(312.5, forKey: key)
+        MenuBarController.keepingSavedPosition(of: "cpu", in: defaults) { defaults.removeObject(forKey: key) }
+        XCTAssertEqual(defaults.double(forKey: key), 312.5)
+    }
 }
