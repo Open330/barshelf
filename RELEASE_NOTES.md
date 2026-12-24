@@ -13,3 +13,4 @@
 - A widget's gallery page says when it cannot be used as a macOS desktop widget, and why.
 - Workflow widgets can skip a source with `when` and keep a bounded history with `array.recent`.
 - VoiceOver reads a widget's value in the Classic Dock, or why it couldn't refresh, instead of only its name.
+- When Open at login can't be changed, BarShelf says where to change it and opens Login Items for you.

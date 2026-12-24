@@ -108,7 +108,7 @@ struct GeneralSettingsPage: View {
                 }
                 .accessibilityLabel("Open at login")
                 if let launchError {
-                    StatusBanner(tone: .critical, message: launchError)
+                    LoginItemErrorBanner(error: launchError)
                 }
 
                 Toggle(isOn: Binding(
@@ -158,7 +158,8 @@ struct GeneralSettingsPage: View {
         if launchError != nil { syncLaunchAtLoginStatus() }
     }
 
-    /// Registers or unregisters the login item. Returns why it failed, if it did.
+    /// Registers or unregisters the login item. Returns the system's error if
+    /// it failed, for `LoginItemErrorBanner`.
     static func setLaunchAtLogin(_ enabled: Bool, appPrefs: AppPrefs) -> String? {
         do {
             if enabled {
@@ -169,8 +170,7 @@ struct GeneralSettingsPage: View {
             appPrefs.update { $0.launchAtLogin = enabled }
             return nil
         } catch {
-            return String(localized: "Couldn't change login items: ")
-                + ((error as? LocalizedError)?.errorDescription ?? error.localizedDescription)
+            return error.localizedDescription
         }
     }
 
@@ -180,6 +180,27 @@ struct GeneralSettingsPage: View {
         let enabled = SMAppService.mainApp.status == .enabled
         guard appPrefs.preferences.launchAtLogin != enabled else { return }
         appPrefs.update { $0.launchAtLogin = enabled }
+    }
+}
+
+/// Open at login could not be changed: where to do it instead, with the
+/// system's own error behind Details.
+struct LoginItemErrorBanner: View {
+    let error: String
+    @State private var showsDetails = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.xs) {
+            StatusBanner(tone: .critical, message: String(
+                localized: "Couldn't change Open at login. Turn BarShelf on or off in System Settings ▸ General ▸ Login Items."
+            )) {
+                Button("Open Login Items") { SMAppService.openSystemSettingsLoginItems() }
+                Button(showsDetails ? "Hide Details" : "Details") { showsDetails.toggle() }
+            }
+            if showsDetails {
+                RawErrorText(error: error)
+            }
+        }
     }
 }
 
