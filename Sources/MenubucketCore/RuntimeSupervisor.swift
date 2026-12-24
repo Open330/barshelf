@@ -88,6 +88,19 @@ public final class ScriptRequestAuthorization: @unchecked Sendable {
     func invalidate() { lock.withLock { active = false } }
 }
 
+/// What the host sees of the clipboard without reading it.
+public struct ClipboardState: Equatable, Sendable {
+    /// Marked as a secret (a password or one-time code) by whoever copied it.
+    public var holdsSecret: Bool
+    /// Changes whenever the clipboard's content is replaced.
+    public var changeCount: Int
+
+    public init(holdsSecret: Bool, changeCount: Int) {
+        self.holdsSecret = holdsSecret
+        self.changeCount = changeCount
+    }
+}
+
 public struct RuntimeSupervisorConfiguration: @unchecked Sendable {
     /// Builds the process invocation for a widget (injectable: deno in
     /// production, bash stubs in tests).
@@ -106,6 +119,11 @@ public struct RuntimeSupervisorConfiguration: @unchecked Sendable {
     /// Rechecked for every script request and before launching or acting.
     /// Hosts with a permission store must supply its current approval decision.
     public var isApproved: @Sendable (Manifest) -> Bool
+    /// The clipboard's state. `pbpaste` cannot tell a secret from other text,
+    /// so a script that reads the clipboard with it is given an empty one
+    /// while it holds a secret, or if it changed during the read. nil: every
+    /// read is let through.
+    public var clipboardState: (@Sendable () async -> ClipboardState)?
     /// Injectable scheduler boundary for deterministic request-ownership tests.
     var beforeRequest: (@Sendable (String) async -> Void)?
 
@@ -871,6 +889,10 @@ public actor RuntimeSupervisor {
 
     // MARK: host.exec.run
 
+    static func isClipboardReader(_ command: String) -> Bool {
+        command == "/usr/bin/pbpaste" || command == "pbpaste"
+    }
+
     private func handleExecRun(widgetId: String, params: JSONValue?) async throws -> JSONValue {
         let exec = try decodeParams(ExecRunParams.self, from: params)
         let manifest = try manifest(for: widgetId)
@@ -900,9 +922,15 @@ public actor RuntimeSupervisor {
         let discover = (argv.first == source?.command?.first) ? source?.discover : nil
         let sensitive = exec.sensitive == true || permission.sensitiveOutput == true
 
-        guard let instance = instances[widgetId], !instance.stopping else {
+        // The instance that asked: it may stop, or be replaced by a reload,
+        // while the clipboard check waits.
+        let caller = instances[widgetId]
+        let readClipboardState = Self.isClipboardReader(exec.command) ? configuration.clipboardState : nil
+        let clipboardBefore = await readClipboardState?()
+        guard let instance = caller, instances[widgetId] === instance, !instance.stopping else {
             throw JsonRpcError.permissionDenied("script instance has stopped")
         }
+        try requireApproval(widgetId: widgetId)
         let timeoutMs = exec.timeoutMs ?? configuration.defaultExecTimeoutMs
         let directory = descriptors[widgetId]?.directory
         let environment = extraEnvironment.isEmpty ? nil : extraEnvironment
@@ -921,6 +949,11 @@ public actor RuntimeSupervisor {
         } onCancel: {
             execution.cancel()
         }
+        // Asked again after the read: a secret may have been copied while
+        // pbpaste started. A clipboard that changed meanwhile may have held
+        // one in between, so that read is withheld too; the next one is not.
+        let clipboardAfter = await readClipboardState?()
+        let withheld = clipboardBefore?.holdsSecret == true || clipboardAfter != clipboardBefore
         guard instances[widgetId] === instance, !instance.stopping, !Task.isCancelled else {
             throw JsonRpcError.permissionDenied("script instance stopped during command execution")
         }
@@ -946,21 +979,21 @@ public actor RuntimeSupervisor {
                 throw JsonRpcError.internalError(error.errorDescription ?? String(describing: error))
             }
         case let .success(capture):
-            configuration.audit?.record(
-                "exec.run", widgetId: widgetId,
-                detail: [
-                    // Sensitive commands are audited by binary only (no args).
-                    "command": .string(sensitive ? exec.command : commandLine),
-                    "exitCode": .number(Double(capture.exitCode)),
-                    "durationMs": .number((capture.durationMs * 10).rounded() / 10),
-                ]
-            )
-            let stdout = String(data: capture.stdout, encoding: .utf8) ?? ""
+            var detail: [String: JSONValue] = [
+                // Sensitive commands are audited by binary only (no args).
+                "command": .string(sensitive ? exec.command : commandLine),
+                "exitCode": .number(Double(capture.exitCode)),
+                "durationMs": .number((capture.durationMs * 10).rounded() / 10),
+            ]
+            if withheld { detail["withheld"] = .bool(true) }
+            configuration.audit?.record("exec.run", widgetId: widgetId, detail: detail)
+            let output = withheld ? Data() : capture.stdout
+            let stdout = String(data: output, encoding: .utf8) ?? ""
             let stderr = String(data: capture.stderr, encoding: .utf8) ?? ""
             var json: JSONValue?
             switch exec.parse {
             case "json":
-                json = try? JSONValue.parse(capture.stdout)
+                json = try? JSONValue.parse(output)
             case "lines":
                 json = .array(
                     stdout.split(separator: "\n", omittingEmptySubsequences: true)

@@ -939,7 +939,8 @@ reads it, and the pointer shows it as the button's tooltip.
 `quitApp`, `refresh`, `run`, `event`.
 
 ```jsonc
-{ "type": "copyText", "value": "…", "toast": "Copied", "clearAfterSec": 30 } // clears clipboard after N s
+{ "type": "copyText", "value": "…", "toast": "Copied", "clearAfterSec": 30 } // a secret: marked so clipboard managers skip it (0.7.50+), cleared after N s
+{ "type": "copyText", "value": "…", "expiresAt": 1783442430000 }             // epoch ms; from then on a press refreshes instead of copying (0.7.50+)
 { "type": "openURL",  "url": "https://example.com" }
 { "type": "openFile", "path": "~/Downloads/x.pdf" }
 { "type": "revealFile", "path": "~/Downloads/x.pdf" }                         // reveal in Finder
@@ -949,6 +950,10 @@ reads it, and the pointer shows it as the button's tooltip.
 { "type": "run", "command": ["/bin/ls", "-la"], "thenRefresh": true }        // must match permissions.exec
 { "type": "event", "id": "increment", "toast": "…" }                         // script widgets: routed to action handler
 ```
+
+In a `list` with `searchPlaceholder`, Return presses the only matching row when
+that row has exactly one action and it is `copyText`, `openURL`, `openFile`,
+`revealFile` or `openApp` (0.7.50+).
 
 Any node may also carry `drag: { "filePath": "~/x.png" }` to make the rendered
 view draggable out to Finder/other apps.

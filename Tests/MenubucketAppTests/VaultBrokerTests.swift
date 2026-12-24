@@ -213,7 +213,7 @@ final class VaultBrokerTests: XCTestCase {
         broker.copy(widgetID: "w", permission: permission, handle: try XCTUnwrap(row["handle"]?.stringValue), field: .password)
         try await waitUntil("the copy") { broker.pasteboard.string(forType: .string) != nil }
         XCTAssertEqual(broker.pasteboard.string(forType: .string), "password-of-item-1 ", "trailing space kept")
-        XCTAssertNotNil(broker.pasteboard.data(forType: VaultBroker.concealedType), "marked concealed")
+        XCTAssertNotNil(broker.pasteboard.data(forType: SecretPasteboard.concealedType), "marked concealed")
         var refusals: [String] = []
         broker.toast = { refusals.append($0) }
         broker.copy(widgetID: "other", permission: permission, handle: try XCTUnwrap(row["handle"]?.stringValue), field: .username)

@@ -829,6 +829,127 @@ final class RuntimeSupervisorTests: XCTestCase {
         try? await supervisor.restart(widgetId: widget.id)
         await supervisor.stopAll()
     }
+
+    /// `pbpaste` prints a password as readily as anything else, so Clipboard
+    /// Shelf kept codes and passwords their owner had marked concealed. The
+    /// `pbpaste` here is a stand-in: the test never reads the clipboard.
+    @MainActor // XCTest dropped some failures reported off the main thread
+    func testAScriptReadsAnEmptyClipboardWhileItHoldsASecret() async throws {
+        let bin = tempDir.appendingPathComponent("pbpaste")
+        try "#!/bin/sh\nprintf 'copied text'\n".write(to: bin, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: bin.path)
+        // What the clipboard holds before and after pbpaste runs.
+        let text = ClipboardState(holdsSecret: false, changeCount: 1)
+        let secretFirst = ClipboardState(holdsSecret: true, changeCount: 1)
+        let secretLater = ClipboardState(holdsSecret: true, changeCount: 2)
+        let otherText = ClipboardState(holdsSecret: false, changeCount: 3)
+        let cases = [
+            ([text, text], "copied text"), ([secretFirst, secretFirst], ""), ([secretFirst, otherText], ""),
+            ([text, secretLater], ""), ([text, otherText], ""), // a secret may have come and gone
+            ([text, secretFirst], ""), // marked as a secret without a new change count
+        ]
+        for (index, (answers, expected)) in cases.enumerated() {
+            let asked = AnswerQueue(answers)
+            var manifest = try makeManifest(permissionsJSON: #"{"exec":[{"command":"pbpaste"}]}"#)
+            manifest.source = try JSONDecoder().decode(Manifest.Source.self, from: Data(
+                #"{"kind":"exec","command":["pbpaste"],"discover":["\#(bin.path)"]}"#.utf8))
+            let reply = tempDir.appendingPathComponent("reply-\(index)")
+            let auditFile = tempDir.appendingPathComponent("clipboard-audit-\(index).log")
+            let script = tempDir.appendingPathComponent("clipboard-\(index).sh")
+            try """
+            IFS= read -r load
+            printf '%s\\n' '{"jsonrpc":"2.0","id":1,"method":"host.exec.run","params":{"command":"pbpaste","args":[],"parse":"text"}}'
+            IFS= read -r reply
+            printf '%s\\n' "$reply" > "$1.tmp" && /bin/mv "$1.tmp" "$1"
+            while IFS= read -r line; do :; done
+            """.write(to: script, atomically: true, encoding: .utf8)
+            var configuration = RuntimeSupervisorConfiguration(
+                makeLaunchPlan: { _ in
+                    ScriptLaunchPlan(executable: URL(fileURLWithPath: "/bin/bash"), arguments: [script.path, reply.path])
+                },
+                storage: StorageService(directory: tempDir.appendingPathComponent("clip-storage-\(index)")),
+                secrets: InMemorySecretStore(), audit: AuditLog(fileURL: auditFile)
+            )
+            configuration.clipboardState = { await asked.next() }
+            let supervisor = RuntimeSupervisor(configuration: configuration, events: RuntimeSupervisorEvents())
+            try await supervisor.load(ScriptWidgetDescriptor(manifest: manifest, directory: tempDir), reason: "manual")
+            let deadline = Date().addingTimeInterval(15)
+            while !FileManager.default.fileExists(atPath: reply.path), Date() < deadline {
+                try await Task.sleep(nanoseconds: 10_000_000)
+            }
+            let response = try JSONDecoder().decode(JsonRpcResponse.self, from: Data(contentsOf: reply))
+            XCTAssertNil(response.error)
+            XCTAssertEqual(response.result?["stdout"]?.stringValue, expected, "before, after: \(answers)")
+            let unasked = await asked.remaining
+            XCTAssertEqual(unasked, 0, "checked before and after the read")
+            let audit = try String(contentsOf: auditFile, encoding: .utf8)
+            XCTAssertTrue(audit.contains("exec.run"), audit)
+            XCTAssertEqual(audit.contains("withheld"), expected.isEmpty, "before, after: \(answers)")
+            await supervisor.stopAll()
+        }
+        XCTAssertTrue(RuntimeSupervisor.isClipboardReader("/usr/bin/pbpaste"))
+    }
+
+    /// The clipboard check waits for the main actor. A script that exits
+    /// during that wait and is replaced must not have its request carried on
+    /// as the replacement's: past the check it would reach the approval test,
+    /// which records a block once approval is withdrawn.
+    func testAClipboardRequestHeldAcrossAReplacementIsDropped() async throws {
+        let manifest = try makeManifest(permissionsJSON: #"{"exec":[{"command":"pbpaste"}]}"#)
+        let store = PermissionStore(fileURL: tempDir.appendingPathComponent("clip-permissions.json"))
+        store.approve(manifest)
+        let auditFile = tempDir.appendingPathComponent("clip-audit.log")
+        let leave = tempDir.appendingPathComponent("leave")
+        let old = tempDir.appendingPathComponent("old-clipboard.sh")
+        try #"""
+        IFS= read -r load
+        printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"host.exec.run","params":{"command":"pbpaste","args":[],"parse":"text"}}'
+        while [ ! -e "$1" ]; do sleep 0.02; done
+        """#.write(to: old, atomically: true, encoding: .utf8)
+        let stub = stubURL
+        let latch = RequestLatch()
+        let rendered = RenderCapture()
+        let stopped = expectation(description: "the old script exited by itself")
+        stopped.assertForOverFulfill = false
+        var configuration = RuntimeSupervisorConfiguration(
+            makeLaunchPlan: { _ in
+                // The first launch is the old script; it leaves once told to.
+                ScriptLaunchPlan(
+                    executable: URL(fileURLWithPath: "/bin/bash"),
+                    arguments: FileManager.default.fileExists(atPath: leave.path)
+                        ? [stub.path, "render"] : [old.path, leave.path])
+            },
+            storage: StorageService(directory: tempDir.appendingPathComponent("clip-race-storage")),
+            secrets: InMemorySecretStore(), audit: AuditLog(fileURL: auditFile),
+            isApproved: { store.status(for: $0) == .approved }
+        )
+        configuration.clipboardState = {
+            await latch.hold()
+            return ClipboardState(holdsSecret: false, changeCount: 1)
+        }
+        let supervisor = RuntimeSupervisor(configuration: configuration, events: RuntimeSupervisorEvents(
+            onRender: { _, params, _ in rendered.record(params) },
+            onStateChange: { _, state in if state == .stopped { stopped.fulfill() } }
+        ))
+        let widget = ScriptWidgetDescriptor(manifest: manifest, directory: tempDir)
+        try await supervisor.load(widget, reason: "manual")
+        let deadline = Date().addingTimeInterval(15)
+        while !(await latch.entered), Date() < deadline { try await Task.sleep(nanoseconds: 10_000_000) }
+        let entered = await latch.entered
+        XCTAssertTrue(entered, "the request must be waiting on the clipboard check")
+        try Data().write(to: leave)
+        await fulfillment(of: [stopped], timeout: 15)
+        try await supervisor.load(widget, reason: "manual")
+        let live = await rendered.waitForCount(1)
+        XCTAssertTrue(live, "the replacement must be running before the old request goes on")
+        store.reset(widgetId: manifest.id)
+        await latch.release()
+        try await Task.sleep(nanoseconds: 500_000_000)
+        let audit = (try? String(contentsOf: auditFile, encoding: .utf8)) ?? ""
+        XCTAssertFalse(audit.contains("permission.blocked"), audit)
+        XCTAssertFalse(audit.contains("exec."), audit)
+        await supervisor.stopAll()
+    }
 }
 
 /// JSON-RPC framing/dispatch units (Core, no process involved).
@@ -883,4 +1004,11 @@ final class JsonRpcTests: XCTestCase {
         )
         XCTAssertEqual(response?.error?.code, -32601)
     }
+}
+
+private actor AnswerQueue {
+    private var answers: [ClipboardState]
+    init(_ answers: [ClipboardState]) { self.answers = answers }
+    var remaining: Int { answers.count }
+    func next() -> ClipboardState { answers.removeFirst() }
 }

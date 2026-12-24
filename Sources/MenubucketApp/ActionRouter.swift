@@ -9,7 +9,8 @@ enum ActionRouter {
     /// happen; `surface` is where the button was, so its toast shows there.
     static func perform(
         _ action: NodeAction, widgetID: String, runtime: WidgetRuntime?,
-        title: String? = nil, surface: ToastSurface = .popup
+        title: String? = nil, surface: ToastSurface = .popup,
+        pasteboard: NSPasteboard = .general
     ) {
         // Later toasts from this press (the vault's "Copied", a failure that
         // arrives after the command ran) belong to the same surface.
@@ -18,19 +19,33 @@ enum ActionRouter {
         switch action.type {
         case "copyText":
             guard let value = action.value else { return }
-            let pasteboard = NSPasteboard.general
-            pasteboard.clearContents()
-            pasteboard.setString(value, forType: .string)
-            // Sensitive values (OTP codes): auto-clear after N seconds, but
-            // only if the pasteboard still holds our copy (changeCount check).
+            // An old one-time code (the popup reopened on its last codes, or
+            // a refresh failed): a code that will be refused is not worth
+            // copying, so get a new one.
+            if action.isExpired(at: Date()) {
+                Task { @MainActor in
+                    ToastCenter.shared.show(String(localized: "Expired. Getting a new one…",
+                                                   comment: "Pressed a one-time code that is no longer valid"),
+                                            on: surface)
+                    runtime?.requestRefresh(widgetID: widgetID, feedbackOn: surface)
+                }
+                return
+            }
+            // Sensitive values (OTP codes): marked so clipboard managers do
+            // not keep them, and auto-cleared after N seconds, but only if
+            // the pasteboard still holds our copy (changeCount check).
             if let clearAfter = action.clearAfterSec, clearAfter > 0 {
-                let changeCount = pasteboard.changeCount
+                let changeCount = SecretPasteboard.write(value, to: pasteboard)
                 DispatchQueue.main.asyncAfter(deadline: .now() + .seconds(clearAfter)) {
-                    if NSPasteboard.general.changeCount == changeCount {
-                        NSPasteboard.general.clearContents()
+                    MainActor.assumeIsolated {
+                        guard pasteboard.changeCount == changeCount else { return }
+                        pasteboard.clearContents()
                         NSLog("barshelf: cleared clipboard for %@ after %ds", widgetID, clearAfter)
                     }
                 }
+            } else {
+                pasteboard.clearContents()
+                pasteboard.setString(value, forType: .string)
             }
             // Always confirm visually; sound is an explicit user preference.
             // Never log the copied value — it may be sensitive.

@@ -11,8 +11,9 @@ import Foundation
 /// refreshes):
 /// - Routine runs (`exec.run`, `network.fetch` not started by a click and
 ///   not a nonzero exit) are written once per `routineWindow` for the same
-///   widget, command or URL, trigger and exit code. The next one written carries `repeats`: how
-///   many identical runs it stands for since the last entry. Anything else
+///   widget, command or URL, trigger, exit code and `withheld` mark. The next
+///   one written carries `repeats`: how many identical runs it stands for
+///   since the last entry. Anything else
 ///   (a different command, a failure, a permission decision, a click) is
 ///   written at once. The count is best effort: runs skipped after the last
 ///   entry go unwritten if no matching run follows (the widget stopped,
@@ -120,7 +121,7 @@ public final class AuditLog: @unchecked Sendable {
             default: return "?"
             }
         }
-        return [event, widgetId, text("command"), text("url"), text("trigger"), text("exitCode")]
+        return [event, widgetId, text("command"), text("url"), text("trigger"), text("exitCode"), text("withheld")]
             .joined(separator: "\u{1F}")
     }
 

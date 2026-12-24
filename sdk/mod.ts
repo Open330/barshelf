@@ -413,6 +413,8 @@ export type CopyTextAction = {
   value: string;
   toast?: string;
   clearAfterSec?: number;
+  /** Epoch ms; from then on a press refreshes the widget instead of copying (BarShelf 0.7.50+). */
+  expiresAt?: number;
 };
 export type OpenURLAction = { type: "openURL"; url: string };
 export type OpenFileAction = { type: "openFile"; path: string };

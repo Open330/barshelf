@@ -640,7 +640,7 @@ Script 위젯에서는 같은 구조를 직접 쓰는 대신 SDK의 `ui.metricCa
 | 액션 | 필드 | 설명 |
 | --- | --- | --- |
 | `event` | `id`, `payload` | script/workflow runtime으로 이벤트를 전달하기 위한 예약 액션. |
-| `copyText` | `value`, `toast`, `clearAfterSec` | 텍스트를 클립보드에 복사한다. `clearAfterSec`가 있으면 같은 clipboard changeCount일 때만 자동 삭제한다. |
+| `copyText` | `value`, `toast`, `clearAfterSec`, `expiresAt` | 텍스트를 클립보드에 복사한다. `clearAfterSec`가 있으면 클립보드 관리 앱이 저장하지 않도록 비밀로 표시하고(0.7.50+), 같은 clipboard changeCount일 때만 자동 삭제한다. `expiresAt`(epoch ms)이 지나면 버튼이 흐려지고, 누르면 복사하지 않고 위젯을 새로고침한다(0.7.50+). |
 | `openURL` | `url` | 기본 브라우저로 URL을 연다. |
 | `openFile` | `path` | 파일을 기본 앱으로 연다. |
 | `revealFile` | `path` | Finder에서 파일을 표시한다. |
@@ -965,6 +965,6 @@ adapter가 생성하는 row 예:
 2. `otpeek list --json` stdout은 secret을 포함할 수 있으므로 `sensitiveOutput: true`로 취급한다.
 3. `permissions.keychain=true`이면 `dev.barshelf` service의 `otpeek-vault-password` account를 조회하고, 값이 있으면 `OTPEEK_VAULT_PASSWORD` env로 주입한다.
 4. adapter는 TOTP 계정만 필터링하고 각 계정에 대해 `otpeek code <id> --json`을 병렬 실행한다.
-5. row는 issuer/accountName, countdown ring, 그룹핑된 코드, `copyText.clearAfterSec=30` 액션을 포함한다.
+5. row는 issuer/accountName, countdown ring, 그룹핑된 코드, `copyText.clearAfterSec=30`, `expiresAt=validUntil+5초` 액션을 포함한다.
 6. adapter는 `nextRefreshAtMs = min(validUntil) + 250`을 반환해 다음 TOTP boundary에서 정확히 다시 실행되게 한다.
 7. otpeek 미설치 또는 vault password 오류는 다른 위젯에 영향을 주지 않고 오류 카드로 표시한다.

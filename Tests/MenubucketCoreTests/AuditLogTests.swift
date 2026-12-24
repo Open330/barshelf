@@ -58,6 +58,17 @@ final class AuditLogTests: XCTestCase {
         XCTAssertEqual(try lines().count, 10)
     }
 
+    /// A clipboard read that was withheld is not a repeat of one that was not.
+    func testAWithheldReadIsNotFoldedIntoAnOrdinaryOne() throws {
+        let log = AuditLog(fileURL: url)
+        let read: [String: JSONValue] = ["command": .string("pbpaste"), "exitCode": .number(0)]
+        for _ in 0..<2 {
+            log.record("exec.run", widgetId: "w", detail: read)
+            log.record("exec.run", widgetId: "w", detail: read.merging(["withheld": .bool(true)]) { $1 })
+        }
+        XCTAssertEqual(try lines().count, 2)
+    }
+
     func testRotatesAndKeepsTwoOldFiles() throws {
         let log = AuditLog(fileURL: url, rotateAtBytes: 200)
         for index in 0..<40 {
