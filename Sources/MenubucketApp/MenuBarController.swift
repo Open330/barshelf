@@ -411,6 +411,13 @@ final class MenuBarController {
         }
     }
 
+    /// Whether a widget has something to show but no chip, because the
+    /// widgets before it (one with many profiles) use up the cluster's chips.
+    static func isCutFromCluster(_ widgetID: String, entries: [MenuBarEntry]) -> Bool {
+        guard let entry = entries.first(where: { $0.widgetID == widgetID }), !entry.isEmpty else { return false }
+        return !clusterChips(for: entries).contains { $0.widgetID == widgetID }
+    }
+
     private func applyCluster() {
         guard let button = mainItem.button else { return }
         let chips = Self.clusterChips(for: currentEntries)

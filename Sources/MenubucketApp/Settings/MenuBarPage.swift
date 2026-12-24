@@ -578,6 +578,9 @@ private struct MenuBarItemRow: View {
         if runtime.dormantMenuBarWidgetIDs.contains(widget.id) {
             return String(localized: "Hidden until its reading reaches the level you set")
         }
+        if isCluster, MenuBarController.isCutFromCluster(widget.id, entries: store.entries) {
+            return String(localized: "Not shown: at most \(MenuBarClusterPolicy.maxChips) chips fit. Turn another off to make room.")
+        }
         return store.entries.first { $0.widgetID == widget.id }?.label
     }
 }
