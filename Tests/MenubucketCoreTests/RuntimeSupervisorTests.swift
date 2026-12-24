@@ -769,6 +769,40 @@ final class RuntimeSupervisorTests: XCTestCase {
         XCTAssertFalse(running)
     }
 
+    /// A script that re-arms `timer.after` with no delay on every tick is
+    /// held to one tick per 50 ms.
+    func testAnAfterTimerWithNoDelayHasAFloor() async throws {
+        let script = tempDir.appendingPathComponent("after-zero.sh")
+        // Replies are read by the same loop and ignored, so a tick can never
+        // be mistaken for one.
+        try #"""
+        while IFS= read -r line; do
+          case "$line" in
+            *'"method":"widget.load"'*) ;;
+            *'"method":"widget.timer"'*) printf 'tick\n' >> ticks ;;
+            *) continue ;;
+          esac
+          printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"host.timer.after","params":{"id":"again","delayMs":0}}'
+        done
+        """#.write(to: script, atomically: true, encoding: .utf8)
+        let configuration = RuntimeSupervisorConfiguration(
+            makeLaunchPlan: { _ in ScriptLaunchPlan(executable: URL(fileURLWithPath: "/bin/bash"), arguments: [script.path]) },
+            storage: StorageService(directory: tempDir.appendingPathComponent("after-zero-storage")),
+            secrets: InMemorySecretStore()
+        )
+        let supervisor = RuntimeSupervisor(configuration: configuration, events: RuntimeSupervisorEvents())
+        let widget = ScriptWidgetDescriptor(manifest: try makeManifest(), directory: tempDir)
+        let start = Date()
+        try await supervisor.load(widget, reason: "open")
+        let ticking = try await waitForActivityTimerFile("ticks", count: 2)
+        XCTAssertTrue(ticking, "the timer still fires and re-arms")
+        try await Task.sleep(nanoseconds: 1_000_000_000)
+        let ticks = activityTimerLines("ticks").count
+        // Against the time that passed, so a slow machine changes nothing.
+        XCTAssertLessThanOrEqual(ticks, Int(Date().timeIntervalSince(start) / 0.05) + 1)
+        await supervisor.stopAll()
+    }
+
     func testStopCancelsHostTimersAndAllowsAFreshLoad() async throws {
         let capture = RenderCapture()
         let (supervisor, widget) = try makeSupervisor(
