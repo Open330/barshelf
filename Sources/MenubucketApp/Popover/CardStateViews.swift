@@ -451,7 +451,7 @@ struct PermissionList: View {
                 Button(showsDetails ? "Hide Details" : "Details") { showsDetails.toggle() }
                     .buttonStyle(.link)
                     .cardFont(.caption)
-                    .help("The exact commands this widget may run")
+                    .help("The exact commands and servers this widget asks for")
                 if showsDetails {
                     ScrollView {
                         RawErrorText(error: details.joined(separator: "\n\n"))

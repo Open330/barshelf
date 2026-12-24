@@ -4167,18 +4167,30 @@
         }
       }
     },
-    "Connect to %@%@": {
+    "Connect to %@ and %lld more": {
+      "comment": "Permission: the first hosts a widget may reach, then how many others",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "new",
-            "value": "Connect to %1$@%2$@"
+            "value": "Connect to %1$@ and %2$lld more"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@%2$@에 연결"
+            "value": "%1$@ 외 %2$lld곳에 연결"
+          }
+        }
+      }
+    },
+    "Connect to any server on the internet": {
+      "comment": "Permission: the widget may reach every host",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "인터넷의 모든 서버에 연결"
           }
         }
       }
@@ -4189,6 +4201,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "연결형 위젯"
+          }
+        }
+      }
+    },
+    "Connects to any server on the internet.": {
+      "comment": "Gallery permission; the widget may reach every host",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "인터넷의 모든 서버에 연결합니다."
           }
         }
       }
@@ -9871,6 +9894,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "네트워크: %@"
+          }
+        }
+      }
+    },
+    "Network: any server": {
+      "comment": "Gallery permission; the widget may reach every host",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "네트워크: 모든 서버"
           }
         }
       }
@@ -15894,12 +15928,12 @@
         }
       }
     },
-    "The exact commands this widget may run": {
+    "The exact commands and servers this widget asks for": {
       "localizations": {
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "이 위젯이 실행할 수 있는 정확한 명령"
+            "value": "이 위젯이 요청하는 정확한 명령과 서버"
           }
         }
       }
@@ -18969,6 +19003,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ 접속"
+          }
+        }
+      }
+    },
+    "connect to any server on the internet": {
+      "comment": "Pack confirmation: the widget may reach every host",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "인터넷의 모든 서버에 연결"
           }
         }
       }
