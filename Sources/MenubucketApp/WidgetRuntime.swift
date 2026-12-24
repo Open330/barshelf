@@ -1284,9 +1284,35 @@ final class WidgetRuntime: ObservableObject {
     /// Promotes or demotes a widget in the menu bar (settings UI / context
     /// menu). Passing `nil` clears the stored choice.
     func setMenuBarPlacement(_ placement: MenuBarPlacement?, for id: String) {
-        prefs.setMenuBarPlacement(placement, for: id)
+        prefs.setMenuBarPlacements(menuBarChanges(placing: placement, for: id))
         syncMenuBar()
         objectWillChange.send()
+    }
+
+    /// What storing `placement` changes. A widget switched on while the menu
+    /// bar is full goes after the ones on it, whatever place it had before:
+    /// the bar takes the first few in order, so an earlier place would push
+    /// out one that is showing.
+    private func menuBarChanges(placing placement: MenuBarPlacement?, for id: String) -> [String: MenuBarPlacement?] {
+        guard var added = placement, added.enabled,
+              ownedMenuBarEntries.count >= MenuBarPolicy.maxEntries, !menuBarWidgetIDs.contains(id),
+              let widget = widgets.first(where: { $0.id == id }),
+              !prefs.menuBarPlacement(for: widget.manifest, widgetID: id).enabled
+        else { return [id: placement] }
+        var changes: [String: MenuBarPlacement?] = [:]
+        var next = (prefs.menuBarPlacements.values.compactMap(\.order).max() ?? -1) + 1
+        // Those without a key sort after every key, so they get one first.
+        for entry in ownedMenuBarEntries {
+            guard let owned = widgets.first(where: { $0.id == entry.widgetID }) else { continue }
+            var kept = prefs.menuBarPlacement(for: owned.manifest, widgetID: owned.id)
+            guard kept.order == nil else { continue }
+            kept.order = next
+            next += 1
+            changes[owned.id] = kept
+        }
+        added.order = next
+        changes[id] = added
+        return changes
     }
 
     /// The layout another item actually draws with: its own choice, else its

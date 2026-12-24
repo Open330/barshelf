@@ -160,6 +160,34 @@ final class MenuBarSyncTests: XCTestCase {
         XCTAssertEqual(runtime.menuBar.entries.map(\.widgetID), shown)
     }
 
+    func testSwitchingAWidgetBackOnWhenTheBarIsFullPushesNoneOut() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let ids = try ["a", "b", "c", "d", "e", "f"].map {
+            try fixture.addWidget($0, name: $0.uppercased(), reading: 10)
+        }
+        let runtime = try fixture.makeRuntime()
+        for keyed in [true, false] {
+            var placements: [String: MenuBarPlacement?] = [:]
+            for (index, id) in ids.enumerated() {
+                placements[id] = MenuBarPlacement(enabled: index < 5, order: keyed && index < 5 ? Double(index) : nil)
+            }
+            runtime.prefs.setMenuBarPlacements(placements)
+            runtime.syncMenuBar(now: t0)
+            XCTAssertEqual(runtime.ownedMenuBarEntries.map(\.widgetID), Array(ids[0..<5]))
+
+            runtime.updateMenuBarPlacement(for: ids[0]) { $0.enabled = false }
+            runtime.updateMenuBarPlacement(for: ids[5]) { $0.enabled = true }
+            XCTAssertEqual(runtime.ownedMenuBarEntries.map(\.widgetID), Array(ids[1...5]))
+            runtime.updateMenuBarPlacement(for: ids[0]) { $0.enabled = true }
+            XCTAssertEqual(runtime.ownedMenuBarEntries.map(\.widgetID), Array(ids[1...5]), "keyed: \(keyed)")
+
+            // It waits its turn: the next free place is its own.
+            runtime.updateMenuBarPlacement(for: ids[1]) { $0.enabled = false }
+            XCTAssertEqual(runtime.ownedMenuBarEntries.map(\.widgetID), Array(ids[2...5]) + [ids[0]])
+        }
+    }
+
     func testClusterPreviewOrderReloadsFromDiskAndFeedsTheStatusRenderer() throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }

@@ -13,3 +13,4 @@
 - Settings ▸ Menu Bar says when a widget has no chip because the cluster is full.
 - A widget's gallery page says when it cannot be used as a macOS desktop widget, and why.
 - Workflow widgets can skip a source with `when` and keep a bounded history with `array.recent`.
+- Turning a widget on while the menu bar is full no longer pushes out one that is already there.
