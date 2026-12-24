@@ -435,12 +435,15 @@ final class DockStoreTests: XCTestCase {
     @MainActor
     func testFolderGridsHoldTheDockUntilTheLastOneCloses() {
         let limits = DockLayoutLimits()
+        var opened = 0
         var closed = 0
+        limits.onFolderPopoversOpened = { opened += 1 }
         limits.onFolderPopoversClosed = { closed += 1 }
         limits.folderPopoverAppeared()
         limits.folderPopoverAppeared()
         limits.folderPopoverDisappeared()
         XCTAssertEqual(limits.openFolderPopovers, 1)
+        XCTAssertEqual(opened, 1)
         XCTAssertEqual(closed, 0)
         limits.folderPopoverDisappeared()
         XCTAssertEqual(limits.openFolderPopovers, 0)

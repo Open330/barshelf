@@ -283,7 +283,11 @@ final class DockPanelController {
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in self?.configurationChanged() }
             .store(in: &cancellables)
-        limits.onFolderPopoversClosed = { [weak self] in self?.mouseMoved() }
+        limits.onFolderPopoversOpened = { [weak self] in self?.closeFoldersOnOutsideClick() }
+        limits.onFolderPopoversClosed = { [weak self] in
+            self?.outsideClickMonitor = nil
+            self?.mouseMoved()
+        }
         // A Dock toast with a button (Remove's Undo) floats above the bar,
         // outside the hover zone: the dock stays out until it is gone, then
         // auto-hide picks up from wherever the pointer is.
@@ -694,6 +698,18 @@ final class DockPanelController {
         }
     }
 
+    /// An open folder grid holds the dock out, so it must not outlive its
+    /// use: a popover on a non-activating panel can miss a click in another
+    /// app. A global monitor never sees clicks in the grid itself.
+    private func closeFoldersOnOutsideClick() {
+        guard outsideClickMonitor == nil else { return }
+        let handler: (NSEvent) -> Void = { [weak self] _ in self?.limits.closeFoldersRequest += 1 }
+        outsideClickMonitor = EventMonitor(
+            NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: handler))
+    }
+
+    private var outsideClickMonitor: EventMonitor?
+
     private func removeMouseMonitors() {
         mouseMonitors.removeAll()
     }
@@ -735,8 +751,11 @@ final class DockPanelController {
             hideWorkItem = nil
         } else if hideWorkItem == nil {
             let work = DispatchWorkItem { [weak self] in
-                self?.hideWorkItem = nil
-                self?.setRevealed(false)
+                guard let self else { return }
+                self.hideWorkItem = nil
+                // A folder grid opened since; closing it looks again.
+                guard self.limits.openFolderPopovers == 0 else { return }
+                self.setRevealed(false)
             }
             hideWorkItem = work
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: work)

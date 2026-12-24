@@ -229,6 +229,7 @@ struct DockView: View {
             // Next turn: the tiles turn focusable in this update.
             Task { @MainActor in focusedTileID = Self.focusOrder(self.tiles).first }
         }
+        .onChange(of: limits.closeFoldersRequest) { _, _ in openFolderID = nil }
         .onChange(of: limits.keyboardActive) { _, active in
             if !active { focusedTileID = nil }
         }
@@ -803,11 +804,16 @@ final class DockLayoutLimits: ObservableObject {
     /// dock closes them, so an auto-hidden dock stays out while one is open.
     /// A count: a folder's grid can open before the previous one is gone.
     private(set) var openFolderPopovers = 0
+    /// Bumped by a click in another app; the dock closes its folder grid.
+    @Published var closeFoldersRequest = 0
+    /// The first folder grid opened.
+    var onFolderPopoversOpened: (() -> Void)?
     /// The last folder grid closed; auto-hide picks up from the pointer.
     var onFolderPopoversClosed: (() -> Void)?
 
     func folderPopoverAppeared() {
         openFolderPopovers += 1
+        if openFolderPopovers == 1 { onFolderPopoversOpened?() }
     }
 
     func folderPopoverDisappeared() {
