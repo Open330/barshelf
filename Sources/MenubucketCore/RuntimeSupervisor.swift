@@ -137,6 +137,11 @@ public struct RuntimeSupervisorConfiguration: @unchecked Sendable {
     /// may print a burst of small messages (logs) at once, which a count limit
     /// treated as runaway output and killed.
     public var maxBufferedStdoutBytes = 8 * 1_048_576
+    /// How long a load may go without a word from the script, while nothing
+    /// it asked the host for is running, before the script counts as stuck.
+    public var loadTimeoutSec: TimeInterval = 20
+    /// Bound the messages waiting for a script that does not read its stdin.
+    public var maxPendingStdinBytes = 8 * 1_048_576
     public var maxTimersPerWidget = 128
     /// Crash loop: `crashLoopThreshold` crashes within `crashLoopWindowSec` → disabled.
     public var crashLoopWindowSec: TimeInterval = 300
