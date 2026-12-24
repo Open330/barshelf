@@ -37,7 +37,7 @@ public enum DockCommand {
         let rest = Array(arguments.dropFirst())
         switch subcommand {
         case "list", "ls":
-            let config = DockConfiguration.load(from: configurationURL)
+            guard let config = readConfiguration(configurationURL) else { return 1 }
             print(list(config))
             return 0
         case "use", "switch":
@@ -46,7 +46,7 @@ public enum DockCommand {
                 BarShelfMain.printError("usage: barshelf dock use <profile>")
                 return 1
             }
-            let config = DockConfiguration.load(from: configurationURL)
+            guard let config = readConfiguration(configurationURL) else { return 1 }
             guard let profile = config.profile(matching: query) else {
                 BarShelfMain.printError("barshelf: no dock profile matches \"\(query)\"")
                 BarShelfMain.printError(list(config))
@@ -66,7 +66,9 @@ public enum DockCommand {
                 return status
             }
             let dock = appleDock()
-            var config = DockConfiguration.load(from: configurationURL)
+            // A damaged file costs the backup, not the Dock: it still shows.
+            var config = readConfiguration(configurationURL)
+                ?? DockConfiguration()
             do {
                 if let backup = config.appleDockBackup {
                     try dock.restoreChecked(backup)
@@ -99,6 +101,18 @@ public enum DockCommand {
             BarShelfMain.printError("barshelf: unknown dock command \"\(subcommand)\"")
             BarShelfMain.printError(usage)
             return 1
+        }
+    }
+
+    /// `dock.json` without touching it, or nil after saying why not. The app
+    /// sets a damaged file aside and warns; doing it here would hide that.
+    private static func readConfiguration(_ url: URL) -> DockConfiguration? {
+        do {
+            return try DockConfiguration.read(from: url)
+        } catch {
+            BarShelfMain.printError("barshelf: couldn't read \(url.path): \(error.localizedDescription)")
+            BarShelfMain.printError("  The file was left as it is. Any Apple Dock settings saved in it can't be used until it is repaired.")
+            return nil
         }
     }
 
