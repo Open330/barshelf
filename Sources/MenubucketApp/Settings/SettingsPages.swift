@@ -108,7 +108,9 @@ struct GeneralSettingsPage: View {
                 }
                 .accessibilityLabel("Open at login")
                 if let launchError {
-                    LoginItemErrorBanner(error: launchError)
+                    LoginItemErrorBanner(error: launchError) {
+                        if Self.syncLaunchAtLogin(appPrefs) { self.launchError = nil }
+                    }
                 }
 
                 Toggle(isOn: Binding(
@@ -123,7 +125,7 @@ struct GeneralSettingsPage: View {
 
             PrefsErrorSection(appPrefs: appPrefs)
         }
-        .onAppear(perform: syncLaunchAtLoginStatus)
+        .onAppear { Self.syncLaunchAtLogin(appPrefs) }
     }
 
     static func name(for symbol: String) -> String {
@@ -155,7 +157,7 @@ struct GeneralSettingsPage: View {
 
     private func setLaunchAtLogin(_ enabled: Bool) {
         launchError = Self.setLaunchAtLogin(enabled, appPrefs: appPrefs)
-        if launchError != nil { syncLaunchAtLoginStatus() }
+        if launchError != nil { Self.syncLaunchAtLogin(appPrefs) }
     }
 
     /// Registers or unregisters the login item. Returns the system's error if
@@ -175,11 +177,13 @@ struct GeneralSettingsPage: View {
     }
 
     /// Mirrors the system's answer, writing only when it differs so opening
-    /// the page does not rewrite the preferences file.
-    private func syncLaunchAtLoginStatus() {
+    /// the page does not rewrite the preferences file. True when it differed.
+    @discardableResult
+    static func syncLaunchAtLogin(_ appPrefs: AppPrefs) -> Bool {
         let enabled = SMAppService.mainApp.status == .enabled
-        guard appPrefs.preferences.launchAtLogin != enabled else { return }
+        guard appPrefs.preferences.launchAtLogin != enabled else { return false }
         appPrefs.update { $0.launchAtLogin = enabled }
+        return true
     }
 }
 
@@ -187,6 +191,8 @@ struct GeneralSettingsPage: View {
 /// system's own error behind Details.
 struct LoginItemErrorBanner: View {
     let error: String
+    /// Back in BarShelf, perhaps after changing it in System Settings.
+    let onReturn: () -> Void
     @State private var showsDetails = false
 
     var body: some View {
@@ -200,6 +206,9 @@ struct LoginItemErrorBanner: View {
             if showsDetails {
                 RawErrorText(error: error)
             }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            onReturn()
         }
     }
 }
