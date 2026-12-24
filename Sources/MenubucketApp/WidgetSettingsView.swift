@@ -142,7 +142,7 @@ struct WidgetSettingsView: View {
         .frame(minWidth: 320, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .onAppear(perform: load)
         .onDisappear(perform: flush)
-        // BarShelf is quitting: save, but start no refresh that would outlive it.
+        // BarShelf is quitting or updating: save, without running the widget again.
         .onReceive(NotificationCenter.default.publisher(for: .saveChangedSettings)) { _ in
             pendingCommit?.cancel()
             commit(refreshing: false)
