@@ -8,3 +8,4 @@
 - A script widget that stops reading its messages no longer holds up the other script widgets.
 - Script widgets that repeat something on a timer pause while the screen is locked or the display is asleep, and catch up once when you are back. Timers set for one moment, such as the end of a focus session, still go off.
 - Going back to an older BarShelf, then forward again, no longer costs you settings the older one did not know. Before a save would drop them, the settings file is copied next to the original as `<file>.unrecognized-<date>`.
+- A keyboard extension file BarShelf cannot read is no longer overwritten by the next change: it is set aside as `automation.json.corrupt-<date>`, and Settings says where. Permission records written by a newer BarShelf are copied before a save would drop them.
