@@ -192,7 +192,7 @@ final class ScriptRescanReloadTests: XCTestCase {
     /// started for it until its card is seen.
     func testATimerThatMayNotRunWaitsForItsCard() async throws {
         let fixture = try makeFixture()
-        fixture.runtime.appPrefs.preferences.pauseWhenClosed = true
+        fixture.runtime.appPrefs.update { $0.pauseWhenClosed = true }
         try await fixture.start()
         try fixture.editCode()
         fixture.runtime.loadWidgets()
