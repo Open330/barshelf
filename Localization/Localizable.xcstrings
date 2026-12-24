@@ -10306,6 +10306,16 @@
         }
       }
     },
+    "Not shown: at most %lld chips fit. Turn another off to make room.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "표시되지 않음: 칩은 최대 %lld개까지만 표시됩니다. 다른 위젯을 끄면 표시됩니다."
+          }
+        }
+      }
+    },
     "Not shown: at most %lld widgets fit. Turn another off to make room.": {
       "localizations": {
         "ko": {

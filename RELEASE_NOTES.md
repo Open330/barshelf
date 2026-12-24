@@ -11,8 +11,10 @@
 - Developer Inbox no longer notifies again about a review request that dropped out of the first ten and came back, shows `10+` when a list is full, and skips the notifications request while notifications are hidden.
 - Site Monitor no longer reports a site as down when its server refuses a partial request (416): it asks once more for the whole page. Its command changed for this, so it asks you to allow it again, and it does not check the site until you do.
 - Project Status says "3 changes" rather than "3 changed", and notes that a new folder counts as one.
+- Settings ▸ Menu Bar says when a widget has no chip because the cluster is full.
 - A widget's gallery page says when it cannot be used as a macOS desktop widget, and why.
 - Workflow widgets can skip a source with `when` and keep a bounded history with `array.recent`.
 - An auto-hidden BarShelf Dock no longer slides out while you work on a display beside or below it, stays out while a folder's grid is open, and notices a full-screen app on the display it follows the pointer to.
 - With the dock set to Instead of the Apple Dock, updating from inside BarShelf no longer leaves the Apple Dock showing beside it.
 - `barshelf dock list` and `barshelf dock use` report a damaged Dock settings file and leave it in place. They used to move it away and show an empty profile, so BarShelf never warned about it.
+- Turning a widget on while the menu bar is full no longer pushes out one that is already there.

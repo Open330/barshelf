@@ -154,6 +154,10 @@ final class StatusItemController: NSObject {
             self?.showWidgetMenu(for: widgetID, with: event, in: button)
         }
         configureCluster()
+        // Before the first entries arrive: they are delivered ahead of the
+        // preferences, and a cluster would first make the separate items
+        // of the default layout, only to remove them again.
+        menuBar.setLayout(appPrefs.preferences.menuBarLayout)
         // Only a page the popup was actually on is worth remembering: the
         // pager's index also moves while it is closed (pages removed).
         pager.$index
@@ -167,8 +171,14 @@ final class StatusItemController: NSObject {
         runtime.menuBar.$entries
             .receive(on: RunLoop.main)
             .sink { [weak self] entries in
-                self?.menuBar.apply(entries)
-                self?.scheduleVisibilityCheck()
+                guard let self else { return }
+                if let id = self.widgetPopover?.widgetID, Self.cardLosesItsItem(
+                    id, hasOwnItem: self.menuBar.separateStatusItems[id] != nil, entries: entries
+                ) {
+                    self.widgetPopover?.surface.hide()
+                }
+                self.menuBar.apply(entries)
+                self.scheduleVisibilityCheck()
             }
             .store(in: &cancellables)
         // A chip is drawn in its widget's accent, which is not part of the
@@ -405,6 +415,14 @@ final class StatusItemController: NSObject {
         runtime.refreshMenuBarPopoverIfNeeded(widget)
     }
 
+    /// Whether an open card's own status item goes away with these entries:
+    /// the widget is off the bar, hidden by its level, or back in the strip.
+    /// The card is closed first, as AppKit does not promise to close a
+    /// popover whose anchor is gone. A card on the BarShelf icon stays.
+    static func cardLosesItsItem(_ widgetID: String, hasOwnItem: Bool, entries: [MenuBarEntry]) -> Bool {
+        hasOwnItem && !MenuBarPolicy.partition(entries).separate.contains { $0.widgetID == widgetID }
+    }
+
     // MARK: - Menu bar visibility
 
     /// Shown once ever: the person who hides BarShelf with a menu bar
@@ -610,9 +628,10 @@ final class StatusItemController: NSObject {
     }
 
     private func applyMenuBarLayout(_ layout: MenuBarLayout) {
+        // First: the new layout can remove the item the card hangs from.
+        widgetPopover?.surface.hide()
         menuBar.setLayout(layout)
         cluster.setEnabled(layout == .cluster)
-        widgetPopover?.surface.hide()
         scheduleVisibilityCheck()
     }
 
