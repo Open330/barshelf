@@ -426,6 +426,10 @@ final class ExecServiceTests: XCTestCase {
         XCTAssertNotNil(resolve("./gh", nil))
         XCTAssertNotNil(resolve("./gh", [shipped.path]))
 
+        // A manifest this check cannot parse still marks a widget's folder.
+        try Data(#"{"entry": {"kind": "exec"}, "x": 1e999}"#.utf8).write(to: other.appendingPathComponent("widget.json"))
+        XCTAssertNil(resolve("gh", [neighbour.path]))
+
         // A tool whose own project happens to have a file of that name.
         try Data(#"{"color": "red"}"#.utf8).write(to: outside.appendingPathComponent("widget.json"))
         XCTAssertEqual(resolve("gh", [own.path])?.path, own.path)

@@ -268,6 +268,11 @@ Host APIs (all `async`, reachable via `barshelf.*`, the short alias `bsf.*`, or 
   `once` and `after` still fire, so set one of those for a moment that must
   notify. `refresh.runInBackground` governs the host's
   interval refreshes, not these script-created timers.
+  When any widget folder changes, a running script keeps going unless its own
+  `widget.json`, entry file or code files (`.ts`, `.js`, `.wasm` and the like)
+  changed; one that had a timer is then started again. Edits to JSON or other
+  data files do not restart it: turn the widget off and on after changing a
+  JSON file it imports.
 - `barshelf.notify.show({ title, body? })` — system notification. Needs `permissions.notifications`.
 - `barshelf.log(level, message)` — `"debug" | "info" | "warn" | "error"`.
 - `ui.*` / `action.*` — typed UINode / NodeAction builders plus higher-level UI components (`header`, `metricCard`, `meterRow`, `stat`) for production-looking widgets (see §10).

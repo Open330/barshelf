@@ -19,6 +19,11 @@ enum PermissionCardText {
         hosts.contains { $0.trimmingCharacters(in: .whitespaces) == "*" }
     }
 
+    /// Only `*.name` covers several hosts; the runtime matches `a*` literally.
+    private static func isWildcard(_ host: String) -> Bool {
+        host.trimmingCharacters(in: .whitespaces).hasPrefix("*.")
+    }
+
     static var anyHost: String {
         String(localized: "Connect to any server on the internet", comment: "Permission: the widget may reach every host")
     }
@@ -30,11 +35,11 @@ enum PermissionCardText {
         if allowsAnyHost(hosts) { return PermissionRequest(symbol: "network", description: anyHost) }
         let limit = 4
         // `*.com` before `*.example.com`: the fewer labels, the more it covers.
-        let wildcards = hosts.filter { $0.contains("*") }.enumerated().sorted {
+        let wildcards = hosts.filter(isWildcard).enumerated().sorted {
             let labels = ($0.element.split(separator: ".").count, $1.element.split(separator: ".").count)
             return labels.0 == labels.1 ? $0.offset < $1.offset : labels.0 < labels.1
         }.map(\.element)
-        let ordered = wildcards + hosts.filter { !$0.contains("*") }
+        let ordered = wildcards + hosts.filter { !isWildcard($0) }
         let named = ordered.prefix(limit).joined(separator: ", ")
         guard hosts.count > limit else {
             return PermissionRequest(symbol: "network", description: String(localized: "Connect to \(named)"))
