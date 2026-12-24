@@ -40,6 +40,8 @@ final class PermissionCardNetworkTests: XCTestCase {
     func testTheWidestWildcardIsNamedFirst() throws {
         let hosts = ["*.a.example.com", "*.b.example.com", "*.c.example.com", "*.d.example.com", "*.com"]
         XCTAssertTrue(try request(hosts).description.hasPrefix("Connect to *.com, *.a.example.com"))
+        // Patterns that match nothing do not push it out.
+        XCTAssertTrue(try request(["a*", "b*", "c*", "d*", "*.com"]).description.hasPrefix("Connect to *.com, a*"))
     }
 
     @MainActor func testTheOtherScreensSayAnyServerToo() {

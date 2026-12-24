@@ -188,6 +188,61 @@ final class ScriptRescanReloadTests: XCTestCase {
         await fixture.cleanUp()
     }
 
+    /// With "pause while closed", a hidden timer may not run, so nothing is
+    /// started for it until its card is seen.
+    func testATimerThatMayNotRunWaitsForItsCard() async throws {
+        let fixture = try makeFixture()
+        fixture.runtime.appPrefs.preferences.pauseWhenClosed = true
+        try await fixture.start()
+        try fixture.editCode()
+        fixture.runtime.loadWidgets()
+        try await fixture.settle()
+        XCTAssertEqual(fixture.startCount, 1)
+        fixture.runtime.refreshMenuBarPopoverIfNeeded(
+            try XCTUnwrap(fixture.runtime.widgets.first { $0.id == fixture.id }))
+        try await fixture.waitForStarts(2)
+        XCTAssertEqual(fixture.startCount, 2)
+        await fixture.cleanUp()
+    }
+
+    /// Code saved half done, then corrected.
+    func testALoadThatFailedIsTriedAgainAtTheNextRescan() async throws {
+        let fixture = try makeFixture()
+        try await fixture.start()
+        try fixture.editCode()
+        fixture.runtime.loadWidgets()
+        try await fixture.waitForStarts(2)
+        await fixture.supervisor.stopAll() // as if it had set no timer
+        fixture.runtime.scriptLoadDidComplete(widgetID: fixture.id, rendered: false, error: "SyntaxError")
+        try fixture.editCode()
+        fixture.runtime.loadWidgets()
+        try await fixture.waitForStarts(3)
+        XCTAssertEqual(fixture.startCount, 3)
+        await fixture.cleanUp()
+    }
+
+    func testTheFingerprintFollowsCodeAndNotData() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("fingerprint-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try FileManager.default.createDirectory(at: folder.appendingPathComponent(".lib"), withIntermediateDirectories: true)
+        func write(_ name: String, _ text: String) throws {
+            try Data(text.utf8).write(to: folder.appendingPathComponent(name))
+        }
+        func fingerprint() -> String? { WidgetRuntime.scriptCodeFingerprint(in: folder, main: "main.txt") }
+        try write("main.txt", "a")
+        var last = try XCTUnwrap(fingerprint())
+        for file in ["main.txt", ".lib/x.ts", "y.cjs", "z.wasm"] {
+            try write(file, "longer \(file)")
+            let next = try XCTUnwrap(fingerprint())
+            XCTAssertNotEqual(next, last, file)
+            last = next
+        }
+        for file in ["cache.json", "notes.txt"] {
+            try write(file, "data")
+            XCTAssertEqual(fingerprint(), last, file)
+        }
+    }
+
     func testARescanStartsNoScriptThatWasNotRunning() async throws {
         let fixture = try makeFixture()
         fixture.runtime.loadWidgets()

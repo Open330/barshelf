@@ -768,9 +768,13 @@ public final class ExecService: Sendable {
         return locations.contains { location in
             var folder = location.deletingLastPathComponent()
             while true {
-                if let data = try? Data(contentsOf: folder.appendingPathComponent("widget.json")),
-                   let manifest = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                   manifest["entry"] != nil { return true }
+                let file = folder.appendingPathComponent("widget.json")
+                if FileManager.default.fileExists(atPath: file.path) {
+                    // One that cannot be parsed here counts: the manifest
+                    // decoder may accept what this parser does not.
+                    let parsed = (try? Data(contentsOf: file)).flatMap { try? JSONSerialization.jsonObject(with: $0) }
+                    guard let object = parsed as? [String: Any], object["entry"] == nil else { return true }
+                }
                 let parent = folder.deletingLastPathComponent()
                 guard folder.path != "/", parent.path != folder.path else { return false }
                 folder = parent

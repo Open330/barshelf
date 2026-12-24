@@ -8,8 +8,8 @@ struct LoadedWidget: Identifiable {
     let manifest: Manifest
     let directory: URL
     let instanceID: String
-    /// Changes on every rescan so resident script processes cannot be reused
-    /// across package/code/permission updates that keep the same widget id.
+    /// Changes on every rescan. A script process is reused across rescans only
+    /// by its own revision, which stands for its code (`scriptCode`).
     let loadRevision: String
 
     init(
@@ -185,10 +185,14 @@ final class WidgetRuntime: ObservableObject {
     /// Scripts the supervisor has loaded and that were not stopped since. A
     /// rescan leaves those whose code did not change running.
     private var residentScriptIDs: Set<String> = []
-    /// Scripts a rescan stopped while they had a timer, until they have
-    /// loaded again. One missing from a scan (its `widget.json` half saved)
-    /// stays here until a later scan finds it.
-    private var scriptsToResume: Set<String> = []
+    /// Scripts a rescan stopped while they had a timer, and when, until they
+    /// have loaded again. One missing from a scan (its `widget.json` half
+    /// saved) stays here for a while, for a later scan to find it.
+    private var scriptsToResume: [String: Date] = [:]
+    nonisolated private static let resumeWindowSec: TimeInterval = 120
+    /// Scripts a rescan stopped and did not start again. Their cards still
+    /// show, so they load when seen, however fresh the content looks.
+    private var scriptsAwaitingCard: Set<String> = []
     /// What each script's code files looked like at the last rescan, and the
     /// revision that stands for them. Same revision, same process.
     private var scriptCode: [String: (fingerprint: String?, revision: String)] = [:]
@@ -789,6 +793,7 @@ final class WidgetRuntime: ObservableObject {
         let replacedScriptIDs = Set(previous.values.filter { $0.manifest.entry.kind == "script" }.map(\.id))
             .union(loaded.filter { $0.manifest.entry.kind == "script" }.map(\.id))
             .subtracting(keptScriptIDs)
+        let stoppedScriptIDs = residentScriptIDs.subtracting(keptScriptIDs)
         residentScriptIDs = keptScriptIDs
         var cancelledScriptIDs: Set<String> = []
         for id in replacedScriptIDs {
@@ -868,7 +873,7 @@ final class WidgetRuntime: ObservableObject {
                 await previousBarrier?.value
                 let timed = await supervisor.widgetIDsWithTimers()
                 await supervisor.retain(widgetIds: keptScriptIDs)
-                self?.resumeScripts(stoppedWithTimers: timed.subtracting(keptScriptIDs))
+                self?.resumeScripts(stopped: stoppedScriptIDs, withTimers: timed.subtracting(keptScriptIDs))
             }
         }
 
@@ -883,31 +888,46 @@ final class WidgetRuntime: ObservableObject {
         desktopMirror.publishIndex()
     }
 
-    /// Loads the scripts a rescan stopped while they had a timer: a Focus
-    /// Timer that was counting must still ring. Only those, and only while
-    /// their timers may run; any other loads when its card is next shown.
+    /// Loads the scripts a rescan stopped that cannot wait: one with a timer
+    /// that may run now (a Focus Timer that was counting must still ring),
+    /// and one whose card is on screen. The others load when next seen.
     /// Not `refresh`: its backoff would leave a script that failed a moment
     /// ago without timers.
-    private func resumeScripts(stoppedWithTimers stopped: Set<String>) {
-        scriptsToResume.formUnion(stopped)
+    private func resumeScripts(stopped: Set<String>, withTimers timed: Set<String>) {
+        let now = Date()
+        for id in timed { scriptsToResume[id] = now }
+        scriptsToResume = scriptsToResume.filter { now.timeIntervalSince($0.value) < Self.resumeWindowSec }
+        scriptsAwaitingCard.formUnion(stopped)
         let allowed = scriptTimerPolicy.allowedWidgetIDs
-        for widget in widgets where scriptsToResume.contains(widget.id) {
+        for widget in widgets where scriptsToResume[widget.id] != nil || scriptsAwaitingCard.contains(widget.id) {
+            let id = widget.id
             // Loaded by a refresh in the meantime; its completion clears it.
-            if residentScriptIDs.contains(widget.id) { continue }
+            if residentScriptIDs.contains(id) { continue }
             guard widget.manifest.entry.kind == "script",
                   !isStagedPreview,
-                  !prefs.isDisabled(widget.id),
-                  scriptDisableStopTokens[widget.id] == nil,
-                  !library.isRemoving(widget.id),
+                  !prefs.isDisabled(id),
+                  scriptDisableStopTokens[id] == nil,
+                  !library.isRemoving(id),
                   widget.manifest.incompatibility(hostVersion: Self.hostVersion) == nil,
-                  permissionStore.status(for: widget.manifest) == .approved,
-                  allowed?.contains(widget.id) ?? true
+                  permissionStore.status(for: widget.manifest) == .approved
             else {
-                scriptsToResume.remove(widget.id)
+                forgetStoppedScript(id)
                 continue
             }
-            refreshScript(widget, manual: false)
+            if scriptsToResume[id] != nil, allowed?.contains(id) ?? true {
+                refreshScript(widget, manual: false)
+            } else if isCardVisible(id) {
+                refreshScript(widget, manual: false)
+            } else {
+                scriptsToResume[id] = nil
+                scriptsAwaitingCard.insert(id)
+            }
         }
+    }
+
+    private func forgetStoppedScript(_ id: String) {
+        scriptsToResume[id] = nil
+        scriptsAwaitingCard.remove(id)
     }
 
     /// Notes what the scripts' code looks like now; returns the scripts that
@@ -916,7 +936,7 @@ final class WidgetRuntime: ObservableObject {
         var kept: Set<String> = []
         var code: [String: (fingerprint: String?, revision: String)] = [:]
         for widget in loaded where widget.manifest.entry.kind == "script" {
-            let fingerprint = Self.scriptCodeFingerprint(in: widget.directory)
+            let fingerprint = Self.scriptCodeFingerprint(in: widget.directory, main: widget.manifest.entry.main)
             if let before = scriptCode[widget.id], let fingerprint, before.fingerprint == fingerprint,
                !changedIDs.contains(widget.id) {
                 code[widget.id] = before
@@ -930,22 +950,30 @@ final class WidgetRuntime: ObservableObject {
     }
 
     /// The code files in a script widget's folder, by path, size and date.
-    /// Data files are left out: a widget that writes into its own folder has
-    /// not changed its code, and restarting it would make it write again.
+    /// Data files, JSON included, are left out: a widget that writes into its
+    /// own folder has not changed its code, and restarting it would make it
+    /// write again.
     /// Nil when there are too many files to look at.
-    nonisolated static func scriptCodeFingerprint(in directory: URL) -> String? {
-        let codeExtensions: Set<String> = ["ts", "tsx", "mts", "js", "jsx", "mjs", "wasm"]
+    nonisolated static func scriptCodeFingerprint(in directory: URL, main: String? = nil) -> String? {
+        let codeExtensions: Set<String> = ["ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs", "wasm"]
         let root = directory.resolvingSymlinksInPath()
         guard let files = FileManager.default.enumerator(
-            at: root, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles]
+            at: root, includingPropertiesForKeys: nil
         ) else { return nil }
+        // The entry file counts whatever it is called.
+        let entry = (try? WidgetEntryResolver.resolve(directory: directory, main: main, defaultName: "index.ts"))?
+            .resolvingSymlinksInPath().path
         var parts: [String] = []
         var seen = 0
         for case let file as URL in files {
             seen += 1
             guard seen <= 5_000 else { return nil }
-            guard codeExtensions.contains(file.pathExtension.lowercased()) else { continue }
+            if file.lastPathComponent == ".git" {
+                files.skipDescendants()
+                continue
+            }
             let target = file.resolvingSymlinksInPath()
+            guard codeExtensions.contains(file.pathExtension.lowercased()) || target.path == entry else { continue }
             guard let attributes = try? FileManager.default.attributesOfItem(atPath: target.path) else { continue }
             let date = (attributes[.modificationDate] as? Date)?.timeIntervalSinceReferenceDate ?? 0
             let size = (attributes[.size] as? NSNumber)?.int64Value ?? 0
@@ -1152,7 +1180,7 @@ final class WidgetRuntime: ObservableObject {
         _ = scriptBridge.cancelRefresh(widgetID: id)
         refreshCoordinator.endWithoutRerun(id)
         residentScriptIDs.remove(id)
-        scriptsToResume.remove(id)
+        forgetStoppedScript(id)
         guard let supervisor = scriptBridge.existingSupervisor else { return }
         let stopToken = scriptBridge.callbackGate.token(for: id)
         let stop = Task { await supervisor.stop(widgetId: id) }
@@ -1611,8 +1639,8 @@ final class WidgetRuntime: ObservableObject {
         for widget in widgets where visibleWidgetIDs.contains(widget.id) {
             let refresh = widget.manifest.refresh
             let snapshot = snapshots[widget.id] ?? WidgetSnapshot(widgetID: widget.id)
-            if refresh?.onOpen == true,
-               snapshot.isStale(after: effectiveStaleAfter(for: widget)) {
+            if scriptsAwaitingCard.contains(widget.id)
+                || refresh?.onOpen == true && snapshot.isStale(after: effectiveStaleAfter(for: widget)) {
                 self.refresh(widget, manual: false)
             }
         }
@@ -1623,7 +1651,7 @@ final class WidgetRuntime: ObservableObject {
     /// workflows are separately handled when menuBarPopoverWidgetID changes.
     func refreshMenuBarPopoverIfNeeded(_ widget: LoadedWidget) {
         let snapshot = snapshots[widget.id] ?? WidgetSnapshot(widgetID: widget.id)
-        guard Self.needsMenuBarPopoverRefresh(
+        guard scriptsAwaitingCard.contains(widget.id) || Self.needsMenuBarPopoverRefresh(
             snapshot: snapshot, staleAfterSec: effectiveStaleAfter(for: widget)
         ) else { return }
         refresh(widget, manual: false)
@@ -2881,8 +2909,9 @@ extension WidgetRuntime: ScriptRuntimeBridgeHost {
 
     func scriptLoadDidComplete(widgetID widgetId: String, rendered: Bool, error: String?) {
         endInFlight(widgetId)
-        // It has set its timers by now, so the next rescan sees them.
-        scriptsToResume.remove(widgetId)
+        // It has set its timers by now, so the next rescan sees them. One
+        // that failed may not have: code saved half done, then corrected.
+        if error == nil { forgetStoppedScript(widgetId) }
         if let error {
             updateSnapshot(widgetId) {
                 $0.isLoading = false
@@ -2924,7 +2953,7 @@ extension WidgetRuntime: ScriptRuntimeBridgeHost {
         case let .disabled(reason):
             // Restart Widget starts it again, not the next rescan.
             residentScriptIDs.remove(widgetId)
-            scriptsToResume.remove(widgetId)
+            forgetStoppedScript(widgetId)
             cardOverlays.showCrashLoopCard(reason: reason, for: widgetId)
             updateSnapshot(widgetId) {
                 $0.isLoading = false
