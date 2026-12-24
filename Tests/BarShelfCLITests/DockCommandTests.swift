@@ -77,6 +77,26 @@ final class DockCommandTests: XCTestCase {
         XCTAssertEqual(saved.mode, .alongside)
     }
 
+    /// The command saves dock.json too, so what only a newer build knows is
+    /// kept beside it here as in the app.
+    func testRestoreKeepsWhatThisBuildDoesNotKnow() throws {
+        let original = Data(#"""
+        {"mode": "replace", "appleDockBackup": {"autohide": false, "autohideDelay": 0.2}, "fromTheFuture": 1}
+        """#.utf8)
+        try original.write(to: fileURL)
+        let defaults = FakeDefaults()
+        XCTAssertEqual(DockCommand.run(
+            arguments: ["restore-apple-dock"], configurationURL: fileURL,
+            appleDock: { AppleDock(defaults: defaults) {} }, appIsRunning: { false }
+        ), 0)
+        let directory = fileURL.deletingLastPathComponent()
+        let copies = try FileManager.default.contentsOfDirectory(atPath: directory.path)
+            .filter { $0.hasPrefix(fileURL.lastPathComponent + ".unrecognized") }
+        defer { copies.forEach { try? FileManager.default.removeItem(at: directory.appendingPathComponent($0)) } }
+        XCTAssertEqual(copies.count, 1)
+        XCTAssertEqual(try copies.first.map { try Data(contentsOf: directory.appendingPathComponent($0)) }, original)
+    }
+
     func testFailedRestoreOrConfigurationSaveRetainsTheRecoveryRecord() throws {
         for failPreferences in [false, true] {
             var config = DockConfiguration.load(from: fileURL)
