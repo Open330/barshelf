@@ -1078,7 +1078,7 @@ final class MenuBarController {
         let key = "NSStatusItem Preferred Position \(autosaveName(for: widgetID))"
         let position = defaults.object(forKey: key)
         remove()
-        if let position { defaults.set(position, forKey: key) }
+        if let position, defaults.object(forKey: key) == nil { defaults.set(position, forKey: key) }
     }
 
     private func makeSeparateItem(for widgetID: String) -> NSStatusItem {

@@ -84,5 +84,8 @@ final class MenuBarVisibilityTests: XCTestCase {
         defaults.set(312.5, forKey: key)
         MenuBarController.keepingSavedPosition(of: "cpu", in: defaults) { defaults.removeObject(forKey: key) }
         XCTAssertEqual(defaults.double(forKey: key), 312.5)
+
+        MenuBarController.keepingSavedPosition(of: "cpu", in: defaults) { defaults.set(200.0, forKey: key) }
+        XCTAssertEqual(defaults.double(forKey: key), 200, "a newer position stays")
     }
 }

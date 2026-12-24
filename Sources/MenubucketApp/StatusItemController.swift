@@ -628,9 +628,10 @@ final class StatusItemController: NSObject {
     }
 
     private func applyMenuBarLayout(_ layout: MenuBarLayout) {
+        // First: the new layout can remove the item the card hangs from.
+        widgetPopover?.surface.hide()
         menuBar.setLayout(layout)
         cluster.setEnabled(layout == .cluster)
-        widgetPopover?.surface.hide()
         scheduleVisibilityCheck()
     }
 
