@@ -197,7 +197,9 @@ public enum JSONFile {
     /// The decoded file, for a reader that reports a problem itself: nil when
     /// there is none. One that cannot be read throws and is left where it is;
     /// a save over it sets it aside first. A save after a good read keeps
-    /// what this build does not know, as after `loadSettings`.
+    /// what this build does not know, as after `loadSettings`. Not for a file
+    /// the same process also `load`s: a good read here lifts the protection
+    /// a failed load gave it.
     public static func read<T: Codable>(
         _ type: T.Type, from url: URL, decoder: JSONDecoder = JSONDecoder()
     ) throws -> T? {

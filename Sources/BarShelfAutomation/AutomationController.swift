@@ -67,7 +67,7 @@ package final class AutomationController: ObservableObject {
             guard let config = try JSONFile.read(Configuration.self, from: fileURL) else { return }
             source = config.source
             launchEnabled = config.enabled
-        } catch { message = String(localized: "Could not read saved automation: \(error.localizedDescription)") }
+        } catch { message = String(localized: "Could not read your saved keyboard extension, so this is the example. When you save, your file is kept in the same folder with \"corrupt\" in its name. \(error.localizedDescription)") }
     }
 
     /// What a script registers, for the Automation page's figures.
@@ -160,7 +160,11 @@ package final class AutomationController: ObservableObject {
             return false
         }
         mirror(status)
-        return status.reply?.ok == true
+        guard status.reply?.ok == true else { return false }
+        // The helper has written the file. If it was unreadable at launch,
+        // it no longer is, and must not be set aside by the next save here.
+        _ = try? JSONFile.read(Configuration.self, from: fileURL)
+        return true
     }
 
     /// Records editor text; matching the saved script clears the draft.

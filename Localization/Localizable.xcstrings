@@ -4421,12 +4421,12 @@
         }
       }
     },
-    "Could not read saved automation: %@": {
+    "Could not read your saved keyboard extension, so this is the example. When you save, your file is kept in the same folder with \"corrupt\" in its name. %@": {
       "localizations": {
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "저장된 자동화를 읽을 수 없음: %@"
+            "value": "저장된 키보드 확장을 읽을 수 없어 예제를 표시합니다. 저장하면 기존 파일은 같은 폴더에 이름에 \"corrupt\"가 붙은 채로 보관됩니다. %@"
           }
         }
       }
