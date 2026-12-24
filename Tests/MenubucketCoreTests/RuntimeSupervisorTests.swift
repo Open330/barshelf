@@ -4,6 +4,10 @@ import XCTest
 
 /// M2-a: host side of the script runtime protocol, driven end-to-end by the
 /// bash stub in `Tests/fixtures/rpc-stub.sh` standing in for deno.
+///
+/// On the main actor because XCTest left some failures out of its count when
+/// these long async tests raised several of them off it.
+@MainActor
 final class RuntimeSupervisorTests: XCTestCase {
     private var packageRoot: URL {
         URL(fileURLWithPath: #filePath)
@@ -833,7 +837,6 @@ final class RuntimeSupervisorTests: XCTestCase {
     /// `pbpaste` prints a password as readily as anything else, so Clipboard
     /// Shelf kept codes and passwords their owner had marked concealed. The
     /// `pbpaste` here is a stand-in: the test never reads the clipboard.
-    @MainActor // XCTest dropped some failures reported off the main thread
     func testAScriptReadsAnEmptyClipboardWhileItHoldsASecret() async throws {
         let bin = tempDir.appendingPathComponent("pbpaste")
         try "#!/bin/sh\nprintf 'copied text'\n".write(to: bin, atomically: true, encoding: .utf8)

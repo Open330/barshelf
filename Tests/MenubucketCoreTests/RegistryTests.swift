@@ -290,6 +290,7 @@ final class RegistryTests: XCTestCase {
         XCTAssertEqual(result.index.widgets.first?.version, "5.0.0")
     }
 
+    @MainActor // XCTest left some of its failures out of the count off it
     func testLegacyGalleryFallbackArchivesInstallOn0745() async throws {
         let root = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
