@@ -546,7 +546,9 @@ struct OnboardingView: View {
                 }
             }
             if let loginError {
-                StatusBanner(tone: .critical, message: loginError)
+                LoginItemErrorBanner(error: loginError) {
+                    if GeneralSettingsPage.syncLaunchAtLogin(appPrefs) { self.loginError = nil }
+                }
                     .padding(.bottom, Spacing.xs)
             }
         }

@@ -245,7 +245,7 @@ final class DockPanelController {
     private var appBeforeKeyboardFocus: NSRunningApplication?
 
     /// The edge band, in points, that brings an auto-hidden dock back.
-    static let revealBand: CGFloat = 2
+    nonisolated static let revealBand: CGFloat = 2
     /// Gap between the dock and the screen edge.
     static let edgeGap: CGFloat = 4
 
@@ -283,6 +283,11 @@ final class DockPanelController {
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in self?.configurationChanged() }
             .store(in: &cancellables)
+        limits.onFolderPopoversOpened = { [weak self] in self?.closeFoldersOnOutsideClick() }
+        limits.onFolderPopoversClosed = { [weak self] in
+            self?.outsideClickMonitor = nil
+            self?.mouseMoved()
+        }
         // A Dock toast with a button (Remove's Undo) floats above the bar,
         // outside the hover zone: the dock stays out until it is gone, then
         // auto-hide picks up from wherever the pointer is.
@@ -464,7 +469,17 @@ final class DockPanelController {
     }
 
     private func checkFullScreen() {
-        guard config.mode.showsDock, let screen else { return }
+        guard config.mode.showsDock, updateFullScreenState() else { return }
+        if inFullScreenSpace, config.showInFullScreen {
+            setRevealed(false)
+        }
+        configurationChanged()
+    }
+
+    /// Reads whether the dock's display shows a full-screen app; true when
+    /// that changed.
+    private func updateFullScreenState() -> Bool {
+        guard let screen else { return false }
         let windows = (CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
             as? [[String: Any]]) ?? []
         let primaryHeight = NSScreen.screens.first?.frame.height ?? screen.frame.height
@@ -474,12 +489,9 @@ final class DockPanelController {
             topInset: screen.safeAreaInsets.top,
             ownPID: ProcessInfo.processInfo.processIdentifier
         )
-        guard full != inFullScreenSpace else { return }
+        guard full != inFullScreenSpace else { return false }
         inFullScreenSpace = full
-        if full, config.showInFullScreen {
-            setRevealed(false)
-        }
-        configurationChanged()
+        return true
     }
 
     /// A screen frame in window-server coordinates (origin at the top left
@@ -574,11 +586,17 @@ final class DockPanelController {
     /// Whether the pointer rests in the reveal band of the dock's edge of
     /// `screen`.
     private func isAtEdge(_ point: NSPoint, of screen: NSScreen) -> Bool {
-        let full = screen.frame
-        return switch config.edge {
-        case .bottom: point.y <= full.minY + Self.revealBand && point.x >= full.minX && point.x <= full.maxX
-        case .left: point.x <= full.minX + Self.revealBand && point.y >= full.minY && point.y <= full.maxY
-        case .right: point.x >= full.maxX - Self.revealBand - 1 && point.y >= full.minY && point.y <= full.maxY
+        Self.isAtEdge(point, edge: config.edge, of: screen.frame)
+    }
+
+    /// The band ends at the display (a point past it for rounding): another
+    /// display can lie beyond the edge, and the pointer there is not at it.
+    nonisolated static func isAtEdge(_ point: NSPoint, edge: DockConfiguration.Edge, of full: NSRect) -> Bool {
+        guard full.insetBy(dx: -1, dy: -1).contains(point) else { return false }
+        return switch edge {
+        case .bottom: point.y <= full.minY + revealBand && point.x >= full.minX && point.x <= full.maxX
+        case .left: point.x <= full.minX + revealBand && point.y >= full.minY && point.y <= full.maxY
+        case .right: point.x >= full.maxX - revealBand - 1 && point.y >= full.minY && point.y <= full.maxY
         }
     }
 
@@ -680,6 +698,18 @@ final class DockPanelController {
         }
     }
 
+    /// An open folder grid holds the dock out, so it must not outlive its
+    /// use: a popover on a non-activating panel can miss a click in another
+    /// app. A global monitor never sees clicks in the grid itself.
+    private func closeFoldersOnOutsideClick() {
+        guard outsideClickMonitor == nil else { return }
+        let handler: (NSEvent) -> Void = { [weak self] _ in self?.limits.closeFoldersRequest += 1 }
+        outsideClickMonitor = EventMonitor(
+            NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: handler))
+    }
+
+    private var outsideClickMonitor: EventMonitor?
+
     private func removeMouseMonitors() {
         mouseMonitors.removeAll()
     }
@@ -715,14 +745,17 @@ final class DockPanelController {
         }
         // Kept out while it has the keyboard.
         let inside = barFrame().insetBy(dx: -12, dy: -12).contains(point) || atEdge || limits.keyboardActive
-            || toastHoldsReveal
+            || toastHoldsReveal || limits.openFolderPopovers > 0
         if inside {
             hideWorkItem?.cancel()
             hideWorkItem = nil
         } else if hideWorkItem == nil {
             let work = DispatchWorkItem { [weak self] in
-                self?.hideWorkItem = nil
-                self?.setRevealed(false)
+                guard let self else { return }
+                self.hideWorkItem = nil
+                // A folder grid opened since; closing it looks again.
+                guard self.limits.openFolderPopovers == 0 else { return }
+                self.setRevealed(false)
             }
             hideWorkItem = work
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: work)
@@ -758,7 +791,16 @@ final class DockPanelController {
             guard NSMouseInRect(NSEvent.mouseLocation, target.frame, false),
                   self.isAtEdge(NSEvent.mouseLocation, of: target) else { return }
             self.pointerDisplayID = targetID
-            self.placePanel(animated: false)
+            // A hide still pending was for the display it left.
+            self.hideWorkItem?.cancel()
+            self.hideWorkItem = nil
+            // The new display may show a full-screen app when the old one
+            // did not, or the other way round; no Space switch reports that.
+            if self.updateFullScreenState() {
+                self.configurationChanged()
+            } else {
+                self.placePanel(animated: false)
+            }
             if self.hidesAutomatically { self.setRevealed(true) }
         }
         moveWorkItem = work

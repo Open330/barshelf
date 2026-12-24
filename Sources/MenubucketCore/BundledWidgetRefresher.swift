@@ -24,6 +24,8 @@ import Foundation
 ///   directory keeps every alias pointing at the fresh copy.
 /// - It skips a widget whose files changed since BarShelf last wrote them
 ///   (see `Ledger`), so a hand-edited widget is never silently overwritten.
+/// - Files it cannot tell from an edit (no record, or one adopted from disk)
+///   are copied to `replaced-widgets` before the update replaces them.
 ///
 /// Widget settings live in `prefs.json`, keyed by widget id, so replacing the
 /// directory wholesale preserves the user's configuration.
@@ -31,6 +33,10 @@ public enum BundledWidgetRefresher {
     /// Written next to the user widget directory, e.g.
     /// `~/Library/Application Support/barshelf/.bundled-widgets.json`.
     public static let ledgerFileName = ".bundled-widgets.json"
+
+    /// Beside the widget directory, not in it, where a copy would load as a
+    /// widget of its own.
+    static let replacedDirectoryName = "replaced-widgets"
 
     public struct Refresh: Equatable {
         /// Manifest id of the refreshed widget.
@@ -41,17 +47,21 @@ public enum BundledWidgetRefresher {
         public var from: String?
         /// Version now installed.
         public var to: String
+        /// Where the replaced files were kept, when they may hold an edit.
+        public var keptCopy: URL?
 
-        public init(id: String, directoryName: String, from: String?, to: String) {
+        public init(id: String, directoryName: String, from: String?, to: String, keptCopy: URL? = nil) {
             self.id = id
             self.directoryName = directoryName
             self.from = from
             self.to = to
+            self.keptCopy = keptCopy
         }
 
         /// "dev.barshelf.system 0.3.0 → 0.3.1" — for the launch log.
         public var summary: String {
-            "\(id) \(from ?? "?") → \(to)"
+            let kept = keptCopy.map { " (previous files kept in \($0.path))" } ?? ""
+            return "\(id) \(from ?? "?") → \(to)\(kept)"
         }
     }
 
@@ -123,12 +133,15 @@ public enum BundledWidgetRefresher {
             }
             guard isNewer(replacement.version, than: entry.version) else {
                 // Already current. Record what is on disk when there is no
-                // valid record, so a later hand-edit is detectable.
+                // valid record, so a later hand-edit is detectable. Unless
+                // they are the bundled files, they may already hold one.
                 if record == nil, let version = entry.version {
+                    let onDisk = digest(of: entry.directory)
                     ledger.set(
                         id: entry.id,
                         version: version,
-                        digest: digest(of: entry.directory)
+                        digest: onDisk,
+                        adopted: onDisk != digest(of: replacement.directory)
                     )
                 }
                 continue
@@ -142,11 +155,20 @@ public enum BundledWidgetRefresher {
                 continue
             }
 
+            var keptCopy: URL?
+            if record == nil || record?.adopted == true {
+                // Without a copy the widget stays as it is.
+                guard let copy = keepCopy(of: entry.directory, besides: userWidgetsDirectory) else { continue }
+                keptCopy = copy
+            }
+
             do {
                 try HeadlessInstaller.installDirectory(
                     from: replacement.directory, to: entry.directory
                 )
             } catch {
+                // Nothing was replaced; don't gather a copy per launch.
+                if let keptCopy { try? FileManager.default.removeItem(at: keptCopy) }
                 continue
             }
             ledger.set(
@@ -158,7 +180,8 @@ public enum BundledWidgetRefresher {
                 id: entry.id,
                 directoryName: entry.directory.lastPathComponent,
                 from: entry.version,
-                to: replacement.version
+                to: replacement.version,
+                keptCopy: keptCopy
             ))
         }
 
@@ -166,6 +189,34 @@ public enum BundledWidgetRefresher {
             ledger.write(to: ledgerURL)
         }
         return outcome
+    }
+
+    /// Copies `directory` to `replaced-widgets/<name>-<yyyyMMdd-HHmmss>` (with
+    /// a counter if that exists). Returns the copy, or nil if it failed.
+    private static func keepCopy(of directory: URL, besides userWidgetsDirectory: URL) -> URL? {
+        let fm = FileManager.default
+        let folder = userWidgetsDirectory
+            .deletingLastPathComponent()
+            .appendingPathComponent(replacedDirectoryName, isDirectory: true)
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyyMMdd-HHmmss"
+        let base = "\(directory.lastPathComponent)-\(formatter.string(from: Date()))"
+        var copy = folder.appendingPathComponent(base, isDirectory: true)
+        var counter = 2
+        while fm.fileExists(atPath: copy.path) {
+            copy = folder.appendingPathComponent("\(base)-\(counter)", isDirectory: true)
+            counter += 1
+        }
+        do {
+            try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+            try fm.copyItem(at: directory, to: copy)
+            return copy
+        } catch {
+            NSLog("barshelf: could not keep a copy of \(directory.path), so it was not updated: \(error)")
+            try? fm.removeItem(at: copy)
+            return nil
+        }
     }
 
     /// Takes the files BarShelf just installed (Gallery, links, the CLI) as
@@ -385,11 +436,16 @@ public enum BundledWidgetRefresher {
     /// What BarShelf last wrote for each bundled widget. Its only job is to
     /// answer "have these files changed since we put them there?", so a
     /// missing or corrupt ledger simply means "no opinion" and the refresher
-    /// falls back to comparing versions.
+    /// falls back to comparing versions, keeping a copy of what it replaces.
     struct Ledger {
         struct Record: Codable, Equatable {
             var version: String
             var digest: String
+            /// True when the files were found on disk rather than written by
+            /// BarShelf, so they may hold an edit. Missing otherwise, and in
+            /// older ledgers, which count as written: taking them for edits
+            /// would leave everyone a copy of every widget.
+            var adopted: Bool?
         }
 
         private struct Document: Codable {
@@ -419,8 +475,8 @@ public enum BundledWidgetRefresher {
             isDirty = true
         }
 
-        mutating func set(id: String, version: String, digest: String) {
-            let record = Record(version: version, digest: digest)
+        mutating func set(id: String, version: String, digest: String, adopted: Bool = false) {
+            let record = Record(version: version, digest: digest, adopted: adopted ? true : nil)
             guard widgets[id] != record else { return }
             widgets[id] = record
             isDirty = true

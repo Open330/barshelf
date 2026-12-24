@@ -252,6 +252,40 @@ final class DockStoreTests: XCTestCase {
         XCTAssertTrue(relaunched.appleDock.isHidden)
     }
 
+    /// An in-app update: the new build launches beside the old one, whose
+    /// quit then shows the Apple Dock and drops the backup.
+    func testAnUpdateHidesTheAppleDockAgainOnceTheOldBuildHasQuit() throws {
+        let original = AppleDockVisibility(autohide: false, autohideDelay: 0.25)
+        defaults.values[AppleDock.autohideKey] = original.autohide
+        defaults.values[AppleDock.autohideDelayKey] = original.autohideDelay
+        let old = makeStore()
+        old.update { $0.mode = .replace }
+
+        // Stands in for the old build's process.
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/sleep")
+        process.arguments = ["60"]
+        try process.run()
+        defer { if process.isRunning { process.terminate() } }
+
+        let dockRestarted = expectation(description: "the new build restarts the Apple Dock")
+        dockRestarted.assertForOverFulfill = false
+        let new = DockStore(fileURL: fileURL, appleDock: AppleDock(defaults: defaults) { dockRestarted.fulfill() })
+        new.reconcileAppleDockAtLaunch()
+        new.reconcileAppleDock(afterExitOf: [process.processIdentifier])
+
+        old.restoreAppleDockForTermination()
+        XCTAssertFalse(new.appleDock.isHidden, "quitting always shows it, in case no new build is there")
+        XCTAssertNil(DockConfiguration.load(from: fileURL).appleDockBackup)
+        process.terminate()
+        wait(for: [dockRestarted], timeout: 10)
+
+        XCTAssertTrue(new.appleDock.isHidden)
+        XCTAssertEqual(DockConfiguration.load(from: fileURL).appleDockBackup, original)
+        new.restoreAppleDockForTermination()
+        XCTAssertEqual(new.appleDock.visibility, original)
+    }
+
     func testSwitchingAppliesTheSavedAppleDockLayoutOnlyWhenTurnedOn() {
         defaults.values[AppleDock.appsKey] = [AppleDockTiles.appTile(path: "/Applications/Mail.app")]
         let store = makeStore()
@@ -407,6 +441,50 @@ final class DockStoreTests: XCTestCase {
         XCTAssertEqual(Set(entries.map(\.name)), ["old.txt", "new.txt", "Sub"])
         XCTAssertTrue(entries.first { $0.name == "Sub" }!.opensInPlace)
         XCTAssertFalse(entries.first { $0.name == "new.txt" }!.opensInPlace)
+    }
+
+    // MARK: Auto-hide
+
+    /// A display beyond the dock's edge is not the edge: working there must
+    /// not pull an auto-hidden dock out.
+    func testTheRevealEdgeEndsAtTheDisplay() {
+        let full = NSRect(x: 0, y: 0, width: 1512, height: 982)
+        func atEdge(_ x: CGFloat, _ y: CGFloat, _ edge: DockConfiguration.Edge) -> Bool {
+            DockPanelController.isAtEdge(NSPoint(x: x, y: y), edge: edge, of: full)
+        }
+        XCTAssertFalse(atEdge(-1200, 500, .left))
+        XCTAssertFalse(atEdge(700, -600, .bottom))
+        XCTAssertFalse(atEdge(2400, 500, .right))
+        // The outermost points of the display itself, and just inside.
+        for x in [0, 1, 2] as [CGFloat] { XCTAssertTrue(atEdge(x, 500, .left), "\(x)") }
+        for y in [0, 1, 2] as [CGFloat] { XCTAssertTrue(atEdge(700, y, .bottom), "\(y)") }
+        for x in [1509, 1511, 1512] as [CGFloat] { XCTAssertTrue(atEdge(x, 500, .right), "\(x)") }
+        XCTAssertFalse(atEdge(3.5, 500, .left))
+        XCTAssertFalse(atEdge(700, 3.5, .bottom))
+        XCTAssertFalse(atEdge(1508, 500, .right))
+    }
+
+    /// Going from one folder's grid to another's never reports "closed",
+    /// when the second opens before the first is gone.
+    @MainActor
+    func testFolderGridsHoldTheDockUntilTheLastOneCloses() {
+        let limits = DockLayoutLimits()
+        var opened = 0
+        var closed = 0
+        limits.onFolderPopoversOpened = { opened += 1 }
+        limits.onFolderPopoversClosed = { closed += 1 }
+        limits.folderPopoverAppeared()
+        limits.folderPopoverAppeared()
+        limits.folderPopoverDisappeared()
+        XCTAssertEqual(limits.openFolderPopovers, 1)
+        XCTAssertEqual(opened, 1)
+        XCTAssertEqual(closed, 0)
+        limits.folderPopoverDisappeared()
+        XCTAssertEqual(limits.openFolderPopovers, 0)
+        XCTAssertEqual(closed, 1)
+        limits.folderPopoverDisappeared()
+        XCTAssertEqual(limits.openFolderPopovers, 0)
+        XCTAssertEqual(closed, 1)
     }
 
     // MARK: Full screen

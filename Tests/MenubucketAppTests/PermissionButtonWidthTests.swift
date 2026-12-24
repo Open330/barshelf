@@ -55,6 +55,19 @@ final class PermissionButtonWidthTests: XCTestCase {
         (node.type == "button" ? [node] : []) + ((node.children ?? []) + (node.items ?? [])).flatMap(buttons)
     }
 
+    private func titles(_ node: UINode) -> [String] {
+        [node.title].compactMap { $0 } + ((node.children ?? []) + (node.items ?? [])).flatMap(titles)
+    }
+
+    /// The app is Music or Spotify, and the two take different particles.
+    func testNowPlayingAsksInKoreanThatFitsEitherApp() throws {
+        for app in ["Music", "Spotify"] {
+            let denied = PermissionState.source(.object(["state": .string("denied"), "app": .string(app)]))
+            let found = titles(try viewTree("now-playing", state: denied, locale: "ko"))
+            XCTAssertTrue(found.contains("BarShelf가 \(app)을(를) 읽도록 허용하세요"), "\(found)")
+        }
+    }
+
     /// The button's width with its label on one line.
     @MainActor
     private func oneLineWidth(_ button: UINode, title: String, size: AppPreferences.CardTextSize) throws -> CGFloat {

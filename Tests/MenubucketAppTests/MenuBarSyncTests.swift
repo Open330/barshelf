@@ -160,6 +160,34 @@ final class MenuBarSyncTests: XCTestCase {
         XCTAssertEqual(runtime.menuBar.entries.map(\.widgetID), shown)
     }
 
+    func testSwitchingAWidgetBackOnWhenTheBarIsFullPushesNoneOut() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        let ids = try ["a", "b", "c", "d", "e", "f"].map {
+            try fixture.addWidget($0, name: $0.uppercased(), reading: 10)
+        }
+        let runtime = try fixture.makeRuntime()
+        for keyed in [true, false] {
+            var placements: [String: MenuBarPlacement?] = [:]
+            for (index, id) in ids.enumerated() {
+                placements[id] = MenuBarPlacement(enabled: index < 5, order: keyed && index < 5 ? Double(index) : nil)
+            }
+            runtime.prefs.setMenuBarPlacements(placements)
+            runtime.syncMenuBar(now: t0)
+            XCTAssertEqual(runtime.ownedMenuBarEntries.map(\.widgetID), Array(ids[0..<5]))
+
+            runtime.updateMenuBarPlacement(for: ids[0]) { $0.enabled = false }
+            runtime.updateMenuBarPlacement(for: ids[5]) { $0.enabled = true }
+            XCTAssertEqual(runtime.ownedMenuBarEntries.map(\.widgetID), Array(ids[1...5]))
+            runtime.updateMenuBarPlacement(for: ids[0]) { $0.enabled = true }
+            XCTAssertEqual(runtime.ownedMenuBarEntries.map(\.widgetID), Array(ids[1...5]), "keyed: \(keyed)")
+
+            // It waits its turn: the next free place is its own.
+            runtime.updateMenuBarPlacement(for: ids[1]) { $0.enabled = false }
+            XCTAssertEqual(runtime.ownedMenuBarEntries.map(\.widgetID), Array(ids[2...5]) + [ids[0]])
+        }
+    }
+
     func testClusterPreviewOrderReloadsFromDiskAndFeedsTheStatusRenderer() throws {
         let fixture = try Fixture()
         defer { fixture.cleanUp() }
@@ -185,6 +213,30 @@ final class MenuBarSyncTests: XCTestCase {
         let expected = [second, first]
         XCTAssertEqual(restarted.menuBar.drawableEntries.map(\.widgetID), expected)
         XCTAssertEqual(MenuBarController.clusterChips(for: restarted.menuBar.entries).map(\.widgetID), expected)
+    }
+
+    func testAMoveInTheStripKeepsTheSeparateItemsPlaceInTheCluster() throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanUp() }
+        // Named so that a tie would put Bravo ahead of the separate item.
+        let separate = try fixture.addWidget("s", name: "Zulu", reading: 1)
+        let alpha = try fixture.addWidget("a", name: "Alpha", reading: 2)
+        let bravo = try fixture.addWidget("b", name: "Bravo", reading: 3)
+        let runtime = try fixture.makeRuntime()
+        runtime.appPrefs.update { $0.menuBarLayout = .items }
+        runtime.prefs.setMenuBarPlacements([
+            separate: .init(enabled: true, separate: true, order: 0),
+            alpha: .init(enabled: true, order: 1),
+            bravo: .init(enabled: true, order: 2),
+        ])
+        runtime.syncMenuBar(now: t0)
+
+        XCTAssertTrue(runtime.moveVisibleMenuBarWidget(bravo, before: alpha, visibleIDs: [alpha, bravo]))
+        XCTAssertEqual(runtime.menuBarStripOrder, [bravo, alpha])
+
+        runtime.appPrefs.update { $0.menuBarLayout = .cluster }
+        XCTAssertEqual(MenuBarController.clusterChips(for: runtime.menuBar.entries).map(\.widgetID),
+                       [separate, bravo, alpha])
     }
 
     // MARK: - Disabled widgets

@@ -1120,7 +1120,8 @@ public actor RuntimeSupervisor {
             scheduleTimer(widgetId: widgetId, timerId: timer.id, delaySec: delaySec, repeatingSec: nil)
         case .after:
             guard let delayMs = timer.delayMs else { throw JsonRpcError.protocolError("timer.after requires delayMs") }
-            scheduleTimer(widgetId: widgetId, timerId: timer.id, delaySec: max(delayMs / 1000, 0), repeatingSec: nil)
+            // The floor `once` has: a script re-arming with no delay must not loop.
+            scheduleTimer(widgetId: widgetId, timerId: timer.id, delaySec: max(delayMs / 1000, 0.05), repeatingSec: nil)
         case .every:
             guard let intervalMs = timer.intervalMs else { throw JsonRpcError.protocolError("timer.every requires intervalMs") }
             // Host policy: minimum repeat interval is enforced, not errored.

@@ -102,6 +102,22 @@ public enum JSONFile {
         }
     }
 
+    /// The decoded file for a reader that does not own it (the CLI): nil when
+    /// there is none. One that cannot be read throws and is left where it is,
+    /// for the owner to set aside and announce.
+    public static func read<T: Decodable>(
+        _ type: T.Type, from url: URL, decoder: JSONDecoder = JSONDecoder()
+    ) throws -> T? {
+        let data: Data
+        do {
+            data = try Data(contentsOf: url)
+        } catch {
+            if isMissing(error) { return nil }
+            throw error
+        }
+        return try decoder.decode(T.self, from: data)
+    }
+
     /// Encodes `value` and writes it atomically, creating the directory.
     public static func write<T: Encodable>(_ value: T, to url: URL, encoder: JSONEncoder = JSONEncoder()) throws {
         try write(encoder.encode(value), to: url)

@@ -30,6 +30,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // `replace` hides the Apple Dock again; a crash's leftover backup is
         // put back otherwise.
         DockStore.shared.reconcileAppleDockAtLaunch()
+        // Before the receipt, which is what lets an updater's old build quit.
+        // The keyboard helper can be listed too; its exit changes nothing.
+        if let identifier = Bundle.main.bundleIdentifier {
+            let others = NSRunningApplication.runningApplications(withBundleIdentifier: identifier)
+                .map(\.processIdentifier)
+                .filter { $0 > 0 && $0 != getpid() }
+            DockStore.shared.reconcileAppleDock(afterExitOf: others)
+        }
         // Record that this build genuinely came up — after the status item
         // exists, so the receipt attests to the thing a user would look for
         // rather than to a process having been created. An updater waits for

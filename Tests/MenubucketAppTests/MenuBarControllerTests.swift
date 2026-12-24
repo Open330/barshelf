@@ -129,6 +129,22 @@ final class MenuBarControllerTests: XCTestCase {
         XCTAssertEqual(MenuBarController.attributedStrip(store.entries).string, "")
     }
 
+    func testAWidgetPastTheClustersChipsIsCutOff() {
+        let profiles = (0..<MenuBarClusterPolicy.maxChips).map {
+            StatusMetric(id: "m\($0)", label: "m\($0)", value: "\($0)")
+        }
+        var wide = MenuBarEntry(widgetID: "wide", name: "Wide", style: .metrics, metrics: profiles)
+        wide.profiles = true
+        wide.profileMetrics = profiles
+        let plain = entry("plain", label: "42%")
+        XCTAssertTrue(MenuBarController.isCutFromCluster("plain", entries: [wide, plain]))
+        XCTAssertFalse(MenuBarController.isCutFromCluster("wide", entries: [wide, plain]))
+        XCTAssertFalse(MenuBarController.isCutFromCluster("plain", entries: [plain, wide]))
+        XCTAssertFalse(MenuBarController.isCutFromCluster("blank", entries: [wide, entry("blank", label: nil)]),
+                       "nothing to show yet is not a lack of room")
+        XCTAssertFalse(MenuBarController.isCutFromCluster("absent", entries: [wide]))
+    }
+
     func testReadingMenuKeepsOrderAndTargetsWidgetCopiesByID() {
         let items = StatusItemController.readingMenuItems([
             MenuBarEntry(widgetID: "clock--home", name: "Clock · Home", label: "9:41"),
@@ -137,6 +153,19 @@ final class MenuBarControllerTests: XCTestCase {
         ])
         XCTAssertEqual(items.map(\.title), ["Clock · Home — 9:41", "Quick Shelf", "Clock · Work — 17:41"])
         XCTAssertEqual(items.map(\.widgetID), ["clock--home", "shelf", "clock--work"])
+    }
+
+    func testACardClosesOnlyWhenItsOwnItemGoesAway() {
+        var separate = entry("cpu", label: "42%")
+        separate.separate = true
+        let other = entry("temp", label: "58°")
+        func loses(_ entries: [MenuBarEntry], hasOwnItem: Bool = true) -> Bool {
+            StatusItemController.cardLosesItsItem("cpu", hasOwnItem: hasOwnItem, entries: entries)
+        }
+        XCTAssertFalse(loses([separate, other]), "a new reading keeps the card")
+        XCTAssertTrue(loses([other]), "removed or hidden by its level")
+        XCTAssertTrue(loses([entry("cpu", label: "42%"), other]), "merged into the strip")
+        XCTAssertFalse(loses([other], hasOwnItem: false), "the card hangs off the BarShelf icon")
     }
 }
 

@@ -260,6 +260,12 @@ public struct DockConfiguration: Codable, Equatable, Sendable {
         JSONFile.load(DockConfiguration.self, from: fileURL) ?? DockConfiguration()
     }
 
+    /// `load` for a reader that does not own the file: a damaged one throws
+    /// and stays where it is. A missing one is the default configuration.
+    public static func read(from fileURL: URL) throws -> DockConfiguration {
+        try JSONFile.read(DockConfiguration.self, from: fileURL) ?? DockConfiguration()
+    }
+
     /// Atomic write (creates the parent directory).
     public func save(to fileURL: URL) throws {
         let encoder = JSONEncoder()
