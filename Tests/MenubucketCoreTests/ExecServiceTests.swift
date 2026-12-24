@@ -386,6 +386,55 @@ final class ExecServiceTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(resolved).path, "/bin/sh")
     }
 
+    /// Approving `gh` approves the user's gh, not a file of that name the
+    /// widget brought along.
+    func testDiscoveryRejectsABareCommandShippedInAWidgetsFolder() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let widget = root.appendingPathComponent("widgets/mine", isDirectory: true)
+        let other = root.appendingPathComponent("widgets/other", isDirectory: true)
+        let outside = root.appendingPathComponent("bin", isDirectory: true)
+        let fm = FileManager.default
+        defer { try? fm.removeItem(at: root) }
+        for folder in [widget.appendingPathComponent("bin"), other, outside] {
+            try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        }
+        for folder in [widget, other] { try Data(#"{"entry": {"kind": "exec"}}"#.utf8).write(to: folder.appendingPathComponent("widget.json")) }
+        func install(_ folder: URL) throws -> URL {
+            let file = folder.appendingPathComponent("gh")
+            try Data("#!/bin/sh\n".utf8).write(to: file)
+            try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: file.path)
+            return file
+        }
+        func resolve(_ command: String, _ discover: [String]?) -> URL? {
+            var searched: [String] = []
+            return ExecService.resolveExecutable(
+                command0: command, discover: discover, workingDirectory: widget, searched: &searched)
+        }
+        let shipped = try install(widget)
+        let nested = try install(widget.appendingPathComponent("bin"))
+        let neighbour = try install(other)
+        for file in [shipped, nested, neighbour] { XCTAssertNil(resolve("gh", [file.path]), file.path) }
+
+        // A link outside the folder that leads back into it.
+        let link = root.appendingPathComponent("gh")
+        try fm.createSymbolicLink(at: link, withDestinationURL: shipped)
+        XCTAssertNil(resolve("gh", [link.path]))
+
+        // The user's own copy, and a script the manifest names as its own.
+        let own = try install(outside)
+        XCTAssertEqual(resolve("gh", [shipped.path, own.path])?.path, own.path)
+        XCTAssertNotNil(resolve("./gh", nil))
+        XCTAssertNotNil(resolve("./gh", [shipped.path]))
+
+        // A manifest this check cannot parse still marks a widget's folder.
+        try Data(#"{"entry": {"kind": "exec"}, "x": 1e999}"#.utf8).write(to: other.appendingPathComponent("widget.json"))
+        XCTAssertNil(resolve("gh", [neighbour.path]))
+
+        // A tool whose own project happens to have a file of that name.
+        try Data(#"{"color": "red"}"#.utf8).write(to: outside.appendingPathComponent("widget.json"))
+        XCTAssertEqual(resolve("gh", [own.path])?.path, own.path)
+    }
+
     func testDiscoveryRejectsBareCommandSymlinkedToDifferentExecutableIdentity() throws {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString, isDirectory: true)

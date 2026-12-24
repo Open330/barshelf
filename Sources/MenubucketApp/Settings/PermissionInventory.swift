@@ -96,7 +96,7 @@ enum PermissionInventory {
             guard let permissions = widget.manifest.permissions else { continue }
             let holder = Holder(id: widget.id, name: widget.name, state: widget.state)
             for exec in permissions.exec ?? [] { add(.commands, exec.command, holder) }
-            for host in permissions.network ?? [] { add(.network, host, holder) }
+            for host in permissions.network ?? [] { add(.network, PermissionCardText.allowsAnyHost([host]) ? PermissionCardText.anyHost : host, holder) }
             for path in permissions.readPaths ?? [] { add(.files, path, holder) }
             for name in permissions.env ?? [] { add(.environment, name, holder) }
             for group in permissions.system ?? [] { add(.system, group, holder) }

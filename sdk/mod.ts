@@ -1089,6 +1089,19 @@ function writeStdout(line: string): Promise<void> {
   return job;
 }
 
+/**
+ * One message as the host can parse it. `JSON.stringify` writes half of a
+ * surrogate pair (an emoji cut by `slice`) as a lone `\udXXX` escape, which
+ * is not valid JSON to the host: its reply then names no request, and the
+ * call that sent it would never finish. Such halves become U+FFFD.
+ */
+function encodeMessage(message: unknown): string {
+  return JSON.stringify(message).replace(
+    /\\(\\|ud[89a-f][0-9a-f]{2})/g,
+    (escape, code) => code === "\\" ? escape : "\ufffd",
+  );
+}
+
 function writeStderr(message: string): void {
   void Deno.stderr.write(encoder.encode(`${message}\n`));
 }
@@ -1110,7 +1123,7 @@ async function sendRequest<T>(method: string, params?: unknown): Promise<T> {
   });
 
   try {
-    await writeStdout(`${JSON.stringify(message)}\n`);
+    await writeStdout(`${encodeMessage(message)}\n`);
   } catch (error) {
     pending.delete(pendingKey(id));
     throw error;

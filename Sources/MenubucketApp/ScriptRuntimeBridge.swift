@@ -88,6 +88,10 @@ struct ScriptTimerPolicy: Equatable {
     /// The widget whose card is open in its own menu bar popover, if any.
     var menuBarPopoverWidgetID: String?
     var disabledWidgetIDs: Set<String> = []
+    /// The screen is locked or the display asleep: nobody sees a countdown
+    /// tick, so repeating timers wait. One set for a moment still fires, or
+    /// a focus session would end without its notification.
+    var screenIsHidden = false
 
     /// Nil is unrestricted; a set allows only those widgets.
     var allowedWidgetIDs: Set<String>? {
@@ -164,6 +168,7 @@ final class ScriptRuntimeBridge {
     private(set) var timerPolicyRevision: UInt = 0
     private var timerPolicyInitialized = false
     private var lastTimerAllowedIDs: Set<String>?
+    private var lastScreenIsHidden = false
 
     /// - Parameters:
     ///   - supervisor: One made elsewhere (tests, with stub launch plans).
@@ -316,21 +321,31 @@ final class ScriptRuntimeBridge {
     /// only counted; `sendTimerActivity` delivers it with the first load.
     func syncTimerActivity(force: Bool = false) {
         guard let host else { return }
-        let allowed = host.scriptTimerPolicy.allowedWidgetIDs
-        guard force || !timerPolicyInitialized || lastTimerAllowedIDs != allowed else { return }
+        let policy = host.scriptTimerPolicy
+        let allowed = policy.allowedWidgetIDs
+        let hidden = policy.screenIsHidden
+        guard force || !timerPolicyInitialized || lastTimerAllowedIDs != allowed
+                || lastScreenIsHidden != hidden else { return }
         timerPolicyInitialized = true
         lastTimerAllowedIDs = allowed
+        lastScreenIsHidden = hidden
         timerPolicyRevision &+= 1
         guard let supervisor = supervisorStorage else { return }
         let revision = timerPolicyRevision
-        Task { await supervisor.setTimerActivity(allowing: allowed, revision: revision) }
+        Task {
+            await supervisor.setTimerActivity(allowing: allowed, pausingRepeating: hidden, revision: revision)
+        }
     }
 
     /// Sends the policy as it is now, under the current revision, and waits
     /// for the supervisor to take it: a load must not start under an older
     /// one.
     func sendTimerActivity(to supervisor: RuntimeSupervisor) async {
-        await supervisor.setTimerActivity(allowing: allowedTimerWidgetIDs, revision: timerPolicyRevision)
+        let policy = host?.scriptTimerPolicy
+        await supervisor.setTimerActivity(
+            allowing: policy?.allowedWidgetIDs, pausingRepeating: policy?.screenIsHidden ?? false,
+            revision: timerPolicyRevision
+        )
     }
 
     // MARK: - Events

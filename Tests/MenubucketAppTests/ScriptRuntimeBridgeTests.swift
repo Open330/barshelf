@@ -441,6 +441,23 @@ final class ScriptRuntimeBridgeTests: XCTestCase {
         XCTAssertEqual(bridge.timerPolicyRevision, 4, "forced")
     }
 
+    func testLockingTheScreenIsAChangeOfPolicyThatAllowsTheSameWidgets() {
+        let (bridge, _) = makeBridge()
+        bridge.syncTimerActivity()
+        let allowed = bridge.allowedTimerWidgetIDs
+
+        host.scriptTimerPolicy.screenIsHidden = true
+        bridge.syncTimerActivity()
+        XCTAssertEqual(bridge.timerPolicyRevision, 2)
+        XCTAssertEqual(bridge.allowedTimerWidgetIDs, allowed)
+        bridge.syncTimerActivity()
+        XCTAssertEqual(bridge.timerPolicyRevision, 2, "unchanged")
+
+        host.scriptTimerPolicy.screenIsHidden = false
+        bridge.syncTimerActivity()
+        XCTAssertEqual(bridge.timerPolicyRevision, 3)
+    }
+
     func testCreatingTheSupervisorSendsThePolicyUnderANewRevision() {
         let (bridge, _) = makeBridge()
         bridge.syncTimerActivity()
@@ -543,6 +560,19 @@ final class ScriptRuntimeBridgeRuntimeTests: XCTestCase {
         XCTAssertEqual(snapshot.statusLabel, "42")
         XCTAssertNil(snapshot.error)
         XCTAssertNotNil(snapshot.updatedAt)
+        await fixture.cleanUp()
+    }
+
+    func testTheTimerPolicyFollowsTheScreenLock() async throws {
+        let fixture = try makeFixture()
+        XCTAssertFalse(fixture.runtime.scriptTimerPolicy.screenIsHidden)
+        let before = fixture.runtime.scriptTimerPolicyRevision
+        fixture.runtime.scheduler.setMenuBarHidden(true)
+        XCTAssertTrue(fixture.runtime.scriptTimerPolicy.screenIsHidden)
+        XCTAssertEqual(fixture.runtime.scriptTimerPolicyRevision, before + 1, "sent when it happens")
+        fixture.runtime.scheduler.setMenuBarHidden(false)
+        XCTAssertFalse(fixture.runtime.scriptTimerPolicy.screenIsHidden)
+        XCTAssertEqual(fixture.runtime.scriptTimerPolicyRevision, before + 2)
         await fixture.cleanUp()
     }
 

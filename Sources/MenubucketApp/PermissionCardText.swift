@@ -14,6 +14,43 @@ enum PermissionCardText {
         requests(for: widget.manifest)
     }
 
+    /// `*` in a widget's network list allows every host, as the runtime reads it.
+    static func allowsAnyHost(_ hosts: [String]) -> Bool {
+        hosts.contains { $0.trimmingCharacters(in: .whitespaces) == "*" }
+    }
+
+    /// Only `*.name` covers several hosts; the runtime matches `a*` literally.
+    private static func isWildcard(_ host: String) -> Bool {
+        host.trimmingCharacters(in: .whitespaces).hasPrefix("*.")
+    }
+
+    static var anyHost: String {
+        String(localized: "Connect to any server on the internet", comment: "Permission: the widget may reach every host")
+    }
+
+    /// The hosts by name. A long list names four, says how many more there
+    /// are and keeps all of them behind "Details"; one that covers more than
+    /// a single host is never among those left out for a plain one.
+    private static func networkRequest(_ hosts: [String]) -> PermissionRequest {
+        if allowsAnyHost(hosts) { return PermissionRequest(symbol: "network", description: anyHost) }
+        let limit = 4
+        // `*.com` before `*.example.com`: the fewer labels, the more it covers.
+        let wildcards = hosts.filter(isWildcard).enumerated().sorted {
+            let labels = ($0.element.split(separator: ".").count, $1.element.split(separator: ".").count)
+            return labels.0 == labels.1 ? $0.offset < $1.offset : labels.0 < labels.1
+        }.map(\.element)
+        let ordered = wildcards + hosts.filter { !isWildcard($0) }
+        let named = ordered.prefix(limit).joined(separator: ", ")
+        guard hosts.count > limit else {
+            return PermissionRequest(symbol: "network", description: String(localized: "Connect to \(named)"))
+        }
+        return PermissionRequest(
+            symbol: "network",
+            description: String(localized: "Connect to \(named) and \(hosts.count - limit) more", comment: "Permission: the first hosts a widget may reach, then how many others"),
+            details: [hosts.joined(separator: "\n")]
+        )
+    }
+
     static func requests(for manifest: Manifest, localization: WidgetLocalization?? = nil) -> [PermissionRequest] {
         var rows: [PermissionRequest] = []
         let permissions = manifest.permissions
@@ -48,9 +85,7 @@ enum PermissionCardText {
             rows.append(PermissionRequest(symbol: "xmark.app.fill", description: String(localized: "Quit apps you choose, asking each time")))
         }
         if let net = permissions?.network, !net.isEmpty {
-            let hosts = net.prefix(4).joined(separator: ", ")
-            let suffix = net.count > 4 ? ", …" : ""
-            rows.append(PermissionRequest(symbol: "network", description: String(localized: "Connect to \(hosts)\(suffix)")))
+            rows.append(networkRequest(net))
         }
         for path in permissions?.readPaths ?? [] {
             rows.append(PermissionRequest(symbol: "folder.fill", description: String(localized: "Read files in \(path)")))
