@@ -177,7 +177,7 @@ public struct AppPreferences: Codable, Equatable, Sendable {
     // MARK: - File persistence
 
     public static func load(from fileURL: URL) -> AppPreferences {
-        JSONFile.load(AppPreferences.self, from: fileURL) ?? AppPreferences()
+        JSONFile.loadSettings(AppPreferences.self, from: fileURL) ?? AppPreferences()
     }
 
     /// Best-effort atomic write (creates the parent directory).

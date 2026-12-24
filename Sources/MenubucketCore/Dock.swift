@@ -257,7 +257,7 @@ public struct DockConfiguration: Codable, Equatable, Sendable {
     // MARK: File persistence
 
     public static func load(from fileURL: URL) -> DockConfiguration {
-        JSONFile.load(DockConfiguration.self, from: fileURL) ?? DockConfiguration()
+        JSONFile.loadSettings(DockConfiguration.self, from: fileURL) ?? DockConfiguration()
     }
 
     /// `load` for a reader that does not own the file: a damaged one throws

@@ -102,6 +102,19 @@ public enum JSONFile {
         }
     }
 
+    /// `load` for a settings file. Settings decode leniently, so a value from
+    /// a newer build is dropped, and the next save would erase it: the file
+    /// as it was is kept beside it (`unrecognizedCopy(of:)`) before that.
+    public static func loadSettings<T: Codable>(_ type: T.Type, from url: URL) -> T? {
+        load(type, from: url)
+    }
+
+    /// Where a settings file goes before a save drops values from it. One
+    /// file, replaced the next time that happens.
+    public static func unrecognizedCopy(of url: URL) -> URL {
+        URL(fileURLWithPath: url.path + ".unrecognized")
+    }
+
     /// The decoded file for a reader that does not own it (the CLI): nil when
     /// there is none. One that cannot be read throws and is left where it is,
     /// for the owner to set aside and announce.
