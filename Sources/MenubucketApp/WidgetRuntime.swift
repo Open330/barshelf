@@ -343,6 +343,7 @@ final class WidgetRuntime: ObservableObject {
         scheduler.requestRefresh = { [weak self] widgetID, manual in
             self?.refresh(widgetID: widgetID, manual: manual)
         }
+        scheduler.menuBarHiddenDidChange = { [weak self] in self?.syncScriptTimerActivity() }
         scheduler.requestStaleRefresh = { [weak self] backgroundOnly in
             self?.refreshStaleWidgets(backgroundOnly: backgroundOnly)
         }
@@ -2750,7 +2751,8 @@ extension WidgetRuntime: ScriptRuntimeBridgeHost {
             shelfIsOpen: scheduler.popupIsOpen,
             visibleWidgetIDs: visibleWidgetIDs,
             menuBarPopoverWidgetID: menuBarPopoverWidgetID,
-            disabledWidgetIDs: prefs.disabled
+            disabledWidgetIDs: prefs.disabled,
+            screenIsHidden: scheduler.menuBarIsHidden
         )
     }
 

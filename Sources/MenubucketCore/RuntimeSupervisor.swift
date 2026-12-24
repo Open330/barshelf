@@ -336,6 +336,7 @@ public actor RuntimeSupervisor {
 
     private var timers: [String: [String: TimerRegistration]] = [:]
     private var activeTimerWidgetIDs: Set<String>?
+    private var repeatingTimersPaused = false
     private var timerActivityRevision: UInt = 0
     private var pendingShutdowns: [String: (epoch: UUID, task: Task<Void, Never>)] = [:]
     /// Invalidates callbacks already queued by a cancelled timer. A callback
@@ -362,9 +363,10 @@ public actor RuntimeSupervisor {
             timerActivityRevision = revision
         }
         activeTimerWidgetIDs = widgetIDs
+        repeatingTimersPaused = pausingRepeating
         for (widgetId, registrations) in timers {
             for (timerId, registration) in registrations {
-                if timerActivityAllowed(widgetId: widgetId) {
+                if timerActivityAllowed(widgetId: widgetId, registration) {
                     if registration.source == nil {
                         armTimer(widgetId: widgetId, timerId: timerId, registration: registration)
                     }
@@ -375,8 +377,9 @@ public actor RuntimeSupervisor {
         }
     }
 
-    private func timerActivityAllowed(widgetId: String) -> Bool {
-        activeTimerWidgetIDs?.contains(widgetId) ?? true
+    private func timerActivityAllowed(widgetId: String, _ registration: TimerRegistration) -> Bool {
+        if repeatingTimersPaused, registration.repeatingSec != nil { return false }
+        return activeTimerWidgetIDs?.contains(widgetId) ?? true
     }
 
     /// Ensures the widget process runs and sends `widget.load`.
@@ -1230,7 +1233,7 @@ public actor RuntimeSupervisor {
     }
 
     private func armTimer(widgetId: String, timerId: String, registration: TimerRegistration) {
-        guard timerActivityAllowed(widgetId: widgetId),
+        guard timerActivityAllowed(widgetId: widgetId, registration),
               disabledReasons[widgetId] == nil, let widget = descriptors[widgetId],
               configuration.isApproved(widget.manifest) else { return }
         registration.disarm()
@@ -1260,8 +1263,8 @@ public actor RuntimeSupervisor {
         widgetId: String, timerId: String, armID: UUID, epoch: UInt
     ) async {
         guard timerEpochs[widgetId, default: 0] == epoch,
-              timerActivityAllowed(widgetId: widgetId),
-              let registration = timers[widgetId]?[timerId], registration.armID == armID else { return }
+              let registration = timers[widgetId]?[timerId], registration.armID == armID,
+              timerActivityAllowed(widgetId: widgetId, registration) else { return }
         registration.disarm()
         guard disabledReasons[widgetId] == nil, let widget = descriptors[widgetId],
               configuration.isApproved(widget.manifest) else { return }
