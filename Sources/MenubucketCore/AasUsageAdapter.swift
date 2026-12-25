@@ -489,7 +489,7 @@ public enum AasUsageAdapter {
         let reset = Date(timeIntervalSince1970: ms / 1000.0)
         let seconds = reset.timeIntervalSince(now)
         if seconds <= 0 { return "due" }
-        let totalMinutes = max(Int(saturating: (seconds / 60).rounded(.up)), 1)
+        let totalMinutes = max(Int.saturating((seconds / 60).rounded(.up)), 1)
         if totalMinutes < 60 { return "\(totalMinutes)m" }
         let totalHours = totalMinutes / 60
         if totalHours < 48 {
