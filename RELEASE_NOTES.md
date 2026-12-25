@@ -20,4 +20,5 @@
 - A one-time code, or anything else a widget copies for a limited time, is cleared from the clipboard when you quit BarShelf, lock the screen, or the Mac sleeps, as vault passwords already were. After quitting it used to stay there.
 - Recording a shortcut no longer accepts Shift with a letter or number alone, which would take that character away from every app. A shortcut you already set that way is kept.
 - Search no longer finds text a widget is hiding, and it now finds button titles and text inside a scrolling area. Return on a button that runs a command, or on a title several rows share, shows the widget and does nothing else.
+- macOS 27.3 asks which apps BarShelf may control. The keyboard and window extension now shows the new steps instead of an icon to drag, which that version does not take. When a shortcut is about an app you have not allowed, it names the app and where to add it, where it used to do nothing, and it no longer makes macOS ask again on every press.
 - When a command reports that a file is missing, the card usually says so and names it. It used to call the file a command to install.

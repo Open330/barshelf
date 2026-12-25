@@ -44,8 +44,16 @@ package final class AutomationWindows {
         package let frame: CGRect
         package let title: String
     }
+    /// A window of an app macOS does not let BarShelf control, in front of
+    /// the readable windows from `before` on.
+    private struct Refused {
+        let app: NSRunningApplication
+        let frame: CGRect
+        let before: Int
+    }
     private var identities: [(AXUIElement, Int)] = []
     private var nextID = 1
+    private var gate = AppControlGate()
 
     package static var displays: [Display] {
         let screens = NSScreen.screens
@@ -62,15 +70,20 @@ package final class AutomationWindows {
         let displays = Self.displays
         guard let display = displays[safe: number - 1] else { return }
         warp(to: display.frame)
-        if let window = visibleWindows().first(where: { screen(of: $0, displays: displays)?.id == display.id && !$0.title.isEmpty }) {
-            try focus(window)
+        let (windows, refused) = visibleWindows()
+        let index = windows.firstIndex { screen(of: $0.frame, displays: displays)?.id == display.id && !$0.title.isEmpty }
+        // Focusing the window behind the one meant would be wrong.
+        if let front = refused.first(where: { screen(of: $0.frame, displays: displays)?.id == display.id }),
+           front.before <= index ?? .max {
+            throw refusal(front.app, String(localized: "focus window", comment: "Fills \"Could not %@\" when a window action fails."))
         }
+        if let index { try focus(windows[index]) }
     }
 
     package func moveWindow(to number: Int) throws {
         let displays = Self.displays
-        guard let target = displays[safe: number - 1], let window = focusedWindow(),
-              let source = screen(of: window, displays: displays) else { return }
+        guard let target = displays[safe: number - 1], let window = try focusedWindow(String(localized: "move window", comment: "Fills \"Could not %@\" when a window action fails.")),
+              let source = screen(of: window.frame, displays: displays) else { return }
         if attribute(window.element, "AXFullScreen") as? Bool == true {
             throw AutomationFailure(String(localized: "Exit full screen before moving this window."))
         }
@@ -81,27 +94,34 @@ package final class AutomationWindows {
         // Resize before and after positioning: some apps constrain size to the
         // old display until the origin has moved onto the destination display.
         _ = AXUIElementSetAttributeValue(window.element, kAXSizeAttribute as CFString, sizeValue)
-        try checked(AXUIElementSetAttributeValue(window.element, kAXPositionAttribute as CFString, position), String(localized: "move window", comment: "Fills \"Could not %@\" when a window action fails."))
-        try checked(AXUIElementSetAttributeValue(window.element, kAXSizeAttribute as CFString, sizeValue), String(localized: "resize window", comment: "Fills \"Could not %@\" when a window action fails."))
+        try checked(AXUIElementSetAttributeValue(window.element, kAXPositionAttribute as CFString, position), String(localized: "move window", comment: "Fills \"Could not %@\" when a window action fails."), pid: window.pid)
+        try checked(AXUIElementSetAttributeValue(window.element, kAXSizeAttribute as CFString, sizeValue), String(localized: "resize window", comment: "Fills \"Could not %@\" when a window action fails."), pid: window.pid)
     }
 
     package func rotate(forward: Bool) throws {
         let displays = Self.displays
-        guard let current = focusedWindow(), let display = screen(of: current, displays: displays) else { return }
-        let windows = visibleWindows().filter { screen(of: $0, displays: displays)?.id == display.id && !$0.title.isEmpty }
+        guard let current = try focusedWindow(String(localized: "focus window", comment: "Fills \"Could not %@\" when a window action fails.")), let display = screen(of: current.frame, displays: displays) else { return }
+        let (visible, refused) = visibleWindows()
+        let windows = visible.filter { screen(of: $0.frame, displays: displays)?.id == display.id && !$0.title.isEmpty }
             .sorted {
                 if $0.frame.minY != $1.frame.minY { return $0.frame.minY < $1.frame.minY }
                 if $0.frame.minX != $1.frame.minX { return $0.frame.minX < $1.frame.minX }
                 return $0.id < $1.id
             }
         let index = windows.firstIndex { CFEqual($0.element, current.element) }
-        guard let next = AutomationGeometry.nextWindow(current: index, count: windows.count, forward: forward) else { return }
+        guard let next = AutomationGeometry.nextWindow(current: index, count: windows.count, forward: forward) else {
+            // Nothing to go to because the other windows may not be controlled.
+            if let other = refused.first(where: { screen(of: $0.frame, displays: displays)?.id == display.id }) {
+                throw refusal(other.app, String(localized: "focus window", comment: "Fills \"Could not %@\" when a window action fails."))
+            }
+            return
+        }
         try focus(windows[next])
         warp(to: windows[next].frame)
     }
 
-    private func screen(of window: Window, displays: [Display]) -> Display? {
-        guard let index = AutomationGeometry.screenIndex(for: window.frame, screens: displays.map(\.frame)) else { return nil }
+    private func screen(of frame: CGRect, displays: [Display]) -> Display? {
+        guard let index = AutomationGeometry.screenIndex(for: frame, screens: displays.map(\.frame)) else { return nil }
         return displays[index]
     }
     private func warp(to frame: CGRect) {
@@ -111,25 +131,39 @@ package final class AutomationWindows {
         guard let app = NSRunningApplication(processIdentifier: window.pid) else { return }
         _ = AXUIElementSetAttributeValue(window.element, kAXMainAttribute as CFString, kCFBooleanTrue)
         app.activate()
-        try checked(AXUIElementPerformAction(window.element, kAXRaiseAction as CFString), String(localized: "focus window", comment: "Fills \"Could not %@\" when a window action fails."))
+        try checked(AXUIElementPerformAction(window.element, kAXRaiseAction as CFString), String(localized: "focus window", comment: "Fills \"Could not %@\" when a window action fails."), pid: window.pid)
     }
-    private func checked(_ error: AXError, _ action: String) throws {
+    private func checked(_ error: AXError, _ action: String, pid: pid_t) throws {
         guard error == .success else {
             NSLog("BarShelf automation: %@ failed with AXError %d", action, error.rawValue)
-            throw AutomationFailure(Self.failureMessage(error, action: action))
+            throw AutomationFailure(Self.failureMessage(error, action: action, app: NSRunningApplication(processIdentifier: pid)?.localizedName))
         }
+    }
+
+    /// The failure for an app macOS does not let BarShelf control. The first
+    /// time, one harmless read lets macOS ask about it.
+    private func refusal(_ app: NSRunningApplication, _ action: String) -> AutomationFailure {
+        if gate.mayAsk(app.bundleIdentifier) {
+            let element = AXUIElementCreateApplication(app.processIdentifier)
+            AXUIElementSetMessagingTimeout(element, 0.2)
+            _ = attribute(element, kAXFocusedWindowAttribute)
+        }
+        NSLog("BarShelf automation: %@ failed, macOS does not allow controlling %@", action, app.bundleIdentifier ?? "an app")
+        return AutomationFailure(Self.failureMessage(.apiDisabled, action: action, app: app.localizedName, trusted: true, perApp: true))
     }
 
     /// A failed window action in words: what did not happen and what to do.
     /// The Accessibility error code goes to the log, not the sentence.
-    package static func failureMessage(_ error: AXError, action: String, trusted: Bool = AXIsProcessTrusted()) -> String {
+    package static func failureMessage(_ error: AXError, action: String, app: String? = nil, trusted: Bool = AXIsProcessTrusted(),
+                                       perApp: Bool = AppControl.isPerApp) -> String {
         switch error {
         case .apiDisabled:
-            return grantMessage(action)
+            guard perApp, trusted, let app else { return grantMessage(action, perApp: perApp) }
+            return String(localized: "Could not \(action). macOS doesn’t let BarShelf control \(app). If macOS is asking, allow it there. Otherwise add \(app) to BarShelf’s apps in \(AppControl.settingsPath(perApp: true)), then try again.")
         case .cannotComplete:
             // What macOS answers both when access is missing and when the
             // app is busy; only the first has a fix on BarShelf's side.
-            guard trusted else { return grantMessage(action) }
+            guard trusted else { return grantMessage(action, perApp: perApp) }
             return String(localized: "Could not \(action). The app didn’t respond; it may be busy. Try again in a moment.")
         case .invalidUIElement:
             return String(localized: "Could not \(action). The window closed or changed before BarShelf reached it.")
@@ -138,8 +172,8 @@ package final class AutomationWindows {
         }
     }
 
-    private static func grantMessage(_ action: String) -> String {
-        String(localized: "Could not \(action). Allow BarShelf in System Settings ▸ Privacy & Security ▸ Accessibility, then try again.")
+    private static func grantMessage(_ action: String, perApp: Bool) -> String {
+        String(localized: "Could not \(action). Allow BarShelf in \(AppControl.settingsPath(perApp: perApp)), then try again.")
     }
     private func attribute(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
         var value: CFTypeRef?
@@ -161,8 +195,9 @@ package final class AutomationWindows {
         // Some apps implement individual reads but not the batch API.
         return names.map { attribute(element, $0) }
     }
-    private func focusedWindow() -> Window? {
+    private func focusedWindow(_ action: String) throws -> Window? {
         guard let app = NSWorkspace.shared.frontmostApplication else { return nil }
+        guard gate.mayRead(app.bundleIdentifier) else { throw refusal(app, action) }
         let element = AXUIElementCreateApplication(app.processIdentifier)
         AXUIElementSetMessagingTimeout(element, 0.2)
         guard let value = attribute(element, kAXFocusedWindowAttribute), CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
@@ -192,17 +227,33 @@ package final class AutomationWindows {
                       title: values[2] as? String ?? "")
     }
 
-    private func visibleWindows() -> [Window] {
+    private func visibleWindows() -> (windows: [Window], refused: [Refused]) {
         // Quartz supplies front-to-back order without needing screen capture.
         // Read titles via AX, since Quartz redacts titles without screen recording permission.
         let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
         var byPID: [pid_t: [Window]] = [:]
         var ordered: [Window] = []
+        var refused: [Refused] = []
+        var refusedApps: [pid_t: NSRunningApplication] = [:]
         for info in list {
             guard (info[kCGWindowLayer as String] as? Int) == 0,
                   let pid = info[kCGWindowOwnerPID as String] as? Int32,
                   let bounds = info[kCGWindowBounds as String] as? [String: CGFloat],
                   let x = bounds["X"], let y = bounds["Y"], let w = bounds["Width"], let h = bounds["Height"] else { continue }
+            if byPID[pid] == nil, refusedApps[pid] == nil {
+                let owner = NSRunningApplication(processIdentifier: pid)
+                if let owner, !gate.mayRead(owner.bundleIdentifier) {
+                    refusedApps[pid] = owner
+                }
+            }
+            if let owner = refusedApps[pid] {
+                // Its windows cannot be told from its helper panels without
+                // reading them: count the sizes only a window has.
+                if owner.activationPolicy == .regular, w >= 100, h >= 100 {
+                    refused.append(Refused(app: owner, frame: CGRect(x: x, y: y, width: w, height: h), before: ordered.count))
+                }
+                continue
+            }
             if byPID[pid] == nil {
                 let app = AXUIElementCreateApplication(pid)
                 AXUIElementSetMessagingTimeout(app, 0.2)
@@ -217,7 +268,7 @@ package final class AutomationWindows {
             }), let window = byPID[pid]?.remove(at: index) { ordered.append(window) }
         }
         identities.removeAll { entry in !ordered.contains { CFEqual($0.element, entry.0) } }
-        return ordered
+        return (ordered, refused)
     }
 }
 

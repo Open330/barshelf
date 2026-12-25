@@ -1,13 +1,18 @@
 import AppKit
 import ApplicationServices
+import BarShelfAutomation
 import Combine
 import SwiftUI
 
 /// A small floating panel for allowing BarShelf in System Settings ▸ Privacy &
 /// Security ▸ Accessibility: BarShelf's icon to drag into the list, the
 /// settings page opened beside it, and the state watched until macOS allows
-/// it. Nothing is granted or prompted for automatically; the person does the
-/// one thing only they can do, and the panel says when it worked.
+/// it. From macOS 27.3 that page takes no dropped app, and the person also
+/// picks the apps BarShelf may control: the panel lists those steps instead of
+/// the icon, and opens the page again to add more.
+///
+/// Nothing is granted or prompted for automatically; the person does the one
+/// thing only they can do, and the panel says when it worked.
 ///
 /// Opened from Automation settings, by `barshelf://accessibility`, or by
 /// `barshelf accessibility` — so another Mac can be brought to this point
@@ -33,7 +38,8 @@ final class AccessibilityHelper: ObservableObject {
         place()
         NSApp.activate()
         panel?.makeKeyAndOrderFront(nil)
-        if !isTrusted { NSWorkspace.shared.open(Self.settingsURL) }
+        // Allowed for one app is not allowed for all: more can be added.
+        if !isTrusted || AppControl.isPerApp { NSWorkspace.shared.open(Self.settingsURL) }
         startWatching()
     }
 
@@ -115,20 +121,52 @@ final class AccessibilityHelper: ObservableObject {
 
 struct AccessibilityHelperView: View {
     @ObservedObject var helper: AccessibilityHelper
+    var perApp = AppControl.isPerApp
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.s) {
             if helper.isTrusted {
-                Label("BarShelf is allowed in Accessibility.", systemImage: "checkmark.circle.fill")
+                Label(perApp ? String(localized: "macOS allows BarShelf.") : String(localized: "BarShelf is allowed in Accessibility."), systemImage: "checkmark.circle.fill")
                     .font(.headline)
                     .foregroundStyle(StatusTone.success.color)
                 Text("Keyboard shortcuts and key remapping can run now.")
                     .foregroundStyle(.secondary)
+                if perApp {
+                    Text("Moving and focusing windows works only in the apps you added. To add one, select BarShelf in the list and click Choose Apps.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 HStack {
+                    if perApp { Button("Open Settings") { helper.openSettings() } }
                     Spacer()
                     Button("Done") { helper.close() }
                         .keyboardShortcut(.defaultAction)
                 }
+            } else if perApp {
+                Text("Choose the apps BarShelf may control")
+                    .font(.headline)
+                VStack(alignment: .leading, spacing: Spacing.xxs) {
+                    Text("1. In the list that opened, click + and choose BarShelf.")
+                    Text("2. Click Choose Apps, then + to add the apps whose windows you want to move or focus.")
+                    Text("3. Change Ask First to Always next to each app, then click Done.")
+                    Text("The page is \(AppControl.settingsPath(perApp: true)). BarShelf is allowed only once at least one app is added.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: Spacing.xs) {
+                    ProgressView().controlSize(.small)
+                    Text("Waiting for macOS to allow BarShelf…")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                HStack {
+                    Button("Open Settings") { helper.openSettings() }
+                    Button("Show in Finder") { helper.revealInFinder() }
+                    Spacer()
+                }
+                .controlSize(.small)
             } else {
                 Text("Drag BarShelf into the Accessibility list")
                     .font(.headline)

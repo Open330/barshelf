@@ -583,4 +583,44 @@ final class AutomationTests: XCTestCase {
         XCTAssertNotEqual(busy, untrusted)
         XCTAssertFalse(AutomationWindows.failureMessage(.attributeUnsupported, action: "move window", trusted: true).contains("error"))
     }
+
+    /// macOS 27.3 allows BarShelf app by app: the failure names the app and
+    /// the renamed page. Earlier versions keep their own.
+    func testAnAppMacOSWithholdsIsNamed() {
+        func message(_ error: AXError, trusted: Bool, perApp: Bool) -> String {
+            AutomationWindows.failureMessage(error, action: "move window", app: "TextEdit", trusted: trusted, perApp: perApp)
+        }
+        let refused = message(.apiDisabled, trusted: true, perApp: true)
+        XCTAssertTrue(refused.contains("TextEdit"))
+        XCTAssertTrue(refused.contains(AppControl.settingsPath(perApp: true)))
+        for (trusted, perApp) in [(false, true), (true, false), (false, false)] {
+            let general = message(.apiDisabled, trusted: trusted, perApp: perApp)
+            XCTAssertFalse(general.contains("TextEdit"))
+            XCTAssertTrue(general.contains(AppControl.settingsPath(perApp: perApp)))
+        }
+        XCTAssertNotEqual(AppControl.settingsPath(perApp: true), AppControl.settingsPath(perApp: false))
+    }
+
+    func testAnAppIsAskedAboutOnceUntilItIsAllowed() {
+        var allowed: Set<String> = ["a"]
+        var gate = AppControlGate(perApp: true, isAllowed: { $0.map { allowed.contains($0) } ?? false })
+        XCTAssertTrue(gate.mayRead("a"))
+        XCTAssertFalse(gate.mayRead("b"))
+        XCTAssertFalse(gate.mayRead(nil), "an app without an identifier needs every app allowed")
+        XCTAssertTrue(gate.mayAsk("a"))
+        XCTAssertTrue(gate.mayAsk("a"), "an allowed app is never held back")
+        XCTAssertTrue(gate.mayAsk("b"))
+        XCTAssertFalse(gate.mayAsk("b"), "macOS must not ask again on every press")
+        allowed.insert("b")
+        XCTAssertTrue(gate.mayAsk("b"))
+        allowed.remove("b")
+        XCTAssertTrue(gate.mayAsk("b"), "taken away again, it may be asked about once more")
+    }
+
+    func testBeforeMacOS273NoAppIsHeldBack() {
+        var gate = AppControlGate(perApp: false, isAllowed: { _ in XCTFail("not checked"); return false })
+        XCTAssertTrue(gate.mayRead("a"))
+        XCTAssertTrue(gate.mayAsk("a"))
+        XCTAssertTrue(gate.mayAsk("a"))
+    }
 }

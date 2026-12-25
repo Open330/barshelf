@@ -32,7 +32,7 @@ public enum BarShelfMain {
           barshelf dock list|use <profile>|next|previous|restore-apple-dock
                                          Dock profiles and the Apple Dock.
           barshelf accessibility              Open the helper for allowing BarShelf
-                                         in Accessibility (drag its icon in).
+                                         to control other apps (Accessibility).
           barshelf agent-spec                 Print the widget-authoring spec
                                          (docs/AGENTS.md) for LLM agents.
           barshelf upgrade [--check]          Update the barshelf CLI and

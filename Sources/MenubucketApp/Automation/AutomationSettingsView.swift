@@ -30,7 +30,7 @@ struct AutomationSettingsView: View {
                 statusLabel
                 Text("Global shortcuts, key remapping, and window navigation. Quit Hammerspoon and disable matching Karabiner rules before enabling.")
                     .font(.caption).foregroundStyle(.secondary)
-                Button("Allow in Accessibility…") { controller.requestAccessibility() }
+                Button(AppControl.isPerApp ? String(localized: "Choose Apps to Control…") : String(localized: "Allow in Accessibility…")) { controller.requestAccessibility() }
                 // The input status below says it already; not twice.
                 if let message = controller.message, message != controller.inputSourceStatus.message {
                     // A warning carries its symbol as well as its colour.
