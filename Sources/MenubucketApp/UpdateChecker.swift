@@ -220,6 +220,7 @@ enum UpdateChecker {
         let target = appURL
         let bundleID = Bundle.main.bundleIdentifier
         let running = currentVersion
+        let commitPoint = UpdateCommitPoint()
 
         let work = Task {
             do {
@@ -239,7 +240,11 @@ enum UpdateChecker {
                         replacing: target,
                         expectedTeam: team,
                         expectedBundleID: bundleID,
-                        upgradingFrom: running
+                        upgradingFrom: running,
+                        beforeReplacing: {
+                            try commitPoint.commit()
+                            DispatchQueue.main.async { progress.disableCancel() }
+                        }
                     )
                 }.value
                 installInFlight = false
@@ -265,6 +270,7 @@ enum UpdateChecker {
                 presentInstallFailure(error, page: page)
             }
         }
+        progress.canCancel = { commitPoint.cancel() }
         progress.onCancel = { work.cancel() }
         progress.show()
     }
@@ -313,7 +319,7 @@ enum UpdateChecker {
                 return
             }
             // Off the main thread: the wait polls, and the run loop has to keep
-            // turning for the panel to draw and for Cancel to work.
+            // turning for the panel to draw.
             DispatchQueue.global(qos: .userInitiated).async {
                 let receipt = LaunchReceiptStore.waitForRelaunch(replacing: previous)
                 DispatchQueue.main.async {

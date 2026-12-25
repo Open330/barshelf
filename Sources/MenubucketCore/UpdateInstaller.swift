@@ -241,6 +241,8 @@ public enum UpdateInstaller {
     /// - Parameter expectedBundleID: the bundle identifier the replacement must
     ///   carry. A correctly signed build of a *different* product from the same
     ///   developer is not an update to this one.
+    /// - Parameter beforeReplacing: runs once everything is verified and before
+    ///   anything on disk changes; throwing leaves the installed copy alone.
     /// - Returns: the installed build, with the bundle it displaced kept until
     ///   the caller confirms or rolls back.
     @discardableResult
@@ -251,7 +253,8 @@ public enum UpdateInstaller {
         expectedBundleID: String?,
         checkGatekeeper: Bool = true,
         upgradingFrom runningVersion: String? = nil,
-        runningSystem: OperatingSystemVersion = ProcessInfo.processInfo.operatingSystemVersion
+        runningSystem: OperatingSystemVersion = ProcessInfo.processInfo.operatingSystemVersion,
+        beforeReplacing: () throws -> Void = {}
     ) throws -> Installed {
         let fileManager = FileManager.default
         guard fileManager.isWritableFile(atPath: target.deletingLastPathComponent().path) else {
@@ -308,6 +311,7 @@ public enum UpdateInstaller {
         if let runningVersion, !isUpgrade(version, over: runningVersion) {
             throw Failure.notNewer(found: version ?? "of unknown version", running: runningVersion)
         }
+        try beforeReplacing()
         // A backup from a run that died before confirming would otherwise be
         // restored later as if it were this update's predecessor.
         let backup = target.deletingLastPathComponent()
