@@ -312,7 +312,9 @@ package final class AutomationController: ObservableObject {
         presentAccessibilityHelper { [weak self] in
             guard let self else { return }
             self.message = nil
-            if !self.isRunning { self.startAtLaunch() }
+            // `apply`, not `startAtLaunch`: a helper that could not start it
+            // for want of permission is still alive, and has to be told.
+            if !self.isRunning, self.launchEnabled { self.apply(source: self.source, enabled: true) }
         }
     }
 
