@@ -1,4 +1,4 @@
-# BarShelf 0.7.51
+# BarShelf 0.7.52
 
 > Unreleased. Requires macOS 14+ on Apple Silicon.
 
