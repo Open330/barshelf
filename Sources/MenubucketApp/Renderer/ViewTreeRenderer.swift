@@ -1619,7 +1619,7 @@ enum CountdownLabel {
     /// "45s", "12m", "1h5m": short enough for a ring's centre. Rounded up,
     /// so a countdown reads "1m" until it is under a minute, never "0m".
     static func shortDuration(_ seconds: Double) -> String {
-        let total = max(0, Int(saturating: seconds.rounded(.up)))
+        let total = max(0, Int.saturating(seconds.rounded(.up)))
         if total < 60 { return "\(total)s" }
         // Not `(total + 59) / 60`, which overflows at `Int.max`.
         let minutes = total / 60 + (total % 60 == 0 ? 0 : 1)
@@ -1685,7 +1685,7 @@ private struct CountdownProgressView: View {
         let tint = nodeColor(node.countdownTint(nowMs: nowMs), accent: appearance.accentColor)
             ?? (appearance.accentColor ?? .accentColor)
         let remainingText: String? = switch node.labelFrom {
-        case "remainingSeconds": String(Int(saturating: remaining.rounded(.down)))
+        case "remainingSeconds": String(Int.saturating(remaining.rounded(.down)))
         case "remaining": CountdownLabel.shortDuration(remaining)
         default: nil
         }
