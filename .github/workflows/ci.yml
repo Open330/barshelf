@@ -149,11 +149,19 @@ jobs:
   # extension's 80-140 s leave the critical path. One job, not two: macOS
   # runners are the scarce resource here (with several pull requests open,
   # jobs waited 15-20 minutes for one), so each run takes two, not three.
+  #
+  # It runs on an Intel runner, which is free far sooner: on 2026-12-24 and
+  # 25 the merge queue dropped one pull request seven times because an Apple
+  # silicon job never got a runner. This job only compiles, with the same
+  # Xcode and for arm64 (`--arch`, and ARCHS in the extension's project), so
+  # it checks the code that ships. The tests stay on Apple silicon: clock
+  # ticks, page size and the sensor path differ on Intel, so a pass there
+  # proves less. Packaging stays there too, since it runs what it built.
   strict-and-extension:
     name: Strict concurrency and widget extension
     needs: changes
     if: needs.changes.outputs.code == 'true'
-    runs-on: macos-26
+    runs-on: macos-26-intel
     steps:
       - uses: actions/checkout@v7
       - uses: maxim-lobanov/setup-xcode@v1
@@ -165,7 +173,7 @@ jobs:
       - name: Library targets
         run: |
           for target in MenubucketCore BarShelfKit BarShelfBuilder BarShelfAutomation BarShelfDock; do
-            swift build --target "$target" -Xswiftc -strict-concurrency=complete -Xswiftc -warnings-as-errors
+            swift build --arch arm64 --target "$target" -Xswiftc -strict-concurrency=complete -Xswiftc -warnings-as-errors
           done
 
       # The app's own files, enforced: any diagnostic located in
@@ -178,7 +186,7 @@ jobs:
       - name: MenubucketApp (own files, enforced)
         run: |
           log="${RUNNER_TEMP}/strict-MenubucketApp.log"
-          if ! swift build --target MenubucketApp -Xswiftc -strict-concurrency=complete >"$log" 2>&1; then
+          if ! swift build --arch arm64 --target MenubucketApp -Xswiftc -strict-concurrency=complete >"$log" 2>&1; then
             tail -80 "$log"
             echo "::error::MenubucketApp did not build with strict concurrency"
             exit 1
@@ -209,6 +217,9 @@ jobs:
             -scheme BarShelfWidgets -configuration Release \
             -derivedDataPath .build/widget-extension \
             CODE_SIGNING_ALLOWED=NO build
+          # What ships is arm64, whichever runner built it.
+          appex=$(find .build/widget-extension -name BarShelfWidgets.appex -path '*Release*' | head -1)
+          test "$(lipo -archs "$appex/Contents/MacOS/BarShelfWidgets")" = arm64
 
   # Cheap checks that read the tree, on every change, docs included (the
   # version references live in README, INSTALL and the site).
