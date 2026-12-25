@@ -2016,6 +2016,16 @@
         }
       }
     },
+    "Already in the list? Click ⓘ next to BarShelf to add apps. If it is still not allowed, remove it with − and add it again.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이미 목록에 있나요? BarShelf 옆의 ⓘ를 클릭해 앱을 추가하세요. 그래도 허용되지 않으면 −로 제거한 후 다시 추가하세요."
+          }
+        }
+      }
+    },
     "Already listed? Just turn its switch on. Listed and on, but still not allowed? Select it, remove it with −, and drag it in again.": {
       "localizations": {
         "ko": {
@@ -19497,6 +19507,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "듣기 소리 오디오"
+          }
+        }
+      }
+    },
+    "macOS allows BarShelf again. The extension is off; turn it on to use it.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS가 BarShelf를 다시 허용했습니다. 확장은 꺼져 있습니다. 사용하려면 켜세요."
           }
         }
       }

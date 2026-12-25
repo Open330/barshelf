@@ -185,7 +185,7 @@ package final class AutomationController: ObservableObject {
             let script = try AutomationScript(source: candidate)
             if enabled {
                 guard isTrusted() else {
-                    throw AutomationFailure(String(localized: "Allow BarShelf below, then enable the extension again."))
+                    throw AutomationFailure(Self.permissionNeededMessage)
                 }
                 guard !hammerspoonRunning() else {
                     throw AutomationFailure(String(localized: "Quit Hammerspoon before enabling this extension so the same keys are not handled twice."))
@@ -205,7 +205,7 @@ package final class AutomationController: ObservableObject {
             replacement?.permissionLost = { [weak self, weak replacement] in
                 guard let self, let replacement, self.engine === replacement else { return }
                 self.disable()
-                self.message = String(localized: "macOS no longer allows BarShelf to control apps. Allow it again, then enable the extension.")
+                self.message = Self.permissionLostMessage
             }
             replacement?.inputSourceStatusChanged = { [weak self, weak replacement] status in
                 // Only the engine that is running now may report: a
@@ -311,15 +311,42 @@ package final class AutomationController: ObservableObject {
     package func requestAccessibility() {
         presentAccessibilityHelper { [weak self] in
             guard let self else { return }
-            self.message = nil
             // `apply`, not `startAtLaunch`: a helper that could not start it
             // for want of permission is still alive, and has to be told.
             if !self.isRunning, self.launchEnabled { self.apply(source: self.source, enabled: true) }
+            else { self.permissionMayHaveChanged() }
         }
     }
 
     /// Call when macOS may have changed what it allows: it sends no notice.
-    package func permissionMayHaveChanged() {}
+    /// Settings calls it when it appears or comes back to the front, so that
+    /// its message follows the permission.
+    package func permissionMayHaveChanged() {
+        let trusted = isTrusted()
+        if isRunning {
+            // The running extension notices a loss itself, within half a
+            // minute, and turns off.
+            if !trusted { message = Self.permissionLostMessage }
+            else if message == Self.permissionLostMessage { message = nil }
+        } else if !trusted {
+            if message == Self.permissionBackMessage { message = Self.permissionLostMessage }
+        } else if [Self.permissionNeededMessage, Self.permissionLostMessage].contains(message) {
+            // Saved as on, it was only waiting for macOS. A loss turned it
+            // off: that is the person's to turn on again.
+            if launchEnabled { apply(source: source, enabled: true) }
+            else { message = Self.permissionBackMessage }
+        }
+    }
+
+    package static var permissionNeededMessage: String {
+        String(localized: "Allow BarShelf below, then enable the extension again.")
+    }
+    package static var permissionLostMessage: String {
+        String(localized: "macOS no longer allows BarShelf to control apps. Allow it again, then enable the extension.")
+    }
+    package static var permissionBackMessage: String {
+        String(localized: "macOS allows BarShelf again. The extension is off; turn it on to use it.")
+    }
 
     /// Shows the drag-in helper and calls back once macOS trusts BarShelf.
     /// The helper is a view, so the app supplies it; this target has no UI.

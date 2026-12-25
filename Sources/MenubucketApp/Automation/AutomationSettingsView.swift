@@ -43,7 +43,9 @@ struct AutomationSettingsView: View {
                     // A warning carries its symbol as well as its colour.
                     StatusBanner(tone: .warning, message: message)
                 }
-                if controller.isRunning, !allowsRemapping, controller.savedSummary()?.remaps ?? 0 > 0 {
+                // With no permission at all, "only chosen apps" is not the reason.
+                if controller.isRunning, !allowsRemapping, controller.message != AutomationController.permissionLostMessage,
+                   controller.savedSummary()?.remaps ?? 0 > 0 {
                     StatusBanner(tone: .warning, message: Self.remappingOffMessage)
                 }
                 if controller.isRunning { inputSourceStatusView }
@@ -62,11 +64,13 @@ struct AutomationSettingsView: View {
             } header: { Text("Keyboard & Windows").settingsSectionTitle() }
             .onAppear {
                 controller.refreshSystemShortcutConflicts()
+                controller.permissionMayHaveChanged()
                 allowsRemapping = AppControl.allowsRemapping
             }
             .onChange(of: controller.isRunning) { allowsRemapping = AppControl.allowsRemapping }
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
                 controller.refreshSystemShortcutConflicts()
+                controller.permissionMayHaveChanged()
                 allowsRemapping = AppControl.allowsRemapping
             }
 

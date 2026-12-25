@@ -28,6 +28,8 @@ final class AccessibilityHelper: ObservableObject {
     private var panel: NSPanel?
     private var timer: Timer?
     private var onGranted: (() -> Void)?
+    /// Whether `onGranted` has run for the permission as it is now.
+    private var reportedGrant = false
     private let readTrusted: () -> Bool
     private let readRemapping: () -> Bool
 
@@ -43,7 +45,8 @@ final class AccessibilityHelper: ObservableObject {
     static let settingsURL = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!
 
     /// Shows the panel and opens Accessibility settings next to it.
-    /// `onGranted` runs once, when macOS reports BarShelf allowed.
+    /// `onGranted` runs when macOS reports BarShelf allowed, and again if the
+    /// permission is taken away and given back while the panel is open.
     func show(onGranted: (() -> Void)? = nil) {
         isTrusted = readTrusted()
         if panel == nil { panel = makePanel() }
@@ -73,6 +76,7 @@ final class AccessibilityHelper: ObservableObject {
 
     func startWatching(onGranted: (() -> Void)? = nil) {
         self.onGranted = onGranted
+        reportedGrant = false
         timer?.invalidate()
         // macOS sends no notice when the switch flips; a cheap check each
         // second while the panel is up is how anyone finds out.
@@ -88,17 +92,12 @@ final class AccessibilityHelper: ObservableObject {
         let trusted = readTrusted()
         let remapping = readRemapping()
         if remapping != allowsRemapping { allowsRemapping = remapping }
-        guard trusted != isTrusted || (trusted && onGranted != nil) else { return }
-        isTrusted = trusted
-        if trusted, remapping {
-            // Allowed stays allowed while the app runs; nothing left to watch.
-            timer?.invalidate()
-            timer = nil
-        }
-        if trusted, let granted = onGranted {
-            onGranted = nil
-            granted()
-        }
+        if trusted != isTrusted { isTrusted = trusted }
+        // Keep looking for as long as the panel is up: the person can take
+        // the permission away again in the list beside it.
+        guard trusted != reportedGrant else { return }
+        reportedGrant = trusted
+        if trusted { onGranted?() }
     }
 
     private func makePanel() -> NSPanel {
@@ -175,6 +174,7 @@ struct AccessibilityHelperView: View {
                     Text("3. Change Ask First to Always next to each app, then click Done.")
                     Group {
                         Text("The page is \(AppControl.settingsPath(perApp: true)). BarShelf is allowed only once at least one app is added.")
+                        Text("Already in the list? Click ⓘ next to BarShelf to add apps. If it is still not allowed, remove it with − and add it again.")
                         Text("Key remapping does not work with chosen apps. It needs Override System Protections in step 2, which lets BarShelf read and control everything on this Mac.")
                     }
                     .font(.caption)
