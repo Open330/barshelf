@@ -16,6 +16,7 @@ package final class AutomationInputSourceMonitor {
     package typealias Schedule = (TimeInterval, @escaping () -> Void) -> (() -> Void)
     private let readSettings: () -> AutomationInputSource.SystemSettings
     private let context: () -> Context
+    private let canSendKeys: () -> Bool
     private let relay: (AutomationInputSource.SystemTrigger) throws -> Void
     private let direct: () throws -> Void
     private let schedule: Schedule
@@ -25,12 +26,14 @@ package final class AutomationInputSourceMonitor {
 
     package init(readSettings: @escaping () -> AutomationInputSource.SystemSettings = AutomationInputSource.currentSystemSettings,
          context: @escaping () -> Context = Context.current,
+         canSendKeys: @escaping () -> Bool = { AppControl.allowsRemapping },
          relay: @escaping (AutomationInputSource.SystemTrigger) throws -> Void = AutomationInputSource.send,
          direct: @escaping () throws -> Void = AutomationInputSource.selectDirect,
          schedule: @escaping Schedule = AutomationInputSourceMonitor.scheduleOnMain,
          report: @escaping (AutomationInputSource.Status) -> Void) {
         self.readSettings = readSettings
         self.context = context
+        self.canSendKeys = canSendKeys
         self.relay = relay
         self.direct = direct
         self.schedule = schedule
@@ -46,12 +49,17 @@ package final class AutomationInputSourceMonitor {
             // nothing): switching directly keeps ⌘Space working, and the
             // check below still reports direct selection's limitation, so
             // the fallback is never silent.
-            let trigger: AutomationInputSource.SystemTrigger?
+            var trigger: AutomationInputSource.SystemTrigger?
             switch readSettings() {
             case let .available(table): trigger = AutomationInputSource.systemTrigger(in: table)
             case .missing: trigger = nil
             case .unavailable: throw AutomationFailure(Self.settingsUnavailable)
             }
+            // macOS 27.3 drops keys sent by an app that may control only
+            // chosen apps, without an error. Selecting the source still works.
+            let keysAreDropped = !canSendKeys()
+            if keysAreDropped { trigger = nil }
+            let limitation = trigger != nil ? nil : keysAreDropped ? Self.keysNotAllowed : Self.directSelectionLimited
             let before = context()
             guard before.sourceID != nil else { throw AutomationFailure(Self.sourceUnavailable) }
             report(.checking)
@@ -60,7 +68,7 @@ package final class AutomationInputSourceMonitor {
             pending = request
             for delay in [0.05, 0.15, 0.4] {
                 cancellations.append(schedule(delay) { [weak self] in
-                    self?.check(request: request, before: before, relayed: trigger != nil, final: delay == 0.4)
+                    self?.check(request: request, before: before, limitation: limitation, final: delay == 0.4)
                 })
             }
         } catch {
@@ -70,7 +78,7 @@ package final class AutomationInputSourceMonitor {
         }
     }
 
-    private func check(request: UUID, before: Context, relayed: Bool, final: Bool) {
+    private func check(request: UUID, before: Context, limitation: String?, final: Bool) {
         guard pending == request else { return }
         let after = context()
         // A different app may choose its own remembered source. Do not
@@ -82,7 +90,7 @@ package final class AutomationInputSourceMonitor {
         }
         if let current = after.sourceID, current != before.sourceID {
             stop()
-            report(relayed ? .changed : .needsAttention(Self.directSelectionLimited))
+            report(limitation.map(AutomationInputSource.Status.needsAttention) ?? .changed)
         } else if final {
             stop()
             report(.needsAttention(Self.noChangeDetected))
@@ -112,6 +120,9 @@ package final class AutomationInputSourceMonitor {
     }
     package static var noChangeDetected: String {
         String(localized: "No input-source change was detected. Check that at least two input sources are enabled and that the system’s Select next source shortcut uses an unused key without modifiers. If the settings look correct, log out and back in or restart your Mac. BarShelf hasn’t retried the switch.")
+    }
+    package static var keysNotAllowed: String {
+        String(localized: "BarShelf switched the input source directly, so some apps may keep using the previous input language. macOS lets BarShelf use the system’s Select next source shortcut, which avoids this, only when BarShelf may control the whole Mac.")
     }
     package static var directSelectionLimited: String {
         String(localized: "Direct input-source selection was requested, but some apps may keep using the previous input language. For reliable switching, assign Select next source in Input menu an unused key without modifiers in Keyboard Shortcuts ▸ Input Sources.")

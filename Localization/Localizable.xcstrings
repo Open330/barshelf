@@ -2747,6 +2747,16 @@
         }
       }
     },
+    "BarShelf switched the input source directly, so some apps may keep using the previous input language. macOS lets BarShelf use the system’s Select next source shortcut, which avoids this, only when BarShelf may control the whole Mac.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BarShelf가 입력 소스를 직접 바꿨으므로 일부 앱은 이전 입력 언어를 계속 사용할 수 있습니다. 이런 문제가 없는 시스템의 ‘다음 소스 선택’ 단축키는 BarShelf가 Mac 전체를 제어할 수 있을 때만 macOS가 BarShelf에 허용합니다."
+          }
+        }
+      }
+    },
     "BarShelf was installed with Homebrew.": {
       "localizations": {
         "ko": {

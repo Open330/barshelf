@@ -19,10 +19,12 @@ final class AutomationInputSourceMonitorTests: XCTestCase {
         var relayCount = 0
         var directCount = 0
         var failSend = false
+        var canSendKeys = true
         var jobs: [Job] = []
         var states: [AutomationInputSource.Status] = []
         lazy var monitor = AutomationInputSourceMonitor(
             readSettings: { self.settings }, context: { self.context },
+            canSendKeys: { self.canSendKeys },
             relay: { _ in
                 self.relayCount += 1
                 if self.failSend { throw AutomationFailure("send failed") }
@@ -47,6 +49,20 @@ final class AutomationInputSourceMonitorTests: XCTestCase {
         f.context = .init(sourceID: "Korean", applicationPID: 12)
         f.jobs[0].action()
         XCTAssertEqual(f.states, [.checking, .needsAttention(AutomationInputSourceMonitor.directSelectionLimited)])
+    }
+
+    /// macOS 27.3 with chosen apps only: the F18 sent for ⌘Space reaches no
+    /// one, and nothing says so. Measured in a VM: whole-Mac control switches,
+    /// chosen apps do not, and direct selection works in both.
+    func testChosenAppsOnlySwitchesDirectlyBecauseKeysAreDropped() throws {
+        let f = Fixture()
+        f.canSendKeys = false
+        try f.monitor.selectNext()
+        XCTAssertEqual(f.relayCount, 0)
+        XCTAssertEqual(f.directCount, 1)
+        f.context = .init(sourceID: "Korean", applicationPID: 12)
+        f.jobs[0].action()
+        XCTAssertEqual(f.states, [.checking, .needsAttention(AutomationInputSourceMonitor.keysNotAllowed)])
     }
 
     func testUnreadableSettingsDoesNotSilentlySelectDirectlyOrSendAKey() {

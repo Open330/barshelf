@@ -24,7 +24,9 @@ package final class AutomationScript {
     package private(set) var remap: Remap?
     package private(set) var keyRemaps: [AutomationKeyRemap] = []
     private var invoking = false
-    private var reportedInputExceptions: [JSValue] = []
+    /// What BarShelf itself could not do in this callback, with the exception
+    /// the script saw for it.
+    private var nativeFailures: [(exception: JSValue, error: Error)] = []
     package var command: ((String, JSValue) throws -> Void)?
     package var report: ((String) -> Void)?
 
@@ -41,9 +43,7 @@ package final class AutomationScript {
             do { try self.command?(name, argument) }
             catch {
                 let exception = JSValue(newErrorFromMessage: error.localizedDescription, in: JSContext.current())
-                if error is AutomationInputSource.ReportedFailure, let exception {
-                    self.reportedInputExceptions.append(exception)
-                }
+                if let exception { self.nativeFailures.append((exception, error)) }
                 JSContext.current()?.exception = exception
             }
         }
@@ -105,14 +105,17 @@ package final class AutomationScript {
         guard bindings.indices.contains(index) else { return }
         context.exception = nil
         invoking = true
-        defer { invoking = false; reportedInputExceptions.removeAll() }
+        defer { invoking = false; nativeFailures.removeAll() }
         bindings[index].callback.call(withArguments: [])
         // JSValue.isEqual(_:) uses ===, preserving the exact native
         // exception's identity. A user's catch/rethrow of a different error
         // must still reach the generic script error channel.
         if let exception = context.exception,
-           reportedInputExceptions.contains(where: { exception.isEqual($0) }) {
+           let failure = nativeFailures.first(where: { exception.isEqual($0.exception) }) {
             context.exception = nil
+            // Not a mistake in the script: no "Error:", and no line, which
+            // would be one of BarShelf's own.
+            if !(failure.error is AutomationInputSource.ReportedFailure) { report?(failure.error.localizedDescription) }
         } else {
             do { try checkException() } catch { report?(error.localizedDescription) }
         }

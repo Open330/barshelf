@@ -376,6 +376,34 @@ final class AutomationTests: XCTestCase {
         XCTAssertEqual(heard, [true, false, true], "each change is told once")
     }
 
+    /// Opened while allowed, the panel is short; losing the permission makes
+    /// it taller, and its buttons went under the Dock.
+    func testAPanelThatGrowsStaysAboveTheDock() {
+        let visible = NSRect(x: 0, y: 70, width: 1024, height: 668)
+        XCTAssertEqual(AccessibilityHelper.origin(keeping: NSRect(x: 600, y: 0, width: 400, height: 315), inside: visible),
+                       NSPoint(x: 600, y: 70))
+        XCTAssertEqual(AccessibilityHelper.origin(keeping: NSRect(x: 900, y: 300, width: 400, height: 200), inside: visible),
+                       NSPoint(x: 624, y: 300))
+        let moved = NSRect(x: 100, y: 200, width: 400, height: 300)
+        XCTAssertEqual(AccessibilityHelper.origin(keeping: moved, inside: visible), moved.origin, "left where the person put it")
+        XCTAssertEqual(AccessibilityHelper.origin(keeping: NSRect(x: 0, y: 0, width: 400, height: 900), inside: visible).y, -162,
+                       "too tall: the title bar stays in reach")
+    }
+
+    /// "Could not move window" is not a mistake in the script. It said
+    /// "Error: … (line 27)" for a script of five lines.
+    func testWhatBarShelfCouldNotDoIsNotReportedAsAScriptError() throws {
+        let script = try AutomationScript(source: "barshelf.bind(['alt'], 'u', () => moveWindowToScreen(1)); barshelf.bind(['alt'], 'i', () => { throw new Error('mine'); });")
+        var reports: [String] = []
+        script.report = { reports.append($0) }
+        script.command = { _, _ in throw AutomationFailure("Could not move window.") }
+        script.invoke(0)
+        XCTAssertEqual(reports, ["Could not move window."])
+        script.invoke(1)
+        XCTAssertEqual(reports.count, 2)
+        XCTAssertTrue(reports[1].contains("Error: mine"), "a script's own error keeps its kind and line")
+    }
+
     func testAPanelOpenedWhileAllowedKeepsWatching() {
         var trusted = true
         let panel = AccessibilityHelper(isTrusted: { trusted }, allowsRemapping: { trusted })

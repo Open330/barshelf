@@ -123,7 +123,25 @@ final class AccessibilityHelper: ObservableObject {
                 self?.timer = nil
             }
         }
+        // The steps are longer than "allowed": a panel that grows downwards
+        // must not end up with its buttons under the Dock.
+        NotificationCenter.default.addObserver(forName: NSWindow.didResizeNotification, object: panel, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.keepOnScreen() }
+        }
         return panel
+    }
+
+    private func keepOnScreen() {
+        guard let panel, let screen = panel.screen ?? NSScreen.main else { return }
+        let origin = Self.origin(keeping: panel.frame, inside: screen.visibleFrame)
+        if origin != panel.frame.origin { panel.setFrameOrigin(origin) }
+    }
+
+    /// Where the panel goes so that all of it can be seen; the top wins when
+    /// it is taller than the screen.
+    static func origin(keeping frame: NSRect, inside visible: NSRect) -> NSPoint {
+        NSPoint(x: max(visible.minX, min(frame.minX, visible.maxX - frame.width)),
+                y: min(visible.maxY - frame.height, max(frame.minY, visible.minY)))
     }
 
     /// Bottom right of the screen, clear of where System Settings opens.
