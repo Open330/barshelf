@@ -242,7 +242,7 @@ public enum UpdateInstaller {
     ///   carry. A correctly signed build of a *different* product from the same
     ///   developer is not an update to this one.
     /// - Parameter beforeReplacing: runs once everything is verified and before
-    ///   anything on disk changes; throwing leaves the installed copy alone.
+    ///   the installed copy or its backup changes; throwing leaves both alone.
     /// - Returns: the installed build, with the bundle it displaced kept until
     ///   the caller confirms or rolls back.
     @discardableResult

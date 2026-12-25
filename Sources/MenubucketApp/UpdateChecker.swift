@@ -267,7 +267,8 @@ enum UpdateChecker {
             } catch {
                 installInFlight = false
                 progress.close()
-                presentInstallFailure(error, page: page)
+                // Someone who cancelled is not waiting for a reason.
+                if !Task.isCancelled { presentInstallFailure(error, page: page) }
             }
         }
         progress.canCancel = { commitPoint.cancel() }
