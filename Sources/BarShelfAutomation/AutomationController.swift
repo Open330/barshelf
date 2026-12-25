@@ -318,6 +318,9 @@ package final class AutomationController: ObservableObject {
         }
     }
 
+    /// Call when macOS may have changed what it allows: it sends no notice.
+    package func permissionMayHaveChanged() {}
+
     /// Shows the drag-in helper and calls back once macOS trusts BarShelf.
     /// The helper is a view, so the app supplies it; this target has no UI.
     package var presentAccessibilityHelper: (_ onTrusted: @escaping () -> Void) -> Void = { _ in }

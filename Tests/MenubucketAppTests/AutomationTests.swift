@@ -211,6 +211,24 @@ final class AutomationTests: XCTestCase {
         XCTAssertEqual(AutomationGeometry.movedFrame(CGRect(x: -100, y: -100, width: 1500, height: 1200), from: source, to: target), target)
     }
 
+    /// Two displays of different sizes, the second below or left of the first.
+    func testWindowMovedToAnotherDisplayAndBackEndsWhereItWas() {
+        let laptop = CGRect(x: 0, y: 33, width: 1470, height: 923)
+        for other in [CGRect(x: 1470, y: -400, width: 2560, height: 1415), CGRect(x: -1080, y: 200, width: 1080, height: 1895)] {
+            for window in [CGRect(x: 100, y: 133, width: 700, height: 500),
+                           CGRect(x: 770, y: 456, width: 700, height: 500), laptop] {
+                let there = AutomationGeometry.movedFrame(window, from: laptop, to: other)
+                XCTAssertTrue(other.insetBy(dx: -0.01, dy: -0.01).contains(there), "\(there) leaves \(other)")
+                XCTAssertEqual(AutomationGeometry.screenIndex(for: there, screens: [laptop, other]), 1)
+                let back = AutomationGeometry.movedFrame(there, from: other, to: laptop)
+                XCTAssertEqual(back.minX, window.minX, accuracy: 0.01)
+                XCTAssertEqual(back.minY, window.minY, accuracy: 0.01)
+                XCTAssertEqual(back.width, window.width, accuracy: 0.01)
+                XCTAssertEqual(back.height, window.height, accuracy: 0.01)
+            }
+        }
+    }
+
     func testSpanningWindowBelongsToDisplayWithLargestIntersection() {
         XCTAssertEqual(AutomationGeometry.screenIndex(for: CGRect(x: 800, y: 100, width: 900, height: 600), screens: [
             CGRect(x: 0, y: 0, width: 1000, height: 800), CGRect(x: 1000, y: 0, width: 1000, height: 800)
@@ -321,6 +339,141 @@ final class AutomationTests: XCTestCase {
         XCTAssertEqual(engine.stops, 1)
         let config = try JSONDecoder().decode(AutomationController.Configuration.self, from: Data(contentsOf: url))
         XCTAssertFalse(config.enabled)
+    }
+
+    private func savedExtension(enabled: Bool) throws -> URL {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
+        let url = folder.appendingPathComponent("automation.json")
+        try JSONEncoder().encode(AutomationController.Configuration(source: AutomationScript.example, enabled: enabled)).write(to: url)
+        return url
+    }
+
+    /// The panel stays open after macOS allowed BarShelf; the person can take
+    /// the permission away again right beside it.
+    func testThePanelNoticesThePermissionBeingTakenAwayAndGivenBack() {
+        var trusted = false
+        var granted = 0
+        let panel = AccessibilityHelper(isTrusted: { trusted }, allowsRemapping: { trusted })
+        panel.startWatching { granted += 1 }
+        defer { panel.close() }
+        trusted = true
+        panel.check()
+        XCTAssertTrue(panel.isTrusted)
+        XCTAssertTrue(panel.allowsRemapping)
+        XCTAssertEqual(granted, 1)
+        XCTAssertTrue(panel.isWatching, "a panel that stopped looking would go on saying BarShelf is allowed")
+        trusted = false
+        panel.check()
+        XCTAssertFalse(panel.isTrusted)
+        XCTAssertFalse(panel.allowsRemapping)
+        XCTAssertEqual(granted, 1)
+        trusted = true
+        panel.check()
+        panel.check()
+        XCTAssertTrue(panel.isTrusted)
+        XCTAssertEqual(granted, 2, "allowed again counts, but only once")
+    }
+
+    func testAPanelOpenedWhileAllowedKeepsWatching() {
+        var trusted = true
+        let panel = AccessibilityHelper(isTrusted: { trusted }, allowsRemapping: { trusted })
+        panel.startWatching {}
+        defer { panel.close() }
+        XCTAssertTrue(panel.isWatching)
+        trusted = false
+        panel.check()
+        XCTAssertFalse(panel.isTrusted)
+        panel.close()
+        XCTAssertFalse(panel.isWatching)
+    }
+
+    /// Losing the permission turns the extension off. Once it is back, "no
+    /// longer allows" is wrong, and saying nothing leaves it off unexplained.
+    func testPermissionGivenBackAfterALossSaysToTurnTheExtensionOn() throws {
+        var trusted = true
+        let engine = StubEngine()
+        let controller = AutomationController(fileURL: try savedExtension(enabled: true), makeEngine: { _ in engine },
+                                              isTrusted: { trusted }, hammerspoonRunning: { false })
+        controller.startAtLaunch()
+        trusted = false
+        engine.permissionLost?()
+        let lost = try XCTUnwrap(controller.message)
+        controller.permissionMayHaveChanged()
+        XCTAssertEqual(controller.message, lost, "still not allowed: the message is still right")
+        controller.presentAccessibilityHelper = { allowed in trusted = true; allowed() }
+        controller.requestAccessibility()
+        XCTAssertFalse(controller.isRunning, "it was turned off; the person turns it on")
+        let back = try XCTUnwrap(controller.message, "the extension is off and nothing says so")
+        XCTAssertNotEqual(back, lost)
+        trusted = false
+        controller.permissionMayHaveChanged()
+        XCTAssertEqual(controller.message, lost)
+        trusted = true
+        XCTAssertTrue(controller.apply(source: controller.source, enabled: true))
+        XCTAssertNil(controller.message)
+    }
+
+    /// The permission outlives an app update, so the new version starts the
+    /// extension without asking for anything.
+    func testAfterAnUpdateAKeptPermissionAsksForNothing() throws {
+        let engine = StubEngine()
+        let controller = AutomationController(fileURL: try savedExtension(enabled: true), makeEngine: { _ in engine },
+                                              isTrusted: { true }, hammerspoonRunning: { false })
+        controller.presentAccessibilityHelper = { _ in XCTFail("nothing to allow") }
+        controller.startAtLaunch()
+        controller.permissionMayHaveChanged()
+        XCTAssertTrue(controller.isRunning)
+        XCTAssertEqual(engine.starts, 1)
+        XCTAssertNil(controller.message)
+    }
+
+    /// macOS said no when the new version started, and yes since, without
+    /// BarShelf's panel: "Allow BarShelf below" must not stay.
+    func testPermissionThatCameBackAfterLaunchStartsTheSavedExtension() throws {
+        var trusted = false
+        let engine = StubEngine()
+        let controller = AutomationController(fileURL: try savedExtension(enabled: true), makeEngine: { _ in engine },
+                                              isTrusted: { trusted }, hammerspoonRunning: { false })
+        controller.startAtLaunch()
+        XCTAssertNotNil(controller.message)
+        controller.permissionMayHaveChanged()
+        XCTAssertFalse(controller.isRunning)
+        XCTAssertNotNil(controller.message)
+        trusted = true
+        controller.permissionMayHaveChanged()
+        XCTAssertTrue(controller.isRunning)
+        XCTAssertNil(controller.message)
+    }
+
+    /// An extension the person turned off stays off, whatever macOS allows.
+    func testPermissionNeverTurnsOnAnExtensionThatWasTurnedOff() throws {
+        let controller = AutomationController(fileURL: try savedExtension(enabled: false),
+                                              makeEngine: { _ in XCTFail("turned off"); return StubEngine() },
+                                              isTrusted: { true }, hammerspoonRunning: { false })
+        controller.startAtLaunch()
+        controller.permissionMayHaveChanged()
+        controller.presentAccessibilityHelper = { $0() }
+        controller.requestAccessibility()
+        XCTAssertFalse(controller.isRunning)
+        XCTAssertNil(controller.message)
+    }
+
+    /// The running extension notices a loss within half a minute. Until then
+    /// Settings must not show it as fine, nor keep the message once it is back.
+    func testALossSeenBeforeTheExtensionNoticesItIsSaidAndTakenBack() throws {
+        var trusted = true
+        let controller = AutomationController(fileURL: try savedExtension(enabled: true), makeEngine: { _ in StubEngine() },
+                                              isTrusted: { trusted }, hammerspoonRunning: { false })
+        controller.startAtLaunch()
+        trusted = false
+        controller.permissionMayHaveChanged()
+        XCTAssertNotNil(controller.message)
+        trusted = true
+        controller.permissionMayHaveChanged()
+        XCTAssertTrue(controller.isRunning)
+        XCTAssertNil(controller.message)
     }
 
     func testPermissionAndHammerspoonConflictsNeverStartRuntime() {

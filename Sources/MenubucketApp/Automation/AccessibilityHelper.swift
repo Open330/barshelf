@@ -21,28 +21,38 @@ import SwiftUI
 final class AccessibilityHelper: ObservableObject {
     static let shared = AccessibilityHelper()
 
-    @Published private(set) var isTrusted = AXIsProcessTrusted()
+    @Published private(set) var isTrusted: Bool
     /// Key remapping needs more than chosen apps from macOS 27.3.
-    @Published private(set) var allowsRemapping = AppControl.allowsRemapping
+    @Published private(set) var allowsRemapping: Bool
 
     private var panel: NSPanel?
     private var timer: Timer?
     private var onGranted: (() -> Void)?
+    private let readTrusted: () -> Bool
+    private let readRemapping: () -> Bool
+
+    /// The checks are parameters so tests can turn the permission on and off.
+    init(isTrusted: @escaping () -> Bool = { AXIsProcessTrusted() },
+         allowsRemapping: @escaping () -> Bool = { AppControl.allowsRemapping }) {
+        readTrusted = isTrusted
+        readRemapping = allowsRemapping
+        self.isTrusted = isTrusted()
+        self.allowsRemapping = allowsRemapping()
+    }
 
     static let settingsURL = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!
 
     /// Shows the panel and opens Accessibility settings next to it.
     /// `onGranted` runs once, when macOS reports BarShelf allowed.
     func show(onGranted: (() -> Void)? = nil) {
-        self.onGranted = onGranted
-        isTrusted = AXIsProcessTrusted()
+        isTrusted = readTrusted()
         if panel == nil { panel = makePanel() }
         place()
         NSApp.activate()
         panel?.makeKeyAndOrderFront(nil)
         // Allowed for one app is not allowed for all: more can be added.
         if !isTrusted || AppControl.isPerApp { NSWorkspace.shared.open(Self.settingsURL) }
-        startWatching()
+        startWatching(onGranted: onGranted)
     }
 
     func close() {
@@ -59,7 +69,10 @@ final class AccessibilityHelper: ObservableObject {
         NSWorkspace.shared.open(Self.settingsURL)
     }
 
-    private func startWatching() {
+    var isWatching: Bool { timer != nil }
+
+    func startWatching(onGranted: (() -> Void)? = nil) {
+        self.onGranted = onGranted
         timer?.invalidate()
         // macOS sends no notice when the switch flips; a cheap check each
         // second while the panel is up is how anyone finds out.
@@ -71,9 +84,9 @@ final class AccessibilityHelper: ObservableObject {
         check()
     }
 
-    private func check() {
-        let trusted = AXIsProcessTrusted()
-        let remapping = AppControl.allowsRemapping
+    func check() {
+        let trusted = readTrusted()
+        let remapping = readRemapping()
         if remapping != allowsRemapping { allowsRemapping = remapping }
         guard trusted != isTrusted || (trusted && onGranted != nil) else { return }
         isTrusted = trusted
