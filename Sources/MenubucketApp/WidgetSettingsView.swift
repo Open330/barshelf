@@ -1817,7 +1817,7 @@ struct WidgetSettingsView: View {
 
     /// The whole number an integer setting shows, within `integerLimit`.
     static func settingInteger(_ value: Double) -> Int {
-        Int(saturating: Swift.min(Swift.max(value, -integerLimit), integerLimit))
+        Int.saturating(Swift.min(Swift.max(value, -integerLimit), integerLimit))
     }
 
     /// Rounds to an integer and clamps to the manifest's declared min/max.
@@ -1853,9 +1853,9 @@ struct WidgetSettingsView: View {
 
     private func rangeHint(for entry: Manifest.Setting) -> String? {
         switch (entry.min, entry.max) {
-        case let (min?, max?): return String(localized: "Range \(Int(saturating: min))–\(Int(saturating: max))")
-        case let (min?, nil): return String(localized: "Min \(Int(saturating: min))", comment: "Minimum allowed value")
-        case let (nil, max?): return String(localized: "Max \(Int(saturating: max))", comment: "Maximum allowed value")
+        case let (min?, max?): return String(localized: "Range \(Int.saturating(min))–\(Int.saturating(max))")
+        case let (min?, nil): return String(localized: "Min \(Int.saturating(min))", comment: "Minimum allowed value")
+        case let (nil, max?): return String(localized: "Max \(Int.saturating(max))", comment: "Maximum allowed value")
         default: return nil
         }
     }

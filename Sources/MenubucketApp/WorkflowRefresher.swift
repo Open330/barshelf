@@ -650,7 +650,7 @@ final class WorkflowRefresher {
 
     /// An `exec` source's own `timeoutMs`: at least 1 ms, at most a day.
     nonisolated static func execTimeoutMs(_ value: Double) -> Int {
-        min(max(Int(saturating: value), 1), 86_400_000)
+        min(max(Int.saturating(value), 1), 86_400_000)
     }
 
     /// Workflow-source launch seam; the caller's matched permission is the

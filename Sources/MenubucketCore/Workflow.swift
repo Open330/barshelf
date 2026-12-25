@@ -714,7 +714,7 @@ public enum WorkflowEngine {
 
         /// Expression literals (`Double("1e400")` → ∞) and JSON settings
         /// (`1e19`) are untrusted.
-        static func clampedInt(_ value: Double) -> Int { Int(saturating: value) }
+        static func clampedInt(_ value: Double) -> Int { Int.saturating(value) }
 
         /// Longest list `array.recent` returns, whatever limit is asked for.
         static let recentCap = 1000
