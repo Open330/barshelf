@@ -7,3 +7,4 @@
 - A script widget that stops answering while it refreshes is stopped after 20 seconds and its card shows an error; the next refresh starts it again. It used to keep loading for good. Time spent on something the widget asked BarShelf for, such as a command that is still running, does not count.
 - A script widget that stops reading its messages no longer holds up the other script widgets.
 - Script widgets that repeat something on a timer pause while the screen is locked or the display is asleep, and catch up once when you are back. Timers set for one moment, such as the end of a focus session, still go off.
+- When a settings file holds something this BarShelf does not know, such as a setting from a newer version you went back from, the file is copied next to the original as `<file>.unrecognized-<date>` before a save drops it. The copy is not put back by itself.

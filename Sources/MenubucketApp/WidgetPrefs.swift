@@ -617,7 +617,7 @@ final class WidgetPrefs: ObservableObject {
     private func load() {
         // A file that cannot be read at all is moved aside before the
         // defaults below are ever saved over it.
-        guard let persisted = JSONFile.load(Persisted.self, from: fileURL) else { return }
+        guard let persisted = JSONFile.loadSettings(Persisted.self, from: fileURL) else { return }
         pinned = persisted.pinned
         settings = persisted.settings
         welcomePending = persisted.welcomePending ?? false
