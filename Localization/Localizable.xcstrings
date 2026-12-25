@@ -4529,12 +4529,12 @@
         }
       }
     },
-    "Could not %@. macOS doesn’t let BarShelf control its own windows unless it may control the whole Mac. Go to another app’s window and try again.": {
+    "Could not %@. macOS doesn’t let BarShelf control its own windows unless it may control the whole Mac. It still works in the other apps you allowed.": {
       "localizations": {
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@에 실패했습니다. BarShelf가 Mac 전체를 제어하도록 허용하지 않으면 macOS는 BarShelf가 자기 창을 제어하는 것도 막습니다. 다른 앱의 창으로 가서 다시 시도하세요."
+            "value": "%@에 실패했습니다. BarShelf가 Mac 전체를 제어하도록 허용하지 않으면 macOS는 BarShelf가 자기 창을 제어하는 것도 막습니다. 허용한 다른 앱에서는 그대로 작동합니다."
           }
         }
       }

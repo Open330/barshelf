@@ -176,7 +176,7 @@ package final class AutomationWindows {
     /// System Settings does not offer BarShelf as an app for BarShelf to
     /// control, so adding it is no advice.
     package static func ownWindowMessage(_ action: String) -> String {
-        String(localized: "Could not \(action). macOS doesn’t let BarShelf control its own windows unless it may control the whole Mac. Go to another app’s window and try again.")
+        String(localized: "Could not \(action). macOS doesn’t let BarShelf control its own windows unless it may control the whole Mac. It still works in the other apps you allowed.")
     }
 
     private static func grantMessage(_ action: String, perApp: Bool) -> String {
