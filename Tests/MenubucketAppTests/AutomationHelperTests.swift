@@ -283,6 +283,77 @@ final class AutomationHelperTests: XCTestCase {
         XCTAssertEqual(app.message, AutomationController.permissionBackMessage)
     }
 
+    /// The helper keeps the last refusal ("add Safari") and would send it
+    /// again with its next report, after the person has dealt with it.
+    func testARefusalDealtWithIsNotRepeatedByTheHelper() throws {
+        let engine = StubEngine()
+        let (server, _) = makeServer(engine: engine, owner: 1)
+        server.start()
+        let app = AutomationController(
+            fileURL: directory.appendingPathComponent("app/automation.json"),
+            makeEngine: { _ in XCTFail("the app must not run the engine itself"); return StubEngine() },
+            isTrusted: { true }, hammerspoonRunning: { false })
+        app.useHelper(AutomationHelperClient(executable: URL(fileURLWithPath: "/usr/bin/false"),
+                                             channel: channel, build: "test", appPID: 31337))
+        XCTAssertTrue(app.apply(source: AutomationScript.example, enabled: true))
+        func wait(_ done: () -> Bool) {
+            let limit = Date().addingTimeInterval(5)
+            while !done(), Date() < limit { RunLoop.current.run(until: Date().addingTimeInterval(0.02)) }
+            XCTAssertTrue(done())
+        }
+        engine.report?("add Safari")
+        wait { app.message == "add Safari" }
+
+        // Another app instance cannot clear it.
+        server.handle(.init(kind: .dismissMessage, appPID: 5))
+        XCTAssertEqual(try readStatus().message, "add Safari")
+
+        app.presentAccessibilityHelper = { $0(true) }
+        app.requestAccessibility()
+        XCTAssertNil(app.message)
+        engine.inputSourceStatusChanged?(.changed)
+        wait { app.inputSourceStatus == .changed }
+        XCTAssertNil(app.message)
+        XCTAssertTrue(app.isRunning)
+        XCTAssertEqual(engine.started, 1)
+    }
+
+    /// Turning the extension off waits for the helper. A permission that
+    /// arrives meanwhile must not start it again.
+    func testAPermissionGivenWhileTurningOffDoesNotStartTheExtension() throws {
+        let file = directory.appendingPathComponent("automation.json")
+        try JSONEncoder().encode(AutomationController.Configuration(source: AutomationScript.example, enabled: true))
+            .write(to: file)
+        var trusted = false
+        let engine = StubEngine()
+        let server = AutomationHelperServer(
+            controller: AutomationController(fileURL: file, makeEngine: { _ in engine },
+                                             isTrusted: { trusted }, hammerspoonRunning: { false }),
+            channel: channel, ownerPID: 1, build: "test")
+        server.start()
+        let app = AutomationController(
+            fileURL: file, makeEngine: { _ in XCTFail("the app must not run the engine itself"); return StubEngine() },
+            isTrusted: { trusted }, hammerspoonRunning: { false })
+        app.useHelper(AutomationHelperClient(executable: URL(fileURLWithPath: "/usr/bin/false"),
+                                             channel: channel, build: "test", appPID: 31337,
+                                             exitTimeout: 0.2, forceQuit: { _ in }))
+        app.startAtLaunch()
+        XCTAssertEqual(app.message, AutomationController.permissionNeededMessage)
+        var seen = 0
+        server.stopped = {
+            seen += 1
+            trusted = true
+            app.permissionMayHaveChanged()
+        }
+        app.disable()
+        RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+        XCTAssertEqual(seen, 1)
+        XCTAssertEqual(engine.started, 0)
+        XCTAssertFalse(app.isRunning)
+        XCTAssertFalse(app.isEnabledAtLaunch)
+        XCTAssertNil(app.message)
+    }
+
     /// An update starts the new build before the old one quits. The old
     /// app has seen the helper's new owner in its status; quitting must not
     /// stop the helper on that owner's behalf.

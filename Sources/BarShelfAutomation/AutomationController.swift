@@ -21,13 +21,19 @@ package final class AutomationController: ObservableObject {
     @Published package private(set) var draft: String?
     @Published package private(set) var message: String? {
         didSet {
-            if message == Self.permissionNeededMessage || message == Self.permissionLostMessage { stoppedForPermission = true }
+            if messageIsAboutPermission { stoppedForPermission = true }
         }
     }
     /// Not running for want of permission. Outlives the message, which an
     /// import or a script that does not compile replaces.
     private var stoppedForPermission = false
+    private var messageIsAboutPermission: Bool {
+        message == Self.permissionNeededMessage || message == Self.permissionLostMessage
+    }
+    /// Waiting for the helper runs the run loop, so a permission change can
+    /// come in halfway. It is looked at when the work is over.
     private var isApplying = false
+    private var permissionCheckIsDue = false
     @Published package private(set) var importSummary: String?
     /// Running bindings that macOS also uses for one of its shortcuts.
     @Published package private(set) var systemShortcutConflicts: [SystemShortcutConflicts.Conflict] = []
@@ -170,6 +176,9 @@ package final class AutomationController: ObservableObject {
             return false
         }
         mirror(status)
+        // Reports from before the start may have mentioned the permission;
+        // only the result counts.
+        stoppedForPermission = messageIsAboutPermission
         guard status.reply?.ok == true else { return false }
         // The helper has written the file. If it was unreadable at launch,
         // it no longer is, and must not be set aside by the next save here.
@@ -193,7 +202,7 @@ package final class AutomationController: ObservableObject {
     package func apply(source candidate: String, enabled: Bool) -> Bool {
         let nested = isApplying
         isApplying = true
-        defer { isApplying = nested }
+        defer { finishApplying(nested: nested) }
         do {
             let script = try AutomationScript(source: candidate)
             if enabled {
@@ -275,9 +284,20 @@ package final class AutomationController: ObservableObject {
         }
     }
 
+    private func finishApplying(nested: Bool) {
+        isApplying = nested
+        guard !nested, permissionCheckIsDue else { return }
+        permissionCheckIsDue = false
+        // On the next turn, so that the caller sees its own result first.
+        DispatchQueue.main.async { [weak self] in self?.permissionMayHaveChanged() }
+    }
+
     /// Disabling must always release native resources, even if the file cannot
     /// be saved or the draft being edited currently contains a syntax error.
     package func disable() {
+        let nested = isApplying
+        isApplying = true
+        defer { finishApplying(nested: nested) }
         helper?.stop()
         InAppHotkeys.shared.setAutomationKeys([])
         engine?.stop()
@@ -325,17 +345,29 @@ package final class AutomationController: ObservableObject {
     /// click.
     package func requestAccessibility() {
         presentAccessibilityHelper { [weak self] allowed in
-            guard let self, !self.isApplying else { return }
+            guard let self else { return }
+            guard !self.isApplying else { return self.permissionMayHaveChanged() }
             // `apply`, not `startAtLaunch`: a helper that could not start it
             // for want of permission is still alive, and has to be told.
             if allowed, !self.isRunning, self.launchEnabled {
                 self.apply(source: self.source, enabled: true)
             } else {
                 // What a shortcut last said about one app is being dealt with.
-                if allowed, !self.stoppedForPermission { self.message = nil }
+                if allowed, !self.stoppedForPermission { self.dismissMessage() }
                 self.permissionMayHaveChanged()
             }
         }
+    }
+
+    /// Clears the message, in the helper too.
+    package func dismissMessage() {
+        guard message != nil else { return }
+        message = nil
+        guard let helper else { return }
+        let nested = isApplying
+        isApplying = true
+        defer { finishApplying(nested: nested) }
+        helper.dismissMessage()
     }
 
     /// Call when macOS may have changed what it allows: it sends no notice.
@@ -343,7 +375,10 @@ package final class AutomationController: ObservableObject {
     /// panel when it sees a change, so that the message follows the permission.
     package func permissionMayHaveChanged() {
         // A start is waiting for the helper; its result sets the message.
-        guard !isApplying else { return }
+        guard !isApplying else {
+            permissionCheckIsDue = true
+            return
+        }
         let trusted = isTrusted()
         if isRunning {
             // The running extension notices a loss itself, within half a
@@ -352,7 +387,7 @@ package final class AutomationController: ObservableObject {
                 message = Self.permissionLostMessage
             } else {
                 stoppedForPermission = false
-                if message == Self.permissionLostMessage { message = nil }
+                if messageIsAboutPermission { message = nil }
             }
         } else if !trusted {
             if message == Self.permissionBackMessage { message = Self.permissionLostMessage }

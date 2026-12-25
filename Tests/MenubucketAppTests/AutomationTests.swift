@@ -505,6 +505,45 @@ final class AutomationTests: XCTestCase {
         XCTAssertTrue(controller.isRunning)
     }
 
+    /// macOS allows BarShelf just after a start was refused. The panel tells
+    /// that only once, so it must not be lost.
+    func testAPermissionGivenDuringAStartIsNotMissed() throws {
+        var trusted = false
+        var givenHalfway = false
+        var controller: AutomationController!
+        let engine = StubEngine()
+        controller = AutomationController(fileURL: try savedExtension(enabled: true), makeEngine: { _ in engine }, isTrusted: {
+            guard givenHalfway else { return trusted }
+            givenHalfway = false
+            trusted = true
+            controller.permissionMayHaveChanged()
+            return false
+        }, hammerspoonRunning: { false })
+        givenHalfway = true
+        controller.startAtLaunch()
+        let limit = Date().addingTimeInterval(5)
+        while !controller.isRunning, Date() < limit { RunLoop.current.run(until: Date().addingTimeInterval(0.02)) }
+        XCTAssertTrue(controller.isRunning)
+        XCTAssertEqual(engine.starts, 1)
+        XCTAssertNil(controller.message)
+    }
+
+    /// Saving an edit while the permission is away leaves the old script
+    /// running, with a message that must go when the permission is back.
+    func testARefusedEditStopsAskingOnceThePermissionIsBack() throws {
+        var trusted = true
+        let controller = AutomationController(fileURL: try savedExtension(enabled: true), makeEngine: { _ in StubEngine() },
+                                              isTrusted: { trusted }, hammerspoonRunning: { false })
+        controller.startAtLaunch()
+        trusted = false
+        XCTAssertFalse(controller.apply(source: AutomationScript.example, enabled: true))
+        XCTAssertEqual(controller.message, AutomationController.permissionNeededMessage)
+        XCTAssertTrue(controller.isRunning)
+        trusted = true
+        controller.permissionMayHaveChanged()
+        XCTAssertNil(controller.message)
+    }
+
     /// An extension the person turned off stays off, whatever macOS allows.
     func testPermissionNeverTurnsOnAnExtensionThatWasTurnedOff() throws {
         let controller = AutomationController(fileURL: try savedExtension(enabled: false),
