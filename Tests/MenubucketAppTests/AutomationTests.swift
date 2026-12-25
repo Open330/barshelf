@@ -599,6 +599,8 @@ final class AutomationTests: XCTestCase {
             XCTAssertTrue(general.contains(AppControl.settingsPath(perApp: perApp)))
         }
         XCTAssertNotEqual(AppControl.settingsPath(perApp: true), AppControl.settingsPath(perApp: false))
+        let own = AutomationWindows.ownWindowMessage("move window")
+        XCTAssertFalse(own.contains(AppControl.settingsPath(perApp: true)), "System Settings does not offer BarShelf to itself")
     }
 
     func testAnAppIsAskedAboutOnceUntilItIsAllowed() {

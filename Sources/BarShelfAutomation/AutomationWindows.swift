@@ -149,6 +149,7 @@ package final class AutomationWindows {
             _ = attribute(element, kAXFocusedWindowAttribute)
         }
         NSLog("BarShelf automation: %@ failed, macOS does not allow controlling %@", action, app.bundleIdentifier ?? "an app")
+        if let id = app.bundleIdentifier, id == Bundle.main.bundleIdentifier { return AutomationFailure(Self.ownWindowMessage(action)) }
         return AutomationFailure(Self.failureMessage(.apiDisabled, action: action, app: app.localizedName, trusted: true, perApp: true))
     }
 
@@ -170,6 +171,12 @@ package final class AutomationWindows {
         default:
             return String(localized: "Could not \(action). This app doesn’t let other apps do that.")
         }
+    }
+
+    /// System Settings does not offer BarShelf as an app for BarShelf to
+    /// control, so adding it is no advice.
+    package static func ownWindowMessage(_ action: String) -> String {
+        String(localized: "Could not \(action). macOS doesn’t let BarShelf control its own windows unless it may control the whole Mac. Go to another app’s window and try again.")
     }
 
     private static func grantMessage(_ action: String, perApp: Bool) -> String {

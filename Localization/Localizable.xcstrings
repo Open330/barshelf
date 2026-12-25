@@ -4529,6 +4529,16 @@
         }
       }
     },
+    "Could not %@. macOS doesn’t let BarShelf control its own windows unless it may control the whole Mac. Go to another app’s window and try again.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@에 실패했습니다. BarShelf가 Mac 전체를 제어하도록 허용하지 않으면 macOS는 BarShelf가 자기 창을 제어하는 것도 막습니다. 다른 앱의 창으로 가서 다시 시도하세요."
+          }
+        }
+      }
+    },
     "Could not create instance \"%@\": %@": {
       "extractionState": "stale",
       "localizations": {
@@ -8508,12 +8518,12 @@
         }
       }
     },
-    "Key remapping is off. macOS allows it only when BarShelf may control the whole Mac, not just chosen apps. To use it, remove BarShelf from the list with −, add it again, and click Override System Protections. That also lets BarShelf read everything on this Mac; shortcuts work without it.": {
+    "Key remapping is off. macOS allows it only when BarShelf may control the whole Mac, not just chosen apps. To use it, remove BarShelf from the list with −, add it again, click Override System Protections, then turn the extension on again. That also lets BarShelf read everything on this Mac; shortcuts work without it.": {
       "localizations": {
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "키 리매핑이 꺼져 있습니다. macOS는 앱을 골라 허용했을 때가 아니라 BarShelf가 Mac 전체를 제어할 수 있을 때만 키 리매핑을 허용합니다. 사용하려면 목록에서 −로 BarShelf를 제거하고 다시 추가한 다음 Override System Protections를 클릭하세요. 그러면 BarShelf가 이 Mac의 모든 것을 읽을 수도 있습니다. 단축키는 이 설정 없이도 작동합니다."
+            "value": "키 리매핑이 꺼져 있습니다. macOS는 앱을 골라 허용했을 때가 아니라 BarShelf가 Mac 전체를 제어할 수 있을 때만 키 리매핑을 허용합니다. 사용하려면 목록에서 −로 BarShelf를 제거하고 다시 추가해 Override System Protections를 클릭한 다음, 확장을 다시 켜세요. 그러면 BarShelf가 이 Mac의 모든 것을 읽을 수도 있습니다. 단축키는 이 설정 없이도 작동합니다."
           }
         }
       }

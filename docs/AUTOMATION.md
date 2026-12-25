@@ -152,8 +152,9 @@ Key remapping (`remapFn`, `remapKeys`) does not work with chosen apps: macOS sen
 BarShelf no keys, even with Input Monitoring on. It needs **Override System
 Protections** instead of **Choose Apps**, which lets BarShelf read and control
 everything on the Mac. To change an existing entry, remove it with − and add it
-again. Settings says so while a running extension has remaps macOS does not allow;
-they start within 30 seconds of allowing it. Shortcuts work either way.
+again, then turn the extension on again. Settings says so while a running extension
+has remaps macOS does not allow. Shortcuts work either way, except on BarShelf's own
+windows, which System Settings does not offer to add.
 
 If keyboard event tap creation fails, BarShelf
 reports it; follow any Input Monitoring request from macOS and restart the app.

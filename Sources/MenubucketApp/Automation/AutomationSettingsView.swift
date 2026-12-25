@@ -14,7 +14,7 @@ struct AutomationSettingsView: View {
     /// Why the remapped keys of a running extension do nothing, and what
     /// it takes to change that.
     static var remappingOffMessage: String {
-        String(localized: "Key remapping is off. macOS allows it only when BarShelf may control the whole Mac, not just chosen apps. To use it, remove BarShelf from the list with −, add it again, and click Override System Protections. That also lets BarShelf read everything on this Mac; shortcuts work without it.")
+        String(localized: "Key remapping is off. macOS allows it only when BarShelf may control the whole Mac, not just chosen apps. To use it, remove BarShelf from the list with −, add it again, click Override System Protections, then turn the extension on again. That also lets BarShelf read everything on this Mac; shortcuts work without it.")
     }
 
     init(controller: AutomationController) {
