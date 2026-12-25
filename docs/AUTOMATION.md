@@ -137,7 +137,26 @@ list and turn it on. The panel notices when macOS allows BarShelf and starts an
 extension saved as enabled. If BarShelf is listed and on but still not
 allowed (an old copy of the app was added), remove it with − and drag it in
 again. `barshelf accessibility` (or `open barshelf://accessibility`) opens the
-same panel, so a Mac set up over ssh needs only the drag. If keyboard event tap creation fails, BarShelf
+same panel, so a Mac set up over ssh needs only the drag.
+
+From macOS 27.3 the page is called **System & App Protection Override**, takes no
+dropped app, and asks which apps BarShelf may control. The panel lists the steps:
+add BarShelf with **+**, click **Choose Apps**, add the apps whose windows you
+want to move or focus, change **Ask First** to **Always**, then **Done**. BarShelf
+does nothing in an app you did not add: a window action on it says which app to
+add, macOS asks about it once (again after the extension restarts, if you still have
+not allowed it), and `rotateWindows` passes over its windows. To add or change an
+app later, click ⓘ next to BarShelf in the list.
+
+Key remapping (`remapFn`, `remapKeys`) does not work with chosen apps: macOS sends
+BarShelf no keys, even with Input Monitoring on. It needs **Override System
+Protections** instead of **Choose Apps**, which lets BarShelf read and control
+everything on the Mac. To change an existing entry, remove it with − and add it
+again, then turn the extension on again. Settings says so while a running extension
+has remaps macOS does not allow. Shortcuts work either way, except on BarShelf's own
+windows, which System Settings does not offer to add.
+
+If keyboard event tap creation fails, BarShelf
 reports it; follow any Input Monitoring request from macOS and restart the app.
 Permission cannot be granted by an extension itself.
 

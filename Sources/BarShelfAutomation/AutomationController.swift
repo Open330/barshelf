@@ -185,7 +185,7 @@ package final class AutomationController: ObservableObject {
             let script = try AutomationScript(source: candidate)
             if enabled {
                 guard isTrusted() else {
-                    throw AutomationFailure(String(localized: "Grant Accessibility access below, then enable the extension again."))
+                    throw AutomationFailure(String(localized: "Allow BarShelf below, then enable the extension again."))
                 }
                 guard !hammerspoonRunning() else {
                     throw AutomationFailure(String(localized: "Quit Hammerspoon before enabling this extension so the same keys are not handled twice."))
@@ -205,7 +205,7 @@ package final class AutomationController: ObservableObject {
             replacement?.permissionLost = { [weak self, weak replacement] in
                 guard let self, let replacement, self.engine === replacement else { return }
                 self.disable()
-                self.message = String(localized: "Accessibility access was removed. Grant access and enable the extension again.")
+                self.message = String(localized: "macOS no longer allows BarShelf to control apps. Allow it again, then enable the extension.")
             }
             replacement?.inputSourceStatusChanged = { [weak self, weak replacement] status in
                 // Only the engine that is running now may report: a
@@ -312,7 +312,9 @@ package final class AutomationController: ObservableObject {
         presentAccessibilityHelper { [weak self] in
             guard let self else { return }
             self.message = nil
-            if !self.isRunning { self.startAtLaunch() }
+            // `apply`, not `startAtLaunch`: a helper that could not start it
+            // for want of permission is still alive, and has to be told.
+            if !self.isRunning, self.launchEnabled { self.apply(source: self.source, enabled: true) }
         }
     }
 

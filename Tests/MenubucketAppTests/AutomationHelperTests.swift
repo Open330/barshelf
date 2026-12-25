@@ -207,6 +207,39 @@ final class AutomationHelperTests: XCTestCase {
         XCTAssertEqual(forced, [getpid()])
     }
 
+    /// The helper comes up before macOS allows BarShelf and stays, not
+    /// running anything. Allowing it must start the saved extension there.
+    func testAllowingBarShelfStartsTheExtensionInAHelperThatIsWaiting() throws {
+        let file = directory.appendingPathComponent("automation.json")
+        try JSONEncoder().encode(AutomationController.Configuration(source: AutomationScript.example, enabled: true))
+            .write(to: file)
+        var trusted = false
+        let engine = StubEngine()
+        let server = AutomationHelperServer(
+            controller: AutomationController(fileURL: file, makeEngine: { _ in engine },
+                                             isTrusted: { trusted }, hammerspoonRunning: { false }),
+            channel: channel, ownerPID: 1, build: "test")
+        server.start()
+        let client = AutomationHelperClient(executable: URL(fileURLWithPath: "/usr/bin/false"),
+                                            channel: channel, build: "test", appPID: 31337)
+        let app = AutomationController(
+            fileURL: file, makeEngine: { _ in XCTFail("the app must not run the engine itself"); return StubEngine() },
+            isTrusted: { trusted }, hammerspoonRunning: { false })
+        app.useHelper(client)
+        app.startAtLaunch()
+        XCTAssertFalse(app.isRunning)
+        XCTAssertEqual(engine.started, 0)
+
+        app.presentAccessibilityHelper = { allowed in
+            trusted = true
+            allowed()
+        }
+        app.requestAccessibility()
+        XCTAssertTrue(app.isRunning)
+        XCTAssertEqual(engine.started, 1)
+        XCTAssertNil(app.message)
+    }
+
     /// An update starts the new build before the old one quits. The old
     /// app has seen the helper's new owner in its status; quitting must not
     /// stop the helper on that owner's behalf.

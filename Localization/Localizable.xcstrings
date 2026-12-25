@@ -1118,6 +1118,16 @@
         }
       }
     },
+    "1. In the list that opened, click + and choose BarShelf.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1. 열린 목록에서 +를 클릭하고 BarShelf를 선택하세요."
+          }
+        }
+      }
+    },
     "100": {
       "localizations": {
         "ko": {
@@ -1138,12 +1148,32 @@
         }
       }
     },
+    "2. Click Choose Apps, then + to add the apps whose windows you want to move or focus.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "2. ‘앱 선택’을 클릭한 후 +로 창을 옮기거나 전환할 앱을 추가하세요."
+          }
+        }
+      }
+    },
     "3": {
       "localizations": {
         "ko": {
           "stringUnit": {
             "state": "translated",
             "value": "3"
+          }
+        }
+      }
+    },
+    "3. Change Ask First to Always next to each app, then click Done.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "3. 각 앱 옆의 ‘먼저 물어보기’를 ‘항상’으로 바꾸고 ‘완료’를 클릭하세요."
           }
         }
       }
@@ -1451,16 +1481,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "강조 색상"
-          }
-        }
-      }
-    },
-    "Accessibility access was removed. Grant access and enable the extension again.": {
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "손쉬운 사용 접근 권한이 제거되었습니다. 접근을 허용한 후 확장을 다시 켜세요."
           }
         }
       }
@@ -1873,6 +1893,26 @@
         }
       }
     },
+    "Allow BarShelf below, then enable the extension again.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "아래에서 BarShelf를 허용한 다음 확장을 다시 켜세요."
+          }
+        }
+      }
+    },
+    "Allow BarShelf in %@, then enable the extension again.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@에서 BarShelf를 허용한 후 확장을 다시 켜세요."
+          }
+        }
+      }
+    },
     "Allow BarShelf in System Settings → Privacy & Security → Accessibility, then enable the extension again.": {
       "extractionState": "stale",
       "localizations": {
@@ -1885,6 +1925,7 @@
       }
     },
     "Allow BarShelf in System Settings ▸ Privacy & Security ▸ Accessibility, then enable the extension again.": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -3186,12 +3227,12 @@
         }
       }
     },
-    "Cannot start keyboard monitoring. Check Accessibility permission for this BarShelf build; if macOS requests Input Monitoring, allow it and restart BarShelf.": {
+    "Cannot start keyboard monitoring. Check that BarShelf is allowed in %@; if macOS requests Input Monitoring, allow it and restart BarShelf.": {
       "localizations": {
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "키보드 모니터링을 시작할 수 없습니다. 이 BarShelf 빌드의 손쉬운 사용 권한을 확인하세요. macOS가 입력 모니터링 권한을 요청하면 허용하고 BarShelf를 재시작하세요."
+            "value": "키보드 모니터링을 시작할 수 없습니다. %@에서 BarShelf가 허용되어 있는지 확인하세요. macOS가 입력 모니터링을 요청하면 허용하고 BarShelf를 재시작하세요."
           }
         }
       }
@@ -3676,6 +3717,16 @@
         }
       }
     },
+    "Choose Apps to Control…": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "제어할 앱 선택…"
+          }
+        }
+      }
+    },
     "Choose App…": {
       "localizations": {
         "ko": {
@@ -3753,6 +3804,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "init.lua 탐색 프로필이나 .js 확장을 선택하세요."
+          }
+        }
+      }
+    },
+    "Choose the apps BarShelf may control": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BarShelf가 제어할 앱을 선택하세요"
           }
         }
       }
@@ -4396,6 +4457,16 @@
         }
       }
     },
+    "Could not %@. Allow BarShelf in %@, then try again.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@에 실패했습니다. %2$@에서 BarShelf를 허용한 후 다시 시도하세요."
+          }
+        }
+      }
+    },
     "Could not %@. Allow BarShelf in System Settings › Privacy & Security › Accessibility, then try again.": {
       "extractionState": "stale",
       "localizations": {
@@ -4408,6 +4479,7 @@
       }
     },
     "Could not %@. Allow BarShelf in System Settings ▸ Privacy & Security ▸ Accessibility, then try again.": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -4443,6 +4515,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@에 실패했습니다. 이 앱은 다른 앱이 이 작업을 하도록 허용하지 않습니다."
+          }
+        }
+      }
+    },
+    "Could not %@. macOS doesn’t let BarShelf control %@. If macOS is asking, allow it there. Otherwise add %@ to BarShelf’s apps in %@, then try again.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@에 실패했습니다. macOS에서 BarShelf가 %2$@ 앱을 제어하도록 허용하지 않았습니다. macOS가 묻고 있다면 허용하세요. 아니면 %4$@에서 BarShelf의 앱 목록에 %3$@ 앱을 추가한 후 다시 시도하세요."
+          }
+        }
+      }
+    },
+    "Could not %@. macOS doesn’t let BarShelf control its own windows unless it may control the whole Mac. It still works in the other apps you allowed.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@에 실패했습니다. BarShelf가 Mac 전체를 제어하도록 허용하지 않으면 macOS는 BarShelf가 자기 창을 제어하는 것도 막습니다. 허용한 다른 앱에서는 그대로 작동합니다."
           }
         }
       }
@@ -6985,16 +7077,6 @@
         }
       }
     },
-    "Grant Accessibility access below, then enable the extension again.": {
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "아래에서 손쉬운 사용 접근을 허용한 후 확장을 다시 켜세요."
-          }
-        }
-      }
-    },
     "Graph": {
       "comment": "Menu bar style preset",
       "localizations": {
@@ -8426,6 +8508,26 @@
         }
       }
     },
+    "Key remapping does not work with chosen apps. It needs Override System Protections in step 2, which lets BarShelf read and control everything on this Mac.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "앱을 골라 허용하면 키 리매핑은 작동하지 않습니다. 키 리매핑을 쓰려면 2단계에서 Override System Protections를 선택해야 하며, 그러면 BarShelf가 이 Mac의 모든 것을 읽고 제어할 수 있습니다."
+          }
+        }
+      }
+    },
+    "Key remapping is off. macOS allows it only when BarShelf may control the whole Mac, not just chosen apps. To use it, remove BarShelf from the list with −, add it again, click Override System Protections, then turn the extension on again. That also lets BarShelf read everything on this Mac; shortcuts work without it.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "키 리매핑이 꺼져 있습니다. macOS는 앱을 골라 허용했을 때가 아니라 BarShelf가 Mac 전체를 제어할 수 있을 때만 키 리매핑을 허용합니다. 사용하려면 목록에서 −로 BarShelf를 제거하고 다시 추가해 Override System Protections를 클릭한 다음, 확장을 다시 켜세요. 그러면 BarShelf가 이 Mac의 모든 것을 읽을 수도 있습니다. 단축키는 이 설정 없이도 작동합니다."
+          }
+        }
+      }
+    },
     "Key remaps require supported from/to key names.": {
       "localizations": {
         "ko": {
@@ -8513,6 +8615,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Hammerspoon에서 가져온 키보드 단축키와 창 제어입니다."
+          }
+        }
+      }
+    },
+    "Keyboard shortcuts can run now.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이제 키보드 단축키가 작동합니다."
           }
         }
       }
@@ -9790,6 +9902,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@(으)로 이동함"
+          }
+        }
+      }
+    },
+    "Moving and focusing windows works in the apps set to Always. To add or change one, click ⓘ next to BarShelf in the list.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "창 이동과 전환은 ‘항상’으로 설정한 앱에서 작동합니다. 앱을 추가하거나 바꾸려면 목록에서 BarShelf 옆의 ⓘ를 클릭하세요."
           }
         }
       }
@@ -15470,12 +15592,32 @@
         }
       }
     },
+    "System Settings ▸ Privacy & Security ▸ Accessibility": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "시스템 설정 ▸ 개인정보 보호 및 보안 ▸ 손쉬운 사용"
+          }
+        }
+      }
+    },
     "System Settings ▸ Privacy & Security ▸ Accessibility is open. Drag this icon into its list, then turn BarShelf on.": {
       "localizations": {
         "ko": {
           "stringUnit": {
             "state": "translated",
             "value": "시스템 설정 ▸ 개인정보 보호 및 보안 ▸ 손쉬운 사용을 열었습니다. 이 아이콘을 목록으로 끌어 넣고 BarShelf를 켜세요."
+          }
+        }
+      }
+    },
+    "System Settings ▸ Privacy & Security ▸ System & App Protection Override": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "시스템 설정 ▸ 개인정보 보호 및 보안 ▸ 시스템 및 앱 보호 기능 오버라이드"
           }
         }
       }
@@ -16071,6 +16213,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "온라인 위젯 목록을 쓸 수 없어 BarShelf에 들어 있는 위젯을 보여 줍니다."
+          }
+        }
+      }
+    },
+    "The page is %@. BarShelf is allowed only once at least one app is added.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "설정 위치는 %@입니다. 앱을 하나 이상 추가해야 BarShelf가 허용됩니다."
           }
         }
       }
@@ -19349,6 +19501,16 @@
         }
       }
     },
+    "macOS allows BarShelf.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS에서 BarShelf가 허용되었습니다."
+          }
+        }
+      }
+    },
     "macOS couldn’t confirm hiding the Apple Dock, so it is still showing. Choose Instead of the Apple Dock again to retry.": {
       "localizations": {
         "ko": {
@@ -19375,6 +19537,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "macOS가 BarShelf의 설정 파일 쓰기를 허용하지 않았습니다."
+          }
+        }
+      }
+    },
+    "macOS no longer allows BarShelf to control apps. Allow it again, then enable the extension.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS가 더 이상 BarShelf의 앱 제어를 허용하지 않습니다. 다시 허용한 후 확장을 켜세요."
           }
         }
       }

@@ -9,6 +9,13 @@ struct AutomationSettingsView: View {
     private var draft: String { controller.draft ?? controller.source }
     private var hasUnsavedChanges: Bool { controller.draft != nil }
     @State private var displays: [AutomationWindows.Display] = []
+    @State private var allowsRemapping = AppControl.allowsRemapping
+
+    /// Why the remapped keys of a running extension do nothing, and what
+    /// it takes to change that.
+    static var remappingOffMessage: String {
+        String(localized: "Key remapping is off. macOS allows it only when BarShelf may control the whole Mac, not just chosen apps. To use it, remove BarShelf from the list with −, add it again, click Override System Protections, then turn the extension on again. That also lets BarShelf read everything on this Mac; shortcuts work without it.")
+    }
 
     init(controller: AutomationController) {
         self.controller = controller
@@ -30,11 +37,14 @@ struct AutomationSettingsView: View {
                 statusLabel
                 Text("Global shortcuts, key remapping, and window navigation. Quit Hammerspoon and disable matching Karabiner rules before enabling.")
                     .font(.caption).foregroundStyle(.secondary)
-                Button("Allow in Accessibility…") { controller.requestAccessibility() }
+                Button(AppControl.isPerApp ? String(localized: "Choose Apps to Control…") : String(localized: "Allow in Accessibility…")) { controller.requestAccessibility() }
                 // The input status below says it already; not twice.
                 if let message = controller.message, message != controller.inputSourceStatus.message {
                     // A warning carries its symbol as well as its colour.
                     StatusBanner(tone: .warning, message: message)
+                }
+                if controller.isRunning, !allowsRemapping, controller.savedSummary()?.remaps ?? 0 > 0 {
+                    StatusBanner(tone: .warning, message: Self.remappingOffMessage)
                 }
                 if controller.isRunning { inputSourceStatusView }
                 ForEach(controller.systemShortcutConflicts) { conflict in
@@ -50,9 +60,14 @@ struct AutomationSettingsView: View {
                     }
                 }
             } header: { Text("Keyboard & Windows").settingsSectionTitle() }
-            .onAppear { controller.refreshSystemShortcutConflicts() }
+            .onAppear {
+                controller.refreshSystemShortcutConflicts()
+                allowsRemapping = AppControl.allowsRemapping
+            }
+            .onChange(of: controller.isRunning) { allowsRemapping = AppControl.allowsRemapping }
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
                 controller.refreshSystemShortcutConflicts()
+                allowsRemapping = AppControl.allowsRemapping
             }
 
             SwiftUI.Section {

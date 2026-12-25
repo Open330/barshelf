@@ -76,7 +76,7 @@ package final class AutomationKeyTap: Sendable {
                 tap.apply(type: type, to: event)
                 return Unmanaged.passUnretained(event)
             }, userInfo: Unmanaged.passUnretained(self).toOpaque()) else {
-                throw AutomationFailure(String(localized: "Cannot start keyboard monitoring. Check Accessibility permission for this BarShelf build; if macOS requests Input Monitoring, allow it and restart BarShelf."))
+                throw AutomationFailure(String(localized: "Cannot start keyboard monitoring. Check that BarShelf is allowed in \(AppControl.settingsPath); if macOS requests Input Monitoring, allow it and restart BarShelf."))
             }
         guard let newSource = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, newPort, 0) else {
             CFMachPortInvalidate(newPort)
