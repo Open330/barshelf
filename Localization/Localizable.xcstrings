@@ -1925,6 +1925,7 @@
       }
     },
     "Allow BarShelf in System Settings ▸ Privacy & Security ▸ Accessibility, then enable the extension again.": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -4478,6 +4479,7 @@
       }
     },
     "Could not %@. Allow BarShelf in System Settings ▸ Privacy & Security ▸ Accessibility, then try again.": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
