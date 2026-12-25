@@ -11,3 +11,5 @@
 - A keyboard extension file BarShelf cannot read is no longer overwritten by the next change: it is set aside as `automation.json.corrupt-<date>`, and Settings says where. Permission records written by a newer BarShelf are copied before a save would drop them.
 - Text you are still typing in a widget's settings, a Custom name, or a dock profile's name is saved when you quit BarShelf or update it from inside the app. It used to be lost.
 - Typing a very long number into a widget's whole-number setting no longer quits BarShelf: digits past 9007199254740991 are not taken. A widget that sends an enormous countdown or time limit no longer quits it either. A number hundreds of digits long pasted into a decimal setting no longer stops settings from being saved.
+- Pressing Cancel while an app update is being verified now stops it. The panel closed, but BarShelf was replaced and restarted anyway. Once the replacement has begun, Cancel is turned off.
+- One-time codes and passwords you copy from BarShelf stay on this Mac: Universal Clipboard no longer offers them to your iPhone, iPad, or other Macs, where BarShelf could not clear them.

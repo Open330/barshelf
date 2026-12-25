@@ -867,10 +867,14 @@ final class WidgetInstaller {
 final class DownloadProgressPanel: NSObject {
     /// Invoked on the main thread when the user presses Cancel.
     var onCancel: (() -> Void)?
+    /// Asked first; false keeps the panel up, because the work can no longer
+    /// be stopped.
+    var canCancel: () -> Bool = { true }
 
     private var panel: NSPanel?
     private let indicator = NSProgressIndicator()
     private let label: NSTextField
+    private let cancelButton = NSButton(title: String(localized: "Cancel"), target: nil, action: nil)
     private let title: String
 
     /// The app update reuses this panel, so the wording is a parameter — the
@@ -909,12 +913,11 @@ final class DownloadProgressPanel: NSObject {
         indicator.startAnimation(nil)
         content.addSubview(indicator)
 
-        let cancel = NSButton(
-            title: String(localized: "Cancel"), target: self, action: #selector(cancelClicked)
-        )
-        cancel.bezelStyle = .rounded
-        cancel.frame = NSRect(x: 232, y: 8, width: 88, height: 28)
-        content.addSubview(cancel)
+        cancelButton.target = self
+        cancelButton.action = #selector(cancelClicked)
+        cancelButton.bezelStyle = .rounded
+        cancelButton.frame = NSRect(x: 232, y: 8, width: 88, height: 28)
+        content.addSubview(cancelButton)
 
         let panel = NSPanel(
             contentRect: content.frame,
@@ -960,7 +963,16 @@ final class DownloadProgressPanel: NSObject {
         panel = nil
     }
 
+    /// For work past the point where it can be stopped.
+    func disableCancel() {
+        cancelButton.isEnabled = false
+    }
+
     @objc private func cancelClicked() {
+        guard canCancel() else {
+            disableCancel()
+            return
+        }
         onCancel?()
         close()
     }

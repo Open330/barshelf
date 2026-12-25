@@ -502,6 +502,39 @@ final class UpdateInstallerTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: previous.path))
     }
 
+    /// Cancel pressed while the download is verified: nothing is replaced.
+    func testACancelledUpdateLeavesTheInstalledCopy() throws {
+        let (source, team) = try borrowSignedBundle()
+        let archive = root.appendingPathComponent("update.zip")
+        try zip(source, to: archive)
+        let installed = try makeApp(named: source.lastPathComponent, in: root, version: "1.0.0")
+
+        let point = UpdateCommitPoint()
+        XCTAssertTrue(point.cancel())
+        XCTAssertThrowsError(
+            try UpdateInstaller.install(
+                archive: archive, replacing: installed,
+                expectedTeam: team, expectedBundleID: nil, checkGatekeeper: false,
+                beforeReplacing: { try point.commit() }
+            )
+        ) { XCTAssertTrue($0 is CancellationError, "\($0)") }
+        XCTAssertEqual(UpdateInstaller.installedVersion(of: installed), "1.0.0")
+    }
+
+    func testAnUpdateThatWentAheadCannotBeCancelled() throws {
+        let point = UpdateCommitPoint()
+        try point.commit()
+        XCTAssertFalse(point.cancel())
+        XCTAssertNoThrow(try point.commit())
+    }
+
+    func testACancelledUpdateCannotGoAhead() {
+        let point = UpdateCommitPoint()
+        XCTAssertTrue(point.cancel())
+        XCTAssertTrue(point.cancel())
+        XCTAssertThrowsError(try point.commit()) { XCTAssertTrue($0 is CancellationError) }
+    }
+
     /// A genuine build for a newer macOS is refused before it displaces the
     /// copy that still runs here.
     func testAnUpdateForANewerMacOSIsRefusedAndTheInstalledCopySurvives() throws {
