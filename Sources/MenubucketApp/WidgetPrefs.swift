@@ -265,11 +265,11 @@ final class WidgetPrefs: ObservableObject {
     }
 
     /// Runs `change` as one undo step: ⌘Z puts every widget back where it
-    /// was and ⇧⌘Z does it again. `restored` runs after either, so whoever
-    /// shows the layout can redraw it.
+    /// was and ⇧⌘Z does it again. `restored` runs after either with the layout
+    /// it replaced, so the runtime can carry out the difference.
     func changeLayout(
         _ name: String, undoManager: UndoManager?, _ change: () -> Void,
-        restored: @escaping () -> Void = {}
+        restored: @escaping (LayoutState) -> Void = { _ in }
     ) {
         let before = layoutState
         change()
@@ -278,13 +278,13 @@ final class WidgetPrefs: ObservableObject {
 
     private func registerLayoutUndo(
         _ name: String, back target: LayoutState, undoManager: UndoManager?,
-        restored: @escaping () -> Void
+        restored: @escaping (LayoutState) -> Void
     ) {
         guard let undoManager, layoutState != target else { return }
         undoManager.registerUndo(withTarget: self) { prefs in
             let now = prefs.layoutState
             prefs.restoreLayout(target)
-            restored()
+            restored(now)
             // Registered while undoing, so it becomes the redo (and back).
             prefs.registerLayoutUndo(name, back: now, undoManager: undoManager, restored: restored)
         }

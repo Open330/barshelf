@@ -12,7 +12,7 @@ struct SearchHit: Identifiable {
     let widgetName: String
     let pageIndex: Int
     let text: String
-    let action: NodeAction?
+    var action: NodeAction?
 }
 
 /// Unified search over widget names and the text nodes of each widget's
@@ -231,7 +231,7 @@ struct SearchOverlay: View {
         guard !needle.isEmpty else { return [] }
         var results: [SearchHit] = []
         // A reading shown twice (a list and its summary) is one result.
-        var seen: Set<String> = []
+        var seen: [String: SeenText] = [:]
         for (pageIndex, page) in pages.enumerated() {
             for widget in page.widgets {
                 let name = widget.displayName
@@ -256,20 +256,42 @@ struct SearchOverlay: View {
         return Array(results.prefix(30))
     }
 
+    /// A text already found: its place in the results and what pressing it
+    /// on the card does.
+    private struct SeenText {
+        let index: Int
+        let action: NodeAction?
+    }
+
     private static func collect(
         node: UINode, needle: SearchMatcher, widget: LoadedWidget, names: [String?], nameMatches: Bool,
-        pageIndex: Int, seen: inout Set<String>, into results: inout [SearchHit]
+        pageIndex: Int, seen: inout [String: SeenText], into results: inout [SearchHit]
     ) {
-        if let text = node.text,
-           needle.matches(text) || (!nameMatches && needle.matches(any: [text] + names)),
-           seen.insert("\(widget.id)\u{0}\(text)").inserted {
+        // Not on the card, so nothing in it is a result.
+        if node.hidden == true { return }
+        // A button's title is found too, but Return only shows a button that
+        // runs something; pressing it stays a click. A button may carry its
+        // title in `text`.
+        let safeAction = node.action.flatMap { $0.copiesOrOpens ? $0 : nil }
+        let shown = [(node.text, node.type == "button" ? safeAction : node.action)]
+            + [node.title, node.subtitle, node.label].map { ($0, safeAction) }
+        for case let (text?, action) in shown
+        where needle.matches(text) || (!nameMatches && needle.matches(any: [text] + names)) {
+            let key = "\(widget.id)\u{0}\(text)"
+            if let first = seen[key] {
+                // "Open" on every row is one result, which cannot know the
+                // row meant: it shows the widget and does nothing more.
+                if let own = node.action, own != first.action { results[first.index].action = nil }
+                continue
+            }
+            seen[key] = SeenText(index: results.count, action: node.action)
             results.append(SearchHit(
                 id: "\(widget.id)-\(node.id ?? text)-\(results.count)",
                 widgetID: widget.id, widgetName: widget.displayName,
-                pageIndex: pageIndex, text: text, action: node.action
+                pageIndex: pageIndex, text: text, action: action
             ))
         }
-        for child in (node.children ?? []) + (node.items ?? []) {
+        for child in (node.children ?? []) + (node.items ?? []) + [node.child?.node].compactMap({ $0 }) {
             collect(node: child, needle: needle, widget: widget, names: names, nameMatches: nameMatches,
                     pageIndex: pageIndex, seen: &seen, into: &results)
         }

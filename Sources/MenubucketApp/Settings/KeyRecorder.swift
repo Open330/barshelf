@@ -62,7 +62,7 @@ struct KeyRecorder: View {
 
     private func startRecording() {
         isRecording = true
-        hint = String(localized: "Press a key with ⌘, ⌥, ⌃, or ⇧. Esc cancels.")
+        hint = String(localized: "Press a key with ⌘, ⌥, or ⌃. Esc cancels.")
         let window = hostWindow
         monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown]) { event in
             // Only this window's keys: typing in the popup or another window
@@ -91,6 +91,12 @@ struct KeyRecorder: View {
         hint = nil
     }
 
+    /// Shift with a letter is a capital letter: as a shortcut for every app,
+    /// it would take that letter away from all of them.
+    static func isTyping(_ flags: NSEvent.ModifierFlags) -> Bool {
+        flags.isDisjoint(with: [.command, .option, .control])
+    }
+
     private func handle(_ event: NSEvent) {
         let keyCode = UInt32(event.keyCode)
         let flags = event.modifierFlags.intersection([.command, .option, .control, .shift])
@@ -103,8 +109,8 @@ struct KeyRecorder: View {
             onClear?()
             return
         }
-        guard !flags.isEmpty else {
-            hint = String(localized: "Add ⌘, ⌥, ⌃, or ⇧ so the shortcut doesn't fire while you type.")
+        guard !Self.isTyping(flags) else {
+            hint = String(localized: "Add ⌘, ⌥, or ⌃ so the shortcut doesn't fire while you type.")
             return
         }
         guard let key = HotkeyGrammar.keyName(for: keyCode) else {

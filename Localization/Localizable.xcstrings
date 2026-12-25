@@ -1209,6 +1209,16 @@
         }
       }
     },
+    "A file this widget needs wasn’t found on this Mac.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 위젯에 필요한 파일을 이 Mac에서 찾을 수 없습니다."
+          }
+        }
+      }
+    },
     "A focus countdown you can start, pause and reset, with a notification when it ends. Needs Deno.": {
       "localizations": {
         "ko": {
@@ -1668,12 +1678,12 @@
         }
       }
     },
-    "Add ⌘, ⌥, ⌃, or ⇧ so the shortcut doesn't fire while you type.": {
+    "Add ⌘, ⌥, or ⌃ so the shortcut doesn't fire while you type.": {
       "localizations": {
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "입력 중에 단축키가 실행되지 않도록 ⌘, ⌥, ⌃ 또는 ⇧를 추가하세요."
+            "value": "입력 중에 단축키가 실행되지 않도록 ⌘, ⌥ 또는 ⌃를 추가하세요."
           }
         }
       }
@@ -3380,6 +3390,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "자동으로 업데이트 확인"
+          }
+        }
+      }
+    },
+    "Check that it still exists and that the widget’s Settings point to it, then retry.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "파일이 아직 있는지, 위젯 설정이 그 파일을 가리키는지 확인한 뒤 다시 시도하세요."
           }
         }
       }
@@ -11540,12 +11560,12 @@
         }
       }
     },
-    "Press a key with ⌘, ⌥, ⌃, or ⇧. Esc cancels.": {
+    "Press a key with ⌘, ⌥, or ⌃. Esc cancels.": {
       "localizations": {
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "⌘, ⌥, ⌃ 또는 ⇧와 함께 키를 누르세요. Esc를 누르면 취소됩니다."
+            "value": "⌘, ⌥ 또는 ⌃와 함께 키를 누르세요. Esc를 누르면 취소됩니다."
           }
         }
       }
@@ -19847,6 +19867,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "“%@”은(는) 올바른 위젯 ID가 아니어서 아무것도 설치하지 않았습니다. 위젯 제작자가 widget.json의 id를 고쳐야 합니다."
+          }
+        }
+      }
+    },
+    "“%@” wasn’t found on this Mac.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 Mac에서 “%@”을(를) 찾을 수 없습니다."
           }
         }
       }

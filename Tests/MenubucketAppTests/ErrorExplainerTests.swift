@@ -18,6 +18,42 @@ final class ErrorExplainerTests: XCTestCase {
         XCTAssertTrue(ErrorExplainer.explain("'gh' not found (searched: )").cause.contains("gh"))
     }
 
+    /// A missing data file was called a command to install with Homebrew.
+    func testAMissingFileIsNotAMissingCommand() {
+        XCTAssertEqual(kind("cat: /x/notes.txt: No such file or directory"), .fileNotFound("/x/notes.txt"))
+        XCTAssertEqual(kind("ls: /x/My Notes/a.md: No such file or directory"), .fileNotFound("/x/My Notes/a.md"))
+        XCTAssertEqual(kind("exited with code 1: cat: notes.txt: No such file or directory"), .fileNotFound("notes.txt"))
+        XCTAssertEqual(
+            kind("python3: can't open file '/x/report.py': [Errno 2] No such file or directory"),
+            .fileNotFound("/x/report.py")
+        )
+        XCTAssertEqual(kind("connection to server failed: No such file or directory"), .fileNotFound(nil))
+        XCTAssertTrue(ErrorExplainer.explain("cat: /x/notes.txt: No such file or directory").cause.contains("/x/notes.txt"))
+    }
+
+    func testAMissingCommandIsNotAMissingFile() {
+        XCTAssertEqual(kind("xargs: gh: No such file or directory"), .commandNotFound("gh"))
+        XCTAssertEqual(kind("error: cannot run delta: No such file or directory"), .commandNotFound("delta"))
+        XCTAssertEqual(kind("/bin/sh: /opt/homebrew/bin/gh: No such file or directory"),
+                       .commandNotFound("/opt/homebrew/bin/gh"))
+        XCTAssertEqual(kind("bash: line 1: /opt/homebrew/bin/gh: No such file or directory"),
+                       .commandNotFound("/opt/homebrew/bin/gh"))
+        XCTAssertEqual(kind("/bin/sh: /x/notes.txt: No such file or directory"), .fileNotFound("/x/notes.txt"))
+        XCTAssertEqual(kind("bash: /x/run: /usr/bin/python: bad interpreter: No such file or directory"),
+                       .commandNotFound("/usr/bin/python"))
+        XCTAssertEqual(kind("zsh: ./run: bad interpreter: /usr/bin/python: no such file or directory"),
+                       .commandNotFound("/usr/bin/python"))
+        XCTAssertEqual(kind("FileNotFoundError: [Errno 2] No such file or directory: 'gh'"), .commandNotFound("gh"))
+        XCTAssertEqual(kind("FileNotFoundError: [Errno 2] No such file or directory: '/x/a b.txt'"),
+                       .fileNotFound("/x/a b.txt"))
+    }
+
+    func testAMissingFileKeepsItsWholeName() {
+        XCTAssertEqual(kind("cat: My Notes/a.md: No such file or directory"), .fileNotFound("My Notes/a.md"))
+        XCTAssertEqual(kind("cat: It's here.txt: No such file or directory"), .fileNotFound("It's here.txt"))
+        XCTAssertEqual(kind("exited with code 1: cat: notes: No such file or directory"), .fileNotFound("notes"))
+    }
+
     func testSignInBeatsTheTimeoutInAURL() {
         // kubectl prints the API URL with ?timeout=8s when the AWS login lapsed.
         XCTAssertEqual(kind("""
