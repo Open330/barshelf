@@ -572,7 +572,7 @@ package final class WidgetBuilderModel: ObservableObject {
                 listField = filledListField
             }
             fillValuePath(keys.first)
-            if tableColumns.isEmpty || tableColumns == filledColumns {
+            if tableColumns.isEmpty || (tableColumns == filledColumns && !filledColumns.allSatisfy { keys.contains($0.field) }) {
                 filledColumns = keys.prefix(2).map {
                     WidgetBuilderScaffold.Column(title: $0.capitalized, field: $0)
                 }

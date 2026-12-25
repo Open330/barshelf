@@ -9,8 +9,7 @@ struct WidgetBuilderView: View {
     @ObservedObject var model: WidgetBuilderModel
     @ObservedObject var appPrefs: AppPrefs
     @State private var advancedExpanded = false
-    /// Reveals the free-text field for naming a brand-new panel (issue #5: the
-    /// input is no longer permanently on screen).
+    /// The Page picker's "New Page…" row, which is not a page name.
     private static let newPanelSentinel = "\u{1}__new_panel__"
 
     private let sizes = ["XS", "S", "M", "L"]
