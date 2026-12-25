@@ -51,6 +51,43 @@ final class SearchMatcherTests: XCTestCase {
         XCTAssertNil(names.first?.action)
     }
 
+    /// Search finds what the card shows: not a hidden badge, but a button's
+    /// title and what a scroll view holds. A button that runs something is
+    /// only shown, never pressed.
+    @MainActor
+    func testOverlayFindsWhatTheCardShows() throws {
+        let manifest = Manifest(schemaVersion: 1, id: "dev.test.shown-search", name: "Files",
+                                entry: .init(kind: "workflow"))
+        let widget = LoadedWidget(manifest: manifest, directory: URL(fileURLWithPath: "/unused"))
+        let tree = try JSONDecoder().decode(UINode.self, from: Data(#"""
+        {"type":"vstack","children":[
+          {"type":"text","text":"New badge","hidden":true},
+          {"type":"hstack","hidden":true,"children":[{"type":"text","text":"New inside"}]},
+          {"type":"scroll","child":{"type":"text","text":"Deep reading"}},
+          {"type":"button","title":"Empty bin","action":{"type":"run","command":["x"]}},
+          {"type":"button","title":"Copy path","action":{"type":"copyText","value":"/x"}}
+        ]}
+        """#.utf8))
+        let pages = [WidgetPage(group: "Home", widgets: [widget])]
+        let snapshots = [widget.id: WidgetSnapshot(widgetID: widget.id, viewTree: tree)]
+        func hits(_ query: String) -> [SearchHit] {
+            SearchOverlay.searchHits(query: query, pages: pages, snapshots: snapshots)
+        }
+        XCTAssertTrue(hits("new").isEmpty)
+        XCTAssertEqual(hits("deep").map(\.text), ["Deep reading"])
+        XCTAssertEqual(hits("empty bin").count, 1)
+        XCTAssertNil(hits("empty bin").first?.action)
+        XCTAssertEqual(hits("copy path").first?.action?.type, "copyText")
+    }
+
+    @MainActor
+    func testShiftAloneIsTypingNotAShortcut() {
+        XCTAssertTrue(KeyRecorder.isTyping([]))
+        XCTAssertTrue(KeyRecorder.isTyping([.shift]))
+        XCTAssertFalse(KeyRecorder.isTyping([.shift, .command]))
+        XCTAssertFalse(KeyRecorder.isTyping([.control]))
+    }
+
     /// Measured live on 0.7.5 shown in English: "시스템" found nothing, though
     /// the System widget carries that name, and one reading listed twice
     /// came back as two results.

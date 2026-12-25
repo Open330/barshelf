@@ -27,6 +27,29 @@ final class CopyActionTests: XCTestCase {
         XCTAssertTrue(SecretPasteboard.holdsSecret(pasteboard))
     }
 
+    /// Quitting (an update restarts BarShelf too) must not leave a code behind:
+    /// nothing would clear it any more.
+    func testACopiedCodeGoesWhenBarShelfQuits() {
+        press(NodeAction(type: "copyText", value: "728419", clearAfterSec: 30))
+        CopiedSecret.shared.clear()
+        XCTAssertNil(pasteboard.string(forType: .string))
+
+        press(NodeAction(type: "copyText", value: "728419", clearAfterSec: 30))
+        press(NodeAction(type: "copyText", value: "192.168.0.10"))
+        CopiedSecret.shared.clear()
+        XCTAssertEqual(pasteboard.string(forType: .string), "192.168.0.10", "a newer copy stays")
+    }
+
+    func testACopiedCodeGoesAfterItsTime() async throws {
+        press(NodeAction(type: "copyText", value: "728419", clearAfterSec: 1))
+        XCTAssertEqual(pasteboard.string(forType: .string), "728419")
+        let deadline = Date().addingTimeInterval(10)
+        while pasteboard.string(forType: .string) != nil, Date() < deadline {
+            try await Task.sleep(nanoseconds: 50_000_000)
+        }
+        XCTAssertNil(pasteboard.string(forType: .string))
+    }
+
     func testAnOrdinaryCopyIsNotMarked() {
         press(NodeAction(type: "copyText", value: "728419", clearAfterSec: 30))
         press(NodeAction(type: "copyText", value: "192.168.0.10"))

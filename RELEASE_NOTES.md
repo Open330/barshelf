@@ -16,3 +16,8 @@
 - Making a widget: `${HOME}` and other `${…}` in a command, script, header, or note reaches it as typed instead of failing the widget. After a test run the display follows the data until you pick one, so a script that prints one object no longer becomes a list that only shows an error. Editing the command drops the old test result.
 - An unfinished widget in Create is still there after you look at another page or close the window. Rows of a command, script, or JSON widget no longer offer to open a file, which never worked for them.
 - Rows of a widget that share the same id are all drawn as themselves, not as copies of one another.
+- Undoing or redoing "Turn Off Widget", "Turn On Widget", or the same for a page now really starts or stops those widgets. Only the Shelf changed before: a widget turned off again kept running, and one brought back was not refreshed on its schedule.
+- A one-time code copied from a widget is cleared from the clipboard when you quit BarShelf, lock the screen, or the Mac sleeps, as vault passwords already were. After quitting it used to stay there.
+- Recording a shortcut no longer accepts Shift with a letter or number alone, which would take that character away from every app. A shortcut you already set that way is kept.
+- Search no longer finds text a widget is hiding, and it now finds button titles and text inside a scrolling area. Return on a button that runs a command shows the widget instead of running it.
+- When a file a widget reads is missing, the card says so. It used to call the file a command to install.

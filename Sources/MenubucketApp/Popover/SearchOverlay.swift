@@ -260,16 +260,22 @@ struct SearchOverlay: View {
         node: UINode, needle: SearchMatcher, widget: LoadedWidget, names: [String?], nameMatches: Bool,
         pageIndex: Int, seen: inout Set<String>, into results: inout [SearchHit]
     ) {
-        if let text = node.text,
-           needle.matches(text) || (!nameMatches && needle.matches(any: [text] + names)),
-           seen.insert("\(widget.id)\u{0}\(text)").inserted {
+        // Not on the card, so nothing in it is a result.
+        if node.hidden == true { return }
+        // A button's title is found too, but Return only shows a button that
+        // runs something; pressing it stays a click.
+        let titleAction = node.action.flatMap { $0.copiesOrOpens ? $0 : nil }
+        let shown = [(node.text, node.action)] + [node.title, node.subtitle, node.label].map { ($0, titleAction) }
+        for case let (text?, action) in shown
+        where needle.matches(text) || (!nameMatches && needle.matches(any: [text] + names)) {
+            guard seen.insert("\(widget.id)\u{0}\(text)").inserted else { continue }
             results.append(SearchHit(
                 id: "\(widget.id)-\(node.id ?? text)-\(results.count)",
                 widgetID: widget.id, widgetName: widget.displayName,
-                pageIndex: pageIndex, text: text, action: node.action
+                pageIndex: pageIndex, text: text, action: action
             ))
         }
-        for child in (node.children ?? []) + (node.items ?? []) {
+        for child in (node.children ?? []) + (node.items ?? []) + [node.child?.node].compactMap({ $0 }) {
             collect(node: child, needle: needle, widget: widget, names: names, nameMatches: nameMatches,
                     pageIndex: pageIndex, seen: &seen, into: &results)
         }

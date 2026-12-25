@@ -24,8 +24,20 @@ extension WidgetRuntime {
     /// Runs a layout change — moving, reordering, resizing, turning widgets
     /// on or off — as one undo step (R13 decision 2).
     func changeLayout(_ name: String, undoManager: UndoManager?, _ change: () -> Void) {
-        prefs.changeLayout(name, undoManager: undoManager, change) { [weak self] in
-            self?.objectWillChange.send()
+        prefs.changeLayout(name, undoManager: undoManager, change) { [weak self] previous in
+            self?.layoutRestored(from: previous)
+        }
+    }
+
+    /// ⌘Z or ⇧⌘Z put another layout back. Widgets it turned on or off start or
+    /// stop, and resized ones are read again, as when the change was made.
+    private func layoutRestored(from previous: WidgetPrefs.LayoutState) {
+        objectWillChange.send()
+        let loaded = Set(widgets.map(\.id))
+        widgetsTurnedOnOrOff(prefs.disabled.symmetricDifference(previous.disabled).intersection(loaded))
+        for id in loaded where !prefs.isDisabled(id) && !previous.disabled.contains(id)
+            && prefs.override(for: id)?.size != previous.overrides[id]?.size {
+            refresh(widgetID: id)
         }
     }
 

@@ -406,7 +406,7 @@ extension UINode {
         guard query.contains(where: { !$0.isWhitespace }) else { return nil }
         let matches = rows.filter { $0.matchesSearch(query) }
         guard matches.count == 1, let actions = matches.first?.visibleActions(), actions.count == 1,
-              ["copyText", "openURL", "openFile", "revealFile", "openApp"].contains(actions[0].type)
+              actions[0].copiesOrOpens
         else { return nil }
         return actions[0]
     }
@@ -418,6 +418,7 @@ extension UINode {
     }
 
     private func searchableText() -> String {
+        if hidden == true { return "" }
         // A row that opens an app also answers to the app's bundle ID, so a
         // label in the app's language ("메모") is still found by "Notes".
         let opens = action?.type == "openApp" ? action?.value : nil
@@ -425,6 +426,14 @@ extension UINode {
         let descendants = ((children ?? []) + (items ?? []) + [child?.node].compactMap { $0 })
             .map { $0.searchableText() }
         return (own + descendants).joined(separator: " ")
+    }
+}
+
+extension NodeAction {
+    /// Safe to run from a search's Return key: never a command, quitting an
+    /// app or a vault action.
+    public var copiesOrOpens: Bool {
+        ["copyText", "openURL", "openFile", "revealFile", "openApp"].contains(type)
     }
 }
 

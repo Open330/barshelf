@@ -18,6 +18,19 @@ final class ErrorExplainerTests: XCTestCase {
         XCTAssertTrue(ErrorExplainer.explain("'gh' not found (searched: )").cause.contains("gh"))
     }
 
+    /// A missing data file was called a command to install with Homebrew.
+    func testAMissingFileIsNotAMissingCommand() {
+        XCTAssertEqual(kind("cat: /x/notes.txt: No such file or directory"), .fileNotFound("/x/notes.txt"))
+        XCTAssertEqual(kind("ls: /x/My Notes/a.md: No such file or directory"), .fileNotFound("/x/My Notes/a.md"))
+        XCTAssertEqual(kind("exited with code 1: cat: notes.txt: No such file or directory"), .fileNotFound("notes.txt"))
+        XCTAssertEqual(
+            kind("python3: can't open file '/x/report.py': [Errno 2] No such file or directory"),
+            .fileNotFound("/x/report.py")
+        )
+        XCTAssertEqual(kind("connection to server failed: No such file or directory"), .fileNotFound(nil))
+        XCTAssertTrue(ErrorExplainer.explain("cat: /x/notes.txt: No such file or directory").cause.contains("/x/notes.txt"))
+    }
+
     func testSignInBeatsTheTimeoutInAURL() {
         // kubectl prints the API URL with ?timeout=8s when the AWS login lapsed.
         XCTAssertEqual(kind("""

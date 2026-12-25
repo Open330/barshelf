@@ -243,6 +243,41 @@ final class ScriptRescanReloadTests: XCTestCase {
         }
     }
 
+    /// ⌘Z after turning a widget off starts it again, and ⇧⌘Z stops it: the
+    /// Shelf used to change while the script behind it did not.
+    func testUndoAndRedoStartAndStopTheScript() async throws {
+        let fixture = try makeFixture()
+        try await fixture.start()
+        let undo = UndoManager()
+        undo.groupsByEvent = false
+        undo.beginUndoGrouping()
+        fixture.runtime.changeLayout("Turn Off", undoManager: undo) {
+            fixture.runtime.setWidgetDisabled(fixture.id, true)
+        }
+        undo.endUndoGrouping()
+        func waitUntilStopped() async throws {
+            let deadline = Date().addingTimeInterval(10)
+            while await fixture.supervisor.isRunning(widgetId: fixture.id), Date() < deadline {
+                try await Task.sleep(nanoseconds: 20_000_000)
+            }
+            let running = await fixture.supervisor.isRunning(widgetId: fixture.id)
+            XCTAssertFalse(running)
+        }
+        try await waitUntilStopped()
+        try await fixture.settle()
+
+        undo.undo()
+        XCTAssertFalse(fixture.runtime.prefs.isDisabled(fixture.id))
+        try await fixture.waitForStarts(2)
+        XCTAssertEqual(fixture.startCount, 2)
+
+        undo.redo()
+        XCTAssertTrue(fixture.runtime.prefs.isDisabled(fixture.id))
+        try await waitUntilStopped()
+        fixture.runtime.prefs.setDisabled(fixture.id, false)
+        await fixture.cleanUp()
+    }
+
     func testARescanStartsNoScriptThatWasNotRunning() async throws {
         let fixture = try makeFixture()
         fixture.runtime.loadWidgets()

@@ -32,17 +32,10 @@ enum ActionRouter {
                 return
             }
             // Sensitive values (OTP codes): marked so clipboard managers do
-            // not keep them, and auto-cleared after N seconds, but only if
-            // the pasteboard still holds our copy (changeCount check).
+            // not keep them, and cleared after N seconds or when BarShelf
+            // quits, but only if the pasteboard still holds our copy.
             if let clearAfter = action.clearAfterSec, clearAfter > 0 {
-                let changeCount = SecretPasteboard.write(value, to: pasteboard)
-                DispatchQueue.main.asyncAfter(deadline: .now() + .seconds(clearAfter)) {
-                    MainActor.assumeIsolated {
-                        guard pasteboard.changeCount == changeCount else { return }
-                        pasteboard.clearContents()
-                        NSLog("barshelf: cleared clipboard for %@ after %ds", widgetID, clearAfter)
-                    }
-                }
+                CopiedSecret.shared.copy(value, to: pasteboard, clearAfter: clearAfter)
             } else {
                 pasteboard.clearContents()
                 pasteboard.setString(value, forType: .string)

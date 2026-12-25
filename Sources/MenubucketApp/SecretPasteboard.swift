@@ -33,3 +33,49 @@ enum SecretPasteboard {
         return types.contains(concealedType) || types.contains(transientType)
     }
 }
+
+/// The one-time code or password a widget copied last, until it is cleared:
+/// after its time, or at once when BarShelf quits, the screen locks or the Mac
+/// sleeps. Only while the clipboard still holds it; a newer copy stays.
+@MainActor
+final class CopiedSecret {
+    static let shared = CopiedSecret()
+
+    private var held: (pasteboard: NSPasteboard, changeCount: Int)?
+    private var observers: [NSObjectProtocol] = []
+
+    func copy(_ value: String, to pasteboard: NSPasteboard, clearAfter seconds: Int) {
+        clearOnQuitLockAndSleep()
+        let changeCount = SecretPasteboard.write(value, to: pasteboard)
+        held = (pasteboard, changeCount)
+        DispatchQueue.main.asyncAfter(deadline: .now() + .seconds(seconds)) { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, self.held?.changeCount == changeCount, self.held?.pasteboard === pasteboard
+                else { return }
+                self.clear()
+            }
+        }
+    }
+
+    func clear() {
+        guard let held else { return }
+        self.held = nil
+        guard held.pasteboard.changeCount == held.changeCount else { return }
+        held.pasteboard.clearContents()
+        NSLog("barshelf: cleared a copied code from the clipboard")
+    }
+
+    private func clearOnQuitLockAndSleep() {
+        guard observers.isEmpty else { return }
+        let moments: [(NotificationCenter, Notification.Name)] = [
+            (.default, NSApplication.willTerminateNotification),
+            (DistributedNotificationCenter.default(), Notification.Name("com.apple.screenIsLocked")),
+            (NSWorkspace.shared.notificationCenter, NSWorkspace.willSleepNotification),
+        ]
+        observers = moments.map { center, name in
+            center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.clear() }
+            }
+        }
+    }
+}

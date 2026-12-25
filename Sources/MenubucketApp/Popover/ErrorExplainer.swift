@@ -5,6 +5,7 @@ import MenubucketCore
 struct ErrorExplanation: Equatable {
     enum Kind: Equatable {
         case commandNotFound(String?)
+        case fileNotFound(String?)
         case timedOut
         case httpStatus(Int)
         case networkUnreachable
@@ -91,6 +92,15 @@ enum ErrorExplainer {
                 kind: .commandNotFound(command),
                 cause: cause,
                 fix: String(localized: "Install it (for example with Homebrew), then retry.")
+            )
+        }
+
+        if widgetRan, let file = fileNotFound(in: raw) {
+            return ErrorExplanation(
+                kind: .fileNotFound(file),
+                cause: file.map { String(localized: "“\($0)” wasn’t found on this Mac.") }
+                    ?? String(localized: "A file this widget needs wasn’t found on this Mac."),
+                fix: String(localized: "Check that it still exists and that the widget’s Settings point to it, then retry.")
             )
         }
 
@@ -286,10 +296,24 @@ enum ErrorExplainer {
         if text.contains("command not found") || text.contains("executable not found") {
             return .some(nil)
         }
-        if let match = raw.firstMatch(of: #/(?:env: )?([\w.\-\/]+): No such file or directory/#) {
+        if let match = raw.firstMatch(of: #/env: ([\w.\-\/]+): No such file or directory/#) {
             return .some(String(match.1))
         }
         return nil
+    }
+
+    /// `cat: /x/notes.txt: No such file or directory`. The path when one can be
+    /// read out, `.some(nil)` when a file is missing but unnamed.
+    private static func fileNotFound(in raw: String) -> String?? {
+        guard raw.contains("No such file or directory") else { return nil }
+        if let match = raw.firstMatch(of: #/can't open file '([^'\n]+)'/#) {
+            return .some(String(match.1))
+        }
+        if let match = raw.firstMatch(of: #/((?:~|\.{0,2})\/[^:'"\n]*|[^\s:'"]+): No such file or directory/#),
+           match.1.contains(where: { $0 == "/" || $0 == "." }) {
+            return .some(String(match.1))
+        }
+        return .some(nil)
     }
 
     /// `HTTP 404`, `(HTTP 503)`, `status code 401`.

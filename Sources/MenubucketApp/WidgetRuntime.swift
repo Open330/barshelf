@@ -1139,17 +1139,22 @@ final class WidgetRuntime: ObservableObject {
     func setWidgetDisabled(_ id: String, _ flag: Bool) {
         guard prefs.isDisabled(id) != flag else { return }
         prefs.setDisabled(id, flag)
+        widgetsTurnedOnOrOff([id])
+    }
+
+    /// Carries out what `prefs` already says about `ids`: stops the ones
+    /// turned off, schedules and refreshes the ones turned on.
+    func widgetsTurnedOnOrOff(_ ids: Set<String>) {
+        guard !ids.isEmpty else { return }
         desktopMirror.publishIndex()
-        if flag {
-            stopWidgetExecution(id)
-        }
+        for id in ids where prefs.isDisabled(id) { stopWidgetExecution(id) }
         scheduler.configure(widgets: widgets.filter { !prefs.isDisabled($0.id) })
         setVisibleWidgetIDs(visibleWidgetIDs)
         syncMenuBar()
         scheduler.setMenuBarWidgetIDs(menuBarWidgetIDs.union(dockWidgetIDs))
         updateAttention()
         objectWillChange.send()
-        if !flag, scriptDisableStopTokens[id] == nil {
+        for id in ids where !prefs.isDisabled(id) && scriptDisableStopTokens[id] == nil {
             refresh(widgetID: id, manual: true)
         }
     }
