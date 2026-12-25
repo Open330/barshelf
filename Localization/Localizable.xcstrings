@@ -1485,16 +1485,6 @@
         }
       }
     },
-    "Accessibility access was removed. Grant access and enable the extension again.": {
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "손쉬운 사용 접근 권한이 제거되었습니다. 접근을 허용한 후 확장을 다시 켜세요."
-          }
-        }
-      }
-    },
     "Action: %@": {
       "comment": "VoiceOver: a toast's button",
       "localizations": {
@@ -1899,6 +1889,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "BarShelf 허용"
+          }
+        }
+      }
+    },
+    "Allow BarShelf below, then enable the extension again.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "아래에서 BarShelf를 허용한 다음 확장을 다시 켜세요."
           }
         }
       }
@@ -3226,12 +3226,12 @@
         }
       }
     },
-    "Cannot start keyboard monitoring. Check Accessibility permission for this BarShelf build; if macOS requests Input Monitoring, allow it and restart BarShelf.": {
+    "Cannot start keyboard monitoring. Check that BarShelf is allowed in %@; if macOS requests Input Monitoring, allow it and restart BarShelf.": {
       "localizations": {
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "키보드 모니터링을 시작할 수 없습니다. 이 BarShelf 빌드의 손쉬운 사용 권한을 확인하세요. macOS가 입력 모니터링 권한을 요청하면 허용하고 BarShelf를 재시작하세요."
+            "value": "키보드 모니터링을 시작할 수 없습니다. %@에서 BarShelf가 허용되어 있는지 확인하세요. macOS가 입력 모니터링을 요청하면 허용하고 BarShelf를 재시작하세요."
           }
         }
       }
@@ -7065,16 +7065,6 @@
         }
       }
     },
-    "Grant Accessibility access below, then enable the extension again.": {
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "아래에서 손쉬운 사용 접근을 허용한 후 확장을 다시 켜세요."
-          }
-        }
-      }
-    },
     "Graph": {
       "comment": "Menu bar style preset",
       "localizations": {
@@ -9874,12 +9864,12 @@
         }
       }
     },
-    "Moving and focusing windows works only in the apps you added. To add one, select BarShelf in the list and click Choose Apps.": {
+    "Moving and focusing windows works in the apps set to Always. To add or change one, select BarShelf in the list and click Choose Apps.": {
       "localizations": {
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "창 이동과 전환은 추가한 앱에서만 작동합니다. 앱을 추가하려면 목록에서 BarShelf를 선택하고 ‘앱 선택’을 클릭하세요."
+            "value": "창 이동과 전환은 ‘항상’으로 설정한 앱에서 작동합니다. 앱을 추가하거나 바꾸려면 목록에서 BarShelf를 선택하고 ‘앱 선택’을 클릭하세요."
           }
         }
       }
@@ -19505,6 +19495,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "macOS가 BarShelf의 설정 파일 쓰기를 허용하지 않았습니다."
+          }
+        }
+      }
+    },
+    "macOS no longer allows BarShelf to control apps. Allow it again, then enable the extension.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS가 더 이상 BarShelf의 앱 제어를 허용하지 않습니다. 다시 허용한 후 확장을 켜세요."
           }
         }
       }

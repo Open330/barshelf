@@ -197,10 +197,14 @@ package final class AutomationWindows {
     }
     private func focusedWindow(_ action: String) throws -> Window? {
         guard let app = NSWorkspace.shared.frontmostApplication else { return nil }
-        guard gate.mayRead(app.bundleIdentifier) else { throw refusal(app, action) }
+        // An app without an identifier cannot be checked first; the read tells.
+        guard app.bundleIdentifier == nil || gate.mayRead(app.bundleIdentifier) else { throw refusal(app, action) }
         let element = AXUIElementCreateApplication(app.processIdentifier)
         AXUIElementSetMessagingTimeout(element, 0.2)
-        guard let value = attribute(element, kAXFocusedWindowAttribute), CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
+        var value: CFTypeRef?
+        let error = AXUIElementCopyAttributeValue(element, kAXFocusedWindowAttribute as CFString, &value)
+        if error == .apiDisabled, AppControl.isPerApp { try checked(error, action, pid: app.processIdentifier) }
+        guard error == .success, let value, CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
         return describe(unsafeBitCast(value, to: AXUIElement.self), pid: app.processIdentifier)
     }
     private func describe(_ element: AXUIElement, pid: pid_t, visibleOnly: Bool = false) -> Window? {
@@ -242,7 +246,8 @@ package final class AutomationWindows {
                   let x = bounds["X"], let y = bounds["Y"], let w = bounds["Width"], let h = bounds["Height"] else { continue }
             if byPID[pid] == nil, refusedApps[pid] == nil {
                 let owner = NSRunningApplication(processIdentifier: pid)
-                if let owner, !gate.mayRead(owner.bundleIdentifier) {
+                if !gate.mayRead(owner?.bundleIdentifier) {
+                    guard let owner else { continue }
                     refusedApps[pid] = owner
                 }
             }

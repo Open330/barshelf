@@ -144,7 +144,8 @@ dropped app, and asks which apps BarShelf may control. The panel lists the steps
 add BarShelf with **+**, click **Choose Apps**, add the apps whose windows you
 want to move or focus, change **Ask First** to **Always**, then **Done**. BarShelf
 does nothing in an app you did not add: a window action on it says which app to
-add, macOS asks about it at most once until you allow it, and `rotateWindows`
+add, macOS asks about it once (again after the extension restarts, if you still have
+not allowed it), and `rotateWindows`
 passes over its windows.
 
 If keyboard event tap creation fails, BarShelf

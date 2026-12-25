@@ -576,7 +576,7 @@ final class AutomationTests: XCTestCase {
 
     /// A failed window action says what to do, not an Accessibility error code.
     func testWindowActionFailuresAreExplained() {
-        let untrusted = AutomationWindows.failureMessage(.cannotComplete, action: "move window", trusted: false)
+        let untrusted = AutomationWindows.failureMessage(.cannotComplete, action: "move window", trusted: false, perApp: false)
         XCTAssertTrue(untrusted.contains("Accessibility"))
         XCTAssertFalse(untrusted.contains("-25204"))
         let busy = AutomationWindows.failureMessage(.cannotComplete, action: "move window", trusted: true)

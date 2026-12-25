@@ -132,7 +132,7 @@ struct AccessibilityHelperView: View {
                 Text("Keyboard shortcuts and key remapping can run now.")
                     .foregroundStyle(.secondary)
                 if perApp {
-                    Text("Moving and focusing windows works only in the apps you added. To add one, select BarShelf in the list and click Choose Apps.")
+                    Text("Moving and focusing windows works in the apps set to Always. To add or change one, select BarShelf in the list and click Choose Apps.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
