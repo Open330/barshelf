@@ -1572,8 +1572,8 @@ struct WidgetSettingsView: View {
                                 let filtered = text.filter { $0.isNumber || $0 == "-" }
                                 if filtered.isEmpty {
                                     values[key] = nil
-                                } else if let number = Double(filtered) {
-                                    values[key] = .number(Double(Self.settingInteger(number)))
+                                } else if let number = Self.typedNumber(filtered), abs(number) <= Self.integerLimit {
+                                    values[key] = .number(number)
                                 }
                             }
                         ))
@@ -1607,7 +1607,7 @@ struct WidgetSettingsView: View {
                             let filtered = text.filter { $0.isNumber || $0 == "-" || $0 == "." }
                             if filtered.isEmpty {
                                 values[key] = nil
-                            } else if let number = Double(filtered) {
+                            } else if let number = Self.typedNumber(filtered) {
                                 values[key] = .number(number)
                             }
                         }
@@ -1805,11 +1805,19 @@ struct WidgetSettingsView: View {
         )
     }
 
-    /// The whole number an integer setting shows and saves: 15 digits at most,
-    /// which JSON keeps exactly. More digits than that used to end the app.
+    /// The largest whole number JSON keeps exactly (2^53 − 1). A digit typed
+    /// past it is not taken.
+    static let integerLimit: Double = 9_007_199_254_740_991
+
+    /// A typed number, or nil when it is not one. Hundreds of digits parse as
+    /// infinity, which JSON cannot hold: one would stop every setting saving.
+    static func typedNumber(_ text: String) -> Double? {
+        Double(text).flatMap { $0.isFinite ? $0 : nil }
+    }
+
+    /// The whole number an integer setting shows, within `integerLimit`.
     static func settingInteger(_ value: Double) -> Int {
-        let limit = 999_999_999_999_999
-        return Swift.min(Swift.max(Int(saturating: value), -limit), limit)
+        Int(saturating: Swift.min(Swift.max(value, -integerLimit), integerLimit))
     }
 
     /// Rounds to an integer and clamps to the manifest's declared min/max.
@@ -1832,7 +1840,7 @@ struct WidgetSettingsView: View {
                 let current = values[key]?.numberValue ?? entry.min ?? 0
                 return Self.settingInteger(clampedInteger(current, entry: entry))
             },
-            set: { values[key] = .number(clampedInteger(Double($0), entry: entry)) }
+            set: { values[key] = .number(Double(Self.settingInteger(clampedInteger(Double($0), entry: entry)))) }
         )
     }
 

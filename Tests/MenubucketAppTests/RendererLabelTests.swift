@@ -26,13 +26,20 @@ final class RendererLabelTests: XCTestCase {
         XCTAssertTrue(CountdownLabel.shortDuration(.infinity).hasSuffix("m"))
     }
 
-    func testAWholeNumberSettingStopsAtFifteenDigits() {
+    func testAWholeNumberSettingStaysWhereJSONIsExact() {
         XCTAssertEqual(WidgetSettingsView.settingInteger(42), 42)
         XCTAssertEqual(WidgetSettingsView.settingInteger(-7), -7)
-        XCTAssertEqual(WidgetSettingsView.settingInteger(1e20), 999_999_999_999_999)
-        XCTAssertEqual(WidgetSettingsView.settingInteger(-1e20), -999_999_999_999_999)
-        // Pasting hundreds of digits parses as infinity.
-        XCTAssertEqual(WidgetSettingsView.settingInteger(.infinity), 999_999_999_999_999)
+        XCTAssertEqual(WidgetSettingsView.settingInteger(1_234_567_890_123_456), 1_234_567_890_123_456)
+        XCTAssertEqual(WidgetSettingsView.settingInteger(1e20), 9_007_199_254_740_991)
+        XCTAssertEqual(WidgetSettingsView.settingInteger(-1e20), -9_007_199_254_740_991)
+        XCTAssertEqual(WidgetSettingsView.settingInteger(.infinity), 9_007_199_254_740_991)
+    }
+
+    func testATypedNumberIsAlwaysOneJSONCanHold() {
+        XCTAssertEqual(WidgetSettingsView.typedNumber("37.5"), 37.5)
+        XCTAssertEqual(WidgetSettingsView.typedNumber("-2"), -2)
+        XCTAssertNil(WidgetSettingsView.typedNumber("-"))
+        XCTAssertNil(WidgetSettingsView.typedNumber(String(repeating: "9", count: 400)))
     }
 
     func testACommandTimeLimitStaysWithinADay() {
