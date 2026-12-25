@@ -1231,14 +1231,18 @@ struct NodeView: View {
 
     // MARK: - Leaf views
 
+    /// More columns than a card can show; a widget may name any number.
+    static let maxGridColumns = 64
+
     /// `grid`: a stashbar-style tile grid over `items`. `columns` fixes the
-    /// column count; otherwise tiles wrap adaptively at `size` (tile min width).
+    /// column count, up to `maxGridColumns`; otherwise tiles wrap adaptively at
+    /// `size` (tile min width).
     private var gridView: some View {
         let items = node.items ?? node.children ?? []
         let spacing = (node.spacing ?? Spacing.xs) * scale
         let gridItems: [GridItem]
         if let count = node.columns, count > 0 {
-            gridItems = Array(repeating: GridItem(.flexible(), spacing: spacing), count: count)
+            gridItems = Array(repeating: GridItem(.flexible(), spacing: spacing), count: min(count, Self.maxGridColumns))
         } else {
             let minWidth = CGFloat(node.size ?? 72) * scale
             gridItems = [GridItem(.adaptive(minimum: minWidth), spacing: spacing)]
@@ -1615,9 +1619,10 @@ enum CountdownLabel {
     /// "45s", "12m", "1h5m": short enough for a ring's centre. Rounded up,
     /// so a countdown reads "1m" until it is under a minute, never "0m".
     static func shortDuration(_ seconds: Double) -> String {
-        let total = max(0, Int(seconds.rounded(.up)))
+        let total = max(0, Int(saturating: seconds.rounded(.up)))
         if total < 60 { return "\(total)s" }
-        let minutes = (total + 59) / 60
+        // Not `(total + 59) / 60`, which overflows at `Int.max`.
+        let minutes = total / 60 + (total % 60 == 0 ? 0 : 1)
         if minutes < 60 { return "\(minutes)m" }
         let hours = minutes / 60, rest = minutes % 60
         return rest == 0 ? "\(hours)h" : "\(hours)h\(rest)m"
@@ -1680,7 +1685,7 @@ private struct CountdownProgressView: View {
         let tint = nodeColor(node.countdownTint(nowMs: nowMs), accent: appearance.accentColor)
             ?? (appearance.accentColor ?? .accentColor)
         let remainingText: String? = switch node.labelFrom {
-        case "remainingSeconds": String(Int(remaining.rounded(.down)))
+        case "remainingSeconds": String(Int(saturating: remaining.rounded(.down)))
         case "remaining": CountdownLabel.shortDuration(remaining)
         default: nil
         }

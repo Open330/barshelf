@@ -712,16 +712,9 @@ public enum WorkflowEngine {
         /// Legitimate widget views nest a handful of levels; 256 is generous.
         static let maxDepth = ExpressionCompiler.maxDepth
 
-        /// Non-crashing `Double`→`Int`. Swift's `Int(_:)` traps on NaN,
-        /// infinity, and finite-but-out-of-range values — all reachable from
-        /// untrusted expression literals (`Double("1e400")` → ∞) and JSON
-        /// settings (`1e19` is representable but > `Int.max`).
-        static func clampedInt(_ value: Double) -> Int {
-            if value.isNaN { return 0 }
-            if value >= Double(Int.max) { return Int.max }
-            if value <= Double(Int.min) { return Int.min }
-            return Int(value)
-        }
+        /// Expression literals (`Double("1e400")` → ∞) and JSON settings
+        /// (`1e19`) are untrusted.
+        static func clampedInt(_ value: Double) -> Int { Int(saturating: value) }
 
         /// Longest list `array.recent` returns, whatever limit is asked for.
         static let recentCap = 1000

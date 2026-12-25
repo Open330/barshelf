@@ -20,4 +20,25 @@ final class RendererLabelTests: XCTestCase {
         XCTAssertEqual(WidgetSettingsView.numberText(126.97802), "126.97802")
         XCTAssertEqual(WidgetSettingsView.numberText(-0.5), "-0.5")
     }
+
+    func testAnEnormousCountdownStillReads() {
+        XCTAssertTrue(CountdownLabel.shortDuration(1e30).hasSuffix("m"))
+        XCTAssertTrue(CountdownLabel.shortDuration(.infinity).hasSuffix("m"))
+    }
+
+    func testAWholeNumberSettingStopsAtFifteenDigits() {
+        XCTAssertEqual(WidgetSettingsView.settingInteger(42), 42)
+        XCTAssertEqual(WidgetSettingsView.settingInteger(-7), -7)
+        XCTAssertEqual(WidgetSettingsView.settingInteger(1e20), 999_999_999_999_999)
+        XCTAssertEqual(WidgetSettingsView.settingInteger(-1e20), -999_999_999_999_999)
+        // Pasting hundreds of digits parses as infinity.
+        XCTAssertEqual(WidgetSettingsView.settingInteger(.infinity), 999_999_999_999_999)
+    }
+
+    func testACommandTimeLimitStaysWithinADay() {
+        XCTAssertEqual(WorkflowRefresher.execTimeoutMs(5000), 5000)
+        XCTAssertEqual(WorkflowRefresher.execTimeoutMs(1e19), 86_400_000)
+        XCTAssertEqual(WorkflowRefresher.execTimeoutMs(-1), 1)
+        XCTAssertEqual(WorkflowRefresher.execTimeoutMs(.nan), 1)
+    }
 }

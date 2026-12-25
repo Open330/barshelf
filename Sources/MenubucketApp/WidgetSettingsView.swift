@@ -1567,13 +1567,13 @@ struct WidgetSettingsView: View {
                 VStack(alignment: .leading, spacing: Spacing.hair) {
                     HStack(spacing: Spacing.xxs) {
                         TextField("", text: Binding(
-                            get: { values[key]?.numberValue.map { String(Int($0)) } ?? "" },
+                            get: { values[key]?.numberValue.map { String(Self.settingInteger($0)) } ?? "" },
                             set: { text in
                                 let filtered = text.filter { $0.isNumber || $0 == "-" }
                                 if filtered.isEmpty {
                                     values[key] = nil
                                 } else if let number = Double(filtered) {
-                                    values[key] = .number(number)
+                                    values[key] = .number(Double(Self.settingInteger(number)))
                                 }
                             }
                         ))
@@ -1805,6 +1805,13 @@ struct WidgetSettingsView: View {
         )
     }
 
+    /// The whole number an integer setting shows and saves: 15 digits at most,
+    /// which JSON keeps exactly. More digits than that used to end the app.
+    static func settingInteger(_ value: Double) -> Int {
+        let limit = 999_999_999_999_999
+        return Swift.min(Swift.max(Int(saturating: value), -limit), limit)
+    }
+
     /// Rounds to an integer and clamps to the manifest's declared min/max.
     private func clampedInteger(_ value: Double, entry: Manifest.Setting) -> Double {
         Self.clampedInteger(value, entry: entry)
@@ -1823,7 +1830,7 @@ struct WidgetSettingsView: View {
         Binding(
             get: {
                 let current = values[key]?.numberValue ?? entry.min ?? 0
-                return Int(clampedInteger(current, entry: entry))
+                return Self.settingInteger(clampedInteger(current, entry: entry))
             },
             set: { values[key] = .number(clampedInteger(Double($0), entry: entry)) }
         )
@@ -1838,9 +1845,9 @@ struct WidgetSettingsView: View {
 
     private func rangeHint(for entry: Manifest.Setting) -> String? {
         switch (entry.min, entry.max) {
-        case let (min?, max?): return String(localized: "Range \(Int(min))–\(Int(max))")
-        case let (min?, nil): return String(localized: "Min \(Int(min))", comment: "Minimum allowed value")
-        case let (nil, max?): return String(localized: "Max \(Int(max))", comment: "Maximum allowed value")
+        case let (min?, max?): return String(localized: "Range \(Int(saturating: min))–\(Int(saturating: max))")
+        case let (min?, nil): return String(localized: "Min \(Int(saturating: min))", comment: "Minimum allowed value")
+        case let (nil, max?): return String(localized: "Max \(Int(saturating: max))", comment: "Maximum allowed value")
         default: return nil
         }
     }
