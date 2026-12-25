@@ -361,8 +361,8 @@ package final class AutomationController: ObservableObject {
 
     /// Clears the message, in the helper too.
     package func dismissMessage() {
-        guard message != nil else { return }
-        message = nil
+        // The helper may still hold one that an import cleared here.
+        if message != nil { message = nil }
         guard let helper else { return }
         let nested = isApplying
         isApplying = true

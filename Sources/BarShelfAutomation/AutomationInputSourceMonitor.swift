@@ -49,17 +49,22 @@ package final class AutomationInputSourceMonitor {
             // nothing): switching directly keeps ⌘Space working, and the
             // check below still reports direct selection's limitation, so
             // the fallback is never silent.
-            var trigger: AutomationInputSource.SystemTrigger?
-            switch readSettings() {
-            case let .available(table): trigger = AutomationInputSource.systemTrigger(in: table)
-            case .missing: trigger = nil
-            case .unavailable: throw AutomationFailure(Self.settingsUnavailable)
+            let trigger: AutomationInputSource.SystemTrigger?
+            let limitation: String?
+            if canSendKeys() {
+                switch readSettings() {
+                case let .available(table): trigger = AutomationInputSource.systemTrigger(in: table)
+                case .missing: trigger = nil
+                case .unavailable: throw AutomationFailure(Self.settingsUnavailable)
+                }
+                limitation = trigger == nil ? Self.directSelectionLimited : nil
+            } else {
+                // macOS 27.3 drops keys sent by an app that may control only
+                // chosen apps, without an error. Selecting the source still
+                // works, whatever the shortcut table says.
+                trigger = nil
+                limitation = Self.keysNotAllowed
             }
-            // macOS 27.3 drops keys sent by an app that may control only
-            // chosen apps, without an error. Selecting the source still works.
-            let keysAreDropped = !canSendKeys()
-            if keysAreDropped { trigger = nil }
-            let limitation = trigger != nil ? nil : keysAreDropped ? Self.keysNotAllowed : Self.directSelectionLimited
             let before = context()
             guard before.sourceID != nil else { throw AutomationFailure(Self.sourceUnavailable) }
             report(.checking)

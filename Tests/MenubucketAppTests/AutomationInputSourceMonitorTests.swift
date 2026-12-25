@@ -63,6 +63,11 @@ final class AutomationInputSourceMonitorTests: XCTestCase {
         f.context = .init(sourceID: "Korean", applicationPID: 12)
         f.jobs[0].action()
         XCTAssertEqual(f.states, [.checking, .needsAttention(AutomationInputSourceMonitor.keysNotAllowed)])
+
+        // The shortcut table does not matter then, not even a damaged one.
+        f.settings = .unavailable
+        try f.monitor.selectNext()
+        XCTAssertEqual(f.directCount, 2)
     }
 
     func testUnreadableSettingsDoesNotSilentlySelectDirectlyOrSendAKey() {

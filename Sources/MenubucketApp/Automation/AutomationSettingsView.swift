@@ -211,9 +211,13 @@ struct AutomationSettingsView: View {
                     ? String(localized: "The last input source switch did not change the input source. Other shortcuts keep working. Check “Select next source in Input menu” in Keyboard Shortcuts.")
                     : reason
             ) {
-                Button("Keyboard Shortcuts…") {
-                    if let url = URL(string: "x-apple.systempreferences:com.apple.Keyboard-Settings.extension") {
-                        NSWorkspace.shared.open(url)
+                if reason == AutomationInputSourceMonitor.keysNotAllowed {
+                    Button("Open Settings") { controller.requestAccessibility() }
+                } else {
+                    Button("Keyboard Shortcuts…") {
+                        if let url = URL(string: "x-apple.systempreferences:com.apple.Keyboard-Settings.extension") {
+                            NSWorkspace.shared.open(url)
+                        }
                     }
                 }
             }

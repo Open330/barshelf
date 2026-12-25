@@ -316,6 +316,15 @@ final class AutomationHelperTests: XCTestCase {
         XCTAssertNil(app.message)
         XCTAssertTrue(app.isRunning)
         XCTAssertEqual(engine.started, 1)
+
+        // An import clears the message in the app only.
+        engine.report?("add Mail")
+        wait { app.message == "add Mail" }
+        let script = directory.appendingPathComponent("import.js")
+        try AutomationScript.example.write(to: script, atomically: true, encoding: .utf8)
+        XCTAssertNotNil(app.importFile(script))
+        app.requestAccessibility()
+        XCTAssertNil(try readStatus().message)
     }
 
     /// Turning the extension off waits for the helper. A permission that
