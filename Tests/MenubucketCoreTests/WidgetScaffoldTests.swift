@@ -540,6 +540,35 @@ final class WidgetScaffoldTests: XCTestCase {
         XCTAssertFalse(try hasHeaderTitle(showHeader: false))
     }
 
+    /// `${…}` a person types is theirs: a shell variable, a header, a note.
+    /// The workflow must hand it over as typed, and the exec gate must match it.
+    func testTypedDollarBracesAreNotExpressions() throws {
+        for script in ["echo ${HOME}", "echo ${x:-0}", "a=${b} c=$${d}", "${", "${'$'}{"] {
+            let argv = ["/bin/sh", "-c", script]
+            let (manifest, workflow) = try generate(.init(
+                name: "Script", source: .command(argv: argv, json: false), display: .text
+            ))
+            let params = try WorkflowEngine.resolvedSourceParams(workflow, settings: .object([:]))
+            XCTAssertEqual(params["data"]?.objectValue?["command"], .array(argv.map { .string($0) }), script)
+            XCTAssertTrue(ExecAllowlist.permits(command: argv, permissions: manifest.permissions?.exec), script)
+        }
+        let (_, http) = try generate(.init(
+            name: "API",
+            source: .httpJSON(url: "https://a.example.com/x", headers: ["X-Note": "${y}"]),
+            display: .value(valuePath: "n", caption: "${caption}")
+        ))
+        let with = try WorkflowEngine.resolvedSourceParams(http, settings: .object([:]))["data"]?.objectValue
+        XCTAssertEqual(with?["headers"]?.objectValue?["X-Note"], .string("${y}"))
+        let value = try WorkflowEngine.evaluate(
+            http, sources: ["data": .object(["n": .number(1)])], settings: .object([:])
+        )
+        XCTAssertTrue(flatten(value.viewTree).contains("${caption}"))
+
+        let (_, note) = try generate(.init(name: "Note", source: .staticText("cost: ${5}"), display: .text))
+        let output = try WorkflowEngine.evaluate(note, sources: [:], settings: .object([:]))
+        XCTAssertTrue(flatten(output.viewTree).contains("cost: ${5}"))
+    }
+
     // MARK: - Helpers
 
     /// Concatenates all `text` fields in a view tree for content assertions.

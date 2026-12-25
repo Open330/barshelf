@@ -503,7 +503,7 @@ struct WidgetBuilderView: View {
                 .font(.caption).foregroundStyle(.secondary)
             // What the widget does: a radio group (`Components.swift`, choices).
             Picker("When a row is clicked", selection: $model.rowActionKind) {
-                ForEach(WidgetBuilderModel.RowActionKind.allCases) { Text($0.label).tag($0) }
+                ForEach(WidgetBuilderModel.RowActionKind.offered) { Text($0.label).tag($0) }
             }
             .pickerStyle(.radioGroup)
             .labelsHidden()
@@ -611,29 +611,29 @@ struct WidgetBuilderView: View {
             ForEach(Array(model.tableColumns.enumerated()), id: \.offset) { index, _ in
                 HStack {
                     TextField("Header", text: Binding(
-                        get: { model.tableColumns[index].title },
-                        set: { model.tableColumns[index].title = $0 }
+                        get: { column(index).title },
+                        set: { if model.tableColumns.indices.contains(index) { model.tableColumns[index].title = $0 } }
                     )).textFieldStyle(.roundedBorder).frame(width: 110)
                     if model.detectedFields.isEmpty {
                         TextField("field", text: Binding(
-                            get: { model.tableColumns[index].field },
-                            set: { model.tableColumns[index].field = $0 }
+                            get: { column(index).field },
+                            set: { if model.tableColumns.indices.contains(index) { model.tableColumns[index].field = $0 } }
                         ))
                         .textFieldStyle(.roundedBorder)
                     } else {
                         Picker("", selection: Binding(
-                            get: { model.tableColumns[index].field },
-                            set: { model.tableColumns[index].field = $0 }
+                            get: { column(index).field },
+                            set: { if model.tableColumns.indices.contains(index) { model.tableColumns[index].field = $0 } }
                         )) {
-                            if !model.detectedFields.contains(model.tableColumns[index].field),
-                               !model.tableColumns[index].field.isEmpty {
-                                Text(model.tableColumns[index].field).tag(model.tableColumns[index].field)
+                            if !model.detectedFields.contains(column(index).field),
+                               !column(index).field.isEmpty {
+                                Text(column(index).field).tag(column(index).field)
                             }
                             ForEach(model.detectedFields, id: \.self) { Text($0).tag($0) }
                         }.labelsHidden()
                     }
                     Button {
-                        model.tableColumns.remove(at: index)
+                        if model.tableColumns.indices.contains(index) { model.tableColumns.remove(at: index) }
                     } label: { Image(systemName: "minus.circle") }
                         .buttonStyle(.borderless)
                         .accessibilityLabel("Remove column \(index + 1)")
@@ -647,6 +647,11 @@ struct WidgetBuilderView: View {
                     .buttonStyle(.borderless).font(.caption)
             }
         }
+    }
+
+    /// A test result can leave fewer columns than the rows still on screen ask for.
+    private func column(_ index: Int) -> WidgetBuilderScaffold.Column {
+        model.tableColumns.indices.contains(index) ? model.tableColumns[index] : .init(title: "", field: "")
     }
 
     // MARK: Meter editor (one or more meters, bar / ring)

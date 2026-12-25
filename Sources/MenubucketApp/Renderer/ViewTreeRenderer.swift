@@ -192,8 +192,22 @@ private struct IdentifiedNode: Identifiable {
 
 /// Stable identity: prefer explicit node `id`, fall back to positional index.
 private func identified(_ nodes: [UINode]) -> [IdentifiedNode] {
-    nodes.enumerated().map { index, node in
-        IdentifiedNode(id: node.id ?? "#\(index)", node: node)
+    zip(siblingIDs(nodes), nodes).map(IdentifiedNode.init)
+}
+
+/// One id per node, all different: rows of a widget can name the same id
+/// ("row-success" twice), and `ForEach` then draws one in place of another.
+func siblingIDs(_ nodes: [UINode]) -> [String] {
+    var used: Set<String> = []
+    var repeats: [String: Int] = [:]
+    return nodes.enumerated().map { index, node in
+        let base = node.id ?? "#\(index)"
+        var id = base
+        while !used.insert(id).inserted {
+            repeats[base, default: 1] += 1
+            id = "\(base)#\(repeats[base]!)"
+        }
+        return id
     }
 }
 

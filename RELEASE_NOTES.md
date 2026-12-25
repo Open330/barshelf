@@ -13,3 +13,6 @@
 - Typing a very long number into a widget's whole-number setting no longer quits BarShelf: digits past 9007199254740991 are not taken. A widget that sends an enormous countdown or time limit no longer quits it either. A number hundreds of digits long pasted into a decimal setting no longer stops settings from being saved.
 - Pressing Cancel while an app update is being verified now stops it. The panel closed, but BarShelf was replaced and restarted anyway. Once the replacement has begun, Cancel is turned off.
 - One-time codes and passwords you copy from BarShelf stay on this Mac: Universal Clipboard no longer offers them to your iPhone, iPad, or other Macs, where BarShelf could not clear them.
+- Making a widget: `${HOME}` and other `${…}` in a command, script, header, or note reaches it as typed instead of failing the widget. After a test run the display follows the data, so a script that prints one object no longer becomes a list that only shows an error. Editing the command drops the old test result.
+- An unfinished widget in Create is still there after you look at another page or close the window. Create no longer offers to open a file from a row, which never worked there.
+- Rows of a widget that share the same id are all drawn as themselves, not as copies of one another.

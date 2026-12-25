@@ -336,6 +336,12 @@ public enum WidgetBuilderScaffold {
 
     // MARK: Workflow
 
+    /// Text the person typed, for a workflow that would read its `${…}` as an
+    /// expression: `${HOME}` in a shell script has to reach the shell as typed.
+    static func literal(_ text: String) -> String {
+        text.replacingOccurrences(of: "${", with: "${'$'}{")
+    }
+
     private static func workflowObject(for spec: Spec) throws -> [String: Any] {
         var workflow: [String: Any] = ["schemaVersion": 1, "kind": "workflow"]
         var sources: [String: Any] = [:]
@@ -347,7 +353,7 @@ public enum WidgetBuilderScaffold {
             sources["data"] = [
                 "use": "exec",
                 "with": [
-                    "command": argv,
+                    "command": argv.map(literal),
                     "parse": json ? "json" : "text",
                 ],
             ]
@@ -360,8 +366,8 @@ public enum WidgetBuilderScaffold {
             )
 
         case let .httpJSON(url, headers):
-            var with: [String: Any] = ["url": url]
-            if !headers.isEmpty { with["headers"] = headers }
+            var with: [String: Any] = ["url": literal(url)]
+            if !headers.isEmpty { with["headers"] = headers.mapValues(literal) }
             sources["data"] = ["use": "http", "with": with]
             let (refineTransforms, arrayPath) = refineChain(spec.refine, base: "$.sources.data")
             transforms.merge(refineTransforms) { _, new in new }
@@ -400,7 +406,7 @@ public enum WidgetBuilderScaffold {
             bodyNode = spec.folderGrid ? folderGridNode() : folderListNode()
 
         case let .staticText(content):
-            bodyNode = ["type": "text", "role": "body", "text": content]
+            bodyNode = ["type": "text", "role": "body", "text": literal(content)]
         }
 
         if let label = menuBarLabel(for: spec) {
@@ -447,7 +453,7 @@ public enum WidgetBuilderScaffold {
             "padding": 10,
             "children": [
                 ["type": "image", "source": ["kind": "sfSymbol", "name": icon], "size": 14, "tint": "secondary"],
-                ["type": "text", "role": "title", "text": title, "lineLimit": 1],
+                ["type": "text", "role": "title", "text": literal(title), "lineLimit": 1],
             ],
         ]
     }
@@ -533,7 +539,7 @@ public enum WidgetBuilderScaffold {
                 valueNode(text: "${string(\(objectPath).\(valuePath))}", value: "\(objectPath).\(valuePath)"),
             ]
             if let caption {
-                children.append(["type": "text", "role": "caption", "text": caption])
+                children.append(["type": "text", "role": "caption", "text": literal(caption)])
             }
             return ["type": "vstack", "spacing": 2, "children": children]
 
@@ -589,7 +595,7 @@ public enum WidgetBuilderScaffold {
         let maxLiteral = numberLiteral(maxValue)
         let valueText = meterValue(meter, objectPath: objectPath)
         let fraction = "${div(number(\(path)), \(maxLiteral))}"
-        let label = meter.label ?? meter.valuePath
+        let label = literal(meter.label ?? meter.valuePath)
 
         switch meter.style {
         case .ring:
