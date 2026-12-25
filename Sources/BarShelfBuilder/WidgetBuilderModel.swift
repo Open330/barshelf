@@ -137,6 +137,9 @@ package final class WidgetBuilderModel: ObservableObject {
     /// Per-row click action for list/table displays.
     package enum RowActionKind: String, CaseIterable, Identifiable {
         case none, copy, openURL, openFile
+        /// What Create offers. Not `openFile`: BarShelf opens only files under
+        /// folders the widget declares, and these widgets declare none.
+        package static let offered: [RowActionKind] = [.none, .copy, .openURL]
         package var id: String { rawValue }
         package var label: String {
             switch self {
@@ -181,10 +184,20 @@ package final class WidgetBuilderModel: ObservableObject {
 
     // Source
     @Published package var sourceKind: SourceKind = .command
-    @Published package var commandText = ""
-    @Published package var scriptText = "# Any shell — pipe, jq, awk…\necho '{\"value\": 42}'"
-    @Published package var httpURL = "https://api.github.com/repos/Open330/barshelf"
-    @Published package var httpHeaders: [HeaderPair] = []
+    // A test run's result belongs to the text it ran: editing that text drops it.
+    @Published package var commandText = "" {
+        didSet { if commandText != oldValue { invalidateTest() } }
+    }
+    @Published package var scriptText = "# Any shell — pipe, jq, awk…\necho '{\"value\": 42}'" {
+        didSet { if scriptText != oldValue { invalidateTest() } }
+    }
+    @Published package var httpURL = "https://api.github.com/repos/Open330/barshelf" {
+        didSet { if httpURL != oldValue { invalidateTest() } }
+    }
+    @Published package var httpHeaders: [HeaderPair] = [] {
+        // An empty row is not sent, so adding one changes nothing.
+        didSet { if Self.sentHeaders(httpHeaders) != Self.sentHeaders(oldValue) { invalidateTest() } }
+    }
     @Published package var pastedJSONText = """
     [
       { "name": "Deploy API", "status": "success", "age": "2m ago" },
@@ -203,9 +216,21 @@ package final class WidgetBuilderModel: ObservableObject {
     @Published package var detectedIsJSONArray = false
     @Published package var detectedFields: [String] = []
     private var lastJSON: JSONValue?
+    /// Counts test runs, so one still going when its source changes is ignored.
+    private var testGeneration = 0
 
     // Display
-    @Published package var displayKind: DisplayKind = .list
+    @Published package var displayKind: DisplayKind = .list {
+        didSet { if !suggestingDisplay { displayChosen = true } }
+    }
+    /// What the last test result filled in by itself. New data replaces it, but
+    /// not a field someone chose.
+    private var filledListField = ""
+    private var filledValuePath = ""
+    private var filledColumns: [WidgetBuilderScaffold.Column] = []
+    /// The person picked the display; a test result no longer changes it.
+    private var displayChosen = false
+    private var suggestingDisplay = false
     @Published package var listField = ""
     /// Optional second line (subtitle) and trailing (right-aligned) fields for
     /// list rows — native title + subtitle + status rows.
@@ -235,6 +260,8 @@ package final class WidgetBuilderModel: ObservableObject {
     @Published package var name = ""
     @Published package var icon = "square.grid.2x2"
     @Published package var group = "My Widgets"
+    /// Typing a new page's name, rather than picking a page.
+    @Published package var addingGroup = false
     @Published package var size = "M"
     /// nil → onOpen only; otherwise interval seconds.
     @Published package var refreshSeconds: Int? = nil
@@ -249,7 +276,7 @@ package final class WidgetBuilderModel: ObservableObject {
     @Published package var createdWidgetID: String?
     @Published package var createError: String?
 
-    package let existingGroups: [String]
+    package var existingGroups: [String]
     package var onClose: (() -> Void)?
     package var onCreated: ((String, Bool) -> Void)?
 
@@ -304,7 +331,7 @@ package final class WidgetBuilderModel: ObservableObject {
 
     package func applyCommandTemplate(_ template: CommandTemplate) {
         commandText = template.command
-        clearCommandTestState(clearFieldMappings: true)
+        invalidateTest(clearFieldMappings: true)
         if !userEditedName {
             name = template.suggestedName
         }
@@ -316,13 +343,13 @@ package final class WidgetBuilderModel: ObservableObject {
         let changed = sourceKind != kind
         sourceKind = kind
         if changed {
-            clearCommandTestState(clearFieldMappings: true)
+            invalidateTest(clearFieldMappings: true)
             // A template's icon belongs to the source it came with.
             suggestedIcon = Self.defaultIcon
             resolveIcon()
         }
         if !availableDisplays.contains(displayKind) {
-            displayKind = availableDisplays.first ?? .text
+            suggestDisplay(availableDisplays.first ?? .text)
         }
         if kind == .pastedJSON {
             analyzePastedJSON()
@@ -363,8 +390,9 @@ package final class WidgetBuilderModel: ObservableObject {
     package func runTest() {
         let argv = testArgv
         guard let first = argv.first, !first.isEmpty else { return }
+        invalidateTest()
         testRunning = true
-        clearCommandTestState()
+        let generation = testGeneration
 
         Task {
             let result = await exec.run(
@@ -374,6 +402,7 @@ package final class WidgetBuilderModel: ObservableObject {
                 workingDirectory: nil
             )
             await MainActor.run {
+                guard generation == self.testGeneration else { return }
                 self.testRunning = false
                 switch result {
                 case let .failure(error):
@@ -401,13 +430,15 @@ package final class WidgetBuilderModel: ObservableObject {
             return
         }
 
+        invalidateTest()
         testRunning = true
-        clearCommandTestState()
+        let generation = testGeneration
         Task {
             do {
                 let json = try await HttpSource.fetch(params)
                 let data = try JSONEncoder().encode(json)
                 await MainActor.run {
+                    guard generation == self.testGeneration else { return }
                     self.testRunning = false
                     self.testOutput = String(data: data, encoding: .utf8) ?? String(describing: json)
                     self.applyDetectedJSON(json)
@@ -415,6 +446,7 @@ package final class WidgetBuilderModel: ObservableObject {
                 }
             } catch {
                 await MainActor.run {
+                    guard generation == self.testGeneration else { return }
                     self.testRunning = false
                     self.testError = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
                 }
@@ -440,6 +472,7 @@ package final class WidgetBuilderModel: ObservableObject {
                 "age": .string("1h ago"),
             ]),
         ])
+        invalidateTest()
         applyDetectedJSON(sample)
         if let data = try? JSONEncoder().encode(sample),
            let text = String(data: data, encoding: .utf8) {
@@ -456,7 +489,12 @@ package final class WidgetBuilderModel: ObservableObject {
         analyzePastedJSON()
     }
 
-    private func clearCommandTestState(clearFieldMappings: Bool = false) {
+    /// Forgets the last test result and ignores one still running. Another
+    /// source or template also starts the display and field choices afresh:
+    /// they were made for data that is gone.
+    private func invalidateTest(clearFieldMappings: Bool = false) {
+        testGeneration += 1
+        testRunning = false
         testError = nil
         testOutput = ""
         lastJSON = nil
@@ -466,12 +504,34 @@ package final class WidgetBuilderModel: ObservableObject {
             listField = ""
             valuePath = ""
             tableColumns = []
+            listSecondaryField = ""
+            listTrailingField = ""
+            meters = [MeterSpec()]
+            filterEnabled = false
+            filterField = ""
+            filterValue = ""
+            sortEnabled = false
+            sortField = ""
+            rowActionKind = .none
+            rowActionField = ""
+            displayChosen = false
+            suggestDisplay(.list)
         }
+    }
+
+    /// Follows the data until someone picks a display: a list of a single
+    /// object, or of plain text, makes a widget that only shows an error.
+    private func suggestDisplay(_ kind: DisplayKind) {
+        guard !displayChosen, availableDisplays.contains(kind), kind != displayKind else { return }
+        suggestingDisplay = true
+        displayKind = kind
+        suggestingDisplay = false
     }
 
     private func analyzeJSON(_ data: Data) {
         guard let json = try? JSONDecoder().decode(JSONValue.self, from: data) else {
-            return  // plain text
+            suggestDisplay(.text)
+            return
         }
         applyDetectedJSON(json)
     }
@@ -495,6 +555,7 @@ package final class WidgetBuilderModel: ObservableObject {
         switch json {
         case let .array(items):
             detectedIsJSONArray = true
+            suggestDisplay(.list)
             // Union of keys across the first few objects.
             var keys: [String] = []
             var seen: Set<String> = []
@@ -506,21 +567,34 @@ package final class WidgetBuilderModel: ObservableObject {
                 }
             }
             detectedFields = keys
-            if listField.isEmpty { listField = keys.first ?? "" }
-            if valuePath.isEmpty { valuePath = keys.first ?? "" }
-            if tableColumns.isEmpty {
-                tableColumns = keys.prefix(2).map {
+            if listField.isEmpty || (listField == filledListField && !keys.contains(listField)) {
+                filledListField = keys.first ?? ""
+                listField = filledListField
+            }
+            fillValuePath(keys.first)
+            if tableColumns.isEmpty || (tableColumns == filledColumns && !filledColumns.allSatisfy { keys.contains($0.field) }) {
+                filledColumns = keys.prefix(2).map {
                     WidgetBuilderScaffold.Column(title: $0.capitalized, field: $0)
                 }
+                tableColumns = filledColumns
             }
         case let .object(obj):
             detectedIsJSONArray = false
             detectedFields = obj.keys.sorted()
-            if valuePath.isEmpty { valuePath = detectedFields.first ?? "" }
+            suggestDisplay(obj.isEmpty ? .text : .value)
+            fillValuePath(detectedFields.first)
         default:
             detectedIsJSONArray = false
             detectedFields = []
+            suggestDisplay(.text)
         }
+    }
+
+    private func fillValuePath(_ field: String?) {
+        guard valuePath.isEmpty || (valuePath == filledValuePath && !detectedFields.contains(valuePath))
+        else { return }
+        filledValuePath = field ?? ""
+        valuePath = filledValuePath
     }
 
     package var hasStructuredJSON: Bool { lastJSON != nil || parsedPastedJSON != nil }
@@ -541,9 +615,11 @@ package final class WidgetBuilderModel: ObservableObject {
     }
 
     /// Non-empty request headers keyed for the HTTP source.
-    private var headerDictionary: [String: String] {
+    private var headerDictionary: [String: String] { Self.sentHeaders(httpHeaders) }
+
+    private static func sentHeaders(_ pairs: [HeaderPair]) -> [String: String] {
         var out: [String: String] = [:]
-        for pair in httpHeaders {
+        for pair in pairs {
             let key = pair.key.trimmingCharacters(in: .whitespaces)
             if !key.isEmpty { out[key] = pair.value }
         }
@@ -876,6 +952,7 @@ package final class WidgetBuilderModel: ObservableObject {
 
     private var draftSignature: [String] {
         [sourceKind.rawValue, commandText, scriptText, httpURL, pastedJSONText, folderPath, staticContent, name, "\(step.rawValue)"]
+            + httpHeaders.flatMap { [$0.key, $0.value] }
     }
 
     package func revealCreated() {

@@ -159,6 +159,27 @@ private struct AutomationSettingsPage: View {
     }
 }
 
+/// The widget being made. It outlives the Create page, so looking at another
+/// page or closing the window does not throw it away.
+@MainActor
+final class CreateDraft {
+    static let shared = CreateDraft()
+    private var model: WidgetBuilderModel?
+
+    /// The unfinished widget, or a fresh start.
+    func current(existingGroups: [String]) -> WidgetBuilderModel {
+        if let model, model.hasDraft {
+            model.existingGroups = existingGroups
+            return model
+        }
+        let fresh = WidgetBuilderModel(existingGroups: existingGroups)
+        model = fresh
+        return fresh
+    }
+
+    func discard() { model = nil }
+}
+
 /// Hosts the widget-builder wizard inside the hub. The builder is a plain
 /// SwiftUI view, so embedding it directly (rather than a launcher pane) keeps
 /// the flow in one window. `onFinished` navigates back to the Widgets section
@@ -169,7 +190,7 @@ struct HubCreateView: View {
 
     init(runtime: WidgetRuntime, onFinished: @escaping () -> Void) {
         _model = StateObject(
-            wrappedValue: WidgetBuilderModel(existingGroups: runtime.bucketGroups)
+            wrappedValue: CreateDraft.shared.current(existingGroups: runtime.bucketGroups)
         )
         self.onFinished = onFinished
         // `runtime` is captured weakly by the model callbacks below via onAppear
@@ -192,7 +213,10 @@ struct HubCreateView: View {
                         on: .hub
                     )
                 }
-                model.onClose = { onFinished() }
+                model.onClose = {
+                    CreateDraft.shared.discard()
+                    onFinished()
+                }
             }
     }
 }
