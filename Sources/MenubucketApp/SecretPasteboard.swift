@@ -43,6 +43,20 @@ final class CopiedSecret {
 
     private var held: (pasteboard: NSPasteboard, changeCount: Int)?
     private var observers: [NSObjectProtocol] = []
+    private let moments: [(center: NotificationCenter, name: Notification.Name)]
+
+    static let screenIsLocked = Notification.Name("com.apple.screenIsLocked")
+
+    /// The centers are the system's own, except in tests.
+    init(app: NotificationCenter = .default,
+         session: NotificationCenter = DistributedNotificationCenter.default(),
+         workspace: NotificationCenter = NSWorkspace.shared.notificationCenter) {
+        moments = [
+            (app, NSApplication.willTerminateNotification),
+            (session, Self.screenIsLocked),
+            (workspace, NSWorkspace.willSleepNotification),
+        ]
+    }
 
     func copy(_ value: String, to pasteboard: NSPasteboard, clearAfter seconds: Int) {
         clearOnQuitLockAndSleep()
@@ -67,11 +81,6 @@ final class CopiedSecret {
 
     private func clearOnQuitLockAndSleep() {
         guard observers.isEmpty else { return }
-        let moments: [(NotificationCenter, Notification.Name)] = [
-            (.default, NSApplication.willTerminateNotification),
-            (DistributedNotificationCenter.default(), Notification.Name("com.apple.screenIsLocked")),
-            (NSWorkspace.shared.notificationCenter, NSWorkspace.willSleepNotification),
-        ]
         observers = moments.map { center, name in
             center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { self?.clear() }

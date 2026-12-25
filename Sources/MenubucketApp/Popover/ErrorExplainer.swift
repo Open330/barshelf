@@ -284,7 +284,8 @@ enum ErrorExplainer {
     ]
 
     /// `'gh' not found (searched: …)`, `zsh: command not found: gh`,
-    /// `env: gh: No such file or directory`. The command name when it can be
+    /// `env: gh: No such file or directory` and the other ways a program that
+    /// starts a command says it is missing. The command name when it can be
     /// read out, `.some(nil)` when the error is this kind but nameless.
     private static func commandNotFound(in raw: String, lowercased text: String) -> String?? {
         if let match = raw.firstMatch(of: #/'([^']+)' not found/#) {
@@ -296,7 +297,27 @@ enum ErrorExplainer {
         if text.contains("command not found") || text.contains("executable not found") {
             return .some(nil)
         }
-        if let match = raw.firstMatch(of: #/env: ([\w.\-\/]+): No such file or directory/#) {
+        if let match = raw.firstMatch(of: #/\b(?:env|xargs|nohup|nice): ([\w.\-\/]+): No such file or directory/#) {
+            return .some(String(match.1))
+        }
+        // git, about its pager or a hook's program.
+        if let match = raw.firstMatch(of: #/cannot run ([^:\n]+): No such file or directory/#) {
+            return .some(String(match.1))
+        }
+        // `/bin/sh: /opt/homebrew/bin/gh: …`: a shell names a missing file the
+        // same way (`< notes.txt`), so only a path in a bin folder counts.
+        if let match = raw.firstMatch(of: #/sh: (?:line \d+: )?(\S*\/s?bin\/[^\s:\/]+): No such file or directory/#) {
+            return .some(String(match.1))
+        }
+        // bash puts the interpreter before the words, zsh after them.
+        if let match = raw.firstMatch(of: #/bad interpreter: (\/[^:\n]+): no such file/#) {
+            return .some(String(match.1))
+        }
+        if let match = raw.firstMatch(of: #/: (\/[^:\n]+): bad interpreter/#) {
+            return .some(String(match.1))
+        }
+        // Python's subprocess: a bare name is a command, a path is a file.
+        if let match = raw.firstMatch(of: #/No such file or directory: '([^'\/.\n]+)'/#) {
             return .some(String(match.1))
         }
         return nil
@@ -307,6 +328,14 @@ enum ErrorExplainer {
     private static func fileNotFound(in raw: String) -> String?? {
         guard raw.contains("No such file or directory") else { return nil }
         if let match = raw.firstMatch(of: #/can't open file '([^'\n]+)'/#) {
+            return .some(String(match.1))
+        }
+        if let match = raw.firstMatch(of: #/No such file or directory: '([^'\n]+)'/#) {
+            return .some(String(match.1))
+        }
+        // These name the file and nothing else, so spaces and quotes in it
+        // are its own.
+        if let match = raw.firstMatch(of: #/\b(?:cat|cp|du|find|grep|head|ls|mv|open|sort|stat|tail|wc): (.+?): No such file or directory/#) {
             return .some(String(match.1))
         }
         if let match = raw.firstMatch(of: #/((?:~|\.{0,2})\/[^:'"\n]*|[^\s:'"]+): No such file or directory/#),

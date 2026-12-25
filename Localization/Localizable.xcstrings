@@ -11560,12 +11560,12 @@
         }
       }
     },
-    "Press a key with ⌘, ⌥, ⌃, or ⇧. Esc cancels.": {
+    "Press a key with ⌘, ⌥, or ⌃. Esc cancels.": {
       "localizations": {
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "⌘, ⌥, ⌃ 또는 ⇧와 함께 키를 누르세요. Esc를 누르면 취소됩니다."
+            "value": "⌘, ⌥ 또는 ⌃와 함께 키를 누르세요. Esc를 누르면 취소됩니다."
           }
         }
       }

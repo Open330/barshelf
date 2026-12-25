@@ -62,7 +62,7 @@ struct KeyRecorder: View {
 
     private func startRecording() {
         isRecording = true
-        hint = String(localized: "Press a key with ⌘, ⌥, ⌃, or ⇧. Esc cancels.")
+        hint = String(localized: "Press a key with ⌘, ⌥, or ⌃. Esc cancels.")
         let window = hostWindow
         monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown]) { event in
             // Only this window's keys: typing in the popup or another window

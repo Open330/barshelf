@@ -30,9 +30,17 @@ final class CopyActionTests: XCTestCase {
     /// Quitting (an update restarts BarShelf too) must not leave a code behind:
     /// nothing would clear it any more.
     func testACopiedCodeGoesWhenBarShelfQuits() {
-        press(NodeAction(type: "copyText", value: "728419", clearAfterSec: 30))
-        CopiedSecret.shared.clear()
-        XCTAssertNil(pasteboard.string(forType: .string))
+        // Centers of its own: the real notifications would reach the whole app.
+        let app = NotificationCenter(), session = NotificationCenter(), workspace = NotificationCenter()
+        let secret = CopiedSecret(app: app, session: session, workspace: workspace)
+        for (center, name) in [(app, NSApplication.willTerminateNotification),
+                               (session, CopiedSecret.screenIsLocked),
+                               (workspace, NSWorkspace.willSleepNotification)] {
+            secret.copy("728419", to: pasteboard, clearAfter: 30)
+            XCTAssertEqual(pasteboard.string(forType: .string), "728419")
+            center.post(name: name, object: nil)
+            XCTAssertNil(pasteboard.string(forType: .string), name.rawValue)
+        }
 
         press(NodeAction(type: "copyText", value: "728419", clearAfterSec: 30))
         press(NodeAction(type: "copyText", value: "192.168.0.10"))

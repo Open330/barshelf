@@ -65,7 +65,12 @@ final class SearchMatcherTests: XCTestCase {
           {"type":"hstack","hidden":true,"children":[{"type":"text","text":"New inside"}]},
           {"type":"scroll","child":{"type":"text","text":"Deep reading"}},
           {"type":"button","title":"Empty bin","action":{"type":"run","command":["x"]}},
-          {"type":"button","title":"Copy path","action":{"type":"copyText","value":"/x"}}
+          {"type":"button","title":"Copy path","action":{"type":"copyText","value":"/x"}},
+          {"type":"button","text":"Restart","action":{"type":"run","command":["x"]}},
+          {"type":"button","title":"Open","action":{"type":"openURL","url":"https://a.example"}},
+          {"type":"button","title":"Open","action":{"type":"openURL","url":"https://b.example"}},
+          {"type":"button","title":"Again","action":{"type":"copyText","value":"1"}},
+          {"type":"button","title":"Again","action":{"type":"copyText","value":"1"}}
         ]}
         """#.utf8))
         let pages = [WidgetPage(group: "Home", widgets: [widget])]
@@ -78,6 +83,11 @@ final class SearchMatcherTests: XCTestCase {
         XCTAssertEqual(hits("empty bin").count, 1)
         XCTAssertNil(hits("empty bin").first?.action)
         XCTAssertEqual(hits("copy path").first?.action?.type, "copyText")
+        XCTAssertEqual(hits("restart").count, 1)
+        XCTAssertNil(hits("restart").first?.action, "a button's title may be in `text`")
+        XCTAssertEqual(hits("open").count, 1)
+        XCTAssertNil(hits("open").first?.action, "one title on two rows does not say which row")
+        XCTAssertEqual(hits("again").first?.action?.value, "1")
     }
 
     @MainActor
