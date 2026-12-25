@@ -699,10 +699,11 @@ public enum WidgetBuilderScaffold {
 
         if let filter = refine.filter, !filter.field.isEmpty {
             let matchKey = filter.isNot ? "notEquals" : "equals"
+            let value = filter.value.stringValue.map { literal($0) as Any } ?? jsonObject(filter.value)
             transforms["refined_filter"] = [
                 "use": "filter",
                 "from": current,
-                "with": ["field": filter.field, matchKey: jsonObject(filter.value)],
+                "with": ["field": literal(filter.field), matchKey: value],
             ]
             current = "$.transforms.refined_filter"
         }
@@ -710,7 +711,7 @@ public enum WidgetBuilderScaffold {
             transforms["refined_sort"] = [
                 "use": "sort",
                 "from": current,
-                "with": ["by": sort.field, "direction": sort.descending ? "descending" : "ascending"],
+                "with": ["by": literal(sort.field), "direction": sort.descending ? "descending" : "ascending"],
             ]
             current = "$.transforms.refined_sort"
         }

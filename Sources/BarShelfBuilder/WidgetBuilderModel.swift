@@ -195,7 +195,8 @@ package final class WidgetBuilderModel: ObservableObject {
         didSet { if httpURL != oldValue { invalidateTest() } }
     }
     @Published package var httpHeaders: [HeaderPair] = [] {
-        didSet { if httpHeaders != oldValue { invalidateTest() } }
+        // An empty row is not sent, so adding one changes nothing.
+        didSet { if Self.sentHeaders(httpHeaders) != Self.sentHeaders(oldValue) { invalidateTest() } }
     }
     @Published package var pastedJSONText = """
     [
@@ -259,6 +260,8 @@ package final class WidgetBuilderModel: ObservableObject {
     @Published package var name = ""
     @Published package var icon = "square.grid.2x2"
     @Published package var group = "My Widgets"
+    /// Typing a new page's name, rather than picking a page.
+    @Published package var addingGroup = false
     @Published package var size = "M"
     /// nil → onOpen only; otherwise interval seconds.
     @Published package var refreshSeconds: Int? = nil
@@ -346,7 +349,7 @@ package final class WidgetBuilderModel: ObservableObject {
             resolveIcon()
         }
         if !availableDisplays.contains(displayKind) {
-            suggestDisplay(availableDisplays.first ?? .text, force: true)
+            suggestDisplay(availableDisplays.first ?? .text)
         }
         if kind == .pastedJSON {
             analyzePastedJSON()
@@ -487,8 +490,8 @@ package final class WidgetBuilderModel: ObservableObject {
     }
 
     /// Forgets the last test result and ignores one still running. Another
-    /// source or template also starts its field choices afresh: they name
-    /// fields of the data that is gone.
+    /// source or template also starts the display and field choices afresh:
+    /// they were made for data that is gone.
     private func invalidateTest(clearFieldMappings: Bool = false) {
         testGeneration += 1
         testRunning = false
@@ -511,15 +514,15 @@ package final class WidgetBuilderModel: ObservableObject {
             sortField = ""
             rowActionKind = .none
             rowActionField = ""
+            displayChosen = false
+            suggestDisplay(.list)
         }
     }
 
     /// Follows the data until someone picks a display: a list of a single
     /// object, or of plain text, makes a widget that only shows an error.
-    private func suggestDisplay(_ kind: DisplayKind, force: Bool = false) {
-        guard force || (!displayChosen && availableDisplays.contains(kind)), kind != displayKind else { return }
-        // A choice the source cannot show is over; follow the data again.
-        if force { displayChosen = false }
+    private func suggestDisplay(_ kind: DisplayKind) {
+        guard !displayChosen, availableDisplays.contains(kind), kind != displayKind else { return }
         suggestingDisplay = true
         displayKind = kind
         suggestingDisplay = false
@@ -564,7 +567,7 @@ package final class WidgetBuilderModel: ObservableObject {
                 }
             }
             detectedFields = keys
-            if listField.isEmpty || listField == filledListField {
+            if listField.isEmpty || (listField == filledListField && !keys.contains(listField)) {
                 filledListField = keys.first ?? ""
                 listField = filledListField
             }
@@ -588,7 +591,8 @@ package final class WidgetBuilderModel: ObservableObject {
     }
 
     private func fillValuePath(_ field: String?) {
-        guard valuePath.isEmpty || valuePath == filledValuePath else { return }
+        guard valuePath.isEmpty || (valuePath == filledValuePath && !detectedFields.contains(valuePath))
+        else { return }
         filledValuePath = field ?? ""
         valuePath = filledValuePath
     }
@@ -611,9 +615,11 @@ package final class WidgetBuilderModel: ObservableObject {
     }
 
     /// Non-empty request headers keyed for the HTTP source.
-    private var headerDictionary: [String: String] {
+    private var headerDictionary: [String: String] { Self.sentHeaders(httpHeaders) }
+
+    private static func sentHeaders(_ pairs: [HeaderPair]) -> [String: String] {
         var out: [String: String] = [:]
-        for pair in httpHeaders {
+        for pair in pairs {
             let key = pair.key.trimmingCharacters(in: .whitespaces)
             if !key.isEmpty { out[key] = pair.value }
         }

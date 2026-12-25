@@ -322,6 +322,21 @@ final class WidgetScaffoldTests: XCTestCase {
         XCTAssertEqual(firstRow.action?.value, "b")
     }
 
+    func testRefineFilterMatchesTypedDollarBraces() throws {
+        let (_, workflow) = try generate(.init(
+            name: "Runs",
+            source: .command(argv: ["x"], json: true),
+            display: .list(field: "name"),
+            refine: .init(filter: .init(field: "tag", value: .string("${x}")))
+        ))
+        let rows: JSONValue = .array([
+            .object(["name": .string("a"), "tag": .string("${x}")]),
+            .object(["name": .string("b"), "tag": .string("x")]),
+        ])
+        let output = try WorkflowEngine.evaluate(workflow, sources: ["data": rows], settings: .object([:]))
+        XCTAssertEqual(try listNames(output), ["a"])
+    }
+
     func testRefineNumericFilterEquals() throws {
         let (_, workflow) = try generate(.init(
             name: "Runs",

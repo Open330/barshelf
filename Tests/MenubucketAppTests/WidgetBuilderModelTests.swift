@@ -100,6 +100,26 @@ final class WidgetBuilderModelTests: XCTestCase {
         XCTAssertEqual(model.rowActionKind, .none)
     }
 
+    func testAnotherTemplateStartsTheDisplayAfresh() throws {
+        let model = model()
+        model.applyCommandTemplate(try XCTUnwrap(WidgetBuilderModel.commandTemplates.first))
+        model.displayKind = .meter
+        model.applyCommandTemplate(try XCTUnwrap(WidgetBuilderModel.commandTemplates.last))
+        XCTAssertEqual(model.displayKind, .list)
+        model.useSampleJSON()
+        XCTAssertEqual(model.displayKind, .list)
+    }
+
+    func testAnEmptyHeaderRowKeepsTheResult() {
+        let model = model()
+        model.selectSource(.httpJSON)
+        model.useSampleJSON()
+        model.httpHeaders.append(.init())
+        XCTAssertFalse(model.testOutput.isEmpty)
+        model.httpHeaders[0].key = "Accept"
+        XCTAssertTrue(model.testOutput.isEmpty)
+    }
+
     func testCreateOffersNoActionThatCannotWork() {
         XCTAssertFalse(WidgetBuilderModel.RowActionKind.offered.contains(.openFile))
     }

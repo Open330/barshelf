@@ -11,7 +11,6 @@ struct WidgetBuilderView: View {
     @State private var advancedExpanded = false
     /// Reveals the free-text field for naming a brand-new panel (issue #5: the
     /// input is no longer permanently on screen).
-    @State private var addingPanel = false
     private static let newPanelSentinel = "\u{1}__new_panel__"
 
     private let sizes = ["XS", "S", "M", "L"]
@@ -734,14 +733,14 @@ struct WidgetBuilderView: View {
             HStack {
                 Text("Page").font(.callout)
                 Spacer()
-                if addingPanel {
+                if model.addingGroup {
                     TextField("New page name", text: $model.group)
                         .textFieldStyle(.roundedBorder).frame(width: 150)
                     Button {
                         if model.group.trimmingCharacters(in: .whitespaces).isEmpty {
                             model.group = model.existingGroups.first ?? "My Widgets"
                         }
-                        addingPanel = false
+                        model.addingGroup = false
                     } label: { Image(systemName: "checkmark.circle.fill") }
                         .buttonStyle(.borderless)
                         .accessibilityLabel("Confirm new page name")
@@ -846,7 +845,7 @@ struct WidgetBuilderView: View {
             set: { value in
                 if value == Self.newPanelSentinel {
                     model.group = ""
-                    addingPanel = true
+                    model.addingGroup = true
                 } else {
                     model.group = value
                 }
