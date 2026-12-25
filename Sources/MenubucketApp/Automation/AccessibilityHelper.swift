@@ -27,9 +27,9 @@ final class AccessibilityHelper: ObservableObject {
 
     private var panel: NSPanel?
     private var timer: Timer?
-    private var onGranted: (() -> Void)?
-    /// Whether `onGranted` has run for the permission as it is now.
-    private var reportedGrant = false
+    private var onChange: ((Bool) -> Void)?
+    /// The permission `onChange` last heard of; it starts out as not allowed.
+    private var reported = false
     private let readTrusted: () -> Bool
     private let readRemapping: () -> Bool
 
@@ -45,9 +45,9 @@ final class AccessibilityHelper: ObservableObject {
     static let settingsURL = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!
 
     /// Shows the panel and opens Accessibility settings next to it.
-    /// `onGranted` runs when macOS reports BarShelf allowed, and again if the
-    /// permission is taken away and given back while the panel is open.
-    func show(onGranted: (() -> Void)? = nil) {
+    /// `onChange` runs with true when macOS allows BarShelf, at once if it
+    /// already does, and then on every change while the panel is open.
+    func show(onChange: ((Bool) -> Void)? = nil) {
         isTrusted = readTrusted()
         if panel == nil { panel = makePanel() }
         place()
@@ -55,7 +55,7 @@ final class AccessibilityHelper: ObservableObject {
         panel?.makeKeyAndOrderFront(nil)
         // Allowed for one app is not allowed for all: more can be added.
         if !isTrusted || AppControl.isPerApp { NSWorkspace.shared.open(Self.settingsURL) }
-        startWatching(onGranted: onGranted)
+        startWatching(onChange: onChange)
     }
 
     func close() {
@@ -74,9 +74,9 @@ final class AccessibilityHelper: ObservableObject {
 
     var isWatching: Bool { timer != nil }
 
-    func startWatching(onGranted: (() -> Void)? = nil) {
-        self.onGranted = onGranted
-        reportedGrant = false
+    func startWatching(onChange: ((Bool) -> Void)? = nil) {
+        self.onChange = onChange
+        reported = false
         timer?.invalidate()
         // macOS sends no notice when the switch flips; a cheap check each
         // second while the panel is up is how anyone finds out.
@@ -95,9 +95,9 @@ final class AccessibilityHelper: ObservableObject {
         if trusted != isTrusted { isTrusted = trusted }
         // Keep looking for as long as the panel is up: the person can take
         // the permission away again in the list beside it.
-        guard trusted != reportedGrant else { return }
-        reportedGrant = trusted
-        if trusted { onGranted?() }
+        guard trusted != reported else { return }
+        reported = trusted
+        onChange?(trusted)
     }
 
     private func makePanel() -> NSPanel {

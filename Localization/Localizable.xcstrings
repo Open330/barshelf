@@ -19511,12 +19511,12 @@
         }
       }
     },
-    "macOS allows BarShelf again. The extension is off; turn it on to use it.": {
+    "macOS allows BarShelf now. The extension is off; turn it on to use it.": {
       "localizations": {
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "macOS가 BarShelf를 다시 허용했습니다. 확장은 꺼져 있습니다. 사용하려면 켜세요."
+            "value": "이제 macOS가 BarShelf를 허용합니다. 확장은 꺼져 있습니다. 사용하려면 켜세요."
           }
         }
       }

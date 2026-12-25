@@ -51,8 +51,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // the receipt would count a slow start as a failed one.
         // The engine has no views of its own; it asks the app for the drag-in
         // helper when macOS has not trusted BarShelf yet.
-        AutomationController.shared.presentAccessibilityHelper = { onTrusted in
-            AccessibilityHelper.shared.show(onGranted: onTrusted)
+        AutomationController.shared.presentAccessibilityHelper = { onChange in
+            AccessibilityHelper.shared.show(onChange: onChange)
         }
         // In the packaged app the extension runs in a helper process (this
         // same executable), so it survives the app crashing or stalling.

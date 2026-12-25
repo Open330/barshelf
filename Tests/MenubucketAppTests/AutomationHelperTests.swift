@@ -232,12 +232,55 @@ final class AutomationHelperTests: XCTestCase {
 
         app.presentAccessibilityHelper = { allowed in
             trusted = true
-            allowed()
+            allowed(true)
         }
         app.requestAccessibility()
         XCTAssertTrue(app.isRunning)
         XCTAssertEqual(engine.started, 1)
         XCTAssertNil(app.message)
+    }
+
+    /// The shipped app: the helper notices the loss, the app shows it. With
+    /// the permission back the app must not go on repeating it, even when the
+    /// helper's report comes in late.
+    func testALossReportedByTheHelperIsTakenBackWhenThePermissionReturns() throws {
+        let file = directory.appendingPathComponent("automation.json")
+        try JSONEncoder().encode(AutomationController.Configuration(source: AutomationScript.example, enabled: true))
+            .write(to: file)
+        var trusted = true
+        let engine = StubEngine()
+        let server = AutomationHelperServer(
+            controller: AutomationController(fileURL: file, makeEngine: { _ in engine },
+                                             isTrusted: { trusted }, hammerspoonRunning: { false }),
+            channel: channel, ownerPID: 1, build: "test")
+        server.start()
+        let app = AutomationController(
+            fileURL: file, makeEngine: { _ in XCTFail("the app must not run the engine itself"); return StubEngine() },
+            isTrusted: { trusted }, hammerspoonRunning: { false })
+        app.useHelper(AutomationHelperClient(executable: URL(fileURLWithPath: "/usr/bin/false"),
+                                             channel: channel, build: "test", appPID: 31337))
+        app.startAtLaunch()
+        XCTAssertTrue(app.isRunning)
+        func loseIt() {
+            engine.permissionLost?()
+            let limit = Date().addingTimeInterval(5)
+            while app.isRunning, Date() < limit { RunLoop.current.run(until: Date().addingTimeInterval(0.02)) }
+            XCTAssertFalse(app.isRunning)
+        }
+
+        trusted = false
+        loseIt()
+        XCTAssertEqual(app.message, AutomationController.permissionLostMessage)
+        trusted = true
+        app.permissionMayHaveChanged()
+        XCTAssertEqual(app.message, AutomationController.permissionBackMessage)
+        XCTAssertFalse(app.isRunning, "turned off by the loss")
+        XCTAssertTrue(app.apply(source: app.source, enabled: true))
+        XCTAssertNil(app.message)
+
+        // The report arrives when the permission is already back.
+        loseIt()
+        XCTAssertEqual(app.message, AutomationController.permissionBackMessage)
     }
 
     /// An update starts the new build before the old one quits. The old

@@ -354,32 +354,32 @@ final class AutomationTests: XCTestCase {
     /// the permission away again right beside it.
     func testThePanelNoticesThePermissionBeingTakenAwayAndGivenBack() {
         var trusted = false
-        var granted = 0
+        var heard: [Bool] = []
         let panel = AccessibilityHelper(isTrusted: { trusted }, allowsRemapping: { trusted })
-        panel.startWatching { granted += 1 }
+        panel.startWatching { heard.append($0) }
         defer { panel.close() }
         trusted = true
         panel.check()
         XCTAssertTrue(panel.isTrusted)
         XCTAssertTrue(panel.allowsRemapping)
-        XCTAssertEqual(granted, 1)
+        XCTAssertEqual(heard, [true])
         XCTAssertTrue(panel.isWatching, "a panel that stopped looking would go on saying BarShelf is allowed")
         trusted = false
         panel.check()
         XCTAssertFalse(panel.isTrusted)
         XCTAssertFalse(panel.allowsRemapping)
-        XCTAssertEqual(granted, 1)
+        XCTAssertEqual(heard, [true, false])
         trusted = true
         panel.check()
         panel.check()
         XCTAssertTrue(panel.isTrusted)
-        XCTAssertEqual(granted, 2, "allowed again counts, but only once")
+        XCTAssertEqual(heard, [true, false, true], "each change is told once")
     }
 
     func testAPanelOpenedWhileAllowedKeepsWatching() {
         var trusted = true
         let panel = AccessibilityHelper(isTrusted: { trusted }, allowsRemapping: { trusted })
-        panel.startWatching {}
+        panel.startWatching()
         defer { panel.close() }
         XCTAssertTrue(panel.isWatching)
         trusted = false
@@ -402,7 +402,7 @@ final class AutomationTests: XCTestCase {
         let lost = try XCTUnwrap(controller.message)
         controller.permissionMayHaveChanged()
         XCTAssertEqual(controller.message, lost, "still not allowed: the message is still right")
-        controller.presentAccessibilityHelper = { allowed in trusted = true; allowed() }
+        controller.presentAccessibilityHelper = { allowed in trusted = true; allowed(true) }
         controller.requestAccessibility()
         XCTAssertFalse(controller.isRunning, "it was turned off; the person turns it on")
         let back = try XCTUnwrap(controller.message, "the extension is off and nothing says so")
@@ -415,9 +415,8 @@ final class AutomationTests: XCTestCase {
         XCTAssertNil(controller.message)
     }
 
-    /// The permission outlives an app update, so the new version starts the
-    /// extension without asking for anything.
-    func testAfterAnUpdateAKeptPermissionAsksForNothing() throws {
+    /// A launch with the permission kept, as after an app update.
+    func testALaunchWithThePermissionKeptAsksForNothing() throws {
         let engine = StubEngine()
         let controller = AutomationController(fileURL: try savedExtension(enabled: true), makeEngine: { _ in engine },
                                               isTrusted: { true }, hammerspoonRunning: { false })
@@ -447,6 +446,65 @@ final class AutomationTests: XCTestCase {
         XCTAssertNil(controller.message)
     }
 
+    /// Importing a file or a script that does not compile replaces the
+    /// message, not the fact that the extension is waiting.
+    func testAWaitingExtensionStartsEvenAfterItsMessageWasReplaced() throws {
+        var trusted = false
+        let controller = AutomationController(fileURL: try savedExtension(enabled: true), makeEngine: { _ in StubEngine() },
+                                              isTrusted: { trusted }, hammerspoonRunning: { false })
+        controller.startAtLaunch()
+        XCTAssertFalse(controller.apply(source: "this is not a script(", enabled: true))
+        XCTAssertNotEqual(controller.message, AutomationController.permissionNeededMessage)
+        trusted = true
+        controller.permissionMayHaveChanged()
+        XCTAssertTrue(controller.isRunning)
+        XCTAssertNil(controller.message)
+    }
+
+    /// "Add Safari to BarShelf's apps" goes when the person opens the panel to
+    /// do that, and a loss seen by the panel reaches Settings.
+    func testThePanelClearsAnAppRefusalAndReportsALoss() throws {
+        var trusted = true
+        let engine = StubEngine()
+        let controller = AutomationController(fileURL: try savedExtension(enabled: true), makeEngine: { _ in engine },
+                                              isTrusted: { trusted }, hammerspoonRunning: { false })
+        controller.startAtLaunch()
+        engine.report?("macOS doesn’t let BarShelf control Safari.")
+        var tell: ((Bool) -> Void)?
+        controller.presentAccessibilityHelper = { tell = $0 }
+        controller.requestAccessibility()
+        tell?(true)
+        XCTAssertNil(controller.message)
+        XCTAssertEqual(engine.starts, 1, "already running")
+        trusted = false
+        tell?(false)
+        XCTAssertEqual(controller.message, AutomationController.permissionLostMessage)
+        trusted = true
+        tell?(true)
+        XCTAssertNil(controller.message)
+        XCTAssertTrue(controller.isRunning)
+    }
+
+    /// The panel's timer can fire while a start waits for the helper.
+    func testAStartInProgressIsNotStartedAgain() throws {
+        var trusted = false
+        var controller: AutomationController!
+        var made = 0
+        var tell: ((Bool) -> Void)?
+        controller = AutomationController(fileURL: try savedExtension(enabled: true), makeEngine: { _ in
+            made += 1
+            if made == 1 { tell?(true); controller.permissionMayHaveChanged() }
+            return StubEngine()
+        }, isTrusted: { trusted }, hammerspoonRunning: { false })
+        controller.presentAccessibilityHelper = { tell = $0 }
+        controller.startAtLaunch()
+        controller.requestAccessibility()
+        trusted = true
+        controller.permissionMayHaveChanged()
+        XCTAssertEqual(made, 1)
+        XCTAssertTrue(controller.isRunning)
+    }
+
     /// An extension the person turned off stays off, whatever macOS allows.
     func testPermissionNeverTurnsOnAnExtensionThatWasTurnedOff() throws {
         let controller = AutomationController(fileURL: try savedExtension(enabled: false),
@@ -454,7 +512,7 @@ final class AutomationTests: XCTestCase {
                                               isTrusted: { true }, hammerspoonRunning: { false })
         controller.startAtLaunch()
         controller.permissionMayHaveChanged()
-        controller.presentAccessibilityHelper = { $0() }
+        controller.presentAccessibilityHelper = { $0(true) }
         controller.requestAccessibility()
         XCTAssertFalse(controller.isRunning)
         XCTAssertNil(controller.message)
