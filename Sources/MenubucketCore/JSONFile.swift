@@ -51,6 +51,11 @@ public enum JSONFile {
         protected.paths.insert(url.standardizedFileURL.path)
     }
 
+    private static func unprotect(_ url: URL) {
+        protected.lock.lock(); defer { protected.lock.unlock() }
+        protected.paths.remove(url.standardizedFileURL.path)
+    }
+
     /// Whether `url` may be written: not protected, or now moved aside.
     private static func clearToWrite(_ url: URL) -> Bool {
         let path = url.standardizedFileURL.path
@@ -107,18 +112,28 @@ public enum JSONFile {
     /// as it was is kept beside it (`prefs.json.unrecognized-<date>`) before
     /// that.
     public static func loadSettings<T: Codable>(_ type: T.Type, from url: URL) -> T? {
+        loadSettings(type, from: url, decoder: JSONDecoder(), encoder: JSONEncoder(), saved: { $0 })
+    }
+
+    /// The same for a file that is read as one type and saved as another
+    /// (`saved`), or with coders of its own.
+    public static func loadSettings<T: Decodable, Saved: Encodable>(
+        _ type: T.Type, from url: URL, decoder: JSONDecoder, encoder: JSONEncoder, saved: (T) -> Saved
+    ) -> T? {
         let original = try? Data(contentsOf: url)
-        guard let value = load(type, from: url) else { return nil }
-        if let original { noteUnrecognized(original, readAs: value, from: url) }
+        guard let value = load(type, from: url, decoder: decoder) else { return nil }
+        if let original { noteUnrecognized(original, readAs: saved(value), from: url, encoder: encoder) }
         return value
     }
 
     /// Remembers `original` until the next save when `value` does not say all
     /// of it. What cannot be compared counts as dropped.
-    private static func noteUnrecognized<T: Encodable>(_ original: Data, readAs value: T, from url: URL) {
+    private static func noteUnrecognized<T: Encodable>(
+        _ original: Data, readAs value: T, from url: URL, encoder: JSONEncoder = JSONEncoder()
+    ) {
         var drops = true
         if let before = try? JSONSerialization.jsonObject(with: original, options: .fragmentsAllowed),
-           let encoded = try? JSONEncoder().encode(value),
+           let encoded = try? encoder.encode(value),
            let after = try? JSONSerialization.jsonObject(with: encoded, options: .fragmentsAllowed) {
             drops = loses(before, in: after)
         }
@@ -179,23 +194,26 @@ public enum JSONFile {
         unrecognized.files[path] = nil
     }
 
-    /// The decoded file for a reader that does not own it (the CLI): nil when
-    /// there is none. One that cannot be read throws and is left where it is,
-    /// for the owner to set aside and announce. A save after it keeps what
-    /// this build does not know, as after `loadSettings`.
+    /// The decoded file, for a reader that reports a problem itself: nil when
+    /// there is none. One that cannot be read throws and is left where it is;
+    /// a save over it sets it aside first. A save after a good read keeps
+    /// what this build does not know, as after `loadSettings`. Not for a file
+    /// the same process also `load`s: a good read here lifts the protection
+    /// a failed load gave it.
     public static func read<T: Codable>(
         _ type: T.Type, from url: URL, decoder: JSONDecoder = JSONDecoder()
     ) throws -> T? {
-        let data: Data
         do {
-            data = try Data(contentsOf: url)
+            let data = try Data(contentsOf: url)
+            let value = try decoder.decode(T.self, from: data)
+            unprotect(url)
+            noteUnrecognized(data, readAs: value, from: url)
+            return value
         } catch {
             if isMissing(error) { return nil }
+            protect(url)
             throw error
         }
-        let value = try decoder.decode(T.self, from: data)
-        noteUnrecognized(data, readAs: value, from: url)
-        return value
     }
 
     /// Encodes `value` and writes it atomically, creating the directory.
