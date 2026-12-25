@@ -294,6 +294,7 @@ struct CustomNameField: View {
             if !isFocused { commit() }
         }
         .onDisappear(perform: commit)
+        .onReceive(NotificationCenter.default.publisher(for: .commitTypedText)) { _ in commit() }
     }
 
     private func show(_ stored: String) {

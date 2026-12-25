@@ -435,6 +435,9 @@ struct DockSettingsPage: View {
                 .onChange(of: profile.name) { _, _ in
                     if !nameFocused { nameDraft = profile.displayName }
                 }
+                .onReceive(NotificationCenter.default.publisher(for: .commitTypedText)) { _ in
+                    commitName(profileID: profile.id)
+                }
             Picker("Symbol", selection: Binding(
                 get: { profile.symbol },
                 set: { symbol in store.updateProfile(profile.id) { $0.symbol = symbol } }

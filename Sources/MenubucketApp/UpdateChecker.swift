@@ -296,6 +296,9 @@ enum UpdateChecker {
         progress: DownloadProgressPanel?
     ) {
         let app = installed.app
+        // The new copy reads the settings files as it starts, so what is
+        // still being typed has to be in them before that.
+        UnsavedEdits.save()
         let previous = LaunchReceiptStore.read()
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.createsNewApplicationInstance = true
