@@ -8498,6 +8498,26 @@
         }
       }
     },
+    "Key remapping does not work with chosen apps. It needs Override System Protections in step 2, which lets BarShelf read and control everything on this Mac.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "앱을 골라 허용하면 키 리매핑은 작동하지 않습니다. 키 리매핑을 쓰려면 2단계에서 Override System Protections를 선택해야 하며, 그러면 BarShelf가 이 Mac의 모든 것을 읽고 제어할 수 있습니다."
+          }
+        }
+      }
+    },
+    "Key remapping is off. macOS allows it only when BarShelf may control the whole Mac, not just chosen apps. To use it, remove BarShelf from the list with −, add it again, and click Override System Protections. That also lets BarShelf read everything on this Mac; shortcuts work without it.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "키 리매핑이 꺼져 있습니다. macOS는 앱을 골라 허용했을 때가 아니라 BarShelf가 Mac 전체를 제어할 수 있을 때만 키 리매핑을 허용합니다. 사용하려면 목록에서 −로 BarShelf를 제거하고 다시 추가한 다음 Override System Protections를 클릭하세요. 그러면 BarShelf가 이 Mac의 모든 것을 읽을 수도 있습니다. 단축키는 이 설정 없이도 작동합니다."
+          }
+        }
+      }
+    },
     "Key remaps require supported from/to key names.": {
       "localizations": {
         "ko": {
@@ -8585,6 +8605,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Hammerspoon에서 가져온 키보드 단축키와 창 제어입니다."
+          }
+        }
+      }
+    },
+    "Keyboard shortcuts can run now.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이제 키보드 단축키가 작동합니다."
           }
         }
       }
@@ -9866,12 +9896,12 @@
         }
       }
     },
-    "Moving and focusing windows works in the apps set to Always. To add or change one, select BarShelf in the list and click Choose Apps.": {
+    "Moving and focusing windows works in the apps set to Always. To add or change one, click ⓘ next to BarShelf in the list.": {
       "localizations": {
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "창 이동과 전환은 ‘항상’으로 설정한 앱에서 작동합니다. 앱을 추가하거나 바꾸려면 목록에서 BarShelf를 선택하고 ‘앱 선택’을 클릭하세요."
+            "value": "창 이동과 전환은 ‘항상’으로 설정한 앱에서 작동합니다. 앱을 추가하거나 바꾸려면 목록에서 BarShelf 옆의 ⓘ를 클릭하세요."
           }
         }
       }

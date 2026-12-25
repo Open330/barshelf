@@ -111,7 +111,7 @@ package final class AutomationEngine: AutomationRunning {
                 InAppHotkeys.Key(keyCode: $0.combination.keyCode, modifiers: $0.combination.modifiers)
             }))
             if !script.bindings.isEmpty { try registerHotkeys() }
-            if script.remap != nil || !script.keyRemaps.isEmpty { try installTap() }
+            if remapsKeys, AppControl.allowsRemapping { try installTap() }
             active = true
             // A healthy tap must retain held-key state across polling. Reset
             // only after missed events (disabled tap or wake), or on shutdown.
@@ -218,6 +218,8 @@ package final class AutomationEngine: AutomationRunning {
         }
     }
 
+    private var remapsKeys: Bool { script.remap != nil || !script.keyRemaps.isEmpty }
+
     private func installTap() throws {
         let tap = AutomationKeyTap(remap: script.remap, keyRemaps: script.keyRemaps)
         try tap.install()
@@ -228,7 +230,10 @@ package final class AutomationEngine: AutomationRunning {
         guard active else { return }
         guard AXIsProcessTrusted() else { permissionLost?(); return }
         if resetKeys { releaseHeldKeys() }
-        guard script.remap != nil || !script.keyRemaps.isEmpty else { return }
+        guard remapsKeys else { return }
+        // Allowed for chosen apps only: a tap would get no keys. The next
+        // check installs it once BarShelf may control every app.
+        guard AppControl.allowsRemapping else { removeTap(); return }
         let valid = keyTap?.isValid == true
         do {
             try AutomationTapRecovery.recover(valid: valid,

@@ -30,6 +30,18 @@ package enum AppControl {
         return AXIsProcessTrustedWithOptions([option: target] as CFDictionary)
     }
 
+    /// Whether key remapping can work. Being allowed for chosen apps is not
+    /// enough: macOS still creates the key tap and reports it enabled, but
+    /// sends it no keys, not even those typed in an allowed app. Input
+    /// Monitoring does not change that (measured on 27.3).
+    package static var allowsRemapping: Bool {
+        allowsRemapping(perApp: isPerApp, isAllowed: isAllowed)
+    }
+
+    package static func allowsRemapping(perApp: Bool, isAllowed: (String?) -> Bool) -> Bool {
+        !perApp || isAllowed(nil)
+    }
+
     /// Looked up by name: the SDK releases are built with predates them.
     private static func constant(_ name: String) -> CFString? {
         let anyImage = UnsafeMutableRawPointer(bitPattern: -2) // RTLD_DEFAULT

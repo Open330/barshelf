@@ -617,6 +617,14 @@ final class AutomationTests: XCTestCase {
         XCTAssertTrue(gate.mayAsk("b"), "taken away again, it may be asked about once more")
     }
 
+    /// Chosen apps are not enough for remapping: macOS then makes the key tap
+    /// but sends it nothing, so it must not count as working.
+    func testRemappingNeedsEveryAppAllowed() {
+        XCTAssertFalse(AppControl.allowsRemapping(perApp: true, isAllowed: { $0 != nil }))
+        XCTAssertTrue(AppControl.allowsRemapping(perApp: true, isAllowed: { _ in true }))
+        XCTAssertTrue(AppControl.allowsRemapping(perApp: false, isAllowed: { _ in XCTFail("not checked"); return false }))
+    }
+
     func testBeforeMacOS273NoAppIsHeldBack() {
         var gate = AppControlGate(perApp: false, isAllowed: { _ in XCTFail("not checked"); return false })
         XCTAssertTrue(gate.mayRead("a"))

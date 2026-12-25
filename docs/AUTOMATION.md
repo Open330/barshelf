@@ -145,8 +145,15 @@ add BarShelf with **+**, click **Choose Apps**, add the apps whose windows you
 want to move or focus, change **Ask First** to **Always**, then **Done**. BarShelf
 does nothing in an app you did not add: a window action on it says which app to
 add, macOS asks about it once (again after the extension restarts, if you still have
-not allowed it), and `rotateWindows`
-passes over its windows.
+not allowed it), and `rotateWindows` passes over its windows. To add or change an
+app later, click ⓘ next to BarShelf in the list.
+
+Key remapping (`remapFn`, `remapKeys`) does not work with chosen apps: macOS sends
+BarShelf no keys, even with Input Monitoring on. It needs **Override System
+Protections** instead of **Choose Apps**, which lets BarShelf read and control
+everything on the Mac. To change an existing entry, remove it with − and add it
+again. Settings says so while a running extension has remaps macOS does not allow;
+they start within 30 seconds of allowing it. Shortcuts work either way.
 
 If keyboard event tap creation fails, BarShelf
 reports it; follow any Input Monitoring request from macOS and restart the app.

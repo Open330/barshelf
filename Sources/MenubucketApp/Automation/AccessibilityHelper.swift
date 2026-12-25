@@ -22,6 +22,8 @@ final class AccessibilityHelper: ObservableObject {
     static let shared = AccessibilityHelper()
 
     @Published private(set) var isTrusted = AXIsProcessTrusted()
+    /// Key remapping needs more than chosen apps from macOS 27.3.
+    @Published private(set) var allowsRemapping = AppControl.allowsRemapping
 
     private var panel: NSPanel?
     private var timer: Timer?
@@ -71,9 +73,11 @@ final class AccessibilityHelper: ObservableObject {
 
     private func check() {
         let trusted = AXIsProcessTrusted()
+        let remapping = AppControl.allowsRemapping
+        if remapping != allowsRemapping { allowsRemapping = remapping }
         guard trusted != isTrusted || (trusted && onGranted != nil) else { return }
         isTrusted = trusted
-        if trusted {
+        if trusted, remapping {
             // Allowed stays allowed while the app runs; nothing left to watch.
             timer?.invalidate()
             timer = nil
@@ -129,13 +133,19 @@ struct AccessibilityHelperView: View {
                 Label(perApp ? String(localized: "macOS allows BarShelf.") : String(localized: "BarShelf is allowed in Accessibility."), systemImage: "checkmark.circle.fill")
                     .font(.headline)
                     .foregroundStyle(StatusTone.success.color)
-                Text("Keyboard shortcuts and key remapping can run now.")
-                    .foregroundStyle(.secondary)
-                if perApp {
-                    Text("Moving and focusing windows works in the apps set to Always. To add or change one, select BarShelf in the list and click Choose Apps.")
-                        .font(.caption)
+                if helper.allowsRemapping {
+                    Text("Keyboard shortcuts and key remapping can run now.")
                         .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    Text("Keyboard shortcuts can run now.")
+                        .foregroundStyle(.secondary)
+                    VStack(alignment: .leading, spacing: Spacing.xxs) {
+                        Text("Moving and focusing windows works in the apps set to Always. To add or change one, click ⓘ next to BarShelf in the list.")
+                        Text(AutomationSettingsView.remappingOffMessage)
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
                 }
                 HStack {
                     if perApp { Button("Open Settings") { helper.openSettings() } }
@@ -150,9 +160,12 @@ struct AccessibilityHelperView: View {
                     Text("1. In the list that opened, click + and choose BarShelf.")
                     Text("2. Click Choose Apps, then + to add the apps whose windows you want to move or focus.")
                     Text("3. Change Ask First to Always next to each app, then click Done.")
-                    Text("The page is \(AppControl.settingsPath(perApp: true)). BarShelf is allowed only once at least one app is added.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    Group {
+                        Text("The page is \(AppControl.settingsPath(perApp: true)). BarShelf is allowed only once at least one app is added.")
+                        Text("Key remapping does not work with chosen apps. It needs Override System Protections in step 2, which lets BarShelf read and control everything on this Mac.")
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: Spacing.xs) {
