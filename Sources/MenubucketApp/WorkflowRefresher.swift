@@ -541,7 +541,7 @@ final class WorkflowRefresher {
         ])
 
         let discover = params.objectValue?["discover"]?.arrayValue?.compactMap(\.stringValue)
-        let timeoutMs = params.objectValue?["timeoutMs"]?.numberValue.map(Int.init)
+        let timeoutMs = params.objectValue?["timeoutMs"]?.numberValue.map(Self.execTimeoutMs)
         let data = try await Self.dispatchWorkflowExec(
             execService: execService,
             widget: widget,
@@ -646,6 +646,11 @@ final class WorkflowRefresher {
         return ["/Applications/Xcode.app/Contents/Developer/usr/bin/git",
                 "/Library/Developer/CommandLineTools/usr/bin/git"]
             .contains(where: fileManager.isExecutableFile(atPath:))
+    }
+
+    /// An `exec` source's own `timeoutMs`: at least 1 ms, at most a day.
+    nonisolated static func execTimeoutMs(_ value: Double) -> Int {
+        min(max(Int.saturating(value), 1), 86_400_000)
     }
 
     /// Workflow-source launch seam; the caller's matched permission is the

@@ -20,4 +20,32 @@ final class RendererLabelTests: XCTestCase {
         XCTAssertEqual(WidgetSettingsView.numberText(126.97802), "126.97802")
         XCTAssertEqual(WidgetSettingsView.numberText(-0.5), "-0.5")
     }
+
+    func testAnEnormousCountdownStillReads() {
+        XCTAssertTrue(CountdownLabel.shortDuration(1e30).hasSuffix("m"))
+        XCTAssertTrue(CountdownLabel.shortDuration(.infinity).hasSuffix("m"))
+    }
+
+    func testAWholeNumberSettingStaysWhereJSONIsExact() {
+        XCTAssertEqual(WidgetSettingsView.settingInteger(42), 42)
+        XCTAssertEqual(WidgetSettingsView.settingInteger(-7), -7)
+        XCTAssertEqual(WidgetSettingsView.settingInteger(1_234_567_890_123_456), 1_234_567_890_123_456)
+        XCTAssertEqual(WidgetSettingsView.settingInteger(1e20), 9_007_199_254_740_991)
+        XCTAssertEqual(WidgetSettingsView.settingInteger(-1e20), -9_007_199_254_740_991)
+        XCTAssertEqual(WidgetSettingsView.settingInteger(.infinity), 9_007_199_254_740_991)
+    }
+
+    func testATypedNumberIsAlwaysOneJSONCanHold() {
+        XCTAssertEqual(WidgetSettingsView.typedNumber("37.5"), 37.5)
+        XCTAssertEqual(WidgetSettingsView.typedNumber("-2"), -2)
+        XCTAssertNil(WidgetSettingsView.typedNumber("-"))
+        XCTAssertNil(WidgetSettingsView.typedNumber(String(repeating: "9", count: 400)))
+    }
+
+    func testACommandTimeLimitStaysWithinADay() {
+        XCTAssertEqual(WorkflowRefresher.execTimeoutMs(5000), 5000)
+        XCTAssertEqual(WorkflowRefresher.execTimeoutMs(1e19), 86_400_000)
+        XCTAssertEqual(WorkflowRefresher.execTimeoutMs(-1), 1)
+        XCTAssertEqual(WorkflowRefresher.execTimeoutMs(.nan), 1)
+    }
 }

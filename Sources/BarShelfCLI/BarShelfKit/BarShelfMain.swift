@@ -224,10 +224,10 @@ public enum BarShelfMain {
 
     static func intervalText(_ seconds: Double?) -> String {
         guard let seconds else { return "only when opened" }
-        if seconds < 1 { return "\(Int(seconds * 1000)) ms" }
-        if seconds.truncatingRemainder(dividingBy: 3600) == 0 { return "\(Int(seconds / 3600)) h" }
-        if seconds.truncatingRemainder(dividingBy: 60) == 0 { return "\(Int(seconds / 60)) min" }
-        return "\(Int(seconds)) s"
+        if seconds < 1 { return "\(Int.saturating(seconds * 1000)) ms" }
+        if seconds.truncatingRemainder(dividingBy: 3600) == 0 { return "\(Int.saturating(seconds / 3600)) h" }
+        if seconds.truncatingRemainder(dividingBy: 60) == 0 { return "\(Int.saturating(seconds / 60)) min" }
+        return "\(Int.saturating(seconds)) s"
     }
 
     private static func confirm(_ question: String) -> Bool {
