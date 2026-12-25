@@ -137,6 +137,14 @@ public struct RuntimeSupervisorConfiguration: @unchecked Sendable {
     /// may print a burst of small messages (logs) at once, which a count limit
     /// treated as runaway output and killed.
     public var maxBufferedStdoutBytes = 8 * 1_048_576
+    /// How long a load may go without a word from the script, while nothing
+    /// it asked the host for is running, before the script counts as stuck.
+    public var loadTimeoutSec: TimeInterval = 20
+    /// The same limit until a new process says its first word: starting Deno
+    /// on a busy Mac is not being stuck.
+    public var startupTimeoutSec: TimeInterval = 60
+    /// Bound the messages waiting for a script that does not read its stdin.
+    public var maxPendingStdinBytes = 8 * 1_048_576
     public var maxTimersPerWidget = 128
     /// Crash loop: `crashLoopThreshold` crashes within `crashLoopWindowSec` → disabled.
     public var crashLoopWindowSec: TimeInterval = 300
@@ -202,20 +210,32 @@ public struct RuntimeSupervisorEvents: Sendable {
 /// (3 crashes within 5 minutes → `disabled`, cleared via `restart`).
 public actor RuntimeSupervisor {
     private final class ScriptInstance: @unchecked Sendable {
+        let widgetId: String
         let process: Process
-        let stdinHandle: FileHandle
+        let input: ScriptInput
         let dispatcher: JsonRpcDispatcher
         let epoch: UUID
         let authorization: ScriptRequestAuthorization
         var readTask: Task<Void, Never>?
         var stopping = false {
-            didSet { if stopping { authorization.invalidate() } }
+            didSet { if stopping { authorization.invalidate(); loadWatch?.cancel() } }
         }
         var executions: [UUID: Task<Result<ExecService.Capture, ExecService.ExecError>, Never>] = [:]
+        /// The load the script has yet to answer.
+        var pendingLoad: String?
+        var loadWatch: Task<Void, Never>?
+        /// When the script was last heard from, or last given an answer.
+        var lastHeard = SuspendingClock.now
+        /// Its requests the host is still working on.
+        var openRequests = 0
+        var hasSpoken = false
+        /// Too much was left unread; it is being terminated.
+        var inputFailed = false
 
-        init(process: Process, stdinHandle: FileHandle, dispatcher: JsonRpcDispatcher, epoch: UUID, authorization: ScriptRequestAuthorization) {
+        init(widgetId: String, process: Process, input: ScriptInput, dispatcher: JsonRpcDispatcher, epoch: UUID, authorization: ScriptRequestAuthorization) {
+            self.widgetId = widgetId
             self.process = process
-            self.stdinHandle = stdinHandle
+            self.input = input
             self.dispatcher = dispatcher
             self.epoch = epoch
             self.authorization = authorization
@@ -322,6 +342,7 @@ public actor RuntimeSupervisor {
 
     private var timers: [String: [String: TimerRegistration]] = [:]
     private var activeTimerWidgetIDs: Set<String>?
+    private var repeatingTimersPaused = false
     private var timerActivityRevision: UInt = 0
     private var pendingShutdowns: [String: (epoch: UUID, task: Task<Void, Never>)] = [:]
     /// Invalidates callbacks already queued by a cancelled timer. A callback
@@ -339,15 +360,19 @@ public actor RuntimeSupervisor {
     /// nil preserves unrestricted timer activity; a finite set allows only
     /// visible/promoted widgets. Inactive registrations keep their deadlines
     /// without keeping a DispatchSource alive or respawning script processes.
-    public func setTimerActivity(allowing widgetIDs: Set<String>?, revision: UInt? = nil) {
+    /// `pausingRepeating` holds back every repeating timer, and no other.
+    public func setTimerActivity(
+        allowing widgetIDs: Set<String>?, pausingRepeating: Bool = false, revision: UInt? = nil
+    ) {
         if let revision {
             guard revision >= timerActivityRevision else { return }
             timerActivityRevision = revision
         }
         activeTimerWidgetIDs = widgetIDs
+        repeatingTimersPaused = pausingRepeating
         for (widgetId, registrations) in timers {
             for (timerId, registration) in registrations {
-                if timerActivityAllowed(widgetId: widgetId) {
+                if timerActivityAllowed(widgetId: widgetId, registration) {
                     if registration.source == nil {
                         armTimer(widgetId: widgetId, timerId: timerId, registration: registration)
                     }
@@ -358,8 +383,9 @@ public actor RuntimeSupervisor {
         }
     }
 
-    private func timerActivityAllowed(widgetId: String) -> Bool {
-        activeTimerWidgetIDs?.contains(widgetId) ?? true
+    private func timerActivityAllowed(widgetId: String, _ registration: TimerRegistration) -> Bool {
+        if repeatingTimersPaused, registration.repeatingSec != nil { return false }
+        return activeTimerWidgetIDs?.contains(widgetId) ?? true
     }
 
     /// Ensures the widget process runs and sends `widget.load`.
@@ -399,6 +425,50 @@ public actor RuntimeSupervisor {
             loadGeneration: loadGeneration
         )
         try send(method: ScriptMethod.widgetLoad, params: JSONValue.bridged(params), to: instance)
+        if let loadGeneration { watchLoad(loadGeneration, of: instance) }
+    }
+
+    // MARK: - Load timeout
+
+    /// Fails the load once the script has been silent for `loadTimeoutSec`.
+    /// Silence is all that counts: a load may take longer while it keeps
+    /// asking the host for things, or waits for a command to finish.
+    private func watchLoad(_ generation: String, of instance: ScriptInstance) {
+        instance.pendingLoad = generation
+        instance.lastHeard = .now
+        instance.loadWatch?.cancel()
+        instance.loadWatch = Task { [weak self, weak instance] in
+            while !Task.isCancelled, let instance,
+                  let wait = await self?.remainingLoadTime(generation, of: instance) {
+                // Does not count the time the Mac is asleep.
+                try? await Task.sleep(for: wait, clock: .suspending)
+            }
+        }
+    }
+
+    /// How long to wait before looking again; nil once the load is over,
+    /// which includes this call giving up on it.
+    private func remainingLoadTime(_ generation: String, of instance: ScriptInstance) -> Duration? {
+        guard instances[instance.widgetId] === instance, !instance.stopping,
+              instance.pendingLoad == generation else { return nil }
+        let limitSec = instance.hasSpoken
+            ? configuration.loadTimeoutSec
+            : max(configuration.startupTimeoutSec, configuration.loadTimeoutSec)
+        let limit = Duration.seconds(limitSec)
+        guard instance.openRequests == 0 else { return limit }
+        let remaining = limit - instance.lastHeard.duration(to: .now)
+        guard remaining <= .zero else { return remaining }
+
+        let seconds = Int(limitSec.rounded())
+        let message = "The script did not answer for \(seconds) seconds and was stopped. "
+            + "The next refresh starts it again."
+        widgetLog(instance.widgetId, "error", message)
+        // The error goes first: it ends the load it belongs to. A stuck
+        // script answers nothing again, so the next load needs a new process.
+        // Not counted as a crash, and its timers stay.
+        events.onLoadComplete(instance.widgetId, generation, message)
+        discardInstance(widgetId: instance.widgetId)
+        return nil
     }
 
     /// Forwards a UI `event` action to the script (`widget.action`).
@@ -429,7 +499,7 @@ public actor RuntimeSupervisor {
         rememberShutdown(widgetId: widgetId, instance: instance)
         for task in instance.executions.values { task.cancel() }
         instance.readTask?.cancel()
-        try? instance.stdinHandle.close()
+        instance.input.close()
         ExecService.terminate(instance.process)
         cancelTimers(widgetId: widgetId)
         descriptors.removeValue(forKey: widgetId)
@@ -496,12 +566,17 @@ public actor RuntimeSupervisor {
     private func terminateAndDiscard(widgetId: String) {
         cancelTimers(widgetId: widgetId)
         descriptors.removeValue(forKey: widgetId)
+        discardInstance(widgetId: widgetId)
+    }
+
+    /// Stops the process and forgets it, leaving the widget's timers.
+    private func discardInstance(widgetId: String) {
         guard let instance = instances.removeValue(forKey: widgetId) else { return }
         instance.stopping = true
         rememberShutdown(widgetId: widgetId, instance: instance)
         for task in instance.executions.values { task.cancel() }
         instance.readTask?.cancel()
-        try? instance.stdinHandle.close()
+        instance.input.close()
         ExecService.terminate(instance.process)
     }
 
@@ -536,9 +611,15 @@ public actor RuntimeSupervisor {
         if let stale = instances.removeValue(forKey: widget.id) {
             rememberShutdown(widgetId: widget.id, instance: stale)
             stale.authorization.invalidate()
+            stale.loadWatch?.cancel()
+            // Replaced before its exit was reported: that report no longer
+            // ends the load, so it would stay in flight for good.
+            if let generation = stale.pendingLoad {
+                events.onLoadComplete(widget.id, generation, "script exited unexpectedly")
+            }
             for task in stale.executions.values { task.cancel() }
             stale.readTask?.cancel()
-            try? stale.stdinHandle.close()
+            stale.input.close()
         }
 
         let plan = try configuration.makeLaunchPlan(widget)
@@ -561,8 +642,11 @@ public actor RuntimeSupervisor {
         let epoch = UUID()
         let isApproved = configuration.isApproved
         let instance = ScriptInstance(
+            widgetId: widgetId,
             process: process,
-            stdinHandle: stdinPipe.fileHandleForWriting,
+            input: ScriptInput(
+                handle: stdinPipe.fileHandleForWriting, limit: configuration.maxPendingStdinBytes
+            ),
             dispatcher: makeDispatcher(widgetId: widgetId, epoch: epoch),
             epoch: epoch,
             authorization: ScriptRequestAuthorization(isApproved: {
@@ -683,6 +767,12 @@ public actor RuntimeSupervisor {
         // Reader tasks outlive pipe cancellation briefly.  Never route an old
         // process's request through a replacement process with the same id.
         guard instances[widgetId] === instance, !instance.stopping else { return }
+        instance.hasSpoken = true
+        instance.openRequests += 1
+        defer {
+            instance.openRequests -= 1
+            instance.lastHeard = .now
+        }
         do {
             let message = try JsonRpcCodec.decode(line: line)
             guard case let .request(request) = message else {
@@ -719,8 +809,9 @@ public actor RuntimeSupervisor {
             instances.removeValue(forKey: widgetId)
         }
         instance.readTask?.cancel()
+        instance.loadWatch?.cancel()
         for task in instance.executions.values { task.cancel() }
-        try? instance.stdinHandle.close()
+        instance.input.close()
 
         // A package reload can replace a process before its termination
         // callback arrives. Its late state must not fail/clear the replacement
@@ -784,9 +875,21 @@ public actor RuntimeSupervisor {
     }
 
     private func write(_ message: JsonRpcMessage, to instance: ScriptInstance) throws {
+        let widgetId = instance.widgetId
+        guard !instance.inputFailed else {
+            throw JsonRpcError.internalError("script does not read its messages")
+        }
         var data = try JsonRpcCodec.encode(message)
         data.append(0x0A)
-        try instance.stdinHandle.write(contentsOf: data)
+        do {
+            try instance.input.write(data)
+        } catch let ScriptInput.Failure.full(limit) {
+            instance.inputFailed = true
+            let reason = "script left more than \(limit) bytes of messages unread — terminating it"
+            widgetLog(widgetId, "error", reason)
+            ExecService.terminate(instance.process) // counts as a crash
+            throw JsonRpcError.internalError(reason)
+        }
     }
 
     // MARK: - Request routing (script → host)
@@ -888,6 +991,10 @@ public actor RuntimeSupervisor {
 
     private func handleLoadComplete(widgetId: String, params: JSONValue?) async throws -> JSONValue {
         let completion = try decodeParams(LoadCompleteParams.self, from: params)
+        if let instance = instances[widgetId], instance.pendingLoad == completion.generation {
+            instance.pendingLoad = nil
+            instance.loadWatch?.cancel()
+        }
         events.onLoadComplete(widgetId, completion.generation, completion.error)
         return .null
     }
@@ -1152,7 +1259,7 @@ public actor RuntimeSupervisor {
     }
 
     private func armTimer(widgetId: String, timerId: String, registration: TimerRegistration) {
-        guard timerActivityAllowed(widgetId: widgetId),
+        guard timerActivityAllowed(widgetId: widgetId, registration),
               disabledReasons[widgetId] == nil, let widget = descriptors[widgetId],
               configuration.isApproved(widget.manifest) else { return }
         registration.disarm()
@@ -1182,8 +1289,8 @@ public actor RuntimeSupervisor {
         widgetId: String, timerId: String, armID: UUID, epoch: UInt
     ) async {
         guard timerEpochs[widgetId, default: 0] == epoch,
-              timerActivityAllowed(widgetId: widgetId),
-              let registration = timers[widgetId]?[timerId], registration.armID == armID else { return }
+              let registration = timers[widgetId]?[timerId], registration.armID == armID,
+              timerActivityAllowed(widgetId: widgetId, registration) else { return }
         registration.disarm()
         guard disabledReasons[widgetId] == nil, let widget = descriptors[widgetId],
               configuration.isApproved(widget.manifest) else { return }

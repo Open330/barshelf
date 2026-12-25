@@ -263,7 +263,10 @@ Host APIs (all `async`, reachable via `barshelf.*`, the short alias `bsf.*`, or 
   unless the user enables **Pause while the popup is closed**. With that option,
   hidden script timers have no active timer source; overdue callbacks resume once
   on visibility, without replaying every missed interval. Visible menu-bar and
-  Dock widgets continue running. `refresh.runInBackground` governs the host's
+  Dock widgets continue running. While the screen is locked or the display is
+  asleep, `every` is held back for all widgets and resumes with one callback;
+  `once` and `after` still fire, so set one of those for a moment that must
+  notify. `refresh.runInBackground` governs the host's
   interval refreshes, not these script-created timers.
   When any widget folder changes, a running script keeps going unless its own
   `widget.json`, entry file or code files (`.ts`, `.js`, `.wasm` and the like)

@@ -353,6 +353,7 @@ final class WidgetRuntime: ObservableObject {
         scheduler.requestRefresh = { [weak self] widgetID, manual in
             self?.refresh(widgetID: widgetID, manual: manual)
         }
+        scheduler.menuBarHiddenDidChange = { [weak self] in self?.syncScriptTimerActivity() }
         scheduler.requestStaleRefresh = { [weak self] backgroundOnly in
             self?.refreshStaleWidgets(backgroundOnly: backgroundOnly)
         }
@@ -536,6 +537,9 @@ final class WidgetRuntime: ObservableObject {
     private func syncScriptTimerActivity() {
         scriptBridge.syncTimerActivity()
     }
+
+    /// How many times the timer policy changed. Test surface.
+    var scriptTimerPolicyRevision: UInt { scriptBridge.timerPolicyRevision }
 
     /// What the script supervisor is given to report through: the way a
     /// script's render, completion or state change enters the runtime.
@@ -2845,7 +2849,8 @@ extension WidgetRuntime: ScriptRuntimeBridgeHost {
             shelfIsOpen: scheduler.popupIsOpen,
             visibleWidgetIDs: visibleWidgetIDs,
             menuBarPopoverWidgetID: menuBarPopoverWidgetID,
-            disabledWidgetIDs: prefs.disabled
+            disabledWidgetIDs: prefs.disabled,
+            screenIsHidden: scheduler.menuBarIsHidden
         )
     }
 

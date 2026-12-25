@@ -59,6 +59,8 @@ final class Scheduler {
     /// The screen is locked or the display is asleep: the menu bar is not on
     /// screen, so nothing in it is.
     private(set) var menuBarIsHidden = false
+    /// Told after `menuBarIsHidden` changed.
+    var menuBarHiddenDidChange: (() -> Void)?
     private var screenStateObservers: [NotificationObservation] = []
     /// The promoted widgets that can actually be seen. While the bar is
     /// hidden there are none, and a promoted widget is scheduled like any
@@ -225,6 +227,7 @@ final class Scheduler {
     func setMenuBarHidden(_ hidden: Bool) {
         guard hidden != menuBarIsHidden else { return }
         menuBarIsHidden = hidden
+        menuBarHiddenDidChange?()
         updateActivityAssertion()
         rebuildIntervalTimers()
         guard !hidden else { return }
