@@ -8538,12 +8538,12 @@
         }
       }
     },
-    "Key remapping is off. macOS allows it only when BarShelf may control the whole Mac, not just chosen apps. To use it, remove BarShelf from the list with −, add it again, click Override System Protections, then turn the extension on again. That also lets BarShelf read everything on this Mac; shortcuts work without it.": {
+    "Key remapping is off. macOS allows it only when BarShelf may control the whole Mac, not just chosen apps. To use it, remove BarShelf from the list with −, add it again, click Override System Protections, then turn the extension on again. That also lets BarShelf read everything on this Mac; shortcuts work without it, except switching the input source.": {
       "localizations": {
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "키 리매핑이 꺼져 있습니다. macOS는 앱을 골라 허용했을 때가 아니라 BarShelf가 Mac 전체를 제어할 수 있을 때만 키 리매핑을 허용합니다. 사용하려면 목록에서 −로 BarShelf를 제거하고 다시 추가해 Override System Protections를 클릭한 다음, 확장을 다시 켜세요. 그러면 BarShelf가 이 Mac의 모든 것을 읽을 수도 있습니다. 단축키는 이 설정 없이도 작동합니다."
+            "value": "키 리매핑이 꺼져 있습니다. macOS는 앱을 골라 허용했을 때가 아니라 BarShelf가 Mac 전체를 제어할 수 있을 때만 키 리매핑을 허용합니다. 사용하려면 목록에서 −로 BarShelf를 제거하고 다시 추가해 Override System Protections를 클릭한 다음, 확장을 다시 켜세요. 그러면 BarShelf가 이 Mac의 모든 것을 읽을 수도 있습니다. 입력 소스 전환을 뺀 단축키는 이 설정 없이도 작동합니다."
           }
         }
       }
@@ -18573,6 +18573,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "선반 페이지가 보일 때: %@."
+          }
+        }
+      }
+    },
+    "While your script uses %@, the macOS shortcut “%@” does not get it.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스크립트가 %1$@를 쓰는 동안에는 macOS 단축키 ‘%2$@’이 그 키를 받지 못합니다."
           }
         }
       }

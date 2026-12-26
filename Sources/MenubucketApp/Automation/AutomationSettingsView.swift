@@ -14,7 +14,7 @@ struct AutomationSettingsView: View {
     /// Why the remapped keys of a running extension do nothing, and what
     /// it takes to change that.
     static var remappingOffMessage: String {
-        String(localized: "Key remapping is off. macOS allows it only when BarShelf may control the whole Mac, not just chosen apps. To use it, remove BarShelf from the list with −, add it again, click Override System Protections, then turn the extension on again. That also lets BarShelf read everything on this Mac; shortcuts work without it.")
+        String(localized: "Key remapping is off. macOS allows it only when BarShelf may control the whole Mac, not just chosen apps. To use it, remove BarShelf from the list with −, add it again, click Override System Protections, then turn the extension on again. That also lets BarShelf read everything on this Mac; shortcuts work without it, except switching the input source.")
     }
 
     init(controller: AutomationController) {
@@ -51,7 +51,14 @@ struct AutomationSettingsView: View {
                 if controller.isRunning { inputSourceStatusView }
                 // With only chosen apps BarShelf's shortcut keeps the keys from
                 // macOS's own input source shortcut (measured on 27.3), so it
-                // does not switch twice; the notice above says what to do.
+                // does not switch twice. Once a switch was tried, the notice
+                // above says what to do; a key used for something else gets this.
+                if !allowsRemapping, controller.inputSourceStatus.message == nil {
+                    ForEach(controller.systemShortcutConflicts.filter(\.switchesInputSource)) { conflict in
+                        Text("While your script uses \(conflict.displayBinding), the macOS shortcut “\(conflict.systemName)” does not get it.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
                 ForEach(controller.systemShortcutConflicts.filter { allowsRemapping || !$0.switchesInputSource }) { conflict in
                     StatusBanner(
                         tone: .warning,
