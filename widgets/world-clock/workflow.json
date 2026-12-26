@@ -201,10 +201,29 @@
         "switch": "${gt(transforms.badCount, 0)}",
         "cases": {
           "true": {
-            "type": "banner",
-            "icon": "exclamationmark.triangle",
-            "tone": "warning",
-            "text": "${string(transforms.badCount)} time zone name not recognized. Use an IANA name such as Europe/Paris."
+            "type": "vstack",
+            "spacing": 8,
+            "children": [
+              {
+                "type": "banner",
+                "icon": "exclamationmark.triangle",
+                "tone": "warning",
+                "text": "${string(transforms.badCount)} time zone name not recognized. Use an IANA name such as Europe/Paris."
+              },
+              {
+                "type": "hstack",
+                "children": [
+                  {
+                    "type": "button",
+                    "title": "Settings…",
+                    "icon": "slider.horizontal.3",
+                    "action": {
+                      "type": "openSettings"
+                    }
+                  }
+                ]
+              }
+            ]
           }
         },
         "default": {

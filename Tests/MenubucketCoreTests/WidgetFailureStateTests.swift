@@ -272,7 +272,8 @@ final class WidgetFailureStateTests: XCTestCase {
 
     func testCountdownStartsEmptyAndCanRemindEarly() throws {
         let fresh = try evaluate("countdown", sources: ["clock": .object(["today": .string("2026-11-12T00:00:00Z")])])
-        XCTAssertEqual(fresh.viewTree.type, "empty")
+        XCTAssertEqual(fresh.viewTree.children?.first?.type, "empty")
+        XCTAssertTrue(texts(fresh.viewTree).contains("Settings…"))
         XCTAssertEqual(fresh.statusLabel, "")
 
         let soon = try evaluate("countdown", sources: ["clock": .object(["today": .string("2026-11-12T00:00:00Z")])],
@@ -282,6 +283,22 @@ final class WidgetFailureStateTests: XCTestCase {
         let off = try evaluate("countdown", sources: ["clock": .object(["today": .string("2026-11-12T00:00:00Z")])],
                                settings: ["title1": .string("Trip"), "date1": .string("2026-11-15")])
         XCTAssertNil(off.alerts.first { $0.id == "soon1" }?.active)
+    }
+
+    func testCountdownOffersSettingsOnlyWhenADateDoesNotWork() throws {
+        func shown(_ settings: [String: JSONValue]) throws -> [String] {
+            texts(try evaluate("countdown", sources: ["clock": .object(["today": .string("2026-11-12T00:00:00Z")])],
+                               settings: settings).viewTree)
+        }
+        let noDate = try shown(["title1": .string("Trip")])
+        XCTAssertTrue(noDate.contains("Enter the date as YYYY-MM-DD"), "\(noDate)")
+        XCTAssertTrue(noDate.contains("Settings…"))
+        let first: [String: JSONValue] = ["title1": .string("Trip"), "date1": .string("2026-11-15")]
+        XCTAssertFalse(try shown(first).contains("Settings…"))
+        XCTAssertTrue(try shown(first).contains("2026-11-15 · 3 days left"))
+        let second = first.merging(["title2": .string("Exam"), "date2": .string("15/11")]) { $1 }
+        XCTAssertTrue(try shown(second).contains("15/11 · Enter the date as YYYY-MM-DD"))
+        XCTAssertTrue(try shown(second).contains("Settings…"))
     }
 
     // MARK: World Clock
@@ -301,6 +318,7 @@ final class WidgetFailureStateTests: XCTestCase {
         let shown = texts(output.viewTree)
         XCTAssertTrue(shown.contains("Unknown time zone: Mars/Base"), "\(shown)")
         XCTAssertTrue(shown.contains { $0.contains("time zone name not recognized") }, "\(shown)")
+        XCTAssertTrue(shown.contains("Settings…"))
         XCTAssertTrue(shown.contains("17:42"))
         XCTAssertEqual(output.statusPrefix, "SF")
         XCTAssertEqual(output.statusLabel, "17:42")
