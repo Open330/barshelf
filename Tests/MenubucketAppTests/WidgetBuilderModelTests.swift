@@ -64,6 +64,33 @@ final class WidgetBuilderModelTests: XCTestCase {
         XCTAssertEqual(model.valuePath, "value")
     }
 
+    /// macOS words a failed connection in the user's language, so the code has
+    /// to come along for the explanation to recognise it. Port 1 on this Mac
+    /// refuses the connection.
+    func testAFailedFetchSaysTheServerWasNotReached() async throws {
+        let model = model()
+        model.selectSource(.httpJSON)
+        model.httpURL = "https://127.0.0.1:1/x?key=not-a-real-key"
+        model.fetchHTTPPreview()
+        try await waitForTest(model)
+        let error = try XCTUnwrap(model.testError)
+        XCTAssertTrue(error.contains("NSURLErrorDomain -1004"), error)
+        XCTAssertFalse(error.contains("not-a-real-key"), error)
+        XCTAssertEqual(ErrorExplainer.explain(error, context: .test).kind, .networkUnreachable)
+    }
+
+    func testATableWithoutColumnsSaysHowToAddOne() {
+        let model = model()
+        model.selectSource(.command)
+        model.commandText = "/usr/bin/true"
+        model.displayKind = .table
+        model.name = "Table without columns"
+        XCTAssertTrue(model.canCreate)
+        model.create()
+        XCTAssertNil(model.createdPath)
+        XCTAssertEqual(model.createError, "The table has no columns yet. Choose Add column, then pick a field for it.")
+    }
+
     func testEditingTheScriptDropsItsResult() async throws {
         let model = model()
         model.selectSource(.shellScript)

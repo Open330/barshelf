@@ -448,7 +448,9 @@ package final class WidgetBuilderModel: ObservableObject {
                 await MainActor.run {
                     guard generation == self.testGeneration else { return }
                     self.testRunning = false
-                    self.testError = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+                    // With macOS's error code: its words are in the
+                    // user's language, which the explanation cannot read.
+                    self.testError = ErrorText.message(for: error)
                 }
             }
         }
@@ -911,6 +913,9 @@ package final class WidgetBuilderModel: ObservableObject {
         let files: [String: String]
         do {
             files = try WidgetBuilderScaffold.files(for: spec)
+        } catch WidgetBuilderScaffold.ScaffoldError.noColumns {
+            createError = String(localized: "The table has no columns yet. Choose Add column, then pick a field for it.")
+            return
         } catch {
             createError = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
             return
