@@ -22,11 +22,19 @@ final class GalleryModelTests: XCTestCase {
 
         let cases = [
             (packID: "system", blocked: ["dev.barshelf.system", "dev.barshelf.network"], count: 5),
-            (packID: "everyday", blocked: ["dev.barshelf.weather", "dev.barshelf.next-meeting", "dev.barshelf.reminders"], count: 4),
+            (packID: "everyday", blocked: [
+                "dev.barshelf.weather", "dev.barshelf.air-quality", "dev.barshelf.world-clock",
+                "dev.barshelf.countdown", "dev.barshelf.next-meeting", "dev.barshelf.reminders",
+            ], count: 1),
         ]
-        // Reminders and Next Meeting read through the 0.7.48 EventKit sources.
-        let requiredVersions = ["dev.barshelf.reminders": "0.7.48", "dev.barshelf.next-meeting": "0.7.48"]
-        let newest = "0.7.48"
+        // Reminders and Next Meeting read through the 0.7.48 EventKit sources;
+        // the others open their settings from the card (0.7.53).
+        let requiredVersions = [
+            "dev.barshelf.reminders": "0.7.48", "dev.barshelf.next-meeting": "0.7.48",
+            "dev.barshelf.weather": "0.7.53", "dev.barshelf.air-quality": "0.7.53",
+            "dev.barshelf.world-clock": "0.7.53", "dev.barshelf.countdown": "0.7.53",
+        ]
+        let newest = "0.7.53"
         for fixture in cases {
             let pack = try XCTUnwrap(model.packs.first { $0.id == fixture.packID })
             let contents = model.contents(of: pack, hostVersion: "0.7.45")

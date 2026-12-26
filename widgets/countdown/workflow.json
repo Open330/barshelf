@@ -88,7 +88,7 @@
               },
               {
                 "type": "text",
-                "text": "${if(eq(transforms.e1.date, ''), transforms.e1.left, concat(transforms.e1.date, ' · ', transforms.e1.left))}",
+                "text": "${if(eq(coalesce(settings.date1), null), transforms.e1.left, concat(transforms.e1.date, ' · ', transforms.e1.left))}",
                 "role": "caption",
                 "foreground": "secondary",
                 "lineLimit": 1,
@@ -126,7 +126,7 @@
                           },
                           {
                             "type": "text",
-                            "text": "${if(eq(transforms.e2.date, ''), transforms.e2.left, concat(transforms.e2.date, ' · ', transforms.e2.left))}",
+                            "text": "${if(eq(coalesce(settings.date2), null), transforms.e2.left, concat(transforms.e2.date, ' · ', transforms.e2.left))}",
                             "role": "caption",
                             "foreground": "secondary",
                             "lineLimit": 1,
