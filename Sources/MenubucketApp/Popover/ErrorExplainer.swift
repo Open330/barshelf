@@ -58,7 +58,7 @@ enum ErrorExplainer {
     }
 
     static func explain(_ raw: String, context: Context = .refresh) -> ErrorExplanation {
-        let text = raw.lowercased()
+        let text = raw.lowercased() + systemMarker(in: raw)
         // Kinds whose advice is about a widget (install a command it runs,
         // sign in to its tool, its data format, its permissions) apply only
         // where a widget ran. An install, an update check or a settings save
@@ -92,6 +92,16 @@ enum ErrorExplainer {
                 kind: .commandNotFound(command),
                 cause: cause,
                 fix: String(localized: "Install it (for example with Homebrew), then retry.")
+            )
+        }
+
+        // A folder or file a widget reads itself: its settings choose it.
+        if widgetRan, let file = missingSettingsPath(in: raw) {
+            return ErrorExplanation(
+                kind: .fileNotFound(file),
+                cause: String(localized: "“\(file)” wasn’t found on this Mac."),
+                fix: String(localized: "Check that it still exists and that the widget’s Settings point to it, then retry."),
+                fixIsInWidgetSettings: true
             )
         }
 
@@ -265,6 +275,28 @@ enum ErrorExplainer {
     }
 
     // MARK: - Classifiers
+
+    /// macOS's own errors by their code, as the words the markers below look
+    /// for: its sentences are in the user's language, the code
+    /// (`ErrorText` puts it after them) is not.
+    private static func systemMarker(in raw: String) -> String {
+        guard let match = raw.firstMatch(of: #/(NSURLErrorDomain|NSCocoaErrorDomain)[^\d\-]{0,12}(-?\d+)/#),
+              let code = Int(match.2) else { return "" }
+        if match.1 == NSURLErrorDomain { return code == NSURLErrorTimedOut ? " timed out" : "" }
+        switch code {
+        case NSFileReadNoPermissionError, NSFileWriteNoPermissionError: return " permission denied"
+        case NSFileReadCorruptFileError, NSPropertyListReadCorruptError: return " invalid json"
+        default: return ""
+        }
+    }
+
+    /// The folder or file of an `fs.directory` or `fs.json` source, which
+    /// say so first and name the path last; `~` for the home folder.
+    private static func missingSettingsPath(in raw: String) -> String? {
+        guard let match = raw.wholeMatch(of: #/not a (?:directory|regular file): (.+)/#)
+            ?? raw.wholeMatch(of: #/filesystem access failed for (.+): No such file or directory/#) else { return nil }
+        return (String(match.1) as NSString).abbreviatingWithTildeInPath
+    }
 
     private static let networkMarkers = [
         "offline", "not connected to the internet", "could not connect",

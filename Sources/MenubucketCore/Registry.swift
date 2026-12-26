@@ -849,7 +849,6 @@ public final class RegistryClient: @unchecked Sendable {
     }
 
     private func describe(_ error: Error) -> String {
-        (error as? LocalizedError)?.errorDescription
-            ?? error.localizedDescription
+        ErrorText.message(for: error)
     }
 }

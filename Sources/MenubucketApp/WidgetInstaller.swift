@@ -286,7 +286,7 @@ enum WidgetInstallFlow {
         }
         // Network and file errors: classified like a widget's refresh error,
         // in install words; the system's own text stays in Details.
-        let raw = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+        let raw = ErrorText.message(for: error)
         let explanation = ErrorExplainer.explain(raw, context: .install)
         return Failure(cause: explanation.cause, fix: explanation.fix, detail: raw)
     }

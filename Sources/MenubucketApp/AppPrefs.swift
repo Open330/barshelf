@@ -41,8 +41,7 @@ final class AppPrefs: ObservableObject {
             lastError = nil
         } catch {
             JSONFile.reportWriteFailure(fileURL, error: error)
-            lastError = (error as? LocalizedError)?.errorDescription
-                ?? error.localizedDescription
+            lastError = ErrorText.message(for: error)
         }
     }
 }
