@@ -2716,6 +2716,16 @@
         }
       }
     },
+    "BarShelf isn’t in your Applications folder, so updates and Open at login may not work. Quit BarShelf, drag it to Applications in Finder, then open it from there.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BarShelf가 응용 프로그램 폴더에 있지 않아 업데이트와 ‘로그인 시 열기’가 동작하지 않을 수 있습니다. BarShelf를 종료하고 Finder에서 응용 프로그램 폴더로 옮긴 다음 거기서 여세요."
+          }
+        }
+      }
+    },
     "BarShelf lives in the menu bar. A few things to know:": {
       "extractionState": "stale",
       "localizations": {
@@ -6955,6 +6965,16 @@
         }
       }
     },
+    "Get it from %@": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@에서 받기"
+          }
+        }
+      }
+    },
     "Get one from the Gallery, or move one you have.": {
       "localizations": {
         "ko": {
@@ -7890,12 +7910,12 @@
         }
       }
     },
-    "Install Deno with “brew install deno”, then retry. Only script widgets need Deno.": {
+    "Install Deno from deno.com, or with “brew install deno” if you use Homebrew, then retry. Only script widgets need Deno.": {
       "localizations": {
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "“brew install deno”로 Deno를 설치한 뒤 다시 시도하세요. Deno는 스크립트 위젯에만 필요합니다."
+            "value": "deno.com에서 Deno를 설치하거나, Homebrew를 쓴다면 “brew install deno”로 설치한 뒤 다시 시도하세요. Deno는 스크립트 위젯에만 필요합니다."
           }
         }
       }
@@ -7989,6 +8009,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "다시 설치하면 지금 설치된 버전을 확인할 수 있습니다."
+          }
+        }
+      }
+    },
+    "Install it from %@, or with “%@” if you use Homebrew, then retry.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "Install it from %1$@, or with “%2$@” if you use Homebrew, then retry."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@에서 설치하거나, Homebrew를 쓴다면 “%2$@”로 설치한 뒤 다시 시도하세요."
           }
         }
       }

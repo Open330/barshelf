@@ -43,6 +43,11 @@ struct GalleryView: View {
         .onAppear {
             if let runtime { model.runtime = runtime }
         }
+        // Back from Terminal or a download page, perhaps with a tool a
+        // widget needs.
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            model.recheckRequirements()
+        }
         .onDisappear {
             model.onWindowHidden()
         }

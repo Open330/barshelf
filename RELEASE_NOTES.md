@@ -11,4 +11,7 @@
 - When macOS is not in English, a failed widget install, settings save, request or **Fetch** while creating a widget now gets the same specific advice as in English.
 - While creating a widget, a table with no columns yet now says how to add one, in your language.
 - The error kept for a failed request names only the server, and the audit log leaves out what follows the `?` in an address a widget's `http` source fetches. Before, both held the whole address, so a key written into it was saved to disk.
+- The Gallery no longer says Homebrew, the Bitwarden CLI or the Tailscale app is not installed when it is. It also finds Deno, Docker and kubectl where their own installers put them, and looks again when you come back to it.
+- On a Mac without Homebrew, a widget that needs a tool such as Deno or `gh` now links to the tool's own download page instead of a `brew` command that cannot run.
+- Opened from Downloads instead of Applications, BarShelf says so in the welcome window, in General settings and when an update cannot be installed from there, and how to move it. Updates and **Open at login** may not work from there.
 - Widgets can open their own settings with the new `openSettings` action.

@@ -188,6 +188,8 @@ struct GalleryRequirement: Hashable, Sendable {
     let command: String?
     /// A Terminal command that installs it, for tools with a well-known one.
     let installCommand: String?
+    /// Where to get it without Homebrew.
+    let downloadPage: URL?
 }
 
 enum GalleryRequirementText {
@@ -203,7 +205,8 @@ enum GalleryRequirementText {
                 return GalleryRequirement(
                     name: part,
                     command: command,
-                    installCommand: command.flatMap { knownInstallCommands[$0] }
+                    installCommand: command.flatMap { knownInstallCommands[$0] },
+                    downloadPage: command.flatMap { knownDownloadPages[$0] }
                 )
             }
     }
@@ -218,4 +221,17 @@ enum GalleryRequirementText {
         "python3": "brew install python",
         "ffmpeg": "brew install ffmpeg",
     ]
+
+    /// The tools' own download pages: a Mac without Homebrew cannot run the
+    /// commands above.
+    static let knownDownloadPages: [String: URL] = [
+        "deno": "https://deno.com",
+        "gh": "https://cli.github.com",
+        "jq": "https://jqlang.org/download/",
+        "node": "https://nodejs.org/en/download",
+        "python3": "https://www.python.org/downloads/",
+        "ffmpeg": "https://ffmpeg.org/download.html",
+        "homebrew": "https://brew.sh",
+        "docker": "https://docs.docker.com/get-started/get-docker/",
+    ].compactMapValues(URL.init(string:))
 }

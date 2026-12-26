@@ -107,6 +107,9 @@ struct GeneralSettingsPage: View {
                     Text("Start BarShelf when you sign in to your Mac.")
                 }
                 .accessibilityLabel("Open at login")
+                if AppLocation.shouldMoveToApplications {
+                    StatusBanner(tone: .warning, message: AppLocation.moveAdvice)
+                }
                 if let launchError {
                     LoginItemErrorBanner(error: launchError) {
                         if Self.syncLaunchAtLogin(appPrefs) { self.launchError = nil }

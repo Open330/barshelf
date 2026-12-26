@@ -68,7 +68,7 @@ enum ErrorExplainer {
         if widgetRan, text.contains("deno runtime not found") {
             return ErrorExplanation(kind: .commandNotFound("deno"),
                 cause: String(localized: "This script widget needs Deno, which isn’t installed."),
-                fix: String(localized: "Install Deno with “brew install deno”, then retry. Only script widgets need Deno."))
+                fix: String(localized: "Install Deno from deno.com, or with “brew install deno” if you use Homebrew, then retry. Only script widgets need Deno."))
         }
 
         if widgetRan, text.contains("not covered by permissions.readpaths") {
@@ -88,11 +88,14 @@ enum ErrorExplainer {
         if widgetRan, let command = commandNotFound(in: raw, lowercased: text) {
             let cause = command.map { String(localized: "The command “\($0)” isn’t installed on this Mac.") }
                 ?? String(localized: "A command this widget needs isn’t installed on this Mac.")
-            return ErrorExplanation(
-                kind: .commandNotFound(command),
-                cause: cause,
-                fix: String(localized: "Install it (for example with Homebrew), then retry.")
-            )
+            let tool = command.map { ($0 as NSString).lastPathComponent.lowercased() }
+            let fix = if let tool, let page = GalleryRequirementText.knownDownloadPages[tool]?.host(),
+                         let brew = GalleryRequirementText.knownInstallCommands[tool] {
+                String(localized: "Install it from \(page), or with “\(brew)” if you use Homebrew, then retry.")
+            } else {
+                String(localized: "Install it (for example with Homebrew), then retry.")
+            }
+            return ErrorExplanation(kind: .commandNotFound(command), cause: cause, fix: fix)
         }
 
         // A folder a widget lists: its settings choose it.

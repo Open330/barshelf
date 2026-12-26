@@ -130,6 +130,17 @@ final class GalleryTextTests: XCTestCase {
         let unknown = GalleryRequirementText.requirements(from: "muxa CLI")
         XCTAssertEqual(unknown.first?.command, "muxa")
         XCTAssertNil(unknown.first?.installCommand)
+        XCTAssertNil(unknown.first?.downloadPage)
         XCTAssertTrue(GalleryRequirementText.requirements(from: nil).isEmpty)
+    }
+
+    /// A Mac without Homebrew cannot run any of the commands.
+    func testEveryBrewCommandHasADownloadPageToo() {
+        for tool in GalleryRequirementText.knownInstallCommands.keys {
+            XCTAssertEqual(GalleryRequirementText.knownDownloadPages[tool]?.scheme, "https", tool)
+        }
+        let homebrew = GalleryRequirementText.requirements(from: "Homebrew").first
+        XCTAssertNil(homebrew?.installCommand)
+        XCTAssertEqual(homebrew?.downloadPage?.host(), "brew.sh")
     }
 }

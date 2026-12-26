@@ -45,8 +45,52 @@ public final class RequirementChecker: @unchecked Sendable {
         "cli", "runtime", "tool", "command", "binary", "app", "the", "a",
     ]
 
+    /// Tools whose command is not the word a requirement calls them by
+    /// ("Homebrew" is `brew`), or which widgets also run from places that are
+    /// not on PATH. Without these the gallery called an installed tool
+    /// missing. Keyed by the lowercased requirement word; the paths are the
+    /// ones the bundled widgets and the script runtime look in.
+    struct KnownTool {
+        var commands: [String]
+        /// Absolute or `~/` paths; a `*` component stands for any folder.
+        var paths: [String] = []
+        /// False for a tool whose widget runs it only from `paths`: found
+        /// elsewhere on PATH, it would show as installed and not work.
+        var searchesPath = true
+    }
+
+    static let knownTools: [String: KnownTool] = [
+        "homebrew": KnownTool(
+            commands: ["brew"], paths: ["/opt/homebrew/bin/brew", "/usr/local/bin/brew"], searchesPath: false
+        ),
+        "bitwarden": KnownTool(commands: ["bw"], paths: [
+            "~/.nvm/versions/node/*/bin/bw", "~/.volta/bin/bw", "~/.npm-global/bin/bw",
+            "~/.local/bin/bw", "~/Library/pnpm/bw", "~/.bun/bin/bw",
+        ]),
+        "tailscale": KnownTool(commands: ["tailscale"], paths: [
+            "/Applications/Tailscale.app/Contents/MacOS/Tailscale",
+            "/opt/homebrew/bin/tailscale", "/usr/local/bin/tailscale", "/usr/bin/tailscale",
+        ], searchesPath: false),
+        "docker": KnownTool(commands: ["docker"], paths: [
+            "/Applications/Docker.app/Contents/Resources/bin/docker",
+            "/Applications/OrbStack.app/Contents/MacOS/xbin/docker",
+            "~/.docker/bin/docker", "~/.orbstack/bin/docker", "~/.rd/bin/docker",
+        ]),
+        "kubectl": KnownTool(commands: ["kubectl"], paths: [
+            "/Applications/Docker.app/Contents/Resources/bin/kubectl",
+            "~/.orbstack/bin/kubectl", "~/.rd/bin/kubectl",
+        ]),
+        "deno": KnownTool(
+            commands: ["deno"],
+            paths: DenoRuntime.discoverChain.filter { $0.hasPrefix("/") || $0.hasPrefix("~/") }
+        ),
+    ]
+
     private let lock = NSLock()
     private let searchDirectories: @Sendable () -> [String]
+    /// Turns a known tool's path into the file to look for. Tests point it
+    /// at a folder of their own.
+    private let locate: @Sendable (String) -> String
     /// binary name (lowercased) → found on PATH.
     private var cache: [String: Bool] = [:]
     /// Prevents a probe that began before invalidation from restoring an old
@@ -61,8 +105,12 @@ public final class RequirementChecker: @unchecked Sendable {
         self.init(searchDirectories: { RequirementChecker.defaultSearchDirectories })
     }
 
-    public init(searchDirectories: @escaping @Sendable () -> [String]) {
+    public init(
+        searchDirectories: @escaping @Sendable () -> [String],
+        locate: @escaping @Sendable (String) -> String = { ($0 as NSString).expandingTildeInPath }
+    ) {
         self.searchDirectories = searchDirectories
+        self.locate = locate
     }
 
     /// Extracts candidate binary names from a free-text requirement.
@@ -130,7 +178,8 @@ public final class RequirementChecker: @unchecked Sendable {
         } ? .satisfied : .missing
     }
 
-    /// Whether `name` resolves to an executable on PATH. Bare names only —
+    /// Whether `name` resolves to an executable on PATH, or where a known
+    /// tool of that name is installed (`knownTools`). Bare names only —
     /// paths/slashes are treated as their own candidate. Result is memoized.
     public func isAvailable(_ name: String) -> Bool {
         let key = name.lowercased()
@@ -142,7 +191,10 @@ public final class RequirementChecker: @unchecked Sendable {
         let generation = cacheGeneration
         lock.unlock()
 
-        let found = Self.resolveOnPath(name, directories: searchDirectories())
+        let known = Self.knownTools[key]
+        let directories = known?.searchesPath == false ? [] : searchDirectories()
+        let found = (known?.commands ?? [name]).contains { Self.resolveOnPath($0, directories: directories) }
+            || (known?.paths ?? []).contains { Self.isExecutable(pattern: locate($0)) }
 
         lock.lock()
         if cacheGeneration == generation {
@@ -165,13 +217,24 @@ public final class RequirementChecker: @unchecked Sendable {
         let fm = FileManager.default
         for directory in directories {
             let path = (directory as NSString).appendingPathComponent(name)
-            var isDirectory: ObjCBool = false
-            if fm.fileExists(atPath: path, isDirectory: &isDirectory),
-               !isDirectory.boolValue,
-               fm.isExecutableFile(atPath: path) {
-                return true
-            }
+            if isExecutableFile(path, fm) { return true }
         }
         return false
+    }
+
+    private static func isExecutable(pattern: String) -> Bool {
+        let fm = FileManager.default
+        guard let star = pattern.range(of: "/*/") else { return isExecutableFile(pattern, fm) }
+        let parent = String(pattern[..<star.lowerBound])
+        let rest = String(pattern[star.upperBound...])
+        return ((try? fm.contentsOfDirectory(atPath: parent)) ?? []).contains {
+            isExecutableFile("\(parent)/\($0)/\(rest)", fm)
+        }
+    }
+
+    private static func isExecutableFile(_ path: String, _ fm: FileManager) -> Bool {
+        var isDirectory: ObjCBool = false
+        return fm.fileExists(atPath: path, isDirectory: &isDirectory)
+            && !isDirectory.boolValue && fm.isExecutableFile(atPath: path)
     }
 }
