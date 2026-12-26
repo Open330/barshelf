@@ -51,6 +51,10 @@ struct AutomationSettingsView: View {
                 if controller.isRunning { inputSourceStatusView }
                 // With only chosen apps BarShelf does not switch, so sharing the
                 // keys with macOS's own shortcut is the way, not a conflict.
+                ForEach(controller.systemShortcutConflicts.filter { !allowsRemapping && $0.switchesInputSource }) { conflict in
+                    Text("\(conflict.displayBinding) is also the macOS shortcut “\(conflict.systemName)”. macOS switches the input source, and your script runs too.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
                 ForEach(controller.systemShortcutConflicts.filter { allowsRemapping || !$0.switchesInputSource }) { conflict in
                     StatusBanner(
                         tone: .warning,

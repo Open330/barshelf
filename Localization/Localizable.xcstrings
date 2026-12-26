@@ -277,6 +277,16 @@
         }
       }
     },
+    "%@ is also the macOS shortcut “%@”. macOS switches the input source, and your script runs too.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@는 macOS 단축키 ‘%2$@’이기도 합니다. 입력 소스는 macOS가 전환하고 스크립트도 함께 실행됩니다."
+          }
+        }
+      }
+    },
     "%@ is in the menu bar": {
       "localizations": {
         "ko": {

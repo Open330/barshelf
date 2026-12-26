@@ -690,6 +690,26 @@ final class AutomationTests: XCTestCase {
         XCTAssertTrue(SystemShortcutConflicts.find(bindings: bindings, symbolicHotKeys: off).isEmpty)
     }
 
+    /// The notice that BarShelf did not switch ends when the whole Mac is
+    /// allowed or macOS's own input source shortcut gets the same keys.
+    func testTheInputSourceNoticeEndsWhenItNoLongerApplies() throws {
+        let script = try AutomationScript(source: "barshelf.bind(['cmd'], 'space', () => {});")
+        func shared(_ id: Int, on: Bool = true) -> [SystemShortcutConflicts.Conflict] {
+            SystemShortcutConflicts.find(bindings: script.bindings.map(\.combination),
+                                         symbolicHotKeys: systemTable([id: (on, 49, 0x100000)]))
+        }
+        let notice = AutomationInputSource.Status.needsAttention(AutomationInputSourceMonitor.keysNotAllowed)
+        XCTAssertFalse(AutomationController.noticeIsOver(notice, allowsRemapping: false, added: []))
+        XCTAssertTrue(AutomationController.noticeIsOver(notice, allowsRemapping: true, added: []))
+        XCTAssertTrue(AutomationController.noticeIsOver(notice, allowsRemapping: false, added: shared(60)))
+        XCTAssertTrue(AutomationController.noticeIsOver(notice, allowsRemapping: false, added: shared(61)))
+        XCTAssertFalse(AutomationController.noticeIsOver(notice, allowsRemapping: false, added: shared(61, on: false)))
+        XCTAssertFalse(AutomationController.noticeIsOver(notice, allowsRemapping: false, added: shared(64)), "Spotlight")
+        // Another problem stays until the next switch.
+        XCTAssertFalse(AutomationController.noticeIsOver(.needsAttention(AutomationInputSourceMonitor.noChangeDetected),
+                                                         allowsRemapping: true, added: []))
+    }
+
     func testConflictsCompareAllFourModifiers() throws {
         let script = try AutomationScript(source: "barshelf.bind(['ctrl', 'alt', 'shift', 'cmd'], 'k', () => {});")
         let bindings = script.bindings.map(\.combination)
