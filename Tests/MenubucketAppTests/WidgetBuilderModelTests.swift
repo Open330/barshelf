@@ -85,10 +85,13 @@ final class WidgetBuilderModelTests: XCTestCase {
         model.commandText = "/usr/bin/true"
         model.displayKind = .table
         model.name = "Table without columns"
+        let hint = "The table has no columns yet. Choose Add column, then pick a field for it."
+        guard case let .failure(preview) = model.previewTree() else { return XCTFail("no hint in the preview") }
+        XCTAssertEqual(preview, hint)
         XCTAssertTrue(model.canCreate)
         model.create()
         XCTAssertNil(model.createdPath)
-        XCTAssertEqual(model.createError, "The table has no columns yet. Choose Add column, then pick a field for it.")
+        XCTAssertEqual(model.createError, hint)
     }
 
     func testEditingTheScriptDropsItsResult() async throws {
