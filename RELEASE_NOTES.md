@@ -14,4 +14,5 @@
 - The Gallery no longer says Homebrew, the Bitwarden CLI or the Tailscale app is not installed when it is. It also finds Deno, Docker and kubectl where their own installers put them, and looks again when you come back to it.
 - On a Mac without Homebrew, a widget that needs a tool such as Deno or `gh` now links to the tool's own download page instead of a `brew` command that cannot run.
 - Opened from Downloads instead of Applications, BarShelf says so in the welcome window, in General settings and when an update cannot be installed from there, and how to move it. Updates and **Open at login** may not work from there.
+- On macOS 27, the Shelf page is no longer blank while it shows the tip about desktop widgets or a warning about the menu bar.
 - Widgets can open their own settings with the new `openSettings` action.
