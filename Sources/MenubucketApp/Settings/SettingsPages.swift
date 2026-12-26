@@ -1080,6 +1080,17 @@ struct AdvancedSettingsPage: View {
     }
 }
 
+extension AdvancedSettingsPage {
+    /// What a working widget last failed with. A widget that is failing or
+    /// waiting for permission has something newer to say.
+    static func recoveredFailure(_ stats: WidgetRefreshStats?, group: RefreshHistoryGroup) -> (error: String, date: Date)? {
+        guard group == .working,
+              let error = stats?.recoveredError, !error.isEmpty,
+              let date = stats?.recoveredErrorAt else { return nil }
+        return (error, date)
+    }
+}
+
 /// One widget's refresh record: whether the last one worked and when. A
 /// failing row says why in plain words, offers the fix, and keeps the raw
 /// error behind Details, as the card does; counts and timings show only
@@ -1174,10 +1185,8 @@ private struct DiagnosticsRow: View {
     /// The last failure of a widget that works again, shown with the counts:
     /// "56 failed" alone does not say why.
     private var recovered: (error: String, date: Date)? {
-        guard showsTiming, group == .working,
-              let error = stats?.recoveredError, !error.isEmpty,
-              let date = stats?.recoveredErrorAt else { return nil }
-        return (error, date)
+        guard showsTiming else { return nil }
+        return AdvancedSettingsPage.recoveredFailure(stats, group: group)
     }
 
     private var hasControls: Bool {

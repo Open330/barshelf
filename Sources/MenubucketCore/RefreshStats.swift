@@ -20,8 +20,16 @@ public struct WidgetRefreshStats: Codable, Equatable, Sendable {
     /// The failure the last success followed, kept so that a widget that
     /// fails now and then can still say why. Replaced when a later failure
     /// is recovered from; while the widget is failing, `lastError` is newer.
+    ///
+    /// In memory only (see `CodingKeys`): the text can carry a command's
+    /// whole stderr, which should not stay on disk once the widget works.
     public var recoveredError: String?
     public var recoveredErrorAt: Date?
+
+    private enum CodingKeys: String, CodingKey {
+        case successCount, failureCount, lastRefreshAt, lastSuccessAt
+        case lastDurationMs, totalDurationMs, durationSampleCount, lastError
+    }
 
     public init() {}
 

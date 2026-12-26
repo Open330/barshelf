@@ -65,7 +65,7 @@ final class RefreshStatsTests: XCTestCase {
         XCTAssertEqual(stats.recoveredErrorAt, Date(timeIntervalSince1970: 400))
     }
 
-    func testStatsFromBeforeRecoveredFailuresStillLoad() throws {
+    func testARecoveredFailureIsNotLeftOnDisk() throws {
         let fileURL = tempDir.appendingPathComponent("refresh-stats.json")
         try Data(#"{"w":{"successCount":3,"failureCount":1,"totalDurationMs":0,"durationSampleCount":0,"lastRefreshAt":"2026-12-22T08:33:43Z","lastError":"boom"}}"#.utf8)
             .write(to: fileURL)
@@ -74,9 +74,16 @@ final class RefreshStatsTests: XCTestCase {
         XCTAssertEqual(store.stats(for: "w")?.successCount, 3)
         store.recordSuccess(widgetID: "w")
 
+        // Failing when the app quit, working after: the reason still shows.
+        XCTAssertEqual(store.stats(for: "w")?.recoveredError, "boom")
+        XCTAssertNotNil(store.stats(for: "w")?.recoveredErrorAt)
+
+        let written = try String(contentsOf: fileURL, encoding: .utf8)
+        XCTAssertFalse(written.contains("boom"), "an error can carry a command's output")
         let reloaded = RefreshStatsStore(fileURL: fileURL, persistDebounce: 0).stats(for: "w")
-        XCTAssertEqual(reloaded?.recoveredError, "boom")
-        XCTAssertNotNil(reloaded?.recoveredErrorAt)
+        XCTAssertEqual(reloaded?.successCount, 4)
+        XCTAssertEqual(reloaded?.failureCount, 1)
+        XCTAssertNil(reloaded?.recoveredError)
     }
 
     func testPersistsAndRetainsStats() {
