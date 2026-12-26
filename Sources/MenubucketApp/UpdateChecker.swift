@@ -123,6 +123,8 @@ enum UpdateChecker {
         switch blocker {
         case .homebrewManaged:
             lines.append(String(localized: "Update it the way you installed it:\n\(homebrewUpgradeCommand)"))
+        case .notWritable where AppLocation.shouldMoveToApplications:
+            lines.append(AppLocation.moveAdvice)
         case .some(let reason):
             lines.append(reason.localizedMessage)
             lines.append(String(localized: "Open the release page to download the build and verify its checksum."))

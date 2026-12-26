@@ -250,6 +250,13 @@ struct OnboardingView: View {
     @ViewBuilder
     private var welcomeStep: some View {
         title("Welcome to BarShelf", "One icon for your whole menu bar — and for everything that never had one.")
+        if AppLocation.shouldMoveToApplications {
+            // First, before anything is set up: quitting here keeps this
+            // window for the next launch.
+            StatusBanner(tone: .warning, message: AppLocation.moveAdvice) {
+                Button("Quit BarShelf") { NSApp.terminate(nil) }
+            }
+        }
         OnboardingHeroScene()
             .padding(.top, Spacing.xs)
     }

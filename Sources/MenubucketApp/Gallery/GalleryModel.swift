@@ -536,6 +536,18 @@ final class GalleryModel: ObservableObject {
         }.value
     }
 
+    /// Whether `brew` commands can be suggested on this Mac.
+    func hasHomebrew() async -> Bool {
+        let checker = requirementChecker
+        return await Task.detached(priority: .utility) { checker.isAvailable("brew") }.value
+    }
+
+    /// Looks for the tools again: one may have been installed meanwhile.
+    func recheckRequirements() {
+        requirementChecker.invalidateCache()
+        recomputeRequirements()
+    }
+
     struct PackContents {
         struct Member: Identifiable {
             enum State: Equatable {

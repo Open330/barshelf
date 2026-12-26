@@ -14,6 +14,9 @@ struct GalleryDetailView: View {
     var scrolls = true
 
     @State private var requirementStatus: [GalleryRequirement: RequirementChecker.Status] = [:]
+    /// Assumed until looked up, so the hint does not change under a reader
+    /// who has it.
+    @State private var hasHomebrew = true
     @State private var confirmingRemove = false
 
     private var isInstalled: Bool { model.installedIDs.contains(entry.id) }
@@ -53,12 +56,27 @@ struct GalleryDetailView: View {
             }
         }
         .task(id: entry.id) {
-            requirementStatus = await model.requirementStatuses(for: requirements)
+            await loadRequirements()
+        }
+        // Back from Terminal or a download page, perhaps with the tool.
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            guard !requirements.isEmpty else { return }
+            model.recheckRequirements()
+            Task { await loadRequirements() }
         }
         .onExitCommand { model.closeDetail() }
         .widgetRemovalConfirmation(isPresented: $confirmingRemove, name: displayName) {
             model.remove(entry)
         }
+    }
+
+    private func loadRequirements() async {
+        let shown = entry.id
+        let found = await model.requirementStatuses(for: requirements)
+        let homebrew = await model.hasHomebrew()
+        guard shown == entry.id, !Task.isCancelled else { return }
+        hasHomebrew = homebrew
+        requirementStatus = found
     }
 
     @ViewBuilder
@@ -261,7 +279,7 @@ struct GalleryDetailView: View {
 
     @ViewBuilder
     private func installHint(for requirement: GalleryRequirement) -> some View {
-        if let command = requirement.installCommand {
+        if let command = requirement.installCommand, hasHomebrew || requirement.downloadPage == nil {
             VStack(alignment: .leading, spacing: Spacing.xxs) {
                 Text("Install it with Homebrew in Terminal:")
                     .font(.caption)
@@ -284,6 +302,9 @@ struct GalleryDetailView: View {
                     .accessibilityLabel("Copy install command")
                 }
             }
+        } else if let page = requirement.downloadPage {
+            Link("Get it from \(page.host() ?? page.absoluteString)", destination: page)
+                .font(.caption)
         } else if let homepage = GalleryLinks.homepageURL(entry) {
             HStack(spacing: Spacing.xxs) {
                 Text("Install \(requirement.name) first —")

@@ -107,7 +107,18 @@ final class ErrorExplainerTests: XCTestCase {
         let explanation = ErrorExplainer.explain("Deno runtime not found. Install Deno: brew install deno")
         XCTAssertEqual(explanation.kind, .commandNotFound("deno"))
         XCTAssertTrue(explanation.fix.contains("brew install deno"))
+        XCTAssertTrue(explanation.fix.contains("deno.com"), "not everyone has Homebrew")
         XCTAssertTrue(explanation.fix.contains("Only script widgets need Deno"))
+    }
+
+    func testAMissingKnownToolNamesItsOwnDownloadPage() {
+        for raw in ["'gh' not found (searched: /opt/homebrew/bin, /usr/local/bin, /usr/bin)",
+                    "/bin/sh: /opt/homebrew/bin/gh: No such file or directory"] {
+            let fix = ErrorExplainer.explain(raw).fix
+            XCTAssertTrue(fix.contains("cli.github.com"), fix)
+            XCTAssertTrue(fix.contains("brew install gh"), fix)
+        }
+        XCTAssertFalse(ErrorExplainer.explain("'muxa' not found (searched: /usr/bin)").fix.contains("brew install"))
     }
 
     func testNonZeroExitKeepsTheCode() {
