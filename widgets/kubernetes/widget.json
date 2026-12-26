@@ -3,8 +3,8 @@
   "schemaVersion": 1,
   "id": "dev.barshelf.kubernetes",
   "name": "Kubernetes",
-  "version": "0.2.3",
-  "minHostVersion": "0.7.32",
+  "version": "0.2.4",
+  "minHostVersion": "0.7.53",
   "icon": "square.stack.3d.up.fill",
   "bucket": {
     "group": "Developer",
@@ -136,6 +136,7 @@
       "Every namespace": "모든 네임스페이스",
       "Sign in to the cluster again": "클러스터에 다시 로그인하세요",
       "Copy ${transforms.signInCommand}": "${transforms.signInCommand} 복사",
+      "Settings…": "설정…",
       "Try Again": "다시 시도",
       "kubectl isn’t installed": "kubectl이 설치되어 있지 않음",
       "Install kubectl (Homebrew: brew install kubectl), then try again.": "kubectl을 설치한 뒤(Homebrew: brew install kubectl) 다시 시도하세요.",

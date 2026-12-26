@@ -221,10 +221,35 @@
     ]
   },
   "empty": {
-    "type": "empty",
-    "icon": "globe",
-    "title": "No cities",
-    "subtitle": "Add a city and an IANA time zone such as Asia/Seoul in widget settings."
+    "type": "vstack",
+    "spacing": 6,
+    "children": [
+      {
+        "type": "empty",
+        "icon": "globe",
+        "title": "No cities",
+        "subtitle": "Add a city and an IANA time zone such as Asia/Seoul in widget settings."
+      },
+      {
+        "type": "hstack",
+        "children": [
+          {
+            "type": "spacer"
+          },
+          {
+            "type": "button",
+            "title": "Settings…",
+            "icon": "slider.horizontal.3",
+            "action": {
+              "type": "openSettings"
+            }
+          },
+          {
+            "type": "spacer"
+          }
+        ]
+      }
+    ]
   },
   "status": {
     "prefix": "${if(and(ne(transforms.menu, null), transforms.menu.valid), transforms.menu.label, '')}",

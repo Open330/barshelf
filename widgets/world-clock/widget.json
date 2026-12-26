@@ -3,8 +3,8 @@
   "schemaVersion": 1,
   "id": "dev.barshelf.world-clock",
   "name": "World Clock",
-  "version": "0.2.4",
-  "minHostVersion": "0.7.21",
+  "version": "0.2.5",
+  "minHostVersion": "0.7.53",
   "icon": "globe",
   "bucket": {
     "group": "Everyday",
@@ -172,6 +172,7 @@
       "City 5": "도시 5",
       "Working hours start": "업무 시작 시각",
       "Working hours end": "업무 종료 시각",
+      "Settings…": "설정…",
       "No cities": "도시 없음",
       "Add a city and an IANA time zone such as Asia/Seoul in widget settings.": "위젯 설정에서 도시와 Asia/Seoul 같은 IANA 시간대를 추가하세요.",
       "Dimmed outside working hours (${string(settings.workStart)}:00–${string(settings.workEnd)}:00) and on weekends": "업무 시간(${string(settings.workStart)}:00–${string(settings.workEnd)}:00) 밖과 주말은 흐리게 표시",

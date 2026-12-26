@@ -3,8 +3,8 @@
   "schemaVersion": 1,
   "id": "dev.barshelf.hacker-news",
   "name": "Hacker News",
-  "version": "0.2.0",
-  "minHostVersion": "0.7.21",
+  "version": "0.2.1",
+  "minHostVersion": "0.7.53",
   "icon": "newspaper.fill",
   "bucket": {
     "group": "Developer",
@@ -72,6 +72,7 @@
       "Search stories": "기사 검색",
       "Open Hacker News": "해커 뉴스 열기",
       "Open comments": "댓글 열기",
+      "Settings…": "설정…",
       "No stories": "기사 없음",
       "Hacker News: ${string(count(transforms.rows))} stories": "해커 뉴스: 기사 ${string(count(transforms.rows))}개",
       "Feed": "피드",

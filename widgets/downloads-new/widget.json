@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "id": "dev.barshelf.downloads-new",
   "name": "Downloads",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "icon": "arrow.down.circle.fill",
   "bucket": {
     "group": "Files",
@@ -40,6 +40,7 @@
     "ko": {
       "Downloads": "다운로드",
       "Folder": "폴더",
+      "Settings…": "설정…",
       "Folder not found": "폴더를 찾을 수 없음",
       "${file.basename(settings.folder)} was moved or deleted. Pick another folder in the widget settings.": "${file.basename(settings.folder)} 폴더가 옮겨졌거나 삭제되었습니다. 위젯 설정에서 다른 폴더를 고르세요.",
       "Nothing here yet": "아직 아무것도 없음",
@@ -49,7 +50,7 @@
       "Show in Finder": "Finder에서 보기"
     }
   },
-  "minHostVersion": "0.7.32",
+  "minHostVersion": "0.7.53",
   "statusItem": {
     "mode": "dynamic",
     "icon": "arrow.down.circle.fill"

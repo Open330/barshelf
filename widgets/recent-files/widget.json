@@ -3,7 +3,8 @@
   "schemaVersion": 1,
   "id": "dev.barshelf.recent-files",
   "name": "Recent Files",
-  "version": "0.1.2",
+  "version": "0.1.3",
+  "minHostVersion": "0.7.53",
   "icon": "folder.fill",
   "bucket": { "group": "Files", "order": 30, "size": "M" },
 
@@ -26,6 +27,7 @@
       "Folder": "폴더",
       "Maximum files": "최대 파일 수",
       "${count(transforms.visible)} items": "항목 ${count(transforms.visible)}개",
+      "Settings…": "설정…",
       "No files": "파일 없음",
       "Choose another folder in widget settings.": "위젯 설정에서 다른 폴더를 고르세요.",
       "Recent files: ${count(transforms.visible)} items": "최근 파일: 항목 ${count(transforms.visible)}개"

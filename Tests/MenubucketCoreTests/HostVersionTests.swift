@@ -95,10 +95,10 @@ final class HostVersionTests: XCTestCase {
         var checked = 0
         for dir in try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil) {
             guard let text = try? String(contentsOf: dir.appendingPathComponent("workflow.json"), encoding: .utf8),
-                  text.contains("this widget’s settings") || text.contains("in Settings\"") else { continue }
+                  ["widget’s settings", "widget settings", "in Settings\""].contains(where: text.contains) else { continue }
             checked += 1
             XCTAssertTrue(text.contains("\"openSettings\""), dir.lastPathComponent)
         }
-        XCTAssertGreaterThanOrEqual(checked, 8)
+        XCTAssertGreaterThanOrEqual(checked, 15)
     }
 }

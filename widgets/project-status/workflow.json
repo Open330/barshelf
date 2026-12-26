@@ -392,6 +392,14 @@
             "children": [
               {
                 "type": "button",
+                "title": "Settings…",
+                "icon": "slider.horizontal.3",
+                "action": {
+                  "type": "openSettings"
+                }
+              },
+              {
+                "type": "button",
                 "title": "Try Again",
                 "icon": "arrow.clockwise",
                 "action": {
@@ -416,6 +424,14 @@
             "type": "hstack",
             "spacing": 6,
             "children": [
+              {
+                "type": "button",
+                "title": "Settings…",
+                "icon": "slider.horizontal.3",
+                "action": {
+                  "type": "openSettings"
+                }
+              },
               {
                 "type": "button",
                 "title": "Open in Finder",

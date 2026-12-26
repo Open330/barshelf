@@ -49,10 +49,35 @@
         "switch": "${if(transforms.missing, 'missing', if(eq(transforms.n, 0), 'empty', 'files'))}",
         "cases": {
           "missing": {
-            "type": "empty",
-            "icon": "questionmark.folder",
-            "title": "Folder not found",
-            "subtitle": "${file.basename(settings.folder)} was moved or deleted. Pick another folder in the widget settings."
+            "type": "vstack",
+            "spacing": 6,
+            "children": [
+              {
+                "type": "empty",
+                "icon": "questionmark.folder",
+                "title": "Folder not found",
+                "subtitle": "${file.basename(settings.folder)} was moved or deleted. Pick another folder in the widget settings."
+              },
+              {
+                "type": "hstack",
+                "children": [
+                  {
+                    "type": "spacer"
+                  },
+                  {
+                    "type": "button",
+                    "title": "Settings…",
+                    "icon": "slider.horizontal.3",
+                    "action": {
+                      "type": "openSettings"
+                    }
+                  },
+                  {
+                    "type": "spacer"
+                  }
+                ]
+              }
+            ]
           },
           "empty": {
             "type": "empty",

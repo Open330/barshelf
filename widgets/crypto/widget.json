@@ -3,8 +3,8 @@
   "schemaVersion": 1,
   "id": "dev.barshelf.crypto",
   "name": "Crypto",
-  "version": "0.2.1",
-  "minHostVersion": "0.7.32",
+  "version": "0.2.2",
+  "minHostVersion": "0.7.53",
   "icon": "bitcoinsign.circle.fill",
   "bucket": {
     "group": "Everyday",
@@ -77,6 +77,7 @@
   },
   "localizations": {
     "ko": {
+      "Settings…": "설정…",
       "Crypto": "암호화폐",
       "Coins (CoinGecko ids, comma-separated)": "코인 (CoinGecko id, 쉼표로 구분)",
       "Currency": "통화",

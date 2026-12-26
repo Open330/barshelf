@@ -38,7 +38,7 @@
       "accent": "blue",
       "name": "Recent Files",
       "description": "Stashbar-style recent files with a Grid/List view toggle and adjustable thumbnail size. QuickLook thumbnails that drag out to Finder/apps and open on click. Inspired by https://github.com/jiunbae/stashbar.",
-      "version": "0.2.1",
+      "version": "0.2.2",
       "author": "barshelf",
       "icon": "square.grid.2x2",
       "kind": "workflow",
@@ -64,7 +64,7 @@
         "notifications": false
       },
       "homepage": "https://github.com/jiunbae/stashbar",
-      "minHostVersion": "0.7.32"
+      "minHostVersion": "0.7.53"
     },
     {
       "id": "dev.menubucket.stashbar-recent-files",
@@ -301,7 +301,7 @@
       "accent": "green",
       "name": "Downloads",
       "description": "What arrived in a folder (Downloads by default) since you last marked it as seen, with the newest files as thumbnails to open, drag or reveal in Finder. Watches the folder, and the menu bar can show the new-file count.",
-      "version": "0.2.2",
+      "version": "0.2.3",
       "author": "barshelf",
       "icon": "arrow.down.circle.fill",
       "kind": "workflow",
@@ -328,7 +328,7 @@
         "notifications": false
       },
       "homepage": "https://github.com/Open330/barshelf",
-      "minHostVersion": "0.7.32"
+      "minHostVersion": "0.7.53"
     },
     {
       "id": "dev.barshelf.github-status",
@@ -1117,7 +1117,7 @@
       "accent": "blue",
       "name": "Site Monitor",
       "description": "Checks one http(s) URL with curl: up or down, response time, and why it failed. The menu bar shows milliseconds or \"down\", with notifications when the site goes down and when it recovers (and, optionally, when it gets slow). A Mac that is itself offline is not counted as down.",
-      "version": "0.2.3",
+      "version": "0.2.4",
       "author": "barshelf",
       "icon": "antenna.radiowaves.left.and.right",
       "kind": "workflow",
@@ -1144,7 +1144,7 @@
         ]
       },
       "homepage": "https://github.com/Open330/barshelf",
-      "minHostVersion": "0.7.21"
+      "minHostVersion": "0.7.53"
     },
     {
       "id": "dev.barshelf.docker",
@@ -1213,7 +1213,7 @@
       "accent": "blue",
       "name": "Kubernetes",
       "description": "The pods of a kubectl context (yours or one you set) in one namespace or all of them: phase counts, ready count, and every pod that isn't ready with its reason and restarts. Lapsed cluster credentials, a missing kubectl or an unreachable cluster read as a short message with the fix. Optional notification when pods stay not ready past a grace period.",
-      "version": "0.2.3",
+      "version": "0.2.4",
       "author": "barshelf",
       "icon": "square.stack.3d.up.fill",
       "kind": "workflow",
@@ -1238,7 +1238,7 @@
         "notifications": true
       },
       "homepage": "https://kubernetes.io/",
-      "minHostVersion": "0.7.32"
+      "minHostVersion": "0.7.53"
     },
     {
       "id": "dev.barshelf.bitwarden",
@@ -1278,7 +1278,7 @@
       "accent": "blue",
       "name": "World Clock",
       "description": "Local time in up to five cities, with the day offset, the hour difference and dimmed rows outside working hours.",
-      "version": "0.2.4",
+      "version": "0.2.5",
       "author": "barshelf",
       "icon": "globe",
       "kind": "workflow",
@@ -1301,7 +1301,7 @@
         "notifications": false
       },
       "homepage": "https://github.com/Open330/barshelf",
-      "minHostVersion": "0.7.21"
+      "minHostVersion": "0.7.53"
     },
     {
       "id": "dev.barshelf.countdown",
@@ -1369,7 +1369,7 @@
       "accent": "orange",
       "name": "Crypto",
       "description": "Coin prices and 24-hour change from CoinGecko's public API (no key) in USD, KRW, EUR, JPY or GBP, with an optional 7-day chart; one coin can sit in the menu bar.",
-      "version": "0.2.1",
+      "version": "0.2.2",
       "author": "barshelf",
       "icon": "bitcoinsign.circle.fill",
       "kind": "workflow",
@@ -1394,14 +1394,14 @@
         ]
       },
       "homepage": "https://www.coingecko.com/",
-      "minHostVersion": "0.7.32"
+      "minHostVersion": "0.7.53"
     },
     {
       "id": "dev.barshelf.hacker-news",
       "accent": "orange",
       "name": "Hacker News",
       "description": "Hacker News through the public Algolia API (no key): the front page, Show HN or Ask HN, with a minimum-points filter; a row opens the story, the bubble opens the discussion.",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "author": "barshelf",
       "icon": "newspaper.fill",
       "kind": "workflow",
@@ -1425,7 +1425,7 @@
         ]
       },
       "homepage": "https://news.ycombinator.com/",
-      "minHostVersion": "0.7.21"
+      "minHostVersion": "0.7.53"
     },
     {
       "id": "dev.barshelf.break-reminder",
