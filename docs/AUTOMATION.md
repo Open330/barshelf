@@ -159,7 +159,8 @@ windows, which System Settings does not offer to add.
 With chosen apps macOS also drops the key BarShelf sends for
 `selectNextInputSource()`. BarShelf then selects the source directly, and for an
 input method such as Korean it comes to the front for a few hundredths of a second,
-because the focused app would otherwise go on typing in the old layout.
+because the focused app would otherwise go on typing in the old layout. A panel that
+floats over that app, such as Spotlight, may close.
 
 If keyboard event tap creation fails, BarShelf
 reports it; follow any Input Monitoring request from macOS and restart the app.

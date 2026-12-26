@@ -9,7 +9,9 @@ package final class AutomationInputSourceMonitor {
 
         package static func current() -> Context {
             Context(sourceID: AutomationInputSource.currentID,
-                    applicationPID: NSWorkspace.shared.frontmostApplication?.processIdentifier)
+                    // Renewing the focus puts this process in front for a
+                    // moment. That is not the user moving to another app.
+                    applicationPID: MainActor.assumeIsolated { AutomationInputFocus.shared.applicationPID })
         }
     }
 
@@ -20,7 +22,6 @@ package final class AutomationInputSourceMonitor {
     private let relay: (AutomationInputSource.SystemTrigger) throws -> Void
     private let direct: () throws -> Void
     private let renewFocus: () -> Void
-    private let ownPID: pid_t
     private let schedule: Schedule
     private let report: (AutomationInputSource.Status) -> Void
     private var pending: UUID?
@@ -32,7 +33,6 @@ package final class AutomationInputSourceMonitor {
          relay: @escaping (AutomationInputSource.SystemTrigger) throws -> Void = AutomationInputSource.send,
          direct: @escaping () throws -> Void = AutomationInputSource.selectDirect,
          renewFocus: @escaping () -> Void = { MainActor.assumeIsolated { AutomationInputFocus.shared.renew() } },
-         ownPID: pid_t = getpid(),
          schedule: @escaping Schedule = AutomationInputSourceMonitor.scheduleOnMain,
          report: @escaping (AutomationInputSource.Status) -> Void) {
         self.readSettings = readSettings
@@ -41,7 +41,6 @@ package final class AutomationInputSourceMonitor {
         self.relay = relay
         self.direct = direct
         self.renewFocus = renewFocus
-        self.ownPID = ownPID
         self.schedule = schedule
         self.report = report
     }
@@ -95,9 +94,6 @@ package final class AutomationInputSourceMonitor {
     private func check(request: UUID, before: Context, limitation: String?, final: Bool) {
         guard pending == request else { return }
         let after = context()
-        // Renewing the focus puts this process in front for a moment. That is
-        // not the user moving to another app; the next check sees who is back.
-        if after.applicationPID == ownPID, before.applicationPID != ownPID, !final { return }
         // A different app may choose its own remembered source. Do not
         // attribute that change (or absence of change) to our request.
         guard after.applicationPID == before.applicationPID else {

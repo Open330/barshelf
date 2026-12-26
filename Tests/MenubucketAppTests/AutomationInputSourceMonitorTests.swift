@@ -30,7 +30,7 @@ final class AutomationInputSourceMonitorTests: XCTestCase {
                 self.relayCount += 1
                 if self.failSend { throw AutomationFailure("send failed") }
             }, direct: { self.directCount += 1 },
-            renewFocus: { self.renewCount += 1 }, ownPID: 99,
+            renewFocus: { self.renewCount += 1 },
             schedule: { delay, action in
                 let job = Job(delay, action)
                 self.jobs.append(job)
@@ -86,17 +86,35 @@ final class AutomationInputSourceMonitorTests: XCTestCase {
         XCTAssertEqual(f.renewCount, 1)
     }
 
-    /// While the focus is being renewed the helper itself is in front.
-    func testTheHelperInFrontIsNotAnotherApp() throws {
-        let f = Fixture()
-        f.canSendKeys = false
-        try f.monitor.selectNext()
-        f.context = .init(sourceID: "Korean", applicationPID: 99)
-        f.jobs[0].action()
-        XCTAssertEqual(f.states, [.checking])
-        f.context = .init(sourceID: "Korean", applicationPID: 12)
-        f.jobs[1].action()
-        XCTAssertEqual(f.states, [.checking, .needsAttention(AutomationInputSourceMonitor.keysNotAllowed)])
+    func testFocusGoesBackToTheAppItCameFrom() {
+        var cycle = AutomationInputFocus.Cycle()
+        XCTAssertTrue(cycle.start(front: 12, own: 99))
+        XCTAssertEqual(cycle.becameActive(), 12)
+        XCTAssertEqual(cycle.target, 12)
+        XCTAssertFalse(cycle.activated(12))
+        XCTAssertEqual(cycle, .init())
+        // Becoming active for any other reason hands nothing back.
+        XCTAssertNil(cycle.becameActive())
+        XCTAssertFalse(cycle.start(front: 99, own: 99))
+    }
+
+    func testFocusFollowsTheUserToAnotherApp() {
+        var cycle = AutomationInputFocus.Cycle()
+        XCTAssertTrue(cycle.start(front: 12, own: 99))
+        XCTAssertFalse(cycle.activated(34))
+        XCTAssertEqual(cycle.becameActive(), 34)
+    }
+
+    func testAPressDuringTheHandBackIsPassedOnOnce() {
+        var cycle = AutomationInputFocus.Cycle()
+        XCTAssertTrue(cycle.start(front: 12, own: 99))
+        XCTAssertFalse(cycle.start(front: 12, own: 99), "one trip covers both presses")
+        XCTAssertEqual(cycle.becameActive(), 12)
+        XCTAssertFalse(cycle.start(front: 99, own: 99))
+        XCTAssertTrue(cycle.activated(12))
+        XCTAssertTrue(cycle.start(front: 12, own: 99))
+        XCTAssertEqual(cycle.becameActive(), 12)
+        XCTAssertFalse(cycle.activated(12))
     }
 
     func testUnreadableSettingsDoesNotSilentlySelectDirectlyOrSendAKey() {
