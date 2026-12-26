@@ -19,7 +19,21 @@ package final class AutomationController: ObservableObject {
     /// saved script. Kept here rather than in the view, so leaving the page
     /// and coming back does not throw edits away.
     @Published package private(set) var draft: String?
-    @Published package private(set) var message: String?
+    @Published package private(set) var message: String? {
+        didSet {
+            if messageIsAboutPermission { stoppedForPermission = true }
+        }
+    }
+    /// Not running for want of permission. Outlives the message, which an
+    /// import or a script that does not compile replaces.
+    private var stoppedForPermission = false
+    private var messageIsAboutPermission: Bool {
+        message == Self.permissionNeededMessage || message == Self.permissionLostMessage
+    }
+    /// Waiting for the helper runs the run loop, so a permission change can
+    /// come in halfway. It is looked at when the work is over.
+    private var isApplying = false
+    private var permissionCheckIsDue = false
     @Published package private(set) var importSummary: String?
     /// Running bindings that macOS also uses for one of its shortcuts.
     @Published package private(set) var systemShortcutConflicts: [SystemShortcutConflicts.Conflict] = []
@@ -95,6 +109,15 @@ package final class AutomationController: ObservableObject {
     package func refreshSystemShortcutConflicts() {
         let conflicts = SystemShortcutConflicts.current(bindings: runningBindings)
         if conflicts != systemShortcutConflicts { systemShortcutConflicts = conflicts }
+        if Self.noticeIsOver(inputSourceStatus, allowsRemapping: AppControl.allowsRemapping) {
+            inputSourceStatus = .idle
+        }
+    }
+
+    /// Whether "BarShelf did not switch the input source" no longer applies:
+    /// the whole Mac is allowed now.
+    package nonisolated static func noticeIsOver(_ status: AutomationInputSource.Status, allowsRemapping: Bool) -> Bool {
+        allowsRemapping && status.message == AutomationInputSourceMonitor.keysNotAllowed
     }
 
     package func startAtLaunch() {
@@ -136,6 +159,8 @@ package final class AutomationController: ObservableObject {
             InAppHotkeys.Key(keyCode: $0.keyCode, modifiers: $0.modifiers)
         }))
         refreshSystemShortcutConflicts()
+        // The helper reported a loss that is already over.
+        if message == Self.permissionLostMessage, !launchEnabled { permissionMayHaveChanged() }
     }
 
     private func helperLost() {
@@ -160,6 +185,9 @@ package final class AutomationController: ObservableObject {
             return false
         }
         mirror(status)
+        // Reports from before the start may have mentioned the permission;
+        // only the result counts.
+        stoppedForPermission = messageIsAboutPermission
         guard status.reply?.ok == true else { return false }
         // The helper has written the file. If it was unreadable at launch,
         // it no longer is, and must not be set aside by the next save here.
@@ -181,12 +209,16 @@ package final class AutomationController: ObservableObject {
 
     @discardableResult
     package func apply(source candidate: String, enabled: Bool) -> Bool {
+        let nested = isApplying
+        isApplying = true
+        defer { finishApplying(nested: nested) }
         do {
             let script = try AutomationScript(source: candidate)
             if enabled {
                 guard isTrusted() else {
-                    throw AutomationFailure(String(localized: "Allow BarShelf below, then enable the extension again."))
+                    throw AutomationFailure(Self.permissionNeededMessage)
                 }
+                stoppedForPermission = false
                 guard !hammerspoonRunning() else {
                     throw AutomationFailure(String(localized: "Quit Hammerspoon before enabling this extension so the same keys are not handled twice."))
                 }
@@ -205,7 +237,7 @@ package final class AutomationController: ObservableObject {
             replacement?.permissionLost = { [weak self, weak replacement] in
                 guard let self, let replacement, self.engine === replacement else { return }
                 self.disable()
-                self.message = String(localized: "macOS no longer allows BarShelf to control apps. Allow it again, then enable the extension.")
+                self.message = Self.permissionLostMessage
             }
             replacement?.inputSourceStatusChanged = { [weak self, weak replacement] status in
                 // Only the engine that is running now may report: a
@@ -261,9 +293,20 @@ package final class AutomationController: ObservableObject {
         }
     }
 
+    private func finishApplying(nested: Bool) {
+        isApplying = nested
+        guard !nested, permissionCheckIsDue else { return }
+        permissionCheckIsDue = false
+        // On the next turn, so that the caller sees its own result first.
+        DispatchQueue.main.async { [weak self] in self?.permissionMayHaveChanged() }
+    }
+
     /// Disabling must always release native resources, even if the file cannot
     /// be saved or the draft being edited currently contains a syntax error.
     package func disable() {
+        let nested = isApplying
+        isApplying = true
+        defer { finishApplying(nested: nested) }
         helper?.stop()
         InAppHotkeys.shared.setAutomationKeys([])
         engine?.stop()
@@ -273,6 +316,7 @@ package final class AutomationController: ObservableObject {
         runningBindings = []
         systemShortcutConflicts = []
         launchEnabled = false
+        stoppedForPermission = false
         do {
             try save(Configuration(source: source, enabled: false))
             message = nil
@@ -309,18 +353,78 @@ package final class AutomationController: ObservableObject {
     /// allows BarShelf, an extension saved as enabled starts without another
     /// click.
     package func requestAccessibility() {
-        presentAccessibilityHelper { [weak self] in
+        presentAccessibilityHelper { [weak self] allowed in
             guard let self else { return }
-            self.message = nil
+            guard !self.isApplying else { return self.permissionMayHaveChanged() }
             // `apply`, not `startAtLaunch`: a helper that could not start it
             // for want of permission is still alive, and has to be told.
-            if !self.isRunning, self.launchEnabled { self.apply(source: self.source, enabled: true) }
+            if allowed, !self.isRunning, self.launchEnabled {
+                self.apply(source: self.source, enabled: true)
+            } else {
+                // What a shortcut last said about one app is being dealt with.
+                if allowed, !self.stoppedForPermission { self.dismissMessage() }
+                self.permissionMayHaveChanged()
+            }
         }
     }
 
-    /// Shows the drag-in helper and calls back once macOS trusts BarShelf.
+    /// Clears the message, in the helper too.
+    package func dismissMessage() {
+        // The helper may still hold one that an import cleared here.
+        if message != nil { message = nil }
+        guard let helper else { return }
+        let nested = isApplying
+        isApplying = true
+        defer { finishApplying(nested: nested) }
+        helper.dismissMessage()
+    }
+
+    /// Call when macOS may have changed what it allows: it sends no notice.
+    /// Settings calls it when it appears or comes back to the front, and the
+    /// panel when it sees a change, so that the message follows the permission.
+    package func permissionMayHaveChanged() {
+        // A start is waiting for the helper; its result sets the message.
+        guard !isApplying else {
+            permissionCheckIsDue = true
+            return
+        }
+        let trusted = isTrusted()
+        if isRunning {
+            // The running extension notices a loss itself, within half a
+            // minute, and turns off.
+            if !trusted {
+                message = Self.permissionLostMessage
+            } else {
+                stoppedForPermission = false
+                if messageIsAboutPermission { message = nil }
+            }
+        } else if !trusted {
+            if message == Self.permissionBackMessage { message = Self.permissionLostMessage }
+        } else if stoppedForPermission {
+            // Saved as on, it was only waiting for macOS. One that is off,
+            // by a loss or because it never was on, is the person's to start.
+            if launchEnabled { apply(source: source, enabled: true) }
+            else {
+                message = Self.permissionBackMessage
+                stoppedForPermission = false
+            }
+        }
+    }
+
+    package static var permissionNeededMessage: String {
+        String(localized: "Allow BarShelf below, then enable the extension again.")
+    }
+    package static var permissionLostMessage: String {
+        String(localized: "macOS no longer allows BarShelf to control apps. Allow it again, then enable the extension.")
+    }
+    package static var permissionBackMessage: String {
+        String(localized: "macOS allows BarShelf now. The extension is off; turn it on to use it.")
+    }
+
+    /// Shows the drag-in helper, which calls back when macOS allows BarShelf
+    /// and on every change while it is open.
     /// The helper is a view, so the app supplies it; this target has no UI.
-    package var presentAccessibilityHelper: (_ onTrusted: @escaping () -> Void) -> Void = { _ in }
+    package var presentAccessibilityHelper: (_ onChange: @escaping (_ allowed: Bool) -> Void) -> Void = { _ in }
 
     /// `~/Library/Application Support/barshelf/automation.json`
     package nonisolated static var defaultFileURL: URL {

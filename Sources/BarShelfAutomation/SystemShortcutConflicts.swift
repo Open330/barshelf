@@ -14,6 +14,9 @@ package enum SystemShortcutConflicts {
         package let systemID: Int
         package var id: String { "\(binding)#\(systemID)" }
 
+        /// macOS's own "Select the previous input source" or "Select next source".
+        package var switchesInputSource: Bool { systemID == 60 || systemID == 61 }
+
         /// The shortcut as the user sees it, e.g. "⌘Space".
         package var displayBinding: String { HotkeyGrammar.displayText(binding) }
 

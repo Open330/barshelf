@@ -2016,6 +2016,16 @@
         }
       }
     },
+    "Already in the list? Click ⓘ next to BarShelf to add apps. If it is still not allowed, remove it with − and add it again.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이미 목록에 있나요? BarShelf 옆의 ⓘ를 클릭해 앱을 추가하세요. 그래도 허용되지 않으면 −로 제거한 후 다시 추가하세요."
+          }
+        }
+      }
+    },
     "Already listed? Just turn its switch on. Listed and on, but still not allowed? Select it, remove it with −, and drag it in again.": {
       "localizations": {
         "ko": {
@@ -2662,6 +2672,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "BarShelf가 설정을 저장하지 못했습니다."
+          }
+        }
+      }
+    },
+    "BarShelf did not switch the input source. macOS allows it only when BarShelf may control the whole Mac, not just chosen apps. Allow that, or remove this shortcut from your script and give its keys to the macOS shortcut “Select next source in Input menu” in Keyboard Shortcuts ▸ Input Sources.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BarShelf가 입력 소스를 전환하지 않았습니다. macOS는 BarShelf에 선택한 앱이 아니라 Mac 전체의 제어를 허용한 경우에만 전환을 허용합니다. Mac 전체를 허용하거나, 스크립트에서 이 단축키를 지운 뒤 키보드 단축키 ▸ 입력 소스의 macOS 단축키 ‘입력 메뉴에서 다음 소스 선택’에 그 키를 지정하세요."
           }
         }
       }
@@ -19497,6 +19517,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "듣기 소리 오디오"
+          }
+        }
+      }
+    },
+    "macOS allows BarShelf now. The extension is off; turn it on to use it.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이제 macOS가 BarShelf를 허용합니다. 확장은 꺼져 있습니다. 사용하려면 켜세요."
           }
         }
       }

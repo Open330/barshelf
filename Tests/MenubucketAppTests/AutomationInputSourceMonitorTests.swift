@@ -19,10 +19,12 @@ final class AutomationInputSourceMonitorTests: XCTestCase {
         var relayCount = 0
         var directCount = 0
         var failSend = false
+        var canSendKeys = true
         var jobs: [Job] = []
         var states: [AutomationInputSource.Status] = []
         lazy var monitor = AutomationInputSourceMonitor(
             readSettings: { self.settings }, context: { self.context },
+            canSendKeys: { self.canSendKeys },
             relay: { _ in
                 self.relayCount += 1
                 if self.failSend { throw AutomationFailure("send failed") }
@@ -47,6 +49,23 @@ final class AutomationInputSourceMonitorTests: XCTestCase {
         f.context = .init(sourceID: "Korean", applicationPID: 12)
         f.jobs[0].action()
         XCTAssertEqual(f.states, [.checking, .needsAttention(AutomationInputSourceMonitor.directSelectionLimited)])
+    }
+
+    /// macOS 27.3 with chosen apps only. Measured in a VM: the F18 sent for
+    /// ⌘Space reaches no one, and direct selection changes the menu bar while
+    /// TextEdit goes on typing Latin letters. So nothing is switched, however
+    /// often the keys are pressed, and the reason is said.
+    func testChosenAppsOnlySwitchesNothingAndSaysWhy() {
+        let f = Fixture()
+        f.canSendKeys = false
+        for _ in 0..<2 {
+            XCTAssertThrowsError(try f.monitor.selectNext()) { XCTAssertTrue($0 is AutomationInputSource.ReportedFailure) }
+        }
+        // The shortcut table does not matter then, not even a damaged one.
+        f.settings = .unavailable
+        XCTAssertThrowsError(try f.monitor.selectNext())
+        XCTAssertEqual(f.relayCount + f.directCount + f.jobs.count, 0)
+        XCTAssertEqual(f.states, Array(repeating: .needsAttention(AutomationInputSourceMonitor.keysNotAllowed), count: 3))
     }
 
     func testUnreadableSettingsDoesNotSilentlySelectDirectlyOrSendAKey() {

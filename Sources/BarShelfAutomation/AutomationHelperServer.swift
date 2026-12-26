@@ -68,6 +68,10 @@ package final class AutomationHelperServer {
             adopt(request.appPID)
             let ok = request.source.map { controller.apply(source: $0, enabled: true) } ?? false
             reply = .init(id: request.id, ok: ok)
+        case .dismissMessage:
+            let own = request.appPID == ownerPID
+            if own { controller.dismissMessage() }
+            reply = .init(id: request.id, ok: own)
         case .stop:
             // Not ours to obey: a quitting app whose successor already
             // adopted this helper.

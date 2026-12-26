@@ -21,28 +21,41 @@ import SwiftUI
 final class AccessibilityHelper: ObservableObject {
     static let shared = AccessibilityHelper()
 
-    @Published private(set) var isTrusted = AXIsProcessTrusted()
+    @Published private(set) var isTrusted: Bool
     /// Key remapping needs more than chosen apps from macOS 27.3.
-    @Published private(set) var allowsRemapping = AppControl.allowsRemapping
+    @Published private(set) var allowsRemapping: Bool
 
     private var panel: NSPanel?
     private var timer: Timer?
-    private var onGranted: (() -> Void)?
+    private var onChange: ((Bool) -> Void)?
+    /// The permission `onChange` last heard of; it starts out as not allowed.
+    private var reported = false
+    private let readTrusted: () -> Bool
+    private let readRemapping: () -> Bool
+
+    /// The checks are parameters so tests can turn the permission on and off.
+    init(isTrusted: @escaping () -> Bool = { AXIsProcessTrusted() },
+         allowsRemapping: @escaping () -> Bool = { AppControl.allowsRemapping }) {
+        readTrusted = isTrusted
+        readRemapping = allowsRemapping
+        self.isTrusted = isTrusted()
+        self.allowsRemapping = allowsRemapping()
+    }
 
     static let settingsURL = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!
 
     /// Shows the panel and opens Accessibility settings next to it.
-    /// `onGranted` runs once, when macOS reports BarShelf allowed.
-    func show(onGranted: (() -> Void)? = nil) {
-        self.onGranted = onGranted
-        isTrusted = AXIsProcessTrusted()
+    /// `onChange` runs with true when macOS allows BarShelf, at once if it
+    /// already does, and then on every change while the panel is open.
+    func show(onChange: ((Bool) -> Void)? = nil) {
+        isTrusted = readTrusted()
         if panel == nil { panel = makePanel() }
         place()
         NSApp.activate()
         panel?.makeKeyAndOrderFront(nil)
         // Allowed for one app is not allowed for all: more can be added.
         if !isTrusted || AppControl.isPerApp { NSWorkspace.shared.open(Self.settingsURL) }
-        startWatching()
+        startWatching(onChange: onChange)
     }
 
     func close() {
@@ -59,7 +72,11 @@ final class AccessibilityHelper: ObservableObject {
         NSWorkspace.shared.open(Self.settingsURL)
     }
 
-    private func startWatching() {
+    var isWatching: Bool { timer != nil }
+
+    func startWatching(onChange: ((Bool) -> Void)? = nil) {
+        self.onChange = onChange
+        reported = false
         timer?.invalidate()
         // macOS sends no notice when the switch flips; a cheap check each
         // second while the panel is up is how anyone finds out.
@@ -71,21 +88,16 @@ final class AccessibilityHelper: ObservableObject {
         check()
     }
 
-    private func check() {
-        let trusted = AXIsProcessTrusted()
-        let remapping = AppControl.allowsRemapping
+    func check() {
+        let trusted = readTrusted()
+        let remapping = readRemapping()
         if remapping != allowsRemapping { allowsRemapping = remapping }
-        guard trusted != isTrusted || (trusted && onGranted != nil) else { return }
-        isTrusted = trusted
-        if trusted, remapping {
-            // Allowed stays allowed while the app runs; nothing left to watch.
-            timer?.invalidate()
-            timer = nil
-        }
-        if trusted, let granted = onGranted {
-            onGranted = nil
-            granted()
-        }
+        if trusted != isTrusted { isTrusted = trusted }
+        // Keep looking for as long as the panel is up: the person can take
+        // the permission away again in the list beside it.
+        guard trusted != reported else { return }
+        reported = trusted
+        onChange?(trusted)
     }
 
     private func makePanel() -> NSPanel {
@@ -111,7 +123,25 @@ final class AccessibilityHelper: ObservableObject {
                 self?.timer = nil
             }
         }
+        // The steps are longer than "allowed": a panel that grows downwards
+        // must not end up with its buttons under the Dock.
+        NotificationCenter.default.addObserver(forName: NSWindow.didResizeNotification, object: panel, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.keepOnScreen() }
+        }
         return panel
+    }
+
+    private func keepOnScreen() {
+        guard let panel, let screen = panel.screen ?? NSScreen.main else { return }
+        let origin = Self.origin(keeping: panel.frame, inside: screen.visibleFrame)
+        if origin != panel.frame.origin { panel.setFrameOrigin(origin) }
+    }
+
+    /// Where the panel goes so that all of it can be seen; the top wins when
+    /// it is taller than the screen.
+    static func origin(keeping frame: NSRect, inside visible: NSRect) -> NSPoint {
+        NSPoint(x: max(visible.minX, min(frame.minX, visible.maxX - frame.width)),
+                y: min(visible.maxY - frame.height, max(frame.minY, visible.minY)))
     }
 
     /// Bottom right of the screen, clear of where System Settings opens.
@@ -162,6 +192,7 @@ struct AccessibilityHelperView: View {
                     Text("3. Change Ask First to Always next to each app, then click Done.")
                     Group {
                         Text("The page is \(AppControl.settingsPath(perApp: true)). BarShelf is allowed only once at least one app is added.")
+                        Text("Already in the list? Click ⓘ next to BarShelf to add apps. If it is still not allowed, remove it with − and add it again.")
                         Text("Key remapping does not work with chosen apps. It needs Override System Protections in step 2, which lets BarShelf read and control everything on this Mac.")
                     }
                     .font(.caption)

@@ -116,6 +116,9 @@ package struct AutomationHelperRequest: Codable, Equatable {
         case apply
         /// A (new) app instance takes the helper over.
         case adopt
+        /// The person is dealing with the message; stop repeating it.
+        /// Obeyed only from the helper's current owner.
+        case dismissMessage
         /// Stop and exit. Obeyed only from the helper's current owner, so an
         /// app that is quitting cannot stop a helper its successor adopted.
         case stop

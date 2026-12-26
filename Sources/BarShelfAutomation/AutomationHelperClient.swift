@@ -147,6 +147,13 @@ package final class AutomationHelperClient {
         send(.init(kind: .apply, appPID: appPID, source: source))
     }
 
+    /// Clears the message in the helper, which otherwise repeats it with its
+    /// next report.
+    package func dismissMessage() {
+        guard isHelperAlive else { return }
+        _ = send(.init(kind: .dismissMessage, appPID: appPID), timeout: 2)
+    }
+
     /// Tells the helper to stop and exit. With `waitForExit`, returns once
     /// its keys are released and it is gone.
     package func stop(waitForExit: Bool = true) {
