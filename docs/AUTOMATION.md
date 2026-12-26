@@ -156,11 +156,11 @@ again, then turn the extension on again. Settings says so while a running extens
 has remaps macOS does not allow. Shortcuts work either way, except on BarShelf's own
 windows, which System Settings does not offer to add.
 
-With chosen apps macOS also drops the key BarShelf sends for
-`selectNextInputSource()`. BarShelf then selects the source directly, and for an
-input method such as Korean it comes to the front for a few hundredths of a second,
-because the focused app would otherwise go on typing in the old layout. A panel that
-floats over that app, such as Spotlight, may close.
+`selectNextInputSource()` does not switch with chosen apps either: macOS drops the key
+BarShelf sends, and selecting the source directly would leave the focused app typing
+in the old language. BarShelf marks its menu bar icon and Settings says why. Allow the
+whole Mac, or let macOS switch by itself: give **Select next source in Input menu** the
+same keys (Keyboard Shortcuts ▸ Input Sources). BarShelf then leaves them to macOS.
 
 If keyboard event tap creation fails, BarShelf
 reports it; follow any Input Monitoring request from macOS and restart the app.

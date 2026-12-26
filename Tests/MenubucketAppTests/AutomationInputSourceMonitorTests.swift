@@ -18,19 +18,18 @@ final class AutomationInputSourceMonitorTests: XCTestCase {
         var context = AutomationInputSourceMonitor.Context(sourceID: "ABC", applicationPID: 12)
         var relayCount = 0
         var directCount = 0
-        var renewCount = 0
         var failSend = false
         var canSendKeys = true
+        var systemSwitches = false
         var jobs: [Job] = []
         var states: [AutomationInputSource.Status] = []
         lazy var monitor = AutomationInputSourceMonitor(
             readSettings: { self.settings }, context: { self.context },
-            canSendKeys: { self.canSendKeys },
+            canSendKeys: { self.canSendKeys }, systemSwitches: { self.systemSwitches },
             relay: { _ in
                 self.relayCount += 1
                 if self.failSend { throw AutomationFailure("send failed") }
             }, direct: { self.directCount += 1 },
-            renewFocus: { self.renewCount += 1 },
             schedule: { delay, action in
                 let job = Job(delay, action)
                 self.jobs.append(job)
@@ -53,68 +52,35 @@ final class AutomationInputSourceMonitorTests: XCTestCase {
         XCTAssertEqual(f.states, [.checking, .needsAttention(AutomationInputSourceMonitor.directSelectionLimited)])
     }
 
-    /// macOS 27.3 with chosen apps only: the F18 sent for ⌘Space reaches no
-    /// one, and nothing says so. Measured in a VM: whole-Mac control switches,
-    /// chosen apps do not, and direct selection works in both.
-    func testChosenAppsOnlySwitchesDirectlyBecauseKeysAreDropped() throws {
+    /// macOS 27.3 with chosen apps only. Measured in a VM: the F18 sent for
+    /// ⌘Space reaches no one, and direct selection changes the menu bar while
+    /// TextEdit goes on typing Latin letters. So nothing is switched, however
+    /// often the keys are pressed, and the reason is said.
+    func testChosenAppsOnlySwitchesNothingAndSaysWhy() {
         let f = Fixture()
         f.canSendKeys = false
-        try f.monitor.selectNext()
-        XCTAssertEqual(f.relayCount, 0)
-        XCTAssertEqual(f.directCount, 1)
-        f.context = .init(sourceID: "Korean", applicationPID: 12)
-        f.jobs[0].action()
-        XCTAssertEqual(f.states, [.checking, .needsAttention(AutomationInputSourceMonitor.keysNotAllowed)])
-
+        for _ in 0..<2 {
+            XCTAssertThrowsError(try f.monitor.selectNext()) { XCTAssertTrue($0 is AutomationInputSource.ReportedFailure) }
+        }
         // The shortcut table does not matter then, not even a damaged one.
         f.settings = .unavailable
-        try f.monitor.selectNext()
-        XCTAssertEqual(f.directCount, 2)
+        XCTAssertThrowsError(try f.monitor.selectNext())
+        XCTAssertEqual(f.relayCount + f.directCount + f.jobs.count, 0)
+        XCTAssertEqual(f.states, Array(repeating: .needsAttention(AutomationInputSourceMonitor.keysNotAllowed), count: 3))
     }
 
-    /// Selected directly, Korean showed in the menu bar while TextEdit went on
-    /// typing Latin letters (macOS 27.3 VM). The focus is renewed for that,
-    /// and only when BarShelf cannot send the system shortcut.
-    func testFocusIsRenewedOnlyWhenKeysAreDropped() throws {
+    /// macOS's own shortcut on the same keys does the switching: no warning.
+    /// Whole-Mac control keeps the usual way.
+    func testChosenAppsOnlyLeavesTheKeysToMacOSWhenItUsesThem() throws {
         let f = Fixture()
-        try f.monitor.selectNext()
-        f.settings = .missing
-        try f.monitor.selectNext()
-        XCTAssertEqual(f.renewCount, 0)
         f.canSendKeys = false
+        f.systemSwitches = true
         try f.monitor.selectNext()
-        XCTAssertEqual(f.renewCount, 1)
-    }
-
-    func testFocusGoesBackToTheAppItCameFrom() {
-        var cycle = AutomationInputFocus.Cycle()
-        XCTAssertTrue(cycle.start(front: 12, own: 99))
-        XCTAssertEqual(cycle.becameActive(), 12)
-        XCTAssertEqual(cycle.target, 12)
-        XCTAssertFalse(cycle.activated(12))
-        XCTAssertEqual(cycle, .init())
-        // Becoming active for any other reason hands nothing back.
-        XCTAssertNil(cycle.becameActive())
-        XCTAssertFalse(cycle.start(front: 99, own: 99))
-    }
-
-    func testFocusFollowsTheUserToAnotherApp() {
-        var cycle = AutomationInputFocus.Cycle()
-        XCTAssertTrue(cycle.start(front: 12, own: 99))
-        XCTAssertFalse(cycle.activated(34))
-        XCTAssertEqual(cycle.becameActive(), 34)
-    }
-
-    func testAPressDuringTheHandBackIsPassedOnOnce() {
-        var cycle = AutomationInputFocus.Cycle()
-        XCTAssertTrue(cycle.start(front: 12, own: 99))
-        XCTAssertFalse(cycle.start(front: 12, own: 99), "one trip covers both presses")
-        XCTAssertEqual(cycle.becameActive(), 12)
-        XCTAssertFalse(cycle.start(front: 99, own: 99))
-        XCTAssertTrue(cycle.activated(12))
-        XCTAssertTrue(cycle.start(front: 12, own: 99))
-        XCTAssertEqual(cycle.becameActive(), 12)
-        XCTAssertFalse(cycle.activated(12))
+        XCTAssertEqual(f.relayCount + f.directCount + f.jobs.count, 0)
+        XCTAssertEqual(f.states, [.idle])
+        f.canSendKeys = true
+        try f.monitor.selectNext()
+        XCTAssertEqual(f.relayCount, 1)
     }
 
     func testUnreadableSettingsDoesNotSilentlySelectDirectlyOrSendAKey() {

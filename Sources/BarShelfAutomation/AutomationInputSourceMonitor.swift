@@ -9,9 +9,7 @@ package final class AutomationInputSourceMonitor {
 
         package static func current() -> Context {
             Context(sourceID: AutomationInputSource.currentID,
-                    // Renewing the focus puts this process in front for a
-                    // moment. That is not the user moving to another app.
-                    applicationPID: MainActor.assumeIsolated { AutomationInputFocus.shared.applicationPID })
+                    applicationPID: NSWorkspace.shared.frontmostApplication?.processIdentifier)
         }
     }
 
@@ -19,9 +17,9 @@ package final class AutomationInputSourceMonitor {
     private let readSettings: () -> AutomationInputSource.SystemSettings
     private let context: () -> Context
     private let canSendKeys: () -> Bool
+    private let systemSwitches: () -> Bool
     private let relay: (AutomationInputSource.SystemTrigger) throws -> Void
     private let direct: () throws -> Void
-    private let renewFocus: () -> Void
     private let schedule: Schedule
     private let report: (AutomationInputSource.Status) -> Void
     private var pending: UUID?
@@ -30,17 +28,17 @@ package final class AutomationInputSourceMonitor {
     package init(readSettings: @escaping () -> AutomationInputSource.SystemSettings = AutomationInputSource.currentSystemSettings,
          context: @escaping () -> Context = Context.current,
          canSendKeys: @escaping () -> Bool = { AppControl.allowsRemapping },
+         systemSwitches: @escaping () -> Bool = { false },
          relay: @escaping (AutomationInputSource.SystemTrigger) throws -> Void = AutomationInputSource.send,
          direct: @escaping () throws -> Void = AutomationInputSource.selectDirect,
-         renewFocus: @escaping () -> Void = { MainActor.assumeIsolated { AutomationInputFocus.shared.renew() } },
          schedule: @escaping Schedule = AutomationInputSourceMonitor.scheduleOnMain,
          report: @escaping (AutomationInputSource.Status) -> Void) {
         self.readSettings = readSettings
         self.context = context
         self.canSendKeys = canSendKeys
+        self.systemSwitches = systemSwitches
         self.relay = relay
         self.direct = direct
-        self.renewFocus = renewFocus
         self.schedule = schedule
         self.report = report
     }
@@ -48,6 +46,17 @@ package final class AutomationInputSourceMonitor {
     package func selectNext() throws {
         stop()
         do {
+            // macOS 27.3 drops keys sent by an app that may control only
+            // chosen apps, without an error. Selecting the source directly
+            // then changes the menu bar while the focused app goes on typing
+            // in the old language, so nothing is switched.
+            guard canSendKeys() else {
+                // The same keys may be macOS's own input source shortcut,
+                // which works without BarShelf.
+                guard systemSwitches() else { throw AutomationFailure(Self.keysNotAllowed) }
+                report(.idle)
+                return
+            }
             // A corrupt table is refused: it is not a choice of direct
             // selection. No table at all is what a Mac nobody has customized
             // looks like (and also a preferences service that returned
@@ -55,28 +64,16 @@ package final class AutomationInputSourceMonitor {
             // check below still reports direct selection's limitation, so
             // the fallback is never silent.
             let trigger: AutomationInputSource.SystemTrigger?
-            let limitation: String?
-            let sendsKeys = canSendKeys()
-            if sendsKeys {
-                switch readSettings() {
-                case let .available(table): trigger = AutomationInputSource.systemTrigger(in: table)
-                case .missing: trigger = nil
-                case .unavailable: throw AutomationFailure(Self.settingsUnavailable)
-                }
-                limitation = trigger == nil ? Self.directSelectionLimited : nil
-            } else {
-                // macOS 27.3 drops keys sent by an app that may control only
-                // chosen apps, without an error. Selecting the source still
-                // works, whatever the shortcut table says, but the focused
-                // app has to be made to notice it.
-                trigger = nil
-                limitation = Self.keysNotAllowed
+            switch readSettings() {
+            case let .available(table): trigger = AutomationInputSource.systemTrigger(in: table)
+            case .missing: trigger = nil
+            case .unavailable: throw AutomationFailure(Self.settingsUnavailable)
             }
+            let limitation = trigger == nil ? Self.directSelectionLimited : nil
             let before = context()
             guard before.sourceID != nil else { throw AutomationFailure(Self.sourceUnavailable) }
             report(.checking)
             if let trigger { try relay(trigger) } else { try direct() }
-            if !sendsKeys { renewFocus() }
             let request = UUID()
             pending = request
             for delay in [0.05, 0.15, 0.4] {
@@ -135,7 +132,7 @@ package final class AutomationInputSourceMonitor {
         String(localized: "No input-source change was detected. Check that at least two input sources are enabled and that the system’s Select next source shortcut uses an unused key without modifiers. If the settings look correct, log out and back in or restart your Mac. BarShelf hasn’t retried the switch.")
     }
     package static var keysNotAllowed: String {
-        String(localized: "BarShelf switched the input source directly, so some apps may keep using the previous input language. macOS lets BarShelf use the system’s Select next source shortcut, which avoids this, only when BarShelf may control the whole Mac.")
+        String(localized: "BarShelf did not switch the input source. macOS allows it only when BarShelf may control the whole Mac, not just chosen apps. Allow that, or give the macOS shortcut “Select next source in Input menu” the same keys in Keyboard Shortcuts ▸ Input Sources.")
     }
     package static var directSelectionLimited: String {
         String(localized: "Direct input-source selection was requested, but some apps may keep using the previous input language. For reliable switching, assign Select next source in Input menu an unused key without modifiers in Keyboard Shortcuts ▸ Input Sources.")

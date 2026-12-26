@@ -2676,6 +2676,16 @@
         }
       }
     },
+    "BarShelf did not switch the input source. macOS allows it only when BarShelf may control the whole Mac, not just chosen apps. Allow that, or give the macOS shortcut “Select next source in Input menu” the same keys in Keyboard Shortcuts ▸ Input Sources.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BarShelf가 입력 소스를 전환하지 않았습니다. macOS는 BarShelf에 선택한 앱이 아니라 Mac 전체의 제어를 허용한 경우에만 전환을 허용합니다. Mac 전체를 허용하거나, 키보드 단축키 ▸ 입력 소스에서 macOS 단축키 ‘입력 메뉴에서 다음 소스 선택’을 같은 키로 지정하세요."
+          }
+        }
+      }
+    },
     "BarShelf icon": {
       "localizations": {
         "ko": {
@@ -2743,16 +2753,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "BarShelf는 위젯이 선언한 명령만 실행하고, 선언한 호스트에만 접속하고, 선언한 경로만 읽습니다. 모두 허용한 뒤에만 합니다. 허용한 명령은 네트워크를 포함해 사용자 권한으로 실행되므로 믿을 수 있는 위젯만 허용하세요. 권한을 취소하면 카드에서 다시 허용할 때까지 위젯이 멈춥니다. 위젯의 사본은 권한을 공유합니다."
-          }
-        }
-      }
-    },
-    "BarShelf switched the input source directly, so some apps may keep using the previous input language. macOS lets BarShelf use the system’s Select next source shortcut, which avoids this, only when BarShelf may control the whole Mac.": {
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "BarShelf가 입력 소스를 직접 바꿨으므로 일부 앱은 이전 입력 언어를 계속 사용할 수 있습니다. 이런 문제가 없는 시스템의 ‘다음 소스 선택’ 단축키는 BarShelf가 Mac 전체를 제어할 수 있을 때만 macOS가 BarShelf에 허용합니다."
           }
         }
       }

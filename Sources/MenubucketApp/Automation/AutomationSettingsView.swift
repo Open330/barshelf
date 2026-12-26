@@ -49,7 +49,9 @@ struct AutomationSettingsView: View {
                     StatusBanner(tone: .warning, message: Self.remappingOffMessage)
                 }
                 if controller.isRunning { inputSourceStatusView }
-                ForEach(controller.systemShortcutConflicts) { conflict in
+                // With only chosen apps BarShelf does not switch, so sharing the
+                // keys with macOS's own shortcut is the way, not a conflict.
+                ForEach(controller.systemShortcutConflicts.filter { allowsRemapping || !$0.switchesInputSource }) { conflict in
                     StatusBanner(
                         tone: .warning,
                         message: String(localized: "\(conflict.displayBinding) is also the macOS shortcut “\(conflict.systemName)”. Both run on every press — switching input sources this way switches twice and ends where it started. Turn that shortcut off in System Settings.")
@@ -213,11 +215,10 @@ struct AutomationSettingsView: View {
             ) {
                 if reason == AutomationInputSourceMonitor.keysNotAllowed {
                     Button("Open Settings") { controller.requestAccessibility() }
-                } else {
-                    Button("Keyboard Shortcuts…") {
-                        if let url = URL(string: "x-apple.systempreferences:com.apple.Keyboard-Settings.extension") {
-                            NSWorkspace.shared.open(url)
-                        }
+                }
+                Button("Keyboard Shortcuts…") {
+                    if let url = URL(string: "x-apple.systempreferences:com.apple.Keyboard-Settings.extension") {
+                        NSWorkspace.shared.open(url)
                     }
                 }
             }
