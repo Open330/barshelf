@@ -26,22 +26,34 @@ final class RequirementCheckerTests: XCTestCase {
     /// "Homebrew" is `brew` and "Bitwarden CLI (bw)" is `bw`; looked up by
     /// the words themselves, both were always "not installed".
     func testToolsNamedOtherwiseThanTheirCommandAreFound() throws {
-        for (requires, command) in [("Homebrew", "brew"), ("Bitwarden CLI (bw)", "bw")] {
-            let root = try makeRoot()
-            let checker = RequirementChecker(
-                searchDirectories: { [root.appendingPathComponent("bin").path] },
-                locate: { root.path + "/elsewhere/" + $0 }
-            )
-            XCTAssertEqual(checker.status(forRequires: requires), .missing)
-            try makeExecutable(root.appendingPathComponent("bin/\(command)"))
-            checker.invalidateCache()
-            XCTAssertEqual(checker.status(forRequires: requires), .satisfied, requires)
-        }
+        let root = try makeRoot()
+        let checker = RequirementChecker(
+            searchDirectories: { [root.appendingPathComponent("bin").path] },
+            locate: { root.path + "/elsewhere/" + $0 }
+        )
+        XCTAssertEqual(checker.status(forRequires: "Bitwarden CLI (bw)"), .missing)
+        try makeExecutable(root.appendingPathComponent("bin/bw"))
+        checker.invalidateCache()
+        XCTAssertEqual(checker.status(forRequires: "Bitwarden CLI (bw)"), .satisfied)
+    }
+
+    /// Their widgets try fixed paths only.
+    func testHomebrewAndTailscaleElsewhereOnPathAreNotEnough() throws {
+        let root = try makeRoot()
+        let checker = RequirementChecker(
+            searchDirectories: { [root.appendingPathComponent("bin").path] },
+            locate: { root.path + "/elsewhere/" + $0 }
+        )
+        try makeExecutable(root.appendingPathComponent("bin/brew"))
+        try makeExecutable(root.appendingPathComponent("bin/tailscale"))
+        XCTAssertEqual(checker.status(forRequires: "Homebrew"), .missing)
+        XCTAssertEqual(checker.status(forRequires: "Tailscale app or tailscale CLI"), .missing)
     }
 
     func testToolsOutsidePathAreFoundWhereWidgetsRunThem() throws {
         for (requires, path) in [
             ("Tailscale app or tailscale CLI", "/Applications/Tailscale.app/Contents/MacOS/Tailscale"),
+            ("Homebrew", "/opt/homebrew/bin/brew"),
             ("Deno runtime", "~/.deno/bin/deno"),
             ("Bitwarden CLI (bw)", "~/.nvm/versions/node/v24.1.0/bin/bw"),
             ("Docker CLI", "~/.orbstack/bin/docker"),

@@ -54,17 +54,23 @@ public final class RequirementChecker: @unchecked Sendable {
         var commands: [String]
         /// Absolute or `~/` paths; a `*` component stands for any folder.
         var paths: [String] = []
+        /// False for a tool whose widget runs it only from `paths`: found
+        /// elsewhere on PATH, it would show as installed and not work.
+        var searchesPath = true
     }
 
     static let knownTools: [String: KnownTool] = [
-        "homebrew": KnownTool(commands: ["brew"]),
+        "homebrew": KnownTool(
+            commands: ["brew"], paths: ["/opt/homebrew/bin/brew", "/usr/local/bin/brew"], searchesPath: false
+        ),
         "bitwarden": KnownTool(commands: ["bw"], paths: [
             "~/.nvm/versions/node/*/bin/bw", "~/.volta/bin/bw", "~/.npm-global/bin/bw",
             "~/.local/bin/bw", "~/Library/pnpm/bw", "~/.bun/bin/bw",
         ]),
         "tailscale": KnownTool(commands: ["tailscale"], paths: [
             "/Applications/Tailscale.app/Contents/MacOS/Tailscale",
-        ]),
+            "/opt/homebrew/bin/tailscale", "/usr/local/bin/tailscale", "/usr/bin/tailscale",
+        ], searchesPath: false),
         "docker": KnownTool(commands: ["docker"], paths: [
             "/Applications/Docker.app/Contents/Resources/bin/docker",
             "/Applications/OrbStack.app/Contents/MacOS/xbin/docker",
@@ -186,7 +192,7 @@ public final class RequirementChecker: @unchecked Sendable {
         lock.unlock()
 
         let known = Self.knownTools[key]
-        let directories = searchDirectories()
+        let directories = known?.searchesPath == false ? [] : searchDirectories()
         let found = (known?.commands ?? [name]).contains { Self.resolveOnPath($0, directories: directories) }
             || (known?.paths ?? []).contains { Self.isExecutable(pattern: locate($0)) }
 

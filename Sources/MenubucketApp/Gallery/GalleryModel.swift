@@ -36,6 +36,8 @@ final class GalleryModel: ObservableObject {
     /// Requirement (`requires`) PATH status keyed by entry id. Computed off the
     /// main thread; `.unknown` until the first probe resolves.
     @Published private(set) var requirementStatus: [String: RequirementChecker.Status] = [:]
+    /// Goes up with each new look, for the open detail page to look too.
+    @Published private(set) var requirementChecks = 0
     /// Why a bundled entry can never be a desktop widget, from its manifest,
     /// keyed by entry id. Read off the main thread once per load.
     @Published private(set) var bundledDesktopReasons: [String: GalleryDesktopText.Reason] = [:]
@@ -356,7 +358,7 @@ final class GalleryModel: ObservableObject {
         if visible {
             startWatchingInstalledWidgets()
             refreshInstalledStates()
-            recomputeRequirements()
+            recheckRequirements()
         } else {
             suspendBackgroundWork()
         }
@@ -545,6 +547,7 @@ final class GalleryModel: ObservableObject {
     /// Looks for the tools again: one may have been installed meanwhile.
     func recheckRequirements() {
         requirementChecker.invalidateCache()
+        requirementChecks += 1
         recomputeRequirements()
     }
 

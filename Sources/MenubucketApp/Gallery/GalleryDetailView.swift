@@ -55,14 +55,8 @@ struct GalleryDetailView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .task(id: entry.id) {
+        .task(id: "\(entry.id) \(model.requirementChecks)") {
             await loadRequirements()
-        }
-        // Back from Terminal or a download page, perhaps with the tool.
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            guard !requirements.isEmpty else { return }
-            model.recheckRequirements()
-            Task { await loadRequirements() }
         }
         .onExitCommand { model.closeDetail() }
         .widgetRemovalConfirmation(isPresented: $confirmingRemove, name: displayName) {
@@ -71,10 +65,9 @@ struct GalleryDetailView: View {
     }
 
     private func loadRequirements() async {
-        let shown = entry.id
         let found = await model.requirementStatuses(for: requirements)
         let homebrew = await model.hasHomebrew()
-        guard shown == entry.id, !Task.isCancelled else { return }
+        guard !Task.isCancelled else { return }
         hasHomebrew = homebrew
         requirementStatus = found
     }
