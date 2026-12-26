@@ -448,7 +448,9 @@ package final class WidgetBuilderModel: ObservableObject {
                 await MainActor.run {
                     guard generation == self.testGeneration else { return }
                     self.testRunning = false
-                    self.testError = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+                    // With macOS's error code: its words are in the
+                    // user's language, which the explanation cannot read.
+                    self.testError = ErrorText.message(for: error)
                 }
             }
         }
@@ -870,6 +872,8 @@ package final class WidgetBuilderModel: ObservableObject {
             )
             // The page's tree, as the card on a shelf page draws it.
             return .tree(output.viewTree.forMenuBarCard(false), menuBarReading: output.statusLabel)
+        } catch WidgetBuilderScaffold.ScaffoldError.noColumns {
+            return .failure(Self.noColumnsMessage)
         } catch {
             return .failure((error as? LocalizedError)?.errorDescription ?? error.localizedDescription)
         }
@@ -904,6 +908,10 @@ package final class WidgetBuilderModel: ObservableObject {
 
     // MARK: - Create
 
+    private static var noColumnsMessage: String {
+        String(localized: "The table has no columns yet. Choose Add column, then pick a field for it.")
+    }
+
     package func create() {
         let spec = makeSpec()
         // Two failures, two messages: the form not making a valid widget
@@ -911,6 +919,9 @@ package final class WidgetBuilderModel: ObservableObject {
         let files: [String: String]
         do {
             files = try WidgetBuilderScaffold.files(for: spec)
+        } catch WidgetBuilderScaffold.ScaffoldError.noColumns {
+            createError = Self.noColumnsMessage
+            return
         } catch {
             createError = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
             return

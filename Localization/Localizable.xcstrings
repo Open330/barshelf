@@ -16408,6 +16408,16 @@
         }
       }
     },
+    "The table has no columns yet. Choose Add column, then pick a field for it.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "표에 아직 열이 없습니다. 열 추가를 누르고 그 열에 표시할 필드를 고르세요."
+          }
+        }
+      }
+    },
     "The test didn’t work.": {
       "localizations": {
         "ko": {

@@ -12,8 +12,9 @@ import Foundation
 /// - Routine runs (`exec.run`, `network.fetch` not started by a click and
 ///   not a nonzero exit) are written once per `routineWindow` for the same
 ///   widget, command or URL, trigger, exit code and `withheld` mark. The next
-///   one written carries `repeats`: how many identical runs it stands for
-///   since the last entry. Anything else
+///   one written carries `repeats`: how many such runs it stands for since
+///   the last entry. Callers leave the query out of a URL, so fetches that
+///   differ only there count as the same. Anything else
 ///   (a different command, a failure, a permission decision, a click) is
 ///   written at once. The count is best effort: runs skipped after the last
 ///   entry go unwritten if no matching run follows (the widget stopped,
@@ -37,8 +38,8 @@ public final class AuditLog: @unchecked Sendable {
     private let routineWindow: TimeInterval
     private let now: @Sendable () -> Date
     private let lock = NSLock()
-    /// Per routine key: when it was last written, and how many identical
-    /// runs were skipped since.
+    /// Per routine key: when it was last written, and how many runs
+    /// with the same key were skipped since.
     private var routine: [String: (writtenAt: Date, skipped: Int)] = [:]
 
     public init(
