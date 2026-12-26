@@ -289,6 +289,26 @@ final class WorkflowRefresherTests: XCTestCase {
         XCTAssertEqual(auditEvents(), ["network.blocked", "network.blocked"])
     }
 
+    /// Some services take their key in the query. Whether the fetch was
+    /// allowed or refused, the log keeps the address without it. Port 1 on
+    /// this Mac refuses the connection, so nothing leaves it.
+    func testTheAuditLogKeepsAnAddressWithoutItsQuery() async throws {
+        let workflow = """
+        {"schemaVersion":1,"sources":{"h":{"use":"http","with":{"url":"https://127.0.0.1:1/quote?apikey=not-a-real-key"}}},
+         "view":{"type":"text","text":"x"}}
+        """
+        let allowed = try await refresh(try widget(permissions: #"{"network":["127.0.0.1"]}"#), workflow)
+        XCTAssertNotNil(failureMessage(allowed))
+        _ = try await refresh(try widget(permissions: #"{"network":["api.example.com"]}"#), workflow)
+        XCTAssertEqual(auditEvents(), ["network.fetch", "network.blocked"])
+        let written = try String(contentsOf: auditURL, encoding: .utf8)
+        XCTAssertFalse(written.contains("not-a-real-key"), written)
+        let addresses = written.split(separator: "\n").compactMap {
+            (try? JSONValue.parse(Data($0.utf8)))?.objectValue?["url"]?.stringValue
+        }
+        XCTAssertEqual(addresses, ["https://127.0.0.1:1/quote", "https://127.0.0.1:1/quote"])
+    }
+
     func testASystemSourceReadingAnUndeclaredGroupIsBlocked() async throws {
         let outcome = try await refresh(try widget(permissions: #"{"system":["cpu"]}"#), """
         {"schemaVersion":1,"sources":{"s":{"use":"system","with":{"metrics":["cpu","memory"]}}},
