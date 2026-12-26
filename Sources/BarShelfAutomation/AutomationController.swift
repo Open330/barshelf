@@ -108,26 +108,16 @@ package final class AutomationController: ObservableObject {
     /// no notice to other apps.
     package func refreshSystemShortcutConflicts() {
         let conflicts = SystemShortcutConflicts.current(bindings: runningBindings)
-        let added = conflicts.filter { !systemShortcutConflicts.contains($0) }
         if conflicts != systemShortcutConflicts { systemShortcutConflicts = conflicts }
-        if added.contains(where: \.switchesInputSource) { macOSTookOver = true }
-        if !conflicts.contains(where: \.switchesInputSource) { macOSTookOver = false }
-        if Self.noticeIsOver(inputSourceStatus, allowsRemapping: AppControl.allowsRemapping, macOSTookOver: macOSTookOver) {
+        if Self.noticeIsOver(inputSourceStatus, allowsRemapping: AppControl.allowsRemapping) {
             inputSourceStatus = .idle
         }
     }
 
-    /// macOS's own input source shortcut got the keys of a running shortcut.
-    /// Kept while it has them: the helper goes on reporting its old notice.
-    private var macOSTookOver = false
-
     /// Whether "BarShelf did not switch the input source" no longer applies:
-    /// the whole Mac is allowed now, or macOS's own shortcut got the same keys.
-    package nonisolated static func noticeIsOver(
-        _ status: AutomationInputSource.Status, allowsRemapping: Bool, macOSTookOver: Bool
-    ) -> Bool {
-        status.message == AutomationInputSourceMonitor.keysNotAllowed
-            && (allowsRemapping || macOSTookOver)
+    /// the whole Mac is allowed now.
+    package nonisolated static func noticeIsOver(_ status: AutomationInputSource.Status, allowsRemapping: Bool) -> Bool {
+        allowsRemapping && status.message == AutomationInputSourceMonitor.keysNotAllowed
     }
 
     package func startAtLaunch() {

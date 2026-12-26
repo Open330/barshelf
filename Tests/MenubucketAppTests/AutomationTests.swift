@@ -691,15 +691,13 @@ final class AutomationTests: XCTestCase {
     }
 
     /// The notice that BarShelf did not switch ends when the whole Mac is
-    /// allowed or macOS's own input source shortcut gets the same keys.
-    func testTheInputSourceNoticeEndsWhenItNoLongerApplies() {
+    /// allowed. Another problem stays until the next switch.
+    func testTheInputSourceNoticeEndsWhenTheWholeMacIsAllowed() {
         let notice = AutomationInputSource.Status.needsAttention(AutomationInputSourceMonitor.keysNotAllowed)
-        XCTAssertFalse(AutomationController.noticeIsOver(notice, allowsRemapping: false, macOSTookOver: false))
-        XCTAssertTrue(AutomationController.noticeIsOver(notice, allowsRemapping: true, macOSTookOver: false))
-        XCTAssertTrue(AutomationController.noticeIsOver(notice, allowsRemapping: false, macOSTookOver: true))
-        // Another problem stays until the next switch.
+        XCTAssertFalse(AutomationController.noticeIsOver(notice, allowsRemapping: false))
+        XCTAssertTrue(AutomationController.noticeIsOver(notice, allowsRemapping: true))
         XCTAssertFalse(AutomationController.noticeIsOver(.needsAttention(AutomationInputSourceMonitor.noChangeDetected),
-                                                         allowsRemapping: true, macOSTookOver: true))
+                                                         allowsRemapping: true))
     }
 
     /// Only macOS's two input source shortcuts, and only while they are on.

@@ -277,16 +277,6 @@
         }
       }
     },
-    "%@ is also the macOS shortcut “%@”. macOS switches the input source, and your script runs too.": {
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@는 macOS 단축키 ‘%2$@’이기도 합니다. 입력 소스는 macOS가 전환하고 스크립트도 함께 실행됩니다."
-          }
-        }
-      }
-    },
     "%@ is in the menu bar": {
       "localizations": {
         "ko": {
@@ -2686,12 +2676,12 @@
         }
       }
     },
-    "BarShelf did not switch the input source. macOS allows it only when BarShelf may control the whole Mac, not just chosen apps. Allow that, or give the macOS shortcut “Select next source in Input menu” the same keys in Keyboard Shortcuts ▸ Input Sources.": {
+    "BarShelf did not switch the input source. macOS allows it only when BarShelf may control the whole Mac, not just chosen apps. Allow that, or remove this shortcut from your script and give its keys to the macOS shortcut “Select next source in Input menu” in Keyboard Shortcuts ▸ Input Sources.": {
       "localizations": {
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "BarShelf가 입력 소스를 전환하지 않았습니다. macOS는 BarShelf에 선택한 앱이 아니라 Mac 전체의 제어를 허용한 경우에만 전환을 허용합니다. Mac 전체를 허용하거나, 키보드 단축키 ▸ 입력 소스에서 macOS 단축키 ‘입력 메뉴에서 다음 소스 선택’을 같은 키로 지정하세요."
+            "value": "BarShelf가 입력 소스를 전환하지 않았습니다. macOS는 BarShelf에 선택한 앱이 아니라 Mac 전체의 제어를 허용한 경우에만 전환을 허용합니다. Mac 전체를 허용하거나, 스크립트에서 이 단축키를 지운 뒤 키보드 단축키 ▸ 입력 소스의 macOS 단축키 ‘입력 메뉴에서 다음 소스 선택’에 그 키를 지정하세요."
           }
         }
       }

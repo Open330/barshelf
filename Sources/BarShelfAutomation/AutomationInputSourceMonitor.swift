@@ -17,7 +17,6 @@ package final class AutomationInputSourceMonitor {
     private let readSettings: () -> AutomationInputSource.SystemSettings
     private let context: () -> Context
     private let canSendKeys: () -> Bool
-    private let systemSwitches: () -> Bool
     private let relay: (AutomationInputSource.SystemTrigger) throws -> Void
     private let direct: () throws -> Void
     private let schedule: Schedule
@@ -28,7 +27,6 @@ package final class AutomationInputSourceMonitor {
     package init(readSettings: @escaping () -> AutomationInputSource.SystemSettings = AutomationInputSource.currentSystemSettings,
          context: @escaping () -> Context = Context.current,
          canSendKeys: @escaping () -> Bool = { AppControl.allowsRemapping },
-         systemSwitches: @escaping () -> Bool = { false },
          relay: @escaping (AutomationInputSource.SystemTrigger) throws -> Void = AutomationInputSource.send,
          direct: @escaping () throws -> Void = AutomationInputSource.selectDirect,
          schedule: @escaping Schedule = AutomationInputSourceMonitor.scheduleOnMain,
@@ -36,7 +34,6 @@ package final class AutomationInputSourceMonitor {
         self.readSettings = readSettings
         self.context = context
         self.canSendKeys = canSendKeys
-        self.systemSwitches = systemSwitches
         self.relay = relay
         self.direct = direct
         self.schedule = schedule
@@ -50,13 +47,7 @@ package final class AutomationInputSourceMonitor {
             // chosen apps, without an error. Selecting the source directly
             // then changes the menu bar while the focused app goes on typing
             // in the old language, so nothing is switched.
-            guard canSendKeys() else {
-                // The same keys may be macOS's own input source shortcut,
-                // which works without BarShelf.
-                guard systemSwitches() else { throw AutomationFailure(Self.keysNotAllowed) }
-                report(.idle)
-                return
-            }
+            guard canSendKeys() else { throw AutomationFailure(Self.keysNotAllowed) }
             // A corrupt table is refused: it is not a choice of direct
             // selection. No table at all is what a Mac nobody has customized
             // looks like (and also a preferences service that returned
@@ -132,7 +123,7 @@ package final class AutomationInputSourceMonitor {
         String(localized: "No input-source change was detected. Check that at least two input sources are enabled and that the system’s Select next source shortcut uses an unused key without modifiers. If the settings look correct, log out and back in or restart your Mac. BarShelf hasn’t retried the switch.")
     }
     package static var keysNotAllowed: String {
-        String(localized: "BarShelf did not switch the input source. macOS allows it only when BarShelf may control the whole Mac, not just chosen apps. Allow that, or give the macOS shortcut “Select next source in Input menu” the same keys in Keyboard Shortcuts ▸ Input Sources.")
+        String(localized: "BarShelf did not switch the input source. macOS allows it only when BarShelf may control the whole Mac, not just chosen apps. Allow that, or remove this shortcut from your script and give its keys to the macOS shortcut “Select next source in Input menu” in Keyboard Shortcuts ▸ Input Sources.")
     }
     package static var directSelectionLimited: String {
         String(localized: "Direct input-source selection was requested, but some apps may keep using the previous input language. For reliable switching, assign Select next source in Input menu an unused key without modifiers in Keyboard Shortcuts ▸ Input Sources.")

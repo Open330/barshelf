@@ -20,12 +20,11 @@ final class AutomationInputSourceMonitorTests: XCTestCase {
         var directCount = 0
         var failSend = false
         var canSendKeys = true
-        var systemSwitches = false
         var jobs: [Job] = []
         var states: [AutomationInputSource.Status] = []
         lazy var monitor = AutomationInputSourceMonitor(
             readSettings: { self.settings }, context: { self.context },
-            canSendKeys: { self.canSendKeys }, systemSwitches: { self.systemSwitches },
+            canSendKeys: { self.canSendKeys },
             relay: { _ in
                 self.relayCount += 1
                 if self.failSend { throw AutomationFailure("send failed") }
@@ -67,20 +66,6 @@ final class AutomationInputSourceMonitorTests: XCTestCase {
         XCTAssertThrowsError(try f.monitor.selectNext())
         XCTAssertEqual(f.relayCount + f.directCount + f.jobs.count, 0)
         XCTAssertEqual(f.states, Array(repeating: .needsAttention(AutomationInputSourceMonitor.keysNotAllowed), count: 3))
-    }
-
-    /// macOS's own shortcut on the same keys does the switching: no warning.
-    /// Whole-Mac control keeps the usual way.
-    func testChosenAppsOnlyLeavesTheKeysToMacOSWhenItUsesThem() throws {
-        let f = Fixture()
-        f.canSendKeys = false
-        f.systemSwitches = true
-        try f.monitor.selectNext()
-        XCTAssertEqual(f.relayCount + f.directCount + f.jobs.count, 0)
-        XCTAssertEqual(f.states, [.idle])
-        f.canSendKeys = true
-        try f.monitor.selectNext()
-        XCTAssertEqual(f.relayCount, 1)
     }
 
     func testUnreadableSettingsDoesNotSilentlySelectDirectlyOrSendAKey() {

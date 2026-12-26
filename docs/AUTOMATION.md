@@ -159,8 +159,9 @@ windows, which System Settings does not offer to add.
 `selectNextInputSource()` does not switch with chosen apps either: macOS drops the key
 BarShelf sends, and selecting the source directly would leave the focused app typing
 in the old language. BarShelf marks its menu bar icon and Settings says why. Allow the
-whole Mac, or let macOS switch by itself: give **Select next source in Input menu** the
-same keys (Keyboard Shortcuts ▸ Input Sources). BarShelf then leaves them to macOS.
+whole Mac, or let macOS switch by itself: remove the shortcut from your script, then give
+its keys to **Select next source in Input menu** (Keyboard Shortcuts ▸ Input Sources).
+While the script still binds those keys, macOS's shortcut does not get them.
 
 If keyboard event tap creation fails, BarShelf
 reports it; follow any Input Monitoring request from macOS and restart the app.

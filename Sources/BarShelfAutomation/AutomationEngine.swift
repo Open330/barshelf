@@ -66,17 +66,12 @@ package final class AutomationEngine: AutomationRunning {
     package var permissionLost: (() -> Void)?
     package var runtimeFailed: ((String) -> Void)?
     package var inputSourceStatusChanged: ((AutomationInputSource.Status) -> Void)?
-    /// The shortcut whose callback is running.
-    private var pressed: HotkeyGrammar.Combination?
     private var inputSourceMonitorStorage: AutomationInputSourceMonitor?
     private var inputSourceMonitor: AutomationInputSourceMonitor {
         if let monitor = inputSourceMonitorStorage { return monitor }
-        let monitor = AutomationInputSourceMonitor(
-            systemSwitches: { [weak self] in
-                guard let pressed = self?.pressed else { return false }
-                return SystemShortcutConflicts.current(bindings: [pressed]).contains(where: \.switchesInputSource)
-            },
-            report: { [weak self] status in self?.inputSourceStatusChanged?(status) })
+        let monitor = AutomationInputSourceMonitor { [weak self] status in
+            self?.inputSourceStatusChanged?(status)
+        }
         inputSourceMonitorStorage = monitor
         return monitor
     }
@@ -203,8 +198,6 @@ package final class AutomationEngine: AutomationRunning {
                 DispatchQueue.main.async { [weak engine] in
                     guard let engine, engine.active, engine.generation == generation else { return }
                     guard AXIsProcessTrusted() else { engine.permissionLost?(); return }
-                    engine.pressed = engine.script.bindings.indices.contains(index) ? engine.script.bindings[index].combination : nil
-                    defer { engine.pressed = nil }
                     engine.script.invoke(index)
                 }
             }
