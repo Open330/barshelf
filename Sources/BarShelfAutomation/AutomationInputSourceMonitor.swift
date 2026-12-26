@@ -19,6 +19,8 @@ package final class AutomationInputSourceMonitor {
     private let canSendKeys: () -> Bool
     private let relay: (AutomationInputSource.SystemTrigger) throws -> Void
     private let direct: () throws -> Void
+    private let renewFocus: () -> Void
+    private let ownPID: pid_t
     private let schedule: Schedule
     private let report: (AutomationInputSource.Status) -> Void
     private var pending: UUID?
@@ -29,6 +31,8 @@ package final class AutomationInputSourceMonitor {
          canSendKeys: @escaping () -> Bool = { AppControl.allowsRemapping },
          relay: @escaping (AutomationInputSource.SystemTrigger) throws -> Void = AutomationInputSource.send,
          direct: @escaping () throws -> Void = AutomationInputSource.selectDirect,
+         renewFocus: @escaping () -> Void = { MainActor.assumeIsolated { AutomationInputFocus.shared.renew() } },
+         ownPID: pid_t = getpid(),
          schedule: @escaping Schedule = AutomationInputSourceMonitor.scheduleOnMain,
          report: @escaping (AutomationInputSource.Status) -> Void) {
         self.readSettings = readSettings
@@ -36,6 +40,8 @@ package final class AutomationInputSourceMonitor {
         self.canSendKeys = canSendKeys
         self.relay = relay
         self.direct = direct
+        self.renewFocus = renewFocus
+        self.ownPID = ownPID
         self.schedule = schedule
         self.report = report
     }
@@ -51,7 +57,8 @@ package final class AutomationInputSourceMonitor {
             // the fallback is never silent.
             let trigger: AutomationInputSource.SystemTrigger?
             let limitation: String?
-            if canSendKeys() {
+            let sendsKeys = canSendKeys()
+            if sendsKeys {
                 switch readSettings() {
                 case let .available(table): trigger = AutomationInputSource.systemTrigger(in: table)
                 case .missing: trigger = nil
@@ -61,7 +68,8 @@ package final class AutomationInputSourceMonitor {
             } else {
                 // macOS 27.3 drops keys sent by an app that may control only
                 // chosen apps, without an error. Selecting the source still
-                // works, whatever the shortcut table says.
+                // works, whatever the shortcut table says, but the focused
+                // app has to be made to notice it.
                 trigger = nil
                 limitation = Self.keysNotAllowed
             }
@@ -69,6 +77,7 @@ package final class AutomationInputSourceMonitor {
             guard before.sourceID != nil else { throw AutomationFailure(Self.sourceUnavailable) }
             report(.checking)
             if let trigger { try relay(trigger) } else { try direct() }
+            if !sendsKeys { renewFocus() }
             let request = UUID()
             pending = request
             for delay in [0.05, 0.15, 0.4] {
@@ -86,6 +95,9 @@ package final class AutomationInputSourceMonitor {
     private func check(request: UUID, before: Context, limitation: String?, final: Bool) {
         guard pending == request else { return }
         let after = context()
+        // Renewing the focus puts this process in front for a moment. That is
+        // not the user moving to another app; the next check sees who is back.
+        if after.applicationPID == ownPID, before.applicationPID != ownPID, !final { return }
         // A different app may choose its own remembered source. Do not
         // attribute that change (or absence of change) to our request.
         guard after.applicationPID == before.applicationPID else {

@@ -18,6 +18,7 @@ final class AutomationInputSourceMonitorTests: XCTestCase {
         var context = AutomationInputSourceMonitor.Context(sourceID: "ABC", applicationPID: 12)
         var relayCount = 0
         var directCount = 0
+        var renewCount = 0
         var failSend = false
         var canSendKeys = true
         var jobs: [Job] = []
@@ -29,6 +30,7 @@ final class AutomationInputSourceMonitorTests: XCTestCase {
                 self.relayCount += 1
                 if self.failSend { throw AutomationFailure("send failed") }
             }, direct: { self.directCount += 1 },
+            renewFocus: { self.renewCount += 1 }, ownPID: 99,
             schedule: { delay, action in
                 let job = Job(delay, action)
                 self.jobs.append(job)
@@ -68,6 +70,33 @@ final class AutomationInputSourceMonitorTests: XCTestCase {
         f.settings = .unavailable
         try f.monitor.selectNext()
         XCTAssertEqual(f.directCount, 2)
+    }
+
+    /// Selected directly, Korean showed in the menu bar while TextEdit went on
+    /// typing Latin letters (macOS 27.3 VM). The focus is renewed for that,
+    /// and only when BarShelf cannot send the system shortcut.
+    func testFocusIsRenewedOnlyWhenKeysAreDropped() throws {
+        let f = Fixture()
+        try f.monitor.selectNext()
+        f.settings = .missing
+        try f.monitor.selectNext()
+        XCTAssertEqual(f.renewCount, 0)
+        f.canSendKeys = false
+        try f.monitor.selectNext()
+        XCTAssertEqual(f.renewCount, 1)
+    }
+
+    /// While the focus is being renewed the helper itself is in front.
+    func testTheHelperInFrontIsNotAnotherApp() throws {
+        let f = Fixture()
+        f.canSendKeys = false
+        try f.monitor.selectNext()
+        f.context = .init(sourceID: "Korean", applicationPID: 99)
+        f.jobs[0].action()
+        XCTAssertEqual(f.states, [.checking])
+        f.context = .init(sourceID: "Korean", applicationPID: 12)
+        f.jobs[1].action()
+        XCTAssertEqual(f.states, [.checking, .needsAttention(AutomationInputSourceMonitor.keysNotAllowed)])
     }
 
     func testUnreadableSettingsDoesNotSilentlySelectDirectlyOrSendAKey() {
