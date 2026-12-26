@@ -648,7 +648,7 @@ Script 위젯에서는 같은 구조를 직접 쓰는 대신 SDK의 `ui.metricCa
 | `quitApp` | `value` | 실행 중인 앱을 종료한다. bundle id 또는 pid(숫자나 숫자 문자열)를 받는다. `permissions.quitApps: true`가 필요하고, 매번 "Quit <앱>?" 확인(기본 버튼은 취소)을 거친다. 일반 종료(`terminate`)만 보내므로 앱이 저장 여부를 물을 수 있고, 강제 종료는 하지 않는다. 앱이 아닌 pid(데몬, 헬퍼, CLI)와 BarShelf 자신은 거부한다. |
 | `run` | `command`, `thenRefresh` | manifest `permissions.exec` allowlist와 매칭되는 명령만 실행한다. |
 | `refresh` | 없음 | 현재 위젯을 수동 새로고침한다. |
-| `openSettings` | 없음 | 이 위젯의 설정을 연다. 다른 위젯의 설정은 열 수 없다. 값을 먼저 정해야 하는 위젯의 빈 화면에 쓴다(0.7.53+). |
+| `openSettings` | 없음 | 이 위젯의 설정을 연다. 다른 위젯의 설정은 열 수 없다. 값을 먼저 정해야 하는 위젯의 빈 화면에 쓴다. 쓰는 위젯은 `minHostVersion`을 `0.7.53` 이상으로 선언한다. |
 
 ### 위젯 전체를 클릭 가능하게 (native widget처럼)
 

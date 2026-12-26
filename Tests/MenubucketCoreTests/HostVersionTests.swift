@@ -92,13 +92,35 @@ final class HostVersionTests: XCTestCase {
         let root = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("widgets")
+        func namesSettings(_ text: String) -> Bool {
+            text.contains("widget’s settings") || text.contains("widget settings") || text.hasSuffix("in Settings")
+        }
+        func contains(_ type: String, _ value: Any) -> Bool {
+            if let object = value as? [String: Any] {
+                return object["type"] as? String == type || object.values.contains { contains(type, $0) }
+            }
+            return (value as? [Any])?.contains { contains(type, $0) } ?? false
+        }
+        // The card is the innermost node around the sentence that has a
+        // button. It must be a node: a switch around it holds other cards.
+        func check(_ value: Any, inside ancestors: [[String: Any]], _ widget: String) -> Int {
+            if let text = value as? String {
+                guard namesSettings(text) else { return 0 }
+                let card = ancestors.last { contains("button", $0) }
+                XCTAssertTrue(card?["type"] != nil && contains("openSettings", card ?? [:]), "\(widget): \(text)")
+                return 1
+            }
+            if let object = value as? [String: Any] {
+                return object.filter { $0.key != "_comment" }.values
+                    .reduce(0) { $0 + check($1, inside: ancestors + [object], widget) }
+            }
+            return (value as? [Any])?.reduce(0) { $0 + check($1, inside: ancestors, widget) } ?? 0
+        }
         var checked = 0
         for dir in try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil) {
-            guard let text = try? String(contentsOf: dir.appendingPathComponent("workflow.json"), encoding: .utf8),
-                  ["widget’s settings", "widget settings", "in Settings\""].contains(where: text.contains) else { continue }
-            checked += 1
-            XCTAssertTrue(text.contains("\"openSettings\""), dir.lastPathComponent)
+            guard let data = try? Data(contentsOf: dir.appendingPathComponent("workflow.json")) else { continue }
+            checked += check(try JSONSerialization.jsonObject(with: data), inside: [], dir.lastPathComponent)
         }
-        XCTAssertGreaterThanOrEqual(checked, 15)
+        XCTAssertGreaterThanOrEqual(checked, 18)
     }
 }

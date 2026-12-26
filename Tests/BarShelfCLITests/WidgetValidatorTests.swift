@@ -350,6 +350,16 @@ final class WidgetValidatorTests: XCTestCase {
         XCTAssertTrue(WidgetValidator.validate(directory: current).isValid)
     }
 
+    func testOpenSettingsNeedsItsHostVersion() throws {
+        let workflow = #"{"schemaVersion":1,"sources":{},"view":{"type":"text","text":"x"},"empty":{"type":"button","title":"Settings…","action":{"type":"openSettings"}}}"#
+        for (minHost, fields) in [("0.7.52", ["minHostVersion"]), ("0.7.53", [])] {
+            let directory = try writeWidget("""
+            { "schemaVersion": 1, "id": "s", "name": "S", "minHostVersion": "\(minHost)", "entry": { "kind": "workflow" } }
+            """, extra: ["workflow.json": workflow])
+            XCTAssertEqual(WidgetValidator.validate(directory: directory).issues.map(\.field), fields)
+        }
+    }
+
     func testVaultNeedsAKnownProviderAndThePermission() throws {
         let unknown = try writeWidget("""
         { "schemaVersion": 1, "id": "v", "name": "V", "entry": { "kind": "workflow" },

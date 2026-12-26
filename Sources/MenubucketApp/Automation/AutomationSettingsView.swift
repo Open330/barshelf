@@ -53,7 +53,7 @@ struct AutomationSettingsView: View {
                 // macOS's own input source shortcut (measured on 27.3), so it
                 // does not switch twice. Once a switch was tried, the notice
                 // above says what to do; a key used for something else gets this.
-                if !allowsRemapping, controller.inputSourceStatus.message == nil {
+                if controller.isRunning, !allowsRemapping, controller.inputSourceStatus.message == nil {
                     ForEach(controller.systemShortcutConflicts.filter(\.switchesInputSource)) { conflict in
                         Text("While your script uses \(conflict.displayBinding), the macOS shortcut “\(conflict.systemName)” does not get it.")
                             .font(.caption).foregroundStyle(.secondary)
