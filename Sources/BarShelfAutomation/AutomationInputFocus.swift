@@ -46,7 +46,8 @@ package final class AutomationInputFocus {
             }
         }
 
-        /// This process became active, however late. Returns who gets the focus.
+        /// This process became active. Returns who gets the focus; nil when
+        /// the cycle is already over.
         package mutating func becameActive() -> pid_t? {
             guard phase != .idle else { return nil }
             phase = .returning
@@ -156,7 +157,9 @@ package final class AutomationInputFocus {
     }
 
     private func handBack() {
-        guard let pid = cycle.becameActive() else { return }
+        // Too late, or for no reason of ours: the helper has nothing to show,
+        // so macOS picks the app that was in front before.
+        guard let pid = cycle.becameActive() else { return NSApp.hide(nil) }
         panel?.orderOut(nil)
         settleLater()
         NSRunningApplication(processIdentifier: pid)?.activate(options: [])
@@ -172,6 +175,8 @@ package final class AutomationInputFocus {
                 guard let self else { return }
                 self.panel?.orderOut(nil)
                 self.cycle.end()
+                // The app to return to has quit or did not take the focus.
+                if NSApp.isActive { NSApp.hide(nil) }
                 if let policy = self.previousPolicy { NSApp.setActivationPolicy(policy) }
                 self.previousPolicy = nil
             }
