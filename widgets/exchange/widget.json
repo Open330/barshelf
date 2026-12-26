@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "id": "dev.barshelf.exchange",
   "name": "Exchange",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "icon": "dollarsign.circle.fill",
   "bucket": {
     "group": "Everyday",
@@ -58,10 +58,11 @@
       "Try again in a moment.": "잠시 후 다시 시도하세요.",
       "Try Again": "다시 시도",
       "No rate for this pair": "이 통화 쌍의 환율이 없습니다",
-      "Pick another currency in this widget’s settings (⋯ ▸ Settings).": "이 위젯 설정(⋯ ▸ 설정)에서 다른 통화를 고르세요."
+      "Settings…": "설정…",
+      "Pick another currency in this widget’s settings.": "이 위젯 설정에서 다른 통화를 고르세요."
     }
   },
-  "minHostVersion": "0.7.32",
+  "minHostVersion": "0.7.53",
   "statusItem": {
     "mode": "text",
     "icon": "dollarsign.circle.fill"

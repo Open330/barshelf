@@ -156,10 +156,35 @@
       }
     },
     "default": {
-      "type": "empty",
-      "icon": "calendar.badge.plus",
-      "title": "No event yet",
-      "subtitle": "Add an event name and a date (YYYY-MM-DD) in this widget’s settings (⋯ ▸ Settings)."
+      "type": "vstack",
+      "spacing": 8,
+      "children": [
+        {
+          "type": "empty",
+          "icon": "calendar.badge.plus",
+          "title": "No event yet",
+          "subtitle": "Add an event name and a date (YYYY-MM-DD) in this widget’s settings."
+        },
+        {
+          "type": "hstack",
+          "children": [
+            {
+              "type": "spacer"
+            },
+            {
+              "type": "button",
+              "title": "Settings…",
+              "icon": "slider.horizontal.3",
+              "action": {
+                "type": "openSettings"
+              }
+            },
+            {
+              "type": "spacer"
+            }
+          ]
+        }
+      ]
     }
   },
   "status": {

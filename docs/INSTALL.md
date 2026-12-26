@@ -145,7 +145,6 @@ BarShelf는 실행할 때 GitHub Releases를 조용히 확인한다. 새 버전�
 - [ ] 첫 실행 시 환영 창이 뜨고, 끝내면 팝업에 시작 위젯(System / Today / Quick Shelf)이 바로 값과 함께 표시되고, 메뉴 막대에 System의 CPU 값 표시
 - [ ] 팝업 ⋯ 메뉴와 아이콘 우클릭 메뉴에 Edit Shelf / Add Widget… / Settings… 표시
 - [ ] `barshelf list` 실행 시 설치된 위젯 목록 출력
-- [ ] (선택) `brew install deno` 후 clock-script 위젯 동작
 
 ## 문제 해결
 
@@ -154,7 +153,6 @@ BarShelf는 실행할 때 GitHub Releases를 조용히 확인한다. 새 버전�
 | "확인되지 않은 개발자" 경고 | v0.7.51 이상인지와 `SHA256SUMS`를 확인한 뒤 공식 Releases에서 다시 다운로드. 계속되면 이슈에 macOS 버전과 `spctl -a -vv -t exec BarShelf.app` 결과 첨부 |
 | 아이콘이 안 보임 | 메뉴바 공간 부족 — 다른 아이콘 정리 후 재실행 |
 | script 위젯에 "Install Deno" 카드 | `brew install deno` 후 위젯 카드에서 Refresh |
-| otpeek 위젯 패스워드 오류 | [`docs/WIDGET-SPEC.md`](WIDGET-SPEC.md)의 Keychain 설정(`security add-generic-password …`) 참조 |
 | 위젯이 안 나타남 | `~/Library/Application Support/barshelf/widgets/<id>/widget.json` 존재 확인 후 `barshelf validate <경로>` |
 
 ## 배포 로드맵

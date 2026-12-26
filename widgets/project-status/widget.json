@@ -4,7 +4,7 @@
   "id": "dev.barshelf.project-status",
   "name": "Project Status",
   "description": "One Git project at a glance: branch, uncommitted changes, ahead and behind, and the latest commit.",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "icon": "point.3.connected.trianglepath.dotted",
   "bucket": {
     "group": "Developer",
@@ -87,7 +87,8 @@
       "Choose the folder that contains the project's .git in the widget settings.": "위젯 설정에서 .git이 들어 있는 프로젝트 폴더를 고르세요.",
       "git status failed. Try again, or check the folder in Terminal.": "git status가 실패했습니다. 다시 시도하거나 터미널에서 폴더를 확인하세요.",
       "Choose a project": "프로젝트 선택",
-      "Open widget settings and select a Git repository.": "위젯 설정을 열고 Git 저장소를 고르세요.",
+      "Settings…": "설정…",
+      "Select a Git repository in this widget’s settings.": "이 위젯 설정에서 Git 저장소를 고르세요.",
       "Branch": "브랜치",
       "Working tree": "작업 트리",
       "A new folder counts as one": "새 폴더는 1개로 셉니다",
@@ -98,5 +99,5 @@
       "Refresh": "새로고침"
     }
   },
-  "minHostVersion": "0.7.48"
+  "minHostVersion": "0.7.53"
 }

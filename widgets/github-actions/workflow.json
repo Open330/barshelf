@@ -184,10 +184,35 @@
         "switch": "${transforms.state}",
         "cases": {
           "setup": {
-            "type": "empty",
-            "icon": "gearshape",
-            "title": "Set a repository in Settings",
-            "subtitle": "Enter owner/name, for example cli/cli, and the branch to watch."
+            "type": "vstack",
+            "spacing": 8,
+            "children": [
+              {
+                "type": "empty",
+                "icon": "gearshape",
+                "title": "Set a repository in Settings",
+                "subtitle": "Enter owner/name, for example cli/cli, and the branch to watch."
+              },
+              {
+                "type": "hstack",
+                "children": [
+                  {
+                    "type": "spacer"
+                  },
+                  {
+                    "type": "button",
+                    "title": "Settings…",
+                    "icon": "slider.horizontal.3",
+                    "action": {
+                      "type": "openSettings"
+                    }
+                  },
+                  {
+                    "type": "spacer"
+                  }
+                ]
+              }
+            ]
           },
           "none": {
             "type": "empty",

@@ -281,7 +281,7 @@
             "type": "empty",
             "icon": "questionmark.circle",
             "title": "No quote for this ticker",
-            "subtitle": "Check the ticker in this widget’s settings (⋯ ▸ Settings). Yahoo Finance symbols look like AAPL or 005930.KS."
+            "subtitle": "Check the ticker in this widget’s settings. Yahoo Finance symbols look like AAPL or 005930.KS."
           },
           {
             "type": "text",
@@ -295,6 +295,14 @@
             "children": [
               {
                 "type": "spacer"
+              },
+              {
+                "type": "button",
+                "title": "Settings…",
+                "icon": "slider.horizontal.3",
+                "action": {
+                  "type": "openSettings"
+                }
               },
               {
                 "type": "button",

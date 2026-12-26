@@ -965,7 +965,7 @@ reads it, and the pointer shows it as the button's tooltip.
 ### NodeAction (on `button`, or a node's `action`)
 
 `type` is one of: `copyText`, `openURL`, `openFile`, `revealFile`, `openApp`,
-`quitApp`, `refresh`, `run`, `event`.
+`quitApp`, `refresh`, `openSettings`, `run`, `event`.
 
 ```jsonc
 { "type": "copyText", "value": "…", "toast": "Copied", "clearAfterSec": 30 } // a secret: marked so clipboard managers skip it (0.7.50+), cleared after N s
@@ -976,6 +976,7 @@ reads it, and the pointer shows it as the button's tooltip.
 { "type": "openApp", "value": "com.apple.ActivityMonitor" }                // bundle id, name or .app path
 { "type": "quitApp", "value": "com.apple.TextEdit" }                        // or a pid; needs permissions.quitApps; user confirms
 { "type": "refresh" }                                                        // re-run this widget
+{ "type": "openSettings" }                                                   // open this widget's own settings, for a card that needs a value first (0.7.53+)
 { "type": "run", "command": ["/bin/ls", "-la"], "thenRefresh": true }        // must match permissions.exec
 { "type": "event", "id": "increment", "toast": "…" }                         // script widgets: routed to action handler
 ```

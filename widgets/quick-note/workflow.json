@@ -64,10 +64,35 @@
       }
     },
     "default": {
-      "type": "empty",
-      "icon": "note.text",
-      "title": "No note yet",
-      "subtitle": "Write one in this widget’s settings (⋯ ▸ Settings)."
+      "type": "vstack",
+      "spacing": 8,
+      "children": [
+        {
+          "type": "empty",
+          "icon": "note.text",
+          "title": "No note yet",
+          "subtitle": "Write one in this widget’s settings."
+        },
+        {
+          "type": "hstack",
+          "children": [
+            {
+              "type": "spacer"
+            },
+            {
+              "type": "button",
+              "title": "Settings…",
+              "icon": "slider.horizontal.3",
+              "action": {
+                "type": "openSettings"
+              }
+            },
+            {
+              "type": "spacer"
+            }
+          ]
+        }
+      ]
     }
   },
   "status": {

@@ -252,7 +252,7 @@
             "type": "empty",
             "icon": "questionmark.circle",
             "title": "No rate for this pair",
-            "subtitle": "Pick another currency in this widget’s settings (⋯ ▸ Settings)."
+            "subtitle": "Pick another currency in this widget’s settings."
           },
           {
             "type": "text",
@@ -266,6 +266,14 @@
             "children": [
               {
                 "type": "spacer"
+              },
+              {
+                "type": "button",
+                "title": "Settings…",
+                "icon": "slider.horizontal.3",
+                "action": {
+                  "type": "openSettings"
+                }
               },
               {
                 "type": "button",

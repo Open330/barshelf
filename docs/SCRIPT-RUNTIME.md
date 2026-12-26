@@ -242,6 +242,7 @@ Action helper:
 - `ui.action.revealFile(path)`
 - `ui.action.run(command, options?)`
 - `ui.action.refresh()`
+- `ui.action.openSettings()`
 
 ## clock-script 워크스루
 

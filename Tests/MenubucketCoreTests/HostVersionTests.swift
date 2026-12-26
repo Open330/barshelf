@@ -70,6 +70,10 @@ final class HostVersionTests: XCTestCase {
                 .filter { $0.pathExtension == "json" }
             for file in files {
                 let text = try String(contentsOf: file, encoding: .utf8)
+                if text.contains("\"openSettings\"") {
+                    XCTAssertFalse(SemanticVersionOrder.isNewer("0.7.53", than: manifest.minHostVersion),
+                                   "\(dir.lastPathComponent) opens its settings, which needs 0.7.53")
+                }
                 for (function, version) in introduced
                 where text.range(of: "[^a-zA-Z_.]" + NSRegularExpression.escapedPattern(for: function),
                                  options: .regularExpression) != nil {
@@ -80,5 +84,21 @@ final class HostVersionTests: XCTestCase {
                 }
             }
         }
+    }
+
+    /// A card that sends people to its settings has a button that opens them:
+    /// the header's own settings button shows only on hover.
+    func testACardThatNamesItsSettingsOpensThem() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("widgets")
+        var checked = 0
+        for dir in try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil) {
+            guard let text = try? String(contentsOf: dir.appendingPathComponent("workflow.json"), encoding: .utf8),
+                  text.contains("this widget’s settings") || text.contains("in Settings\"") else { continue }
+            checked += 1
+            XCTAssertTrue(text.contains("\"openSettings\""), dir.lastPathComponent)
+        }
+        XCTAssertGreaterThanOrEqual(checked, 8)
     }
 }

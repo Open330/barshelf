@@ -310,10 +310,35 @@
         ]
       },
       "unset": {
-        "type": "empty",
-        "icon": "folder.badge.gearshape",
-        "title": "Choose a project",
-        "subtitle": "Open widget settings and select a Git repository."
+        "type": "vstack",
+        "spacing": 8,
+        "children": [
+          {
+            "type": "empty",
+            "icon": "folder.badge.gearshape",
+            "title": "Choose a project",
+            "subtitle": "Select a Git repository in this widget’s settings."
+          },
+          {
+            "type": "hstack",
+            "children": [
+              {
+                "type": "spacer"
+              },
+              {
+                "type": "button",
+                "title": "Settings…",
+                "icon": "slider.horizontal.3",
+                "action": {
+                  "type": "openSettings"
+                }
+              },
+              {
+                "type": "spacer"
+              }
+            ]
+          }
+        ]
       },
       "tools": {
         "type": "vstack",

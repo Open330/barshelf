@@ -425,6 +425,8 @@ export type RunAction = {
   thenRefresh?: boolean;
 };
 export type RefreshAction = { type: "refresh" };
+/** Opens this widget's own settings (BarShelf 0.7.53+). */
+export type OpenSettingsAction = { type: "openSettings" };
 export type NodeAction =
   | EventAction
   | CopyTextAction
@@ -432,7 +434,8 @@ export type NodeAction =
   | OpenFileAction
   | RevealFileAction
   | RunAction
-  | RefreshAction;
+  | RefreshAction
+  | OpenSettingsAction;
 
 export type UINode =
   | StackNode
@@ -572,6 +575,10 @@ export const action = {
 
   refresh(): RefreshAction {
     return { type: "refresh" };
+  },
+
+  openSettings(): OpenSettingsAction {
+    return { type: "openSettings" };
   },
 };
 

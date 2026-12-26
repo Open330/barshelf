@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "id": "dev.barshelf.stock",
   "name": "Stock",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "icon": "chart.line.uptrend.xyaxis",
   "bucket": {
     "group": "Everyday",
@@ -52,10 +52,11 @@
       "Try again in a moment.": "잠시 후 다시 시도하세요.",
       "Try Again": "다시 시도",
       "No quote for this ticker": "이 종목 코드의 시세가 없습니다",
-      "Check the ticker in this widget’s settings (⋯ ▸ Settings). Yahoo Finance symbols look like AAPL or 005930.KS.": "이 위젯 설정(⋯ ▸ 설정)에서 종목 코드를 확인하세요. Yahoo Finance 코드는 AAPL이나 005930.KS 같은 형식입니다."
+      "Settings…": "설정…",
+      "Check the ticker in this widget’s settings. Yahoo Finance symbols look like AAPL or 005930.KS.": "이 위젯 설정에서 종목 코드를 확인하세요. Yahoo Finance 코드는 AAPL이나 005930.KS 같은 형식입니다."
     }
   },
-  "minHostVersion": "0.7.32",
+  "minHostVersion": "0.7.53",
   "statusItem": {
     "mode": "text",
     "icon": "chart.line.uptrend.xyaxis"

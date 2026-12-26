@@ -3,8 +3,8 @@
   "schemaVersion": 1,
   "id": "dev.barshelf.countdown",
   "name": "Countdown",
-  "version": "0.2.1",
-  "minHostVersion": "0.7.21",
+  "version": "0.2.2",
+  "minHostVersion": "0.7.53",
   "icon": "calendar.badge.clock",
   "bucket": {
     "group": "Everyday",
@@ -91,7 +91,8 @@
       "Second date (YYYY-MM-DD)": "두 번째 날짜 (YYYY-MM-DD)",
       "Remind me this many days before (0 = off)": "며칠 전에 알릴지 (0 = 끄기)",
       "No event yet": "아직 이벤트 없음",
-      "Add an event name and a date (YYYY-MM-DD) in this widget’s settings (⋯ ▸ Settings).": "이 위젯 설정(⋯ ▸ 설정)에서 이벤트 이름과 날짜(YYYY-MM-DD)를 입력하세요."
+      "Settings…": "설정…",
+      "Add an event name and a date (YYYY-MM-DD) in this widget’s settings.": "이 위젯 설정에서 이벤트 이름과 날짜(YYYY-MM-DD)를 입력하세요."
     }
   }
 }
