@@ -204,10 +204,35 @@
         ]
       },
       "none": {
-        "type": "empty",
-        "icon": "bitcoinsign.circle",
-        "title": "No coins found",
-        "subtitle": "Use CoinGecko ids such as bitcoin,ethereum,solana in widget settings."
+        "type": "vstack",
+        "spacing": 6,
+        "children": [
+          {
+            "type": "empty",
+            "icon": "bitcoinsign.circle",
+            "title": "No coins found",
+            "subtitle": "Use CoinGecko ids such as bitcoin,ethereum,solana in widget settings."
+          },
+          {
+            "type": "hstack",
+            "children": [
+              {
+                "type": "spacer"
+              },
+              {
+                "type": "button",
+                "title": "Settings…",
+                "icon": "slider.horizontal.3",
+                "action": {
+                  "type": "openSettings"
+                }
+              },
+              {
+                "type": "spacer"
+              }
+            ]
+          }
+        ]
       },
       "offline": {
         "type": "vstack",

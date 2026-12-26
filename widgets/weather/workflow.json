@@ -538,7 +538,7 @@
             "type": "empty",
             "icon": "mappin.slash",
             "title": "Check the location",
-            "subtitle": "Latitude must be −90…90 and longitude −180…180. Fix them in this widget’s settings (⋯ ▸ Settings)."
+            "subtitle": "Latitude must be −90…90 and longitude −180…180. Fix them in this widget’s settings."
           },
           {
             "type": "text",
@@ -552,6 +552,14 @@
             "children": [
               {
                 "type": "spacer"
+              },
+              {
+                "type": "button",
+                "title": "Settings…",
+                "icon": "slider.horizontal.3",
+                "action": {
+                  "type": "openSettings"
+                }
               },
               {
                 "type": "button",

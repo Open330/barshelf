@@ -552,7 +552,7 @@ public struct ImageSource: Codable, Equatable {
 /// with an `action` becomes tappable as a whole (a file row, a grid tile, or an
 /// entire widget card — so a widget can behave like a native one: click → open).
 /// `type`: "copyText" | "openURL" | "openFile" | "revealFile" | "openApp"
-///         | "quitApp" | "refresh" | "run" | "event"
+///         | "quitApp" | "refresh" | "openSettings" | "run" | "event"
 /// `openApp` opens an application by bundle id ("com.apple.iCal"), display name
 /// ("Activity Monitor"), or a full `.app` path, carried in `value`.
 /// `quitApp` asks the user, then politely quits the running app named by a

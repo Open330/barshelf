@@ -792,6 +792,16 @@ enum HubScreenshotMode {
         let timeout = ErrorExplainer.describing(WorkflowSourceFailure(
             kind: .timeout, message: "timed out after 20000 ms", timeoutMs: 20000
         )).value
+        let badRequest = ErrorExplainer.describing(WorkflowSourceFailure(
+            kind: .unreachable, code: 400, message: "HTTP 400"
+        )).value
+        let notFound = ErrorExplainer.describing(WorkflowSourceFailure(
+            kind: .notFound, code: 404, message: "HTTP 404"
+        )).value
+        let notRepository = WorkflowSourceFailure(kind: .exit, message: "git-not-repository").value
+        let forbidden = ErrorExplainer.describing(WorkflowSourceFailure(
+            kind: .exit, code: 1, message: "Error from server (Forbidden): pods is forbidden"
+        )).value
         // Explanatory sentences that a `lineLimit` used to cut at XL and
         // half width ("…never se…", "µg/m³ · Go…").
         let lastSync = ISO8601DateFormatter().string(from: Date().addingTimeInterval(-20 * 86_400))
@@ -818,6 +828,20 @@ enum HubScreenshotMode {
             // Its app, folder and website rows named as this Mac names them.
             ("quick-shelf", "quick-shelf", [:], [:]),
             ("reminders-timeout", "reminders", [:], ["data": timeout]),
+            // Nothing entered yet, or a value the source turned down: a
+            // sentence and a way to the widget's settings.
+            ("settings-github-actions", "github-actions", [:], [:]),
+            ("settings-project-status", "project-status", [:], [:]),
+            ("settings-countdown", "countdown", ["clock": .object(["today": .string("2026-12-07T00:00:00Z")])], [:]),
+            ("settings-quick-note", "quick-note", [:], [:]),
+            ("settings-weather", "weather", [:], ["data": badRequest]),
+            ("settings-air-quality", "air-quality", [:], ["air": badRequest]),
+            ("settings-exchange", "exchange", ["data": .object([:])], [:]),
+            ("settings-stock", "stock", [:], ["data": notFound]),
+            ("settings-crypto", "crypto", ["data": .array([])], [:]),
+            // Three buttons, and the longest sentence beside two.
+            ("settings-project-not-repo", "project-status", [:], ["git": notRepository]),
+            ("settings-kubernetes", "kubernetes", [:], ["pods": forbidden]),
         ]
         var ok = true
         for (name, folder, sources, errors) in samples {
@@ -845,11 +869,12 @@ enum HubScreenshotMode {
             // part that runs out of room. Air Quality too: the grade under
             // each value. (Extra Large has no half-width cards, so only the
             // error state renders that pair.)
-            let sizes: [AppPreferences.CardTextSize] = errors.isEmpty && !name.hasPrefix("air-quality")
+            let hasButtons = !errors.isEmpty || name.hasPrefix("settings-")
+            let sizes: [AppPreferences.CardTextSize] = !hasButtons && !name.hasPrefix("air-quality")
                 ? [.standard, .extraLarge] : AppPreferences.CardTextSize.allCases
             for size in sizes {
                 for (width, label) in [(halfCard, "half"), (fullCard, "full")]
-                where !errors.isEmpty || !(size == .extraLarge && label == "half") {
+                where hasButtons || !(size == .extraLarge && label == "half") {
                     let card = VStack(alignment: .leading, spacing: Spacing.stack) {
                         HStack(spacing: Spacing.xs) {
                             WidgetMark(widget: widget, runtime: runtime)

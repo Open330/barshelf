@@ -168,10 +168,29 @@
         "switch": "${if(not(transforms.validURL), 'invalid', if(transforms.offline, 'offline', if(transforms.isUp, 'up', 'down')))}",
         "cases": {
           "invalid": {
-            "type": "banner",
-            "icon": "link.badge.plus",
-            "tone": "warning",
-            "text": "Enter an http:// or https:// address in the widget settings."
+            "type": "vstack",
+            "spacing": 8,
+            "children": [
+              {
+                "type": "banner",
+                "icon": "link.badge.plus",
+                "tone": "warning",
+                "text": "Enter an http:// or https:// address in the widget settings."
+              },
+              {
+                "type": "hstack",
+                "children": [
+                  {
+                    "type": "button",
+                    "title": "Settings…",
+                    "icon": "slider.horizontal.3",
+                    "action": {
+                      "type": "openSettings"
+                    }
+                  }
+                ]
+              }
+            ]
           },
           "up": {
             "type": "vstack",

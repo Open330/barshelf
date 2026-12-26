@@ -240,6 +240,17 @@ public enum WidgetValidator {
             }
         }
 
+        if let workflow, Self.opensSettings(workflow.view) || workflow.empty.map(Self.opensSettings) == true {
+            let required = manifest.minHostVersion?.trimmingCharacters(in: .whitespaces) ?? ""
+            if required.isEmpty || SemanticVersionOrder.isNewer(openSettingsMinHostVersion, than: required) {
+                report.issues.append(Issue(
+                    file: manifestFile, field: "minHostVersion",
+                    message: "openSettings needs minHostVersion \(openSettingsMinHostVersion) or later;"
+                        + " its button does nothing in older BarShelf"
+                ))
+            }
+        }
+
         if let vault = manifest.permissions?.vault,
            !Manifest.VaultPermission.providers.contains(vault.provider) {
             report.issues.append(Issue(file: manifestFile, field: "permissions.vault.provider",
@@ -344,6 +355,23 @@ public enum WidgetValidator {
             return object.values.contains(where: usesMenuBarCard)
         case let .array(items):
             return items.contains(where: usesMenuBarCard)
+        default:
+            return false
+        }
+    }
+
+    /// The first BarShelf that knows the `openSettings` action.
+    public static let openSettingsMinHostVersion = "0.7.53"
+
+    /// Whether any node template in a workflow view has an `openSettings`
+    /// action (switch cases and forEach templates included).
+    static func opensSettings(_ value: JSONValue) -> Bool {
+        switch value {
+        case let .object(object):
+            if object["type"] == .string("openSettings") { return true }
+            return object.values.contains(where: opensSettings)
+        case let .array(items):
+            return items.contains(where: opensSettings)
         default:
             return false
         }

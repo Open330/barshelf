@@ -25,7 +25,7 @@ final class ListReturnKeyTests: XCTestCase {
     }
 
     func testCommandsQuittingAndVaultActionsNeedAClick() {
-        for type in ["run", "quitApp", "vaultCopy", "event", "refresh"] {
+        for type in ["run", "quitApp", "vaultCopy", "event", "refresh", "openSettings"] {
             XCTAssertNil(UINode.returnKeyAction(in: [row("web", NodeAction(type: type, value: "x"))], query: "web"), type)
         }
     }

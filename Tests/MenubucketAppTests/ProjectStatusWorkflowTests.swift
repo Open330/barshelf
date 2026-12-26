@@ -157,7 +157,7 @@ final class ProjectStatusWorkflowTests: XCTestCase {
         XCTAssertTrue(shapes.contains(["-C", "*", "status", "--porcelain=v2", "--branch", "--untracked-files=normal"]),
                       "installed copies granted this exact argv; changing it re-prompts and walks untracked trees")
         XCTAssertFalse(shapes.flatMap { $0 }.contains("--untracked-files=all"))
-        XCTAssertEqual(raw?["version"] as? String, "0.3.3", "the folder note ships after 0.3.2 (0.7.49)")
+        XCTAssertEqual(raw?["version"] as? String, "0.3.4", "the Settings button ships after 0.3.3 (0.7.53)")
         let ko = (raw?["localizations"] as? [String: Any])?["ko"] as? [String: String]
         XCTAssertEqual(ko?["A new folder counts as one"], "새 폴더는 1개로 셉니다")
     }

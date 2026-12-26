@@ -88,7 +88,7 @@
               },
               {
                 "type": "text",
-                "text": "${transforms.e1.date} · ${transforms.e1.left}",
+                "text": "${if(eq(coalesce(settings.date1), null), transforms.e1.left, concat(transforms.e1.date, ' · ', transforms.e1.left))}",
                 "role": "caption",
                 "foreground": "secondary",
                 "lineLimit": 1,
@@ -126,7 +126,7 @@
                           },
                           {
                             "type": "text",
-                            "text": "${transforms.e2.date} · ${transforms.e2.left}",
+                            "text": "${if(eq(coalesce(settings.date2), null), transforms.e2.left, concat(transforms.e2.date, ' · ', transforms.e2.left))}",
                             "role": "caption",
                             "foreground": "secondary",
                             "lineLimit": 1,
@@ -151,15 +151,61 @@
             "default": {
               "type": "none"
             }
+          },
+          {
+            "switch": "${or(not(transforms.e1.ok), and(or(ne(coalesce(settings.title2), null), ne(coalesce(settings.date2), null)), not(transforms.e2.ok)))}",
+            "cases": {
+              "true": {
+                "type": "hstack",
+                "children": [
+                  {
+                    "type": "button",
+                    "title": "Settings…",
+                    "icon": "slider.horizontal.3",
+                    "action": {
+                      "type": "openSettings"
+                    }
+                  }
+                ]
+              }
+            },
+            "default": {
+              "type": "none"
+            }
           }
         ]
       }
     },
     "default": {
-      "type": "empty",
-      "icon": "calendar.badge.plus",
-      "title": "No event yet",
-      "subtitle": "Add an event name and a date (YYYY-MM-DD) in this widget’s settings (⋯ ▸ Settings)."
+      "type": "vstack",
+      "spacing": 8,
+      "children": [
+        {
+          "type": "empty",
+          "icon": "calendar.badge.plus",
+          "title": "No event yet",
+          "subtitle": "Add an event name and a date (YYYY-MM-DD) in this widget’s settings."
+        },
+        {
+          "type": "hstack",
+          "children": [
+            {
+              "type": "spacer"
+            },
+            {
+              "type": "button",
+              "title": "Settings…",
+              "icon": "slider.horizontal.3",
+              "action": {
+                "type": "openSettings"
+              }
+            },
+            {
+              "type": "spacer"
+            }
+          ]
+        }
+      ]
     }
   },
   "status": {

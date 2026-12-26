@@ -999,6 +999,9 @@
           "$ref": "#/definitions/runAction"
         },
         {
+          "$ref": "#/definitions/openSettingsAction"
+        },
+        {
           "$ref": "#/definitions/refreshAction"
         },
         {
@@ -1138,6 +1141,18 @@
         },
         "thenRefresh": {
           "type": "boolean"
+        }
+      },
+      "additionalProperties": true
+    },
+    "openSettingsAction": {
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "const": "openSettings"
         }
       },
       "additionalProperties": true

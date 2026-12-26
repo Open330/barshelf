@@ -3,8 +3,8 @@
   "schemaVersion": 1,
   "id": "dev.barshelf.github-actions",
   "name": "GitHub Actions",
-  "version": "0.2.4",
-  "minHostVersion": "0.7.32",
+  "version": "0.2.5",
+  "minHostVersion": "0.7.53",
   "icon": "bolt.horizontal.circle.fill",
   "bucket": {
     "group": "Developer",
@@ -98,6 +98,7 @@
       "This repository has no Actions runs yet.": "이 저장소에는 아직 Actions 실행 기록이 없습니다.",
       "Notify when the branch fails or recovers": "브랜치 빌드가 실패하거나 복구되면 알림",
       "Set a repository in Settings": "설정에서 저장소를 지정하세요",
+      "Settings…": "설정…",
       "Enter owner/name, for example cli/cli, and the branch to watch.": "소유자/이름(예: cli/cli)과 지켜볼 브랜치를 입력하세요.",
       "Sign in to GitHub CLI": "GitHub CLI에 로그인하세요",
       "Run gh auth login in Terminal, then try again.": "터미널에서 gh auth login을 실행한 뒤 다시 시도하세요.",

@@ -3,8 +3,8 @@
   "schemaVersion": 1,
   "id": "dev.barshelf.air-quality",
   "name": "Air Quality",
-  "version": "0.2.5",
-  "minHostVersion": "0.7.32",
+  "version": "0.2.6",
+  "minHostVersion": "0.7.53",
   "icon": "aqi.medium",
   "bucket": {
     "group": "Everyday",
@@ -95,7 +95,8 @@
       "Try again in a moment.": "잠시 후 다시 시도하세요.",
       "Try Again": "다시 시도",
       "Check the location": "위치를 확인하세요",
-      "Latitude must be −90…90 and longitude −180…180. Fix them in this widget’s settings (⋯ ▸ Settings).": "위도는 −90…90, 경도는 −180…180이어야 합니다. 이 위젯 설정(⋯ ▸ 설정)에서 고치세요."
+      "Settings…": "설정…",
+      "Latitude must be −90…90 and longitude −180…180. Fix them in this widget’s settings.": "위도는 −90…90, 경도는 −180…180이어야 합니다. 이 위젯 설정에서 고치세요."
     }
   }
 }

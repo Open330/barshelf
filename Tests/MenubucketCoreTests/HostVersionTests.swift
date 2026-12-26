@@ -70,6 +70,10 @@ final class HostVersionTests: XCTestCase {
                 .filter { $0.pathExtension == "json" }
             for file in files {
                 let text = try String(contentsOf: file, encoding: .utf8)
+                if text.contains("\"openSettings\"") {
+                    XCTAssertFalse(SemanticVersionOrder.isNewer("0.7.53", than: manifest.minHostVersion),
+                                   "\(dir.lastPathComponent) opens its settings, which needs 0.7.53")
+                }
                 for (function, version) in introduced
                 where text.range(of: "[^a-zA-Z_.]" + NSRegularExpression.escapedPattern(for: function),
                                  options: .regularExpression) != nil {
@@ -80,5 +84,43 @@ final class HostVersionTests: XCTestCase {
                 }
             }
         }
+    }
+
+    /// A card that sends people to its settings has a button that opens them:
+    /// the header's own settings button shows only on hover.
+    func testACardThatNamesItsSettingsOpensThem() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("widgets")
+        func namesSettings(_ text: String) -> Bool {
+            text.contains("widget’s settings") || text.contains("widget settings") || text.hasSuffix("in Settings")
+        }
+        func contains(_ type: String, _ value: Any) -> Bool {
+            if let object = value as? [String: Any] {
+                return object["type"] as? String == type || object.values.contains { contains(type, $0) }
+            }
+            return (value as? [Any])?.contains { contains(type, $0) } ?? false
+        }
+        // The card is the innermost node around the sentence that has a
+        // button. It must be a node: a switch around it holds other cards.
+        func check(_ value: Any, inside ancestors: [[String: Any]], _ widget: String) -> Int {
+            if let text = value as? String {
+                guard namesSettings(text) else { return 0 }
+                let card = ancestors.last { contains("button", $0) }
+                XCTAssertTrue(card?["type"] != nil && contains("openSettings", card ?? [:]), "\(widget): \(text)")
+                return 1
+            }
+            if let object = value as? [String: Any] {
+                return object.filter { $0.key != "_comment" }.values
+                    .reduce(0) { $0 + check($1, inside: ancestors + [object], widget) }
+            }
+            return (value as? [Any])?.reduce(0) { $0 + check($1, inside: ancestors, widget) } ?? 0
+        }
+        var checked = 0
+        for dir in try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil) {
+            guard let data = try? Data(contentsOf: dir.appendingPathComponent("workflow.json")) else { continue }
+            checked += check(try JSONSerialization.jsonObject(with: data), inside: [], dir.lastPathComponent)
+        }
+        XCTAssertGreaterThanOrEqual(checked, 18)
     }
 }

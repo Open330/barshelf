@@ -87,6 +87,10 @@ enum ActionRouter {
         case "refresh":
             runtime?.requestRefresh(widgetID: action.id ?? widgetID, feedbackOn: surface)
 
+        case "openSettings":
+            // Always the widget's own: it cannot open another one's.
+            Task { @MainActor in HubWindowController.shared.showWidgetSettings(widgetID: widgetID) }
+
         case "vaultUnlock", "vaultLock", "vaultSignOut", "vaultCopy":
             // Needs permissions.vault; the host's provider does the work.
             Task { @MainActor in runtime?.performVaultAction(action, widgetID: widgetID) }
