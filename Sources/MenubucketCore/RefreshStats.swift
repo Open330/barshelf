@@ -17,6 +17,19 @@ public struct WidgetRefreshStats: Codable, Equatable, Sendable {
     public var durationSampleCount: Int = 0
     /// Message of the most recent failure; cleared by the next success.
     public var lastError: String?
+    /// The failure the last success followed, kept so that a widget that
+    /// fails now and then can still say why. Replaced when a later failure
+    /// is recovered from; while the widget is failing, `lastError` is newer.
+    ///
+    /// In memory only (see `CodingKeys`): the text can carry a command's
+    /// whole stderr, which should not stay on disk once the widget works.
+    public var recoveredError: String?
+    public var recoveredErrorAt: Date?
+
+    private enum CodingKeys: String, CodingKey {
+        case successCount, failureCount, lastRefreshAt, lastSuccessAt
+        case lastDurationMs, totalDurationMs, durationSampleCount, lastError
+    }
 
     public init() {}
 
@@ -35,6 +48,10 @@ public struct WidgetRefreshStats: Codable, Equatable, Sendable {
 
     public mutating func recordSuccess(durationMs: Double?, at date: Date) {
         successCount += 1
+        if let lastError {
+            recoveredError = lastError
+            recoveredErrorAt = lastRefreshAt
+        }
         lastRefreshAt = date
         lastSuccessAt = date
         lastError = nil

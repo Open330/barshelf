@@ -1,4 +1,5 @@
 import XCTest
+import MenubucketCore
 @testable import MenubucketApp
 
 /// Settings ▸ Advanced lists the widgets that need you first, so the red
@@ -92,5 +93,20 @@ final class RefreshHistoryOrderTests: XCTestCase {
         XCTAssertFalse(leads("request timed out"))
         XCTAssertFalse(leads("something odd happened"))
         XCTAssertFalse(leads("process exited with exit code 1"))
+    }
+
+    func testOnlyAWorkingWidgetShowsWhatItLastFailedWith() {
+        var stats = WidgetRefreshStats()
+        XCTAssertNil(AdvancedSettingsPage.recoveredFailure(nil, group: .working))
+        stats.recordSuccess(durationMs: nil, at: Date(timeIntervalSince1970: 50))
+        XCTAssertNil(AdvancedSettingsPage.recoveredFailure(stats, group: .working), "never failed")
+
+        stats.recordFailure(error: "timed out", durationMs: nil, at: Date(timeIntervalSince1970: 100))
+        stats.recordSuccess(durationMs: nil, at: Date(timeIntervalSince1970: 200))
+        XCTAssertEqual(AdvancedSettingsPage.recoveredFailure(stats, group: .working)?.error, "timed out")
+        XCTAssertEqual(AdvancedSettingsPage.recoveredFailure(stats, group: .working)?.date, Date(timeIntervalSince1970: 100))
+        for group in [Group.failing, .waitingForPermission, .notRunYet] {
+            XCTAssertNil(AdvancedSettingsPage.recoveredFailure(stats, group: group))
+        }
     }
 }

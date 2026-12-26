@@ -8815,6 +8815,17 @@
         }
       }
     },
+    "Last failed %@": {
+      "comment": "A widget that works again; when its refresh last failed, as a relative time",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "마지막 실패: %@"
+          }
+        }
+      }
+    },
     "Last refresh failed": {
       "localizations": {
         "ko": {
