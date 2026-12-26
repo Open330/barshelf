@@ -91,6 +91,49 @@ final class HubSplitColumnTests: XCTestCase {
         XCTAssertTrue((320...480).contains(inspector.frame.width), "inspector \(inspector.frame)")
     }
 
+    /// A new user's Shelf: the desktop tip is showing. The split view measured
+    /// the tip's text at no width, asked for a page taller than the window,
+    /// and on macOS 27 the whole page went past the window's edges.
+    /// Requires a disposable Foundation home, as above.
+    func testShelfWithTheDesktopTipFitsTheSmallestWindow() throws {
+        guard let home = ProcessInfo.processInfo.environment["CFFIXED_USER_HOME"],
+              home.contains("barshelf-quality-home-"),
+              WidgetRuntime.applicationSupportDirectory.resolvingSymlinksInPath().path.hasPrefix(
+                URL(fileURLWithPath: home).resolvingSymlinksInPath().path + "/") else {
+            throw XCTSkip("run with CFFIXED_USER_HOME set to a disposable barshelf-quality-home-* directory")
+        }
+        _ = NSApplication.shared
+        let container = FileManager.default.temporaryDirectory
+            .appendingPathComponent("barshelf-shelf-tip-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: container, withIntermediateDirectories: true)
+        let tipKey = "desktopWidgetTipDismissed"
+        let dismissed = UserDefaults.standard.object(forKey: tipKey)
+        UserDefaults.standard.set(false, forKey: tipKey)
+        addTeardownBlock {
+            UserDefaults.standard.set(dismissed, forKey: tipKey)
+            try? FileManager.default.removeItem(at: container)
+        }
+        let prefs = AppPrefs(fileURL: container.appendingPathComponent("prefs.json"))
+        let runtime = WidgetRuntime(
+            appPrefs: prefs,
+            sharedShelf: SharedShelfPublisher(container: container, reload: {}, placementProbe: nil)
+        )
+        XCTAssertTrue(runtime.desktopWidgetsEnabled, "the tip shows only where desktop widgets work")
+
+        // The window's minimum size (`HubWindowController`).
+        let size = NSSize(width: 840, height: 560)
+        let hosting = NSHostingView(rootView: HubView(runtime: runtime, appPrefs: prefs, model: HubModel(tab: .shelf)))
+        let window = NSWindow(contentRect: NSRect(origin: NSPoint(x: -10_000, y: -10_000), size: size),
+                              styleMask: [.titled, .resizable], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        window.contentView = hosting
+        addTeardownBlock { @MainActor in window.close() }
+        window.setContentSize(size)
+        hosting.layoutSubtreeIfNeeded()
+
+        XCTAssertLessThanOrEqual(hosting.fittingSize.height, size.height)
+    }
+
     private static func splitViews(in view: NSView) -> [NSSplitView] {
         ((view as? NSSplitView).map { [$0] } ?? []) + view.subviews.flatMap { splitViews(in: $0) }
     }
