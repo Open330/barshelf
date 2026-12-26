@@ -306,7 +306,7 @@ struct WidgetCardView: View {
         } else if let tree = placement == .menuBar ? snapshot.treeForMenuBarCard : snapshot.viewTree {
             if let error = snapshot.error, !showsHeader {
                 // No header to carry the badge: keep it above the content.
-                CachedBadge(error: error, onRetry: retry)
+                CachedBadge(error: error, onRetry: retry, onSettings: openSettings)
             }
             ViewTreeRenderer(node: tree)
                 .environment(\.actionContext, actionContext)
@@ -634,7 +634,7 @@ struct WidgetCardView: View {
         HStack(spacing: Spacing.stack) {
             headerTitle
             if model.overlay == nil, snapshot.viewTree != nil, let error = snapshot.error {
-                CachedBadge(error: error, onRetry: retry)
+                CachedBadge(error: error, onRetry: retry, onSettings: openSettings)
             }
             Spacer(minLength: Spacing.xxs)
             if snapshot.isLoading, snapshot.viewTree != nil {

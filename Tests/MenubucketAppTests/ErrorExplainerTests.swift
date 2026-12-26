@@ -116,6 +116,39 @@ final class ErrorExplainerTests: XCTestCase {
         XCTAssertTrue(ErrorExplainer.explain("exited with code 127").cause.contains("127"))
     }
 
+    /// macOS answers in the user's language; the code after it does not.
+    func testSystemErrorsAreRecognisedInAnyLanguage() {
+        XCTAssertEqual(kind("서버에 연결할 수 없습니다. (api.example.com, NSURLErrorDomain -1004)"), .networkUnreachable)
+        XCTAssertEqual(kind("요청한 시간이 초과되었습니다. (api.example.com, NSURLErrorDomain -1001)"), .timedOut)
+        XCTAssertEqual(kind("‘a.json’ 파일을 볼 수 있는 권한이 없기 때문에 열 수 없습니다. (NSCocoaErrorDomain 257)"), .permissionDenied)
+        XCTAssertEqual(kind("올바른 포맷이 아니기 때문에 해당 데이터를 읽을 수 없습니다. (NSCocoaErrorDomain 3840)"), .invalidJSON)
+        XCTAssertEqual(ErrorExplainer.explain("서버에 연결할 수 없습니다. (example.com, NSURLErrorDomain -1004)", context: .install).kind,
+                       .networkUnreachable)
+        XCTAssertEqual(ErrorExplainer.explain("요청한 시간이 초과되었습니다. (NSURLErrorDomain -1001)", context: .update).kind, .timedOut)
+        XCTAssertEqual(ErrorExplainer.explain("‘x’ 폴더에 저장할 수 있는 권한이 없습니다. (NSCocoaErrorDomain 513)", context: .save).kind,
+                       .permissionDenied)
+        // Not the connection's fault.
+        for code in [NSURLErrorCancelled, NSURLErrorUnsupportedURL, NSURLErrorAppTransportSecurityRequiresSecureConnection] {
+            XCTAssertEqual(ErrorExplainer.explain("x (NSURLErrorDomain \(code))", context: .install).kind, .generic, "\(code)")
+        }
+        XCTAssertEqual(kind("x (example.com, NSURLErrorDomain \(NSURLErrorServerCertificateUntrusted))"), .networkUnreachable)
+        // How snapshots cached by earlier versions read.
+        XCTAssertEqual(kind("Error Domain=NSURLErrorDomain Code=-1001 \"요청한 시간이 초과되었습니다.\""), .timedOut)
+    }
+
+    /// A folder that was moved said only "couldn't refresh".
+    func testAMissingWidgetFolderIsNamedAndLeadsToSettings() {
+        for raw in ["not a directory: \(NSHomeDirectory())/Old Downloads",
+                    "filesystem access failed for \(NSHomeDirectory())/Old Downloads: No such file or directory"] {
+            let explanation = ErrorExplainer.explain(raw)
+            XCTAssertEqual(explanation.kind, .fileNotFound("~/Old Downloads"))
+            XCTAssertTrue(explanation.fixIsInWidgetSettings)
+        }
+        // A link or socket that is there: fs.json refuses it.
+        XCTAssertEqual(kind("not a regular file: /x/status.json"), .generic)
+        XCTAssertNotEqual(kind("exited with code 1: cd: not a directory: notes"), .fileNotFound("notes"))
+    }
+
     func testAnythingElseIsGenericButStillHasAFix() {
         let explanation = ErrorExplainer.explain("script exited unexpectedly")
         XCTAssertEqual(explanation.kind, .generic)

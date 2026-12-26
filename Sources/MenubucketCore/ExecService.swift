@@ -449,7 +449,7 @@ public final class ExecService: Sendable {
         } catch {
             Self.closePipe(stdoutPipe)
             Self.closePipe(stderrPipe)
-            return .failure(.launchFailed(error.localizedDescription))
+            return .failure(.launchFailed(ErrorText.message(for: error)))
         }
 
         if let stdin, let stdinPipe {

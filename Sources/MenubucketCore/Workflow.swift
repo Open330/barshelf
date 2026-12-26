@@ -1338,8 +1338,8 @@ public enum HttpSource {
         public var errorDescription: String? {
             switch self {
             case .missingURL: return "http source needs a non-empty \"url\""
-            case let .notHTTPS(url): return "http source requires https:// (got \(url))"
-            case let .invalidURL(url): return "invalid http source url: \(url)"
+            case let .notHTTPS(url): return "http source requires https:// (got \(ErrorText.origin(of: url)))"
+            case let .invalidURL(url): return "invalid http source url: \(ErrorText.origin(of: url))"
             case .notHTTP: return "http source received a non-HTTP response"
             case let .httpStatus(code): return "http source failed (HTTP \(code))"
             case let .responseTooLarge(limit):

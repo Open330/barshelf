@@ -142,7 +142,7 @@ final class RunActionExecutor {
                 // was. The card's reading is still as good as it was, so the
                 // snapshot keeps it — no "Cached — refresh failed" badge for
                 // something that was not a refresh.
-                let raw = error.localizedDescription
+                let raw = ErrorText.message(for: error)
                 NSLog("barshelf: run action from %@ failed: %@", widgetID, raw)
                 let explanation = ErrorExplainer.explain(raw, context: .action)
                 host.reportRunActionFeedback(RuntimeFeedback(

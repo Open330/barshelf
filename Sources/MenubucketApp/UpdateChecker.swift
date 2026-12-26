@@ -398,7 +398,7 @@ enum UpdateChecker {
         let alert = NSAlert()
         alert.messageText = String(localized: "Couldn't check for updates")
         // What happened and what to do; the raw message is for the log.
-        let raw = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+        let raw = ErrorText.message(for: error)
         NSLog("barshelf: update check failed: %@", raw)
         let explanation = ErrorExplainer.explain(raw, context: .update)
         alert.informativeText = "\(explanation.cause) \(explanation.fix)"

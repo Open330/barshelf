@@ -694,7 +694,7 @@ final class WorkflowRefresher {
         let httpParams = try HttpSource.Params(from: params)
         guard WidgetRuntime.networkHostAllowed(url: httpParams.url, manifest: widget.manifest) else {
             auditLog.record("network.blocked", widgetId: widget.id, detail: [
-                "url": .string(httpParams.url),
+                "url": .string(ErrorText.withoutQuery(httpParams.url)),
                 "reason": .string("host not in permissions.network allowlist"),
             ])
             throw WidgetRuntime.RuntimeError.invalidWorkflow(
@@ -702,7 +702,7 @@ final class WorkflowRefresher {
             )
         }
         auditLog.record("network.fetch", widgetId: widget.id, detail: [
-            "url": .string(httpParams.url),
+            "url": .string(ErrorText.withoutQuery(httpParams.url)),
             "trigger": .string("workflow"),
         ])
         return try await HttpSource.fetch(httpParams)

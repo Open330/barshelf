@@ -1963,8 +1963,7 @@ final class WidgetRuntime: ObservableObject {
                 guard self.scriptBridge.cancelRefresh(
                     widgetID: id, generation: generation
                 ) else { return }
-                let message = (error as? LocalizedError)?.errorDescription
-                    ?? String(describing: error)
+                let message = ErrorText.message(for: error)
                 self.updateSnapshot(id) {
                     $0.isLoading = false
                     $0.error = message // e.g. "Deno runtime not found. Install Deno: brew install deno"
@@ -2048,8 +2047,9 @@ final class WidgetRuntime: ObservableObject {
                 defaultName: "workflow.json"
             )
         } catch {
-            updateSnapshot(id) { $0.error = error.localizedDescription }
-            recordRefreshFailure(widgetID: id, error: error.localizedDescription)
+            let message = ErrorText.message(for: error)
+            updateSnapshot(id) { $0.error = message }
+            recordRefreshFailure(widgetID: id, error: message)
             return
         }
         // A workflow's settings feed its display; a place left at its
@@ -2379,7 +2379,7 @@ final class WidgetRuntime: ObservableObject {
     /// Human-readable error; appends Keychain setup guidance when a
     /// keychain-enabled widget fails on a password (e.g. otpeek vault).
     private static func describe(error: Error, widget: LoadedWidget) -> String {
-        let base = (error as? LocalizedError)?.errorDescription ?? String(describing: error)
+        let base = ErrorText.message(for: error)
         if widget.manifest.permissions?.keychain == true,
            base.lowercased().contains("password"),
            !base.contains("security add-generic-password") {
