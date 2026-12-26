@@ -692,22 +692,28 @@ final class AutomationTests: XCTestCase {
 
     /// The notice that BarShelf did not switch ends when the whole Mac is
     /// allowed or macOS's own input source shortcut gets the same keys.
-    func testTheInputSourceNoticeEndsWhenItNoLongerApplies() throws {
-        let script = try AutomationScript(source: "barshelf.bind(['cmd'], 'space', () => {});")
-        func shared(_ id: Int, on: Bool = true) -> [SystemShortcutConflicts.Conflict] {
-            SystemShortcutConflicts.find(bindings: script.bindings.map(\.combination),
-                                         symbolicHotKeys: systemTable([id: (on, 49, 0x100000)]))
-        }
+    func testTheInputSourceNoticeEndsWhenItNoLongerApplies() {
         let notice = AutomationInputSource.Status.needsAttention(AutomationInputSourceMonitor.keysNotAllowed)
-        XCTAssertFalse(AutomationController.noticeIsOver(notice, allowsRemapping: false, added: []))
-        XCTAssertTrue(AutomationController.noticeIsOver(notice, allowsRemapping: true, added: []))
-        XCTAssertTrue(AutomationController.noticeIsOver(notice, allowsRemapping: false, added: shared(60)))
-        XCTAssertTrue(AutomationController.noticeIsOver(notice, allowsRemapping: false, added: shared(61)))
-        XCTAssertFalse(AutomationController.noticeIsOver(notice, allowsRemapping: false, added: shared(61, on: false)))
-        XCTAssertFalse(AutomationController.noticeIsOver(notice, allowsRemapping: false, added: shared(64)), "Spotlight")
+        XCTAssertFalse(AutomationController.noticeIsOver(notice, allowsRemapping: false, macOSTookOver: false))
+        XCTAssertTrue(AutomationController.noticeIsOver(notice, allowsRemapping: true, macOSTookOver: false))
+        XCTAssertTrue(AutomationController.noticeIsOver(notice, allowsRemapping: false, macOSTookOver: true))
         // Another problem stays until the next switch.
         XCTAssertFalse(AutomationController.noticeIsOver(.needsAttention(AutomationInputSourceMonitor.noChangeDetected),
-                                                         allowsRemapping: true, added: []))
+                                                         allowsRemapping: true, macOSTookOver: true))
+    }
+
+    /// Only macOS's two input source shortcuts, and only while they are on.
+    func testMacOSSwitchesTheInputSourceOnlyWithItsOwnShortcuts() throws {
+        let script = try AutomationScript(source: "barshelf.bind(['cmd'], 'space', () => {});")
+        func switches(_ id: Int, on: Bool = true) -> Bool {
+            SystemShortcutConflicts.find(bindings: script.bindings.map(\.combination),
+                                         symbolicHotKeys: systemTable([id: (on, 49, 0x100000)]))
+                .contains(where: \.switchesInputSource)
+        }
+        XCTAssertTrue(switches(60))
+        XCTAssertTrue(switches(61))
+        XCTAssertFalse(switches(61, on: false))
+        XCTAssertFalse(switches(64), "Spotlight")
     }
 
     func testConflictsCompareAllFourModifiers() throws {
