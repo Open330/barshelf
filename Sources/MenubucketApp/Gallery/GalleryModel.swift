@@ -466,7 +466,8 @@ final class GalleryModel: ObservableObject {
                 guard !Task.isCancelled, let self,
                       self.loadGeneration == generation
                 else { return }
-                self.loadError = ErrorText.message(for: error)
+                self.loadError = (error as? LocalizedError)?.errorDescription
+                    ?? error.localizedDescription
             }
             guard !Task.isCancelled, let self,
                   self.loadGeneration == generation

@@ -30,4 +30,23 @@ public enum ErrorText {
         let host = (system.userInfo[NSURLErrorFailingURLErrorKey] as? URL)?.host.map { "\($0), " } ?? ""
         return "\(text) (\(host)\(system.domain) \(system.code))"
     }
+
+    /// `https://api.example.com` for an address: enough to say what was
+    /// contacted, without a path or query that can hold a key.
+    public static func origin(of address: String) -> String {
+        guard let url = URLComponents(string: address), let host = url.host, !host.isEmpty else {
+            return "an address that can’t be read"
+        }
+        return "\(url.scheme.map { "\($0)://" } ?? "")\(host)\(url.port.map { ":\($0)" } ?? "")"
+    }
+
+    /// The address without its query, fragment and sign-in, for the audit log.
+    public static func withoutQuery(_ address: String) -> String {
+        guard var url = URLComponents(string: address), url.host?.isEmpty == false else { return origin(of: address) }
+        url.query = nil
+        url.fragment = nil
+        url.user = nil
+        url.password = nil
+        return url.string ?? origin(of: address)
+    }
 }

@@ -95,7 +95,7 @@ enum ErrorExplainer {
             )
         }
 
-        // A folder or file a widget reads itself: its settings choose it.
+        // A folder a widget lists: its settings choose it.
         if widgetRan, let file = missingSettingsPath(in: raw) {
             return ErrorExplanation(
                 kind: .fileNotFound(file),
@@ -282,7 +282,19 @@ enum ErrorExplainer {
     private static func systemMarker(in raw: String) -> String {
         guard let match = raw.firstMatch(of: #/(NSURLErrorDomain|NSCocoaErrorDomain)[^\d\-]{0,12}(-?\d+)/#),
               let code = Int(match.2) else { return "" }
-        if match.1 == NSURLErrorDomain { return code == NSURLErrorTimedOut ? " timed out" : "" }
+        if match.1 == NSURLErrorDomain {
+            switch code {
+            case NSURLErrorTimedOut: return " timed out"
+            // No server at the other end, or one whose certificate does not
+            // hold, as behind a Wi-Fi sign-in page.
+            case NSURLErrorCannotFindHost, NSURLErrorCannotConnectToHost, NSURLErrorNetworkConnectionLost,
+                 NSURLErrorDNSLookupFailed, NSURLErrorNotConnectedToInternet, NSURLErrorBadServerResponse,
+                 NSURLErrorInternationalRoamingOff, NSURLErrorDataNotAllowed,
+                 NSURLErrorClientCertificateRequired...NSURLErrorSecureConnectionFailed:
+                return " offline"
+            default: return ""
+            }
+        }
         switch code {
         case NSFileReadNoPermissionError, NSFileWriteNoPermissionError: return " permission denied"
         case NSFileReadCorruptFileError, NSPropertyListReadCorruptError: return " invalid json"
@@ -290,10 +302,10 @@ enum ErrorExplainer {
         }
     }
 
-    /// The folder or file of an `fs.directory` or `fs.json` source, which
-    /// say so first and name the path last; `~` for the home folder.
+    /// The folder of an `fs.directory` source, which says so first and names
+    /// the path last; `~` for the home folder.
     private static func missingSettingsPath(in raw: String) -> String? {
-        guard let match = raw.wholeMatch(of: #/not a (?:directory|regular file): (.+)/#)
+        guard let match = raw.wholeMatch(of: #/not a directory: (.+)/#)
             ?? raw.wholeMatch(of: #/filesystem access failed for (.+): No such file or directory/#) else { return nil }
         return (String(match.1) as NSString).abbreviatingWithTildeInPath
     }
@@ -301,7 +313,7 @@ enum ErrorExplainer {
     private static let networkMarkers = [
         "offline", "not connected to the internet", "could not connect",
         "couldn’t connect", "could not be found", "hostname", "network connection was lost",
-        "network is unreachable", "nsurlerrordomain", "connection refused", "dns",
+        "network is unreachable", "connection refused", "dns",
     ]
 
     private static let jsonMarkers = [

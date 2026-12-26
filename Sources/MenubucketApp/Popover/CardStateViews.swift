@@ -192,6 +192,7 @@ struct RawErrorText: View {
 struct CachedBadge: View {
     let error: String
     let onRetry: () -> Void
+    let onSettings: () -> Void
     @State private var showsPopover = false
 
     var body: some View {
@@ -219,6 +220,12 @@ struct CachedBadge: View {
                 HStack {
                     if explanation.kind == .permissionDenied {
                         PrivacySettingsButton()
+                    }
+                    if explanation.fixIsInWidgetSettings {
+                        Button("Settings…") {
+                            showsPopover = false
+                            onSettings()
+                        }
                     }
                     Spacer()
                     Button("Retry") {

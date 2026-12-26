@@ -573,7 +573,7 @@ final class WidgetInstaller {
                 } catch is CancellationError {
                     break
                 } catch {
-                    NSLog("barshelf: pack install of %@ failed: %@", entry.id, String(describing: error))
+                    NSLog("barshelf: pack install of %@ failed: %@", entry.id, ErrorText.message(for: error))
                     failed.append("\(entry.name): \(WidgetInstallFlow.userFacingDescription(of: error))")
                     done.insert(entry.id)
                 }
@@ -713,7 +713,7 @@ final class WidgetInstaller {
                 )
                 installedIDs.append(candidate.manifest.id)
             } catch {
-                NSLog("barshelf: install of %@ failed: %@", candidate.manifest.id, String(describing: error))
+                NSLog("barshelf: install of %@ failed: %@", candidate.manifest.id, ErrorText.message(for: error))
                 failed.append(
                     "\(candidate.manifest.name): \(WidgetInstallFlow.userFacingDescription(of: error))"
                 )
@@ -839,7 +839,7 @@ final class WidgetInstaller {
 
     private func showError(_ error: Error) {
         let failure = WidgetInstallFlow.explainFailure(error)
-        NSLog("barshelf: widget install failed: %@", failure.detail ?? String(describing: error))
+        NSLog("barshelf: widget install failed: %@", failure.detail ?? ErrorText.message(for: error))
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.messageText = String(localized: "Couldn’t install the widget")

@@ -127,6 +127,11 @@ final class ErrorExplainerTests: XCTestCase {
         XCTAssertEqual(ErrorExplainer.explain("요청한 시간이 초과되었습니다. (NSURLErrorDomain -1001)", context: .update).kind, .timedOut)
         XCTAssertEqual(ErrorExplainer.explain("‘x’ 폴더에 저장할 수 있는 권한이 없습니다. (NSCocoaErrorDomain 513)", context: .save).kind,
                        .permissionDenied)
+        // Not the connection's fault.
+        for code in [NSURLErrorCancelled, NSURLErrorUnsupportedURL, NSURLErrorAppTransportSecurityRequiresSecureConnection] {
+            XCTAssertEqual(ErrorExplainer.explain("x (NSURLErrorDomain \(code))", context: .install).kind, .generic, "\(code)")
+        }
+        XCTAssertEqual(kind("x (example.com, NSURLErrorDomain \(NSURLErrorServerCertificateUntrusted))"), .networkUnreachable)
         // How snapshots cached by earlier versions read.
         XCTAssertEqual(kind("Error Domain=NSURLErrorDomain Code=-1001 \"요청한 시간이 초과되었습니다.\""), .timedOut)
     }
@@ -139,6 +144,8 @@ final class ErrorExplainerTests: XCTestCase {
             XCTAssertEqual(explanation.kind, .fileNotFound("~/Old Downloads"))
             XCTAssertTrue(explanation.fixIsInWidgetSettings)
         }
+        // A link or socket that is there: fs.json refuses it.
+        XCTAssertEqual(kind("not a regular file: /x/status.json"), .generic)
         XCTAssertNotEqual(kind("exited with code 1: cd: not a directory: notes"), .fileNotFound("notes"))
     }
 

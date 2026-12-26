@@ -14,6 +14,18 @@ final class ErrorTextTests: XCTestCase {
                        "서버에 연결할 수 없습니다. (api.example.com, NSURLErrorDomain -1004)")
     }
 
+    func testARefusedAddressKeepsNoKey() {
+        let address = "http://user:pw@api.example.com:8080/bot123/feed?apikey=SECRET#x"
+        for error in [HttpSource.HttpSourceError.notHTTPS(address), .invalidURL(address)] {
+            let text = ErrorText.message(for: error)
+            XCTAssertTrue(text.contains("http://api.example.com:8080"), text)
+            for secret in ["SECRET", "pw", "bot123"] { XCTAssertFalse(text.contains(secret), text) }
+        }
+        XCTAssertFalse(ErrorText.origin(of: "api.example.com/feed?apikey=SECRET").contains("SECRET"))
+        XCTAssertEqual(ErrorText.withoutQuery(address), "http://api.example.com:8080/bot123/feed")
+        XCTAssertFalse(ErrorText.withoutQuery("no host?apikey=SECRET").contains("SECRET"))
+    }
+
     func testAFileErrorKeepsItsCode() {
         XCTAssertThrowsError(try Data(contentsOf: URL(fileURLWithPath: "/nonexistent/a.json"))) {
             XCTAssertTrue(ErrorText.message(for: $0).hasSuffix("(NSCocoaErrorDomain 260)"), ErrorText.message(for: $0))
