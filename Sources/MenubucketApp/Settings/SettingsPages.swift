@@ -832,16 +832,17 @@ struct AdvancedSettingsPage: View {
     @ObservedObject private var refreshStats: RefreshStatsModel
     @State private var confirmingReset = false
     /// Counts and timings per row: off by default, they are for debugging.
-    @State private var showsTiming = false
+    @State private var showsTiming: Bool
     /// The row the Failing figure asked to jump to, until it is shown.
     @State private var jumpRequest: String?
     /// The row the Failing figure jumped to, lit briefly.
     @State private var highlightedID: String?
     @Environment(\.undoManager) private var undoManager
 
-    init(appPrefs: AppPrefs, runtime: WidgetRuntime) {
+    init(appPrefs: AppPrefs, runtime: WidgetRuntime, showsTiming: Bool = false) {
         self.appPrefs = appPrefs
         self.runtime = runtime
+        _showsTiming = State(initialValue: showsTiming)
         _refreshStats = ObservedObject(wrappedValue: runtime.refreshStats)
     }
 
@@ -1128,12 +1129,14 @@ private struct DiagnosticsRow: View {
                 failure(ErrorExplainer.explain(stats?.lastError ?? "", context: .refresh))
             case .waitingForPermission:
                 permissionBlock
-            case .notRunYet, .working:
+            case .working:
+                if let recovered { recoveredFailure(recovered.error, at: recovered.date) }
+            case .notRunYet:
                 EmptyView()
             }
         }
         .jumpHighlight(isHighlighted, tone: .critical)
-        .accessibilityElement(children: group == .failing || group == .waitingForPermission ? .contain : .combine)
+        .accessibilityElement(children: hasControls ? .contain : .combine)
     }
 
     /// Why it failed, what to try, the buttons that try it (the one the fix
@@ -1165,6 +1168,33 @@ private struct DiagnosticsRow: View {
             }
         }
         // Under the name, past the widget's mark.
+        .padding(.leading, Spacing.l)
+    }
+
+    /// The last failure of a widget that works again, shown with the counts:
+    /// "56 failed" alone does not say why.
+    private var recovered: (error: String, date: Date)? {
+        guard showsTiming, group == .working,
+              let error = stats?.recoveredError, !error.isEmpty,
+              let date = stats?.recoveredErrorAt else { return nil }
+        return (error, date)
+    }
+
+    private var hasControls: Bool {
+        group == .failing || group == .waitingForPermission || recovered != nil
+    }
+
+    private func recoveredFailure(_ error: String, at date: Date) -> some View {
+        VStack(alignment: .leading, spacing: Spacing.xxs) {
+            Text("Last failed \(date.formatted(.relative(presentation: .named)))",
+                 comment: "A widget that works again; when its refresh last failed, as a relative time")
+            Text(ErrorExplainer.explain(error, context: .refresh).cause)
+                .fixedSize(horizontal: false, vertical: true)
+            detailsButton.controlSize(.small)
+            if showsDetails { RawErrorText(error: error) }
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
         .padding(.leading, Spacing.l)
     }
 

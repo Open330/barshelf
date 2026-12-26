@@ -513,6 +513,10 @@ enum HubScreenshotMode {
             ok = render(HubView(runtime: runtime, appPrefs: prefs, model: model),
                         size: NSSize(width: 1040, height: 720), name: "hub-\(tab.rawValue)", to: dir) && ok
         }
+        // The refresh history with its counts, which start hidden; the
+        // scratch home's refresh-stats.json decides what it says.
+        ok = render(AdvancedSettingsPage(appPrefs: prefs, runtime: runtime, showsTiming: true),
+                    size: NSSize(width: 760, height: 1100), name: "advanced-timing", to: dir) && ok
         // A deterministic loaded gallery as well as its real loading state.
         // Bundled registry data exercises the actual cards and Korean search
         // without depending on network timing or writing gallery installs.

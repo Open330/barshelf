@@ -6,4 +6,5 @@
 
 - Every card that tells you to change its widget's settings now has a **Settings…** button: before anything is entered (GitHub Actions, Project Status, Countdown, Quick Note), and in these and other widgets when a value does not work, such as a place, ticker, coin, currency, time zone, address, date, folder, repository or Kubernetes context. Before, the card only said to open the settings, and the button for them shows only while you point at the card.
 - On macOS 27.3, when BarShelf may control only chosen apps, Automation settings say which macOS input source shortcut loses its keys to your script.
+- Advanced settings: with **Show Timing** on, a widget that works again still says when it last failed and why. Before, only the number of failures stayed.
 - Widgets can open their own settings with the new `openSettings` action.

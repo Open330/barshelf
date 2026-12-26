@@ -48,6 +48,37 @@ final class RefreshStatsTests: XCTestCase {
         XCTAssertEqual(stats?.lastOutcomeWasSuccess, true)
     }
 
+    func testARecoveredFailureIsKeptUntilTheNextOne() {
+        var stats = WidgetRefreshStats()
+        stats.recordFailure(error: "first", durationMs: nil, at: Date(timeIntervalSince1970: 100))
+        XCTAssertNil(stats.recoveredError, "still failing: lastError says why")
+
+        stats.recordSuccess(durationMs: nil, at: Date(timeIntervalSince1970: 200))
+        stats.recordSuccess(durationMs: nil, at: Date(timeIntervalSince1970: 300))
+        XCTAssertNil(stats.lastError)
+        XCTAssertEqual(stats.recoveredError, "first")
+        XCTAssertEqual(stats.recoveredErrorAt, Date(timeIntervalSince1970: 100), "when it failed, not when it recovered")
+
+        stats.recordFailure(error: "second", durationMs: nil, at: Date(timeIntervalSince1970: 400))
+        stats.recordSuccess(durationMs: nil, at: Date(timeIntervalSince1970: 500))
+        XCTAssertEqual(stats.recoveredError, "second")
+        XCTAssertEqual(stats.recoveredErrorAt, Date(timeIntervalSince1970: 400))
+    }
+
+    func testStatsFromBeforeRecoveredFailuresStillLoad() throws {
+        let fileURL = tempDir.appendingPathComponent("refresh-stats.json")
+        try Data(#"{"w":{"successCount":3,"failureCount":1,"totalDurationMs":0,"durationSampleCount":0,"lastRefreshAt":"2026-12-22T08:33:43Z","lastError":"boom"}}"#.utf8)
+            .write(to: fileURL)
+
+        let store = RefreshStatsStore(fileURL: fileURL, persistDebounce: 0)
+        XCTAssertEqual(store.stats(for: "w")?.successCount, 3)
+        store.recordSuccess(widgetID: "w")
+
+        let reloaded = RefreshStatsStore(fileURL: fileURL, persistDebounce: 0).stats(for: "w")
+        XCTAssertEqual(reloaded?.recoveredError, "boom")
+        XCTAssertNotNil(reloaded?.recoveredErrorAt)
+    }
+
     func testPersistsAndRetainsStats() {
         let fileURL = tempDir.appendingPathComponent("refresh-stats.json")
         let store = RefreshStatsStore(fileURL: fileURL, persistDebounce: 0)
