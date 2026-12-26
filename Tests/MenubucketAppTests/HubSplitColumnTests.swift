@@ -91,11 +91,25 @@ final class HubSplitColumnTests: XCTestCase {
         XCTAssertTrue((320...480).contains(inspector.frame.width), "inspector \(inspector.frame)")
     }
 
-    /// A new user's Shelf: the desktop tip is showing. The split view measured
-    /// the tip's text at no width, asked for a page taller than the window,
-    /// and on macOS 27 the whole page went past the window's edges.
-    /// Requires a disposable Foundation home, as above.
+    /// The split view measures a page at no width, where text that keeps its
+    /// height wraps after every letter. A page that passed that height on asked
+    /// for more than the window has; on macOS 27 the Shelf went out of view.
     func testShelfWithTheDesktopTipFitsTheSmallestWindow() throws {
+        try assertFitsTheSmallestWindow(.shelf, widget: true)
+    }
+
+    func testEmptyShelfFitsTheSmallestWindow() throws {
+        try assertFitsTheSmallestWindow(.shelf, widget: false)
+    }
+
+    func testCreatePageFitsTheSmallestWindow() throws {
+        try assertFitsTheSmallestWindow(.create, widget: false)
+    }
+
+    /// Requires a disposable Foundation home, as above.
+    private func assertFitsTheSmallestWindow(
+        _ tab: HubTab, widget: Bool, file: StaticString = #filePath, line: UInt = #line
+    ) throws {
         guard let home = ProcessInfo.processInfo.environment["CFFIXED_USER_HOME"],
               home.contains("barshelf-quality-home-"),
               WidgetRuntime.applicationSupportDirectory.resolvingSymlinksInPath().path.hasPrefix(
@@ -103,35 +117,53 @@ final class HubSplitColumnTests: XCTestCase {
             throw XCTSkip("run with CFFIXED_USER_HOME set to a disposable barshelf-quality-home-* directory")
         }
         _ = NSApplication.shared
-        let container = FileManager.default.temporaryDirectory
-            .appendingPathComponent("barshelf-shelf-tip-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: container, withIntermediateDirectories: true)
+        let fm = FileManager.default
+        let directory = fm.temporaryDirectory.appendingPathComponent("barshelf-hub-fit-\(UUID().uuidString)")
         let tipKey = "desktopWidgetTipDismissed"
         let dismissed = UserDefaults.standard.object(forKey: tipKey)
-        UserDefaults.standard.set(false, forKey: tipKey)
+        let cwd = fm.currentDirectoryPath
         addTeardownBlock {
+            _ = fm.changeCurrentDirectoryPath(cwd)
             UserDefaults.standard.set(dismissed, forKey: tipKey)
-            try? FileManager.default.removeItem(at: container)
+            try? fm.removeItem(at: directory)
         }
-        let prefs = AppPrefs(fileURL: container.appendingPathComponent("prefs.json"))
+        UserDefaults.standard.set(false, forKey: tipKey)
+        // The working directory's `widgets` are loaded too: only the one here.
+        let widgets = directory.appendingPathComponent("widgets")
+        try fm.createDirectory(at: widgets, withIntermediateDirectories: true)
+        if widget {
+            let source = try XCTUnwrap(WidgetInstallFlow.bundledWidgetDirectory(named: "system"))
+            try fm.copyItem(at: source, to: widgets.appendingPathComponent("system"))
+        }
+        XCTAssertTrue(fm.changeCurrentDirectoryPath(directory.path), file: file, line: line)
+
+        let prefs = AppPrefs(fileURL: directory.appendingPathComponent("prefs.json"))
         let runtime = WidgetRuntime(
             appPrefs: prefs,
-            sharedShelf: SharedShelfPublisher(container: container, reload: {}, placementProbe: nil)
+            sharedShelf: SharedShelfPublisher(
+                container: directory.appendingPathComponent("shared"), reload: {}, placementProbe: nil
+            )
         )
-        XCTAssertTrue(runtime.desktopWidgetsEnabled, "the tip shows only where desktop widgets work")
+        runtime.loadWidgets()
+        XCTAssertEqual(runtime.widgets.isEmpty, !widget, file: file, line: line)
+        XCTAssertTrue(runtime.desktopWidgetsEnabled, "the tip shows only where desktop widgets work",
+                      file: file, line: line)
 
         // The window's minimum size (`HubWindowController`).
         let size = NSSize(width: 840, height: 560)
-        let hosting = NSHostingView(rootView: HubView(runtime: runtime, appPrefs: prefs, model: HubModel(tab: .shelf)))
+        let hosting = NSHostingView(rootView: HubView(runtime: runtime, appPrefs: prefs, model: HubModel(tab: tab)))
         let window = NSWindow(contentRect: NSRect(origin: NSPoint(x: -10_000, y: -10_000), size: size),
                               styleMask: [.titled, .resizable], backing: .buffered, defer: true)
         window.isReleasedWhenClosed = false
         window.contentView = hosting
         addTeardownBlock { @MainActor in window.close() }
         window.setContentSize(size)
+        // The page's own minimum reaches the window only on a later pass.
+        hosting.layoutSubtreeIfNeeded()
+        HubScreenshotMode.settleSplitColumns(in: hosting)
         hosting.layoutSubtreeIfNeeded()
 
-        XCTAssertLessThanOrEqual(hosting.fittingSize.height, size.height)
+        XCTAssertLessThanOrEqual(hosting.fittingSize.height, size.height, file: file, line: line)
     }
 
     private static func splitViews(in view: NSView) -> [NSSplitView] {
