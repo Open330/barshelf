@@ -7617,12 +7617,12 @@
         }
       }
     },
-    "If there is room, check that BarShelf is on under Allow in the Menu Bar in System Settings.": {
+    "If there is room, check that BarShelf is on in Menu Bar settings.": {
       "localizations": {
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "자리가 있는데도 보이지 않으면 시스템 설정의 ‘메뉴 막대에서 허용’에서 BarShelf가 켜져 있는지 확인하세요."
+            "value": "자리가 있는데도 보이지 않으면 메뉴 막대 설정에서 BarShelf가 켜져 있는지 확인하세요."
           }
         }
       }

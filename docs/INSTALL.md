@@ -153,7 +153,7 @@ BarShelf는 실행할 때 GitHub Releases를 조용히 확인한다. 새 버전�
 | 증상 | 해결 |
 |---|---|
 | "확인되지 않은 개발자" 경고 | v0.7.53 이상인지와 `SHA256SUMS`를 확인한 뒤 공식 Releases에서 다시 다운로드. 계속되면 이슈에 macOS 버전과 `spctl -a -vv -t exec BarShelf.app` 결과 첨부 |
-| 아이콘이 안 보임 | 응용 프로그램 폴더에서 BarShelf를 다시 열면 창이 나타난다. 메뉴 막대가 가득 찼거나 노치에 가렸으면 ⌘를 누른 채 다른 아이콘을 밖으로 끌어 자리를 만든다. macOS 26 이상은 **시스템 설정 ▸ 메뉴 막대**의 **메뉴 막대에서 허용**에서 BarShelf가 켜져 있는지도 확인한다 |
+| 아이콘이 안 보임 | 응용 프로그램 폴더에서 BarShelf를 다시 열면 창이 나타난다. 메뉴 막대가 가득 찼거나 노치에 가렸으면 ⌘를 누른 채 다른 아이콘을 밖으로 끌어 자리를 만든다. macOS 26 이상은 **시스템 설정 ▸ 메뉴 막대**의 앱 목록에서 BarShelf가 켜져 있는지도 확인한다. macOS 27.3은 맨 아래 **메뉴 막대 제어 항목…**을 누르면 목록이 나오고, 다른 버전은 **메뉴 막대에서 허용** 아래에 있을 수 있다. 켠 뒤에도 안 보이면 BarShelf를 종료(창에서 ⌘Q)했다가 다시 연다 |
 | 다른 앱의 아이콘이 그대로 있음 | 정상이다. BarShelf는 자기 위젯만 아이콘 하나에 모으고, 다른 앱의 아이콘은 숨기거나 옮기지 않는다 |
 | script 위젯에 "Install Deno" 카드 | `brew install deno` 후 위젯 카드에서 Refresh |
 | 위젯이 안 나타남 | `~/Library/Application Support/barshelf/widgets/<id>/widget.json` 존재 확인 후 `barshelf validate <경로>` |
