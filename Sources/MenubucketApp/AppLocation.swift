@@ -25,13 +25,18 @@ enum AppLocation {
     /// before it ran from where it was downloaded: moved with the button, or by
     /// hand in Finder.
     static func movedToApplications(from previous: String?, appURL: URL, home: URL) -> Bool {
-        guard let previous, appURL.pathExtension == "app" else { return false }
-        let folder = appURL.standardizedFileURL.deletingLastPathComponent().path
-        guard folder == "/Applications" || folder == home.appendingPathComponent("Applications").standardizedFileURL.path
-        else { return false }
+        guard let previous, isInApplications(appURL: appURL, home: home) else { return false }
         return shouldMove(
             appURL: URL(fileURLWithPath: previous), downloads: home.appendingPathComponent("Downloads")
         )
+    }
+
+    /// The Mac's Applications folder or the user's own.
+    static func isInApplications(appURL: URL, home: URL) -> Bool {
+        guard appURL.pathExtension == "app" else { return false }
+        let folder = appURL.standardizedFileURL.deletingLastPathComponent().path
+        return folder == "/Applications"
+            || folder == home.appendingPathComponent("Applications").standardizedFileURL.path
     }
 
     /// Beside the button that does it.

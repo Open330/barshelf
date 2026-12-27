@@ -1,3 +1,4 @@
+import ServiceManagement
 import XCTest
 @testable import MenubucketApp
 
@@ -43,19 +44,42 @@ final class AppLocationTests: XCTestCase {
         XCTAssertFalse(moved(from: "/Users/someone/Downloads/BarShelf.app", to: "/Users/someone/barshelf/dist/BarShelf.app"))
     }
 
-    func testOpenAtLoginIsRegisteredAgainOnlyWhenItIsOn() {
+    @MainActor
+    func testOpenAtLoginFollowsTheMoveAndFinishesAfterAFailure() throws {
         struct Refused: Error {}
-        func calls(isOn: Bool, unregisterFails: Bool = false) -> [String] {
+        let suite = "barshelf-login-item-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        func calls(_ status: SMAppService.Status, failing: String? = nil) -> [String] {
             var calls: [String] = []
+            func call(_ name: String) throws { calls.append(name); if name == failing { throw Refused() } }
             LoginItemMove.follow(
-                isOn: isOn,
-                unregister: { calls.append("unregister"); if unregisterFails { throw Refused() } },
-                register: { calls.append("register") }
+                status: status, defaults: defaults,
+                unregister: { try call("unregister") }, register: { try call("register") }
             )
             return calls
         }
-        XCTAssertEqual(calls(isOn: true), ["unregister", "register"])
-        XCTAssertEqual(calls(isOn: false), [])
-        XCTAssertEqual(calls(isOn: true, unregisterFails: true), ["unregister"])
+        var pending: Bool { defaults.bool(forKey: LoginItemMove.pendingKey) }
+
+        XCTAssertEqual(calls(.notRegistered), [], "off stays off")
+        XCTAssertEqual(calls(.enabled), ["unregister", "register"])
+        XCTAssertFalse(pending)
+
+        // Left off half way: the next launch turns it on again.
+        XCTAssertEqual(calls(.enabled, failing: "register"), ["unregister", "register"])
+        XCTAssertTrue(pending)
+        XCTAssertEqual(calls(.notRegistered), ["register"])
+        XCTAssertFalse(pending)
+
+        // Still naming the old copy: tried again as well.
+        XCTAssertEqual(calls(.enabled, failing: "unregister"), ["unregister"])
+        XCTAssertTrue(pending)
+
+        // The user's own choice ends it.
+        XCTAssertEqual(calls(.requiresApproval), [])
+        XCTAssertFalse(pending)
+        XCTAssertEqual(calls(.enabled, failing: "register"), ["unregister", "register"])
+        LoginItemMove.userDidChoose(defaults: defaults)
+        XCTAssertEqual(calls(.notRegistered), [])
     }
 }

@@ -172,6 +172,7 @@ struct GeneralSettingsPage: View {
             } else {
                 try SMAppService.mainApp.unregister()
             }
+            LoginItemMove.userDidChoose()
             appPrefs.update { $0.launchAtLogin = enabled }
             return nil
         } catch {
