@@ -279,7 +279,8 @@ scripts/render-landing-media.sh film       # 랜딩 필름 (전부에는 포함 
   키노트 톤은 `film-keynote`, 스틸 미리보기는 `film-preview`로 뽑는다.
   README 포스터 `assets/media/film-poster.jpg`는 `film.jpg`를 복사한 것이다.
 
-- 산출물: `hero-menubar.{mp4,webm,jpg}`(히어로), `popup-shelf.{mp4,webm,jpg}`
+- 산출물: `hero-menubar.{mp4,webm,jpg}`(예전 히어로, 지금 페이지에서는 쓰지 않으므로
+  커밋하지 않는다), `popup-shelf.{mp4,webm,jpg}`
   (쇼케이스), `og-image.jpg`, `popover-{light,dark}.png`, `tile-*.png`,
   `builder.png`.
 - 데이터는 번들 위젯의 실제 `workflow.json`을 가짜 소스로 평가한 것이다
@@ -287,5 +288,10 @@ scripts/render-landing-media.sh film       # 랜딩 필름 (전부에는 포함 
   홈 폴더를 쓰므로 내 BarShelf 설정도 건드리지 않는다.
 - 커서·키캡·바탕화면·유리 재질은 연출이다(오프스크린 렌더에는 vibrancy가
   없다). 장면 타이밍과 구성은 `Sources/BarShelfMedia/`에 있다.
+- 첫 화면의 `first-run.{mp4,webm,jpg}`는 렌더가 아니라 **실제 화면 녹화**다.
+  시험용 VM에 공개판을 새로 설치하고, 설정을 마친 직후의 기본 위젯 셋(오늘,
+  시스템, 빠른 선반)을 `screencapture -v -C`로 찍어 1440×900, 약 10초로 자른다.
+  포인터가 이동하는 구간만 빠르게 하고 앱 반응은 실제 속도로 둔다. 영어 화면,
+  단색 바탕으로 찍고 이름·경로·위치가 보이는 창과 바탕화면 위젯은 숨긴다.
 - 결과 프레임을 몇 장 뽑아 확인한 뒤 커밋한다:
-  `ffmpeg -ss 6 -i site/shots/hero-menubar.mp4 -frames:v 1 /tmp/hero.png`
+  `ffmpeg -ss 6 -i site/shots/popup-shelf.mp4 -frames:v 1 /tmp/popup.png`
