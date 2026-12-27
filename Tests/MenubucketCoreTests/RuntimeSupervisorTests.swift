@@ -708,8 +708,14 @@ final class RuntimeSupervisorTests: XCTestCase {
         let clock = ContinuousClock()
         let resumeStart = clock.now
         await supervisor.setTimerActivity(allowing: [widget.id])
-        let resumed = try await waitForActivityTimerFile("ticks", count: 3)
-        XCTAssertTrue(resumed)
+        // Wait for each timer by name: on a slow runner extra repeats could
+        // make up the count before a one-shot timer arrives.
+        let deadline = Date().addingTimeInterval(15)
+        while Date() < deadline, !["once", "at", "repeat"].allSatisfy({ id in
+            activityTimerLines("ticks").contains { $0.contains("\"id\":\"\(id)\"") }
+        }) {
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
         try await Task.sleep(nanoseconds: 100_000_000)
         let firstTicks = activityTimerLines("ticks")
         // The next repeat is due 400 ms after the previous delivery, so a slow
@@ -730,12 +736,18 @@ final class RuntimeSupervisorTests: XCTestCase {
         XCTAssertTrue(activityTimerLines("ticks").last?.contains("\"id\":\"repeat\"") == true)
 
         await supervisor.setTimerActivity(allowing: [])
-        // A timer already delivered to the child's pipe can finish before
-        // the script observes the pause; only later deliveries are forbidden.
-        try await Task.sleep(nanoseconds: 50_000_000)
-        let pausedCount = activityTimerLines("ticks").count
-        try await Task.sleep(nanoseconds: 600_000_000)
-        XCTAssertEqual(activityTimerLines("ticks").count, pausedCount)
+        // The script may still be writing a tick sent before the pause, so
+        // compare when the host sent each tick, not when it was written.
+        let pausedAt = Date().timeIntervalSince1970 * 1000
+        try await Task.sleep(nanoseconds: 650_000_000)
+        struct Tick: Decodable {
+            struct Params: Decodable { let now: Double }
+            let params: Params
+        }
+        for line in activityTimerLines("ticks") {
+            let tick = try JSONDecoder().decode(Tick.self, from: Data(line.utf8))
+            XCTAssertLessThanOrEqual(tick.params.now, pausedAt, "a paused timer must not fire")
+        }
         await supervisor.stopAll()
     }
 
