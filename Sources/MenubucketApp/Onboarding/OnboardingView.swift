@@ -1,12 +1,14 @@
 import AppKit
 import BarShelfAutomation
+import Combine
 import MenubucketCore
 import SwiftUI
 
 /// First run (R13 §4.5): a short window that keeps or drops the starter
 /// widgets, sets a shortcut and login item, and offers a value for the menu
-/// bar — then opens the popup. Shown once, while the starter widgets are new;
-/// closing it at any step counts as done.
+/// bar — then opens the popup. Shown from the launch that adds the
+/// starter widgets until it is finished or closed at any step; quitting
+/// BarShelf leaves it for the next launch.
 @MainActor
 final class OnboardingWindowController: NSObject, NSWindowDelegate {
     static let shared = OnboardingWindowController()
@@ -19,9 +21,19 @@ final class OnboardingWindowController: NSObject, NSWindowDelegate {
     /// turn after layout, so content and footer measurements land as one fit.
     private var requestedHeight: CGFloat?
     private var fitScheduled = false
+    /// AppKit closes the open windows after `willTerminate`: that close is not
+    /// someone finishing setup.
+    private var isQuitting = false
+    private var quitObserver: AnyCancellable?
 
-    /// Opens the welcome window if this is the first launch that seeded the
-    /// starter widgets.
+    init(notifications: NotificationCenter = .default) {
+        super.init()
+        quitObserver = notifications.publisher(for: NSApplication.willTerminateNotification)
+            .sink { [weak self] _ in MainActor.assumeIsolated { self?.isQuitting = true } }
+    }
+
+    /// Opens the welcome window while setup is pending: from the launch that
+    /// seeded the starter widgets until someone finishes or closes it.
     func showIfNeeded(runtime: WidgetRuntime) {
         guard runtime.prefs.welcomePending, window == nil else { return }
         show(runtime: runtime)
@@ -61,6 +73,22 @@ final class OnboardingWindowController: NSObject, NSWindowDelegate {
         window.contentView = hosting
         window.center()
         window.makeKeyAndOrderFront(nil)
+        // At launch macOS does not activate the app yet (seen on 27.3), which
+        // left this window behind the Finder window BarShelf was opened from.
+        window.orderFrontRegardless()
+        activateWhenAllowed(window, attempts: 4)
+    }
+
+    /// Asks again until macOS makes the app active, so the window takes the
+    /// keyboard too; gives up after about a second.
+    private func activateWhenAllowed(_ window: NSWindow, attempts: Int) {
+        guard attempts > 0 else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self, weak window] in
+            guard let self, let window, window === self.window, !NSApp.isActive else { return }
+            NSApp.activate()
+            window.makeKeyAndOrderFront(nil)
+            self.activateWhenAllowed(window, attempts: attempts - 1)
+        }
     }
 
     private func requestFit(height: CGFloat) {
@@ -130,7 +158,9 @@ final class OnboardingWindowController: NSObject, NSWindowDelegate {
 
     func windowWillClose(_ notification: Notification) {
         guard let closing = notification.object as? NSWindow, closing === window else { return }
-        (runtime ?? HubWindowController.shared.runtime)?.prefs.dismissWelcome()
+        if !isQuitting {
+            (runtime ?? HubWindowController.shared.runtime)?.prefs.dismissWelcome()
+        }
         window = nil
         runtime = nil
         requestedHeight = nil
