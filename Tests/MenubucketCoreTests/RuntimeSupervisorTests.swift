@@ -705,17 +705,27 @@ final class RuntimeSupervisorTests: XCTestCase {
         XCTAssertEqual(activityTimerLines("ticks"), [])
         XCTAssertEqual(activityTimerLines("launches").count, 1)
 
+        let clock = ContinuousClock()
+        let resumeStart = clock.now
         await supervisor.setTimerActivity(allowing: [widget.id])
         let resumed = try await waitForActivityTimerFile("ticks", count: 3)
         XCTAssertTrue(resumed)
         try await Task.sleep(nanoseconds: 100_000_000)
         let firstTicks = activityTimerLines("ticks")
-        XCTAssertEqual(firstTicks.count, 3, "missed repeating ticks must coalesce, not replay")
-        for id in ["once", "at", "repeat"] {
-            XCTAssertEqual(firstTicks.filter { $0.contains("\"id\":\"\(id)\"") }.count, 1)
+        // The next repeat is due 400 ms after the previous delivery, so a slow
+        // runner may see more than one. Anything beyond that is a replay.
+        let periodsSinceResume = Int((clock.now - resumeStart) / .milliseconds(400))
+        func firstTickCount(_ id: String) -> Int {
+            firstTicks.filter { $0.contains("\"id\":\"\(id)\"") }.count
         }
+        XCTAssertEqual(firstTickCount("once"), 1)
+        XCTAssertEqual(firstTickCount("at"), 1)
+        XCTAssertGreaterThanOrEqual(firstTickCount("repeat"), 1)
+        XCTAssertLessThanOrEqual(
+            firstTickCount("repeat"), 1 + periodsSinceResume,
+            "missed repeating ticks must coalesce, not replay")
         XCTAssertFalse(firstTicks.contains { $0.contains("cleared") })
-        let repeated = try await waitForActivityTimerFile("ticks", count: 4)
+        let repeated = try await waitForActivityTimerFile("ticks", count: firstTicks.count + 1)
         XCTAssertTrue(repeated, "repeating timers must continue after resuming")
         XCTAssertTrue(activityTimerLines("ticks").last?.contains("\"id\":\"repeat\"") == true)
 
