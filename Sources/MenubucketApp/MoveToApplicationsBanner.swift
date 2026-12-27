@@ -70,12 +70,27 @@ final class AppMover: ObservableObject {
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.createsNewApplicationInstance = true
         do {
-            _ = try await NSWorkspace.shared.openApplication(at: copy, configuration: configuration)
+            let opened = try await NSWorkspace.shared.openApplication(at: copy, configuration: configuration)
             let receipt = await Task.detached { LaunchReceiptStore.waitForRelaunch(replacing: previous) }.value
-            if receipt != nil { NSApp.terminate(nil) }
+            if receipt != nil {
+                await handOver(to: opened)
+                NSApp.terminate(nil)
+            }
         } catch {
             NSLog("barshelf: the copy in Applications did not open: %@", "\(error)")
         }
         return String(localized: "BarShelf is in your Applications folder now, but it did not open. Quit this one and open it from there.")
+    }
+
+    /// Puts the new copy in front before this one quits. macOS brings the
+    /// Finder forward when the active app quits, and the setup window that the
+    /// new copy opened would end up behind the Downloads folder.
+    private static func handOver(to opened: NSRunningApplication) async {
+        guard NSApp.isActive else { return }
+        NSApp.yieldActivation(to: opened)
+        opened.activate(from: .current)
+        for _ in 0..<20 where !opened.isActive {
+            try? await Task.sleep(for: .milliseconds(50))
+        }
     }
 }
