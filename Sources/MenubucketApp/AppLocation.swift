@@ -21,6 +21,19 @@ enum AppLocation {
         return path.hasPrefix(downloads.standardizedFileURL.path + "/")
     }
 
+    /// Whether this copy runs from an Applications folder and the one that ran
+    /// before it ran from where it was downloaded: moved with the button, or by
+    /// hand in Finder.
+    static func movedToApplications(from previous: String?, appURL: URL, home: URL) -> Bool {
+        guard let previous, appURL.pathExtension == "app" else { return false }
+        let folder = appURL.standardizedFileURL.deletingLastPathComponent().path
+        guard folder == "/Applications" || folder == home.appendingPathComponent("Applications").standardizedFileURL.path
+        else { return false }
+        return shouldMove(
+            appURL: URL(fileURLWithPath: previous), downloads: home.appendingPathComponent("Downloads")
+        )
+    }
+
     /// Beside the button that does it.
     static var moveOffer: String {
         String(localized: "BarShelf isn’t in your Applications folder, so updates and Open at login may not work. BarShelf can copy itself there and reopen. You can delete the downloaded one afterwards.")
