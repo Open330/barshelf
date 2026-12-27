@@ -150,8 +150,10 @@ final class UnsavedEditsTests: XCTestCase {
 
     func testMovingToApplicationsSavesBeforeItStartsTheCopyAndQuitsAfter() throws {
         let text = try source("Sources/MenubucketApp/MoveToApplicationsBanner.swift")
-        let positions = try ["UnsavedEdits.save()", "openApplication(at:", "waitForRelaunch(", "terminate(nil) }\n        } catch"]
-            .map { try XCTUnwrap(text.range(of: $0), $0).lowerBound }
-        XCTAssertEqual(positions, positions.sorted())
+        var rest = text[...]
+        for step in ["func moveAndRelaunch(", "UnsavedEdits.save()", "openApplication(at:", "waitForRelaunch(", "if receipt != nil", "handOver(to:", "NSApp.terminate(nil)"] {
+            let found = try XCTUnwrap(rest.range(of: step), "\(step) is missing or out of order")
+            rest = rest[found.upperBound...]
+        }
     }
 }

@@ -92,5 +92,6 @@ final class AppMover: ObservableObject {
         for _ in 0..<20 where !opened.isActive {
             try? await Task.sleep(for: .milliseconds(50))
         }
+        if !opened.isActive { NSLog("barshelf: the copy in Applications did not come to the front") }
     }
 }
