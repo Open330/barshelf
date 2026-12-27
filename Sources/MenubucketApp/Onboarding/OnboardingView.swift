@@ -6,8 +6,9 @@ import SwiftUI
 
 /// First run (R13 §4.5): a short window that keeps or drops the starter
 /// widgets, sets a shortcut and login item, and offers a value for the menu
-/// bar — then opens the popup. Shown once, while the starter widgets are new;
-/// closing it at any step counts as done, quitting BarShelf does not.
+/// bar — then opens the popup. Shown from the launch that adds the
+/// starter widgets until it is finished or closed at any step; quitting
+/// BarShelf leaves it for the next launch.
 @MainActor
 final class OnboardingWindowController: NSObject, NSWindowDelegate {
     static let shared = OnboardingWindowController()
@@ -31,8 +32,8 @@ final class OnboardingWindowController: NSObject, NSWindowDelegate {
             .sink { [weak self] _ in MainActor.assumeIsolated { self?.isQuitting = true } }
     }
 
-    /// Opens the welcome window if this is the first launch that seeded the
-    /// starter widgets.
+    /// Opens the welcome window while setup is pending: from the launch that
+    /// seeded the starter widgets until someone finishes or closes it.
     func showIfNeeded(runtime: WidgetRuntime) {
         guard runtime.prefs.welcomePending, window == nil else { return }
         show(runtime: runtime)
