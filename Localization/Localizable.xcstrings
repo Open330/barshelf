@@ -17176,16 +17176,6 @@
         }
       }
     },
-    "Time to tidy up your menu bar": {
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "메뉴 막대를 정리할 시간입니다"
-          }
-        }
-      }
-    },
     "Tint for %@": {
       "localizations": {
         "ko": {

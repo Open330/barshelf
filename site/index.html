@@ -810,8 +810,8 @@
             <span class="pause-label"><span class="en">Pause film</span><span class="ko">필름 일시정지</span></span>
           </button>
           <span class="visually-hidden" id="film-video-description">
-            <span class="en" lang="en">BarShelf film: a crowded menu bar folds into one cluster; its chips show live readings and open native cards; the shelf is searched from the keyboard; a CLI's JSON becomes a widget; widgets sit on the desktop and in a dock that switches profiles; a widget asks for permission before it runs</span>
-            <span class="ko" lang="ko">복잡한 메뉴 막대를 아이콘 하나에 모읍니다. 위젯의 현재 값을 보고 카드를 열며, 키보드로 선반을 검색합니다. 명령줄에서 나온 JSON으로 위젯을 만들고, 데스크톱과 Dock에 위젯을 표시합니다. 위젯은 필요한 권한을 요청한 뒤 실행됩니다.</span>
+            <span class="en" lang="en">BarShelf film: a row of menu bar readings becomes one BarShelf cluster; its chips show live readings and open native cards; the shelf is searched from the keyboard; a CLI's JSON becomes a widget; widgets sit on the desktop and in a dock that switches profiles; a widget asks for permission before it runs</span>
+            <span class="ko" lang="ko">메뉴 막대에 흩어져 있던 정보를 BarShelf 위젯으로 모읍니다. 위젯의 현재 값을 보고 카드를 열며, 키보드로 선반을 검색합니다. 명령줄에서 나온 JSON으로 위젯을 만들고, 데스크톱과 Dock에 위젯을 표시합니다. 위젯은 필요한 권한을 요청한 뒤 실행됩니다.</span>
           </span>
           <video id="film-video" aria-hidden="true" muted loop playsinline preload="none" poster="shots/film.jpg" width="1920" height="1080"
                  aria-labelledby="film-video-description">
@@ -826,7 +826,7 @@
         <details class="film-transcript">
           <summary><span class="en">Read the film scene by scene</span><span class="ko">필름 장면별 설명 읽기</span></summary>
           <ol class="en">
-            <li>“Menu bar chaos?” and “Fold it.” A row of menu bar items folds into the BarShelf cluster.</li>
+            <li>“Menu bar chaos?” and “Fold it.” An illustrated row of menu bar items folds into the BarShelf cluster: the readings move to BarShelf’s own widgets. BarShelf does not hide other apps’ icons.</li>
             <li>“Glance.” Hover over the System chip to read current CPU usage. “Click.” Open a card to see readings such as the CPU temperature and its trend.</li>
             <li>“Search. Swipe. Arrow keys.” Open the shelf, swipe between the Today and System pages, and search for <code>cpu</code>. The result list includes CPU and individual performance cores.</li>
             <li>“CLI to widget.” The Terminal runs <code>aas usage --json</code>. The output includes an account and its usage. A workflow reads that output and the widget displays usage meters with reset times.</li>
@@ -834,7 +834,7 @@
             <li>“Asks first.” The Keep Awake card requests permission to run <code>osascript -l JavaScript ./keep-awake.js</code> and read <code>~/Library/Application Support/PowerDisplayGuard</code>. Choose <strong>Deny</strong> or <strong>Allow</strong>. The audit log then records the approval, command execution, folder read, and a later narrowing of permissions. <a href="/guides/permissions-and-troubleshooting/">Review or restore widget permissions</a>. The closing screen shows <code>brew install --cask open330/tap/barshelf</code>. <a href="#install">Open the installation commands</a>.</li>
           </ol>
           <ol class="ko">
-            <li>여러 아이콘이 늘어선 메뉴 막대를 보여 준 뒤 BarShelf 아이콘 하나로 모읍니다.</li>
+            <li>메뉴 막대에 늘어선 여러 정보가 BarShelf 위젯으로 모이는 모습을 그림으로 보여 줍니다. 실제로 다른 앱의 아이콘을 숨기지는 않습니다.</li>
             <li>시스템 위젯에 포인터를 올려 현재 CPU 사용률을 읽습니다. 카드를 열면 CPU 온도와 변화 추이 같은 자세한 값이 보입니다.</li>
             <li>선반을 열고 옆으로 쓸어넘겨 오늘 페이지와 시스템 페이지 사이를 이동합니다. <code>cpu</code>를 검색하면 CPU 전체와 개별 성능 코어가 나오고, 화살표 키로 결과를 고를 수 있습니다.</li>
             <li>터미널에서 <code>aas usage --json</code>을 실행하면 계정과 사용량이 출력됩니다. 워크플로가 이 출력을 읽고 위젯은 사용량 막대와 초기화 시간을 표시합니다.</li>

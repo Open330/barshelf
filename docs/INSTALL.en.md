@@ -55,8 +55,12 @@ brew install open330/tap/barshelf-cli
 ```
 
 Or download `barshelf-cli-<version>-arm64.tar.gz` from the same release, unpack
-it, and move `barshelf` and `bsf` to a folder on your `PATH`, such as
-`/usr/local/bin`. `barshelf upgrade` updates both the command and the app.
+it, and move `barshelf` and `bsf` to a folder you own that is on your `PATH`,
+such as `~/.local/bin`.
+
+To update, run `brew upgrade barshelf-cli` if Homebrew installed it, or
+`barshelf upgrade` if you downloaded it. `barshelf upgrade` also updates a
+downloaded copy of the app.
 
 ## Build from source
 

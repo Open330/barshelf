@@ -754,7 +754,7 @@ struct RootView: View {
             .padding(.top, Spacing.xs)
             EmptyStateView(
                 symbol: "tray.full",
-                title: String(localized: "Time to tidy up your menu bar"),
+                title: String(localized: "Your shelf is empty"),
                 message: String(localized: "The readings you check all day,\nin one popup of widgets."),
                 size: .page
             ) {
