@@ -55,7 +55,27 @@ final class AppRelocationTests: XCTestCase {
         XCTAssertEqual(try String(contentsOf: existing, encoding: .utf8), "other")
     }
 
+    /// Unzipping a second download names it "BarShelf 2.app".
+    func testARenamedDownloadStillFindsTheAppAlreadyThere() throws {
+        let renamed = root.appendingPathComponent("Downloads/BarShelf 2.app")
+        try FileManager.default.moveItem(at: app, to: renamed)
+        app = renamed
+        let copy = try AppRelocation.copy(app: app, to: applications, team: nil)
+        XCTAssertEqual(copy.lastPathComponent, "BarShelf.app")
+        assertFails(.alreadyThere)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: applications.path), ["BarShelf.app"])
+    }
+
+    func testQuarantineComesOffTheAppAndEverythingInIt() {
+        let binary = app.appendingPathComponent("Contents/MacOS/barshelf-app")
+        XCTAssertTrue(isQuarantined(app) && isQuarantined(binary))
+        AppRelocation.removeQuarantine(from: app)
+        XCTAssertFalse(isQuarantined(app))
+        XCTAssertFalse(isQuarantined(binary))
+    }
+
     func testAFolderThisUserCannotWriteToIsSaidSo() throws {
+        try XCTSkipIf(geteuid() == 0, "root can write anywhere")
         try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: applications.path)
         assertFails(.notWritable)
     }

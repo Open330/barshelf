@@ -64,13 +64,15 @@ package struct AutomationHelperChannel: Sendable {
         return try? JSONDecoder().decode(type, from: data)
     }
 
-    /// Version and source commit of the running build. A helper left over
-    /// from another build is replaced rather than adopted.
+    /// Version, source commit and place of the running build. A helper left
+    /// over from another one is replaced rather than adopted: after BarShelf
+    /// copies itself to Applications, the download's helper would otherwise
+    /// keep running from there, and reopen that one after a crash.
     package static var currentBuild: String {
         let info = Bundle.main.infoDictionary ?? [:]
         let version = info["CFBundleShortVersionString"] as? String ?? "dev"
         let commit = info["BarShelfSourceCommit"] as? String ?? "unknown"
-        return "\(version)+\(commit)"
+        return "\(version)+\(commit)@\(Bundle.main.bundlePath)"
     }
 
     package static func isAlive(_ pid: Int32) -> Bool {

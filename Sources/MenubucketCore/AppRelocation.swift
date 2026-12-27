@@ -18,6 +18,11 @@ public enum AppRelocation {
         case copyFailed(String)
     }
 
+    /// The name it gets there. Not the running app's: unzipping a second
+    /// download makes "BarShelf 2.app", which would sit beside an older
+    /// BarShelf.app instead of finding it.
+    static let appName = "BarShelf.app"
+
     /// - Parameter team: the running build's Developer ID team. The copy must
     ///   carry it, and then loses the quarantine mark: macOS cleared this same
     ///   build when it was opened. Without a team (a local build) the mark, if
@@ -25,7 +30,7 @@ public enum AppRelocation {
     /// - Returns: the app in `folder`. On failure `folder` is as it was.
     public static func copy(app: URL, to folder: URL, team: String?) throws -> URL {
         let files = FileManager.default
-        let destination = folder.appendingPathComponent(app.lastPathComponent)
+        let destination = folder.appendingPathComponent(appName)
         guard !files.fileExists(atPath: destination.path) else { throw Failure.alreadyThere }
         guard files.isWritableFile(atPath: folder.path) else { throw Failure.notWritable }
         do {
@@ -34,7 +39,7 @@ public enum AppRelocation {
                 for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: destination, create: true
             )
             defer { try? files.removeItem(at: staging) }
-            let staged = staging.appendingPathComponent(app.lastPathComponent)
+            let staged = staging.appendingPathComponent(appName)
             try files.copyItem(at: app, to: staged)
             if let team {
                 let status = CodeSignature.verify(staged, signedBy: team)
@@ -54,7 +59,7 @@ public enum AppRelocation {
         }
     }
 
-    private static func removeQuarantine(from bundle: URL) {
+    static func removeQuarantine(from bundle: URL) {
         let name = "com.apple.quarantine"
         removexattr(bundle.path, name, XATTR_NOFOLLOW)
         let contents = FileManager.default.enumerator(at: bundle, includingPropertiesForKeys: nil)

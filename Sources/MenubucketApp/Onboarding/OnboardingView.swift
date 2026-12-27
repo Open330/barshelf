@@ -183,6 +183,7 @@ struct OnboardingView: View {
     let finish: (Bool) -> Void
 
     @ObservedObject private var hotkey = HotkeyRegistrationCoordinator.shared
+    @ObservedObject private var mover = AppMover.shared
     @State private var step: Step
     @State private var loginError: String?
     /// Why adding System for the menu bar step failed, if it did.
@@ -221,6 +222,7 @@ struct OnboardingView: View {
     var body: some View {
         // Korean wraps between words here too (`wordBreakingTypesetting`).
         bodyContent.wordBreakingTypesetting()
+            .disabled(mover.isMoving)
     }
 
     @ViewBuilder private var bodyContent: some View {

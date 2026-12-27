@@ -147,4 +147,11 @@ final class UnsavedEditsTests: XCTestCase {
         let open = try XCTUnwrap(body.range(of: "openApplication(at:"))
         XCTAssertLessThan(save.lowerBound, open.lowerBound)
     }
+
+    func testMovingToApplicationsSavesBeforeItStartsTheCopyAndQuitsAfter() throws {
+        let text = try source("Sources/MenubucketApp/MoveToApplicationsBanner.swift")
+        let positions = try ["UnsavedEdits.save()", "openApplication(at:", "waitForRelaunch(", "terminate(nil) }\n        } catch"]
+            .map { try XCTUnwrap(text.range(of: $0), $0).lowerBound }
+        XCTAssertEqual(positions, positions.sorted())
+    }
 }

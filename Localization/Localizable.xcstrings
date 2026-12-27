@@ -10013,6 +10013,17 @@
         }
       }
     },
+    "Moving…": {
+      "comment": "Button while BarShelf copies itself to Applications",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "옮기는 중…"
+          }
+        }
+      }
+    },
     "Moving and focusing windows works in the apps set to Always. To add or change one, click ⓘ next to BarShelf in the list.": {
       "localizations": {
         "ko": {

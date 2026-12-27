@@ -15,10 +15,12 @@ struct HubView: View {
     /// The gallery keeps its own registry model; created once and reused so a
     /// re-visit to the Gallery section does not re-fetch the index every time.
     @StateObject private var galleryModel = GalleryModel()
+    @ObservedObject private var mover = AppMover.shared
 
     var body: some View {
         // Korean wraps between words here too (`wordBreakingTypesetting`).
         bodyContent.wordBreakingTypesetting()
+            .disabled(mover.isMoving)
     }
 
     @ViewBuilder private var bodyContent: some View {
