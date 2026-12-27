@@ -90,8 +90,9 @@ struct MenuBarHiddenBanner: View {
     var padded = false
     let widgetName: (String) -> String?
 
-    /// macOS 26 added a switch per app in System Settings ▸ Menu Bar: under
-    /// Allow in the Menu Bar, or on 27.3 behind Menu Bar Controls…
+    /// macOS 26 added a switch per app in System Settings ▸ Menu Bar. On 27.3
+    /// it is behind Menu Bar Controls…; other versions may list it under
+    /// Allow in the Menu Bar (not checked).
     static var menuBarHasSwitches: Bool {
         if #available(macOS 26, *) { return true }
         return false
@@ -104,7 +105,7 @@ struct MenuBarHiddenBanner: View {
     static func mainHiddenMessage(menuBarHasSwitches: Bool) -> String {
         let noRoom = String(localized: "The BarShelf icon is hidden: the menu bar is full, or the icon is behind the camera notch. Hold ⌘ and drag other icons out of the menu bar to make room, or quit apps that put icons there. Opening BarShelf from Finder or Spotlight always brings back this window.")
         guard menuBarHasSwitches else { return noRoom }
-        return noRoom + " " + String(localized: "If there is room, check that BarShelf is on in Menu Bar settings.")
+        return noRoom + " " + String(localized: "If there is room, check that BarShelf is on in System Settings ▸ Menu Bar.")
     }
 
     var body: some View {
