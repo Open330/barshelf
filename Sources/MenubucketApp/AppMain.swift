@@ -42,10 +42,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // exists, so the receipt attests to the thing a user would look for
         // rather than to a process having been created. An updater waits for
         // it before quitting the build it replaced; see `LaunchReceipt`.
+        let previousPath = LaunchReceiptStore.read()?.bundlePath
         LaunchReceiptStore.write(
             version: AppVersionInfo.current.version,
             bundlePath: Bundle.main.bundleURL.path
         )
+        LoginItemMove.followIfMoved(from: previousPath)
         // After the receipt: starting or adopting the helper can wait on
         // another process for seconds, and an updater that is watching for
         // the receipt would count a slow start as a failed one.
