@@ -108,7 +108,7 @@ struct GeneralSettingsPage: View {
                 }
                 .accessibilityLabel("Open at login")
                 if AppLocation.shouldMoveToApplications {
-                    StatusBanner(tone: .warning, message: AppLocation.moveAdvice)
+                    MoveToApplicationsBanner()
                 }
                 if let launchError {
                     LoginItemErrorBanner(error: launchError) {

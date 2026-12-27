@@ -21,6 +21,12 @@ enum AppLocation {
         return path.hasPrefix(downloads.standardizedFileURL.path + "/")
     }
 
+    /// Beside the button that does it.
+    static var moveOffer: String {
+        String(localized: "BarShelf isn’t in your Applications folder, so updates and Open at login may not work. BarShelf can copy itself there and reopen. You can delete the downloaded one afterwards.")
+    }
+
+    /// How to do it by hand.
     static var moveAdvice: String {
         String(localized: "BarShelf isn’t in your Applications folder, so updates and Open at login may not work. Quit BarShelf, drag it to Applications in Finder, then open it from there.")
     }

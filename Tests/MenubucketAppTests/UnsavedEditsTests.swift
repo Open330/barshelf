@@ -147,4 +147,13 @@ final class UnsavedEditsTests: XCTestCase {
         let open = try XCTUnwrap(body.range(of: "openApplication(at:"))
         XCTAssertLessThan(save.lowerBound, open.lowerBound)
     }
+
+    func testMovingToApplicationsSavesBeforeItStartsTheCopyAndQuitsAfter() throws {
+        let text = try source("Sources/MenubucketApp/MoveToApplicationsBanner.swift")
+        var rest = text[...]
+        for step in ["func moveAndRelaunch(", "UnsavedEdits.save()", "openApplication(at:", "waitForRelaunch(", "if receipt != nil", "handOver(to:", "NSApp.terminate(nil)"] {
+            let found = try XCTUnwrap(rest.range(of: step), "\(step) is missing or out of order")
+            rest = rest[found.upperBound...]
+        }
+    }
 }

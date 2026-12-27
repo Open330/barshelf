@@ -183,6 +183,7 @@ struct OnboardingView: View {
     let finish: (Bool) -> Void
 
     @ObservedObject private var hotkey = HotkeyRegistrationCoordinator.shared
+    @ObservedObject private var mover = AppMover.shared
     @State private var step: Step
     @State private var loginError: String?
     /// Why adding System for the menu bar step failed, if it did.
@@ -221,6 +222,7 @@ struct OnboardingView: View {
     var body: some View {
         // Korean wraps between words here too (`wordBreakingTypesetting`).
         bodyContent.wordBreakingTypesetting()
+            .disabled(mover.isMoving)
     }
 
     @ViewBuilder private var bodyContent: some View {
@@ -281,11 +283,9 @@ struct OnboardingView: View {
     private var welcomeStep: some View {
         title("Welcome to BarShelf", "One icon for your whole menu bar — and for everything that never had one.")
         if AppLocation.shouldMoveToApplications {
-            // First, before anything is set up: quitting here keeps this
-            // window for the next launch.
-            StatusBanner(tone: .warning, message: AppLocation.moveAdvice) {
-                Button("Quit BarShelf") { NSApp.terminate(nil) }
-            }
+            // First, before anything is set up: the copy that opens from
+            // Applications shows this window again.
+            MoveToApplicationsBanner()
         }
         OnboardingHeroScene()
             .padding(.top, Spacing.xs)
