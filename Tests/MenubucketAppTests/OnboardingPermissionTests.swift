@@ -102,6 +102,27 @@ final class OnboardingPermissionTests: XCTestCase {
     }
 
     @MainActor
+    func testQuittingKeepsSetupForTheNextLaunchAndClosingEndsIt() throws {
+        let (runtime, _) = try onboardingFixture(widget: "today")
+        defer { runtime.prefs.dismissWelcome() }
+
+        for quitting in [true, false] {
+            runtime.prefs.markWelcomePending()
+            let before = NSApp.windows
+            let notifications = NotificationCenter()
+            let controller = OnboardingWindowController(notifications: notifications)
+            controller.showIfNeeded(runtime: runtime)
+            let window = try XCTUnwrap(NSApp.windows.first { !before.contains($0) && $0.delegate === controller })
+            XCTAssertTrue(window.isVisible)
+
+            // The order AppKit uses when the app quits.
+            if quitting { notifications.post(name: NSApplication.willTerminateNotification, object: NSApp) }
+            window.close()
+            XCTAssertEqual(runtime.prefs.welcomePending, quitting)
+        }
+    }
+
+    @MainActor
     func testPendingWeatherMenuBarChoiceCanBeUndoneBeforeAllowing() throws {
         let (runtime, _) = try onboardingFixture(widget: "weather")
         let weather = try XCTUnwrap(runtime.menuBarCandidates.first { $0.id == OnboardingView.weatherID })
