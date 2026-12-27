@@ -88,4 +88,15 @@ final class MenuBarVisibilityTests: XCTestCase {
         MenuBarController.keepingSavedPosition(of: "cpu", in: defaults) { defaults.set(200.0, forKey: key) }
         XCTAssertEqual(defaults.double(forKey: key), 200, "a newer position stays")
     }
+
+    /// Only macOS 26 and later has a switch that hides an app's item, so only
+    /// there does the message send someone to it.
+    @MainActor
+    func testHiddenIconMessageNamesTheSwitchOnlyWhereThereIsOne() {
+        let before = MenuBarHiddenBanner.mainHiddenMessage(menuBarHasSwitches: false)
+        let after = MenuBarHiddenBanner.mainHiddenMessage(menuBarHasSwitches: true)
+        XCTAssertFalse(before.contains("Allow in the Menu Bar"))
+        XCTAssertTrue(after.hasPrefix(before))
+        XCTAssertTrue(after.contains("Allow in the Menu Bar"))
+    }
 }

@@ -93,13 +93,8 @@ final class StringCatalogTests: XCTestCase {
             ("Automation", "자동화"),
             ("메뉴바", "메뉴 막대"),
         ]
-        // Keys allowed to keep a banned word, with the reason. Keep it short.
-        let exceptions: [String: String] = [
-            "One icon for your whole menu bar — and for everything that never had one.":
-                "The approved Korean tagline keeps 메뉴바 (2026-11-12).",
-        ]
         var offending: [String] = []
-        for entry in try liveEntries() where exceptions[entry.key] == nil {
+        for entry in try liveEntries() {
             for value in entry.korean {
                 for rule in banned where value.contains(rule.word) {
                     offending.append("\(entry.key) → \(value) (“\(rule.word)”: use \(rule.use))")
