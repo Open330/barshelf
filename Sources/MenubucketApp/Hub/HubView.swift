@@ -132,6 +132,7 @@ struct HubView: View {
                 .onChange(of: model.gallerySearch) { takeGallerySearch() }
         case .create:
             HubCreateView(runtime: runtime) { model.tab = .shelf }
+                .takingOfferedSize()
         case .automation:
             AutomationSettingsPage()
         case .general:
@@ -218,5 +219,22 @@ struct HubCreateView: View {
                     onFinished()
                 }
             }
+    }
+}
+
+extension View {
+    /// Takes the size it is offered and asks for none, for a page that is not
+    /// a form or a scroll view as a whole.
+    ///
+    /// The split view measures a page at no width. Text that keeps its height
+    /// then wraps after every letter, and that height, passed on, is more than
+    /// the window has: on macOS 27 it pushed the whole Shelf out of view. The
+    /// Shelf's ideal width, every page in one row, likewise pushes the sidebar
+    /// and the inspector off the window.
+    func takingOfferedSize() -> some View {
+        frame(
+            minWidth: 0, idealWidth: 0, maxWidth: .infinity,
+            minHeight: 0, idealHeight: 0, maxHeight: .infinity, alignment: .top
+        )
     }
 }
