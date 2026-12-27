@@ -6368,6 +6368,16 @@
         }
       }
     },
+    "Everything you check, behind one menu bar icon": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "자주 보는 것들을 메뉴 막대 아이콘 하나에"
+          }
+        }
+      }
+    },
     "Exact location (latitude and longitude)": {
       "localizations": {
         "ko": {
@@ -7603,6 +7613,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "칩이 여러 개인 위젯은 첫 번째 칩의 아이콘만 바뀝니다."
+          }
+        }
+      }
+    },
+    "If there is room, check that BarShelf is on under Allow in the Menu Bar in System Settings.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "자리가 있는데도 보이지 않으면 시스템 설정의 ‘메뉴 막대에서 허용’에서 BarShelf가 켜져 있는지 확인하세요."
           }
         }
       }
@@ -9443,6 +9463,16 @@
         }
       }
     },
+    "Menu Bar Settings…": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "메뉴 막대 설정…"
+          }
+        }
+      }
+    },
     "Menu bar icon": {
       "localizations": {
         "ko": {
@@ -10013,6 +10043,16 @@
         }
       }
     },
+    "Moving and focusing windows works in the apps set to Always. To add or change one, click ⓘ next to BarShelf in the list.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "창 이동과 전환은 ‘항상’으로 설정한 앱에서 작동합니다. 앱을 추가하거나 바꾸려면 목록에서 BarShelf 옆의 ⓘ를 클릭하세요."
+          }
+        }
+      }
+    },
     "Moving…": {
       "comment": "Button while BarShelf copies itself to Applications",
       "localizations": {
@@ -10020,16 +10060,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "옮기는 중…"
-          }
-        }
-      }
-    },
-    "Moving and focusing windows works in the apps set to Always. To add or change one, click ⓘ next to BarShelf in the list.": {
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "창 이동과 전환은 ‘항상’으로 설정한 앱에서 작동합니다. 앱을 추가하거나 바꾸려면 목록에서 BarShelf 옆의 ⓘ를 클릭하세요."
           }
         }
       }
@@ -10851,16 +10881,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "선반에서"
-          }
-        }
-      }
-    },
-    "One icon for your whole menu bar — and for everything that never had one.": {
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "메뉴바 전체를 아이콘 하나에. 메뉴바가 없던 도구까지."
           }
         }
       }

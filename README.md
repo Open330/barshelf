@@ -4,10 +4,10 @@
 
 # BarShelf
 
-**One icon for your whole menu bar — and for everything that never had one.**
+**Everything you check, behind one menu bar icon**
 
-Weather, calendar, battery, system stats, passwords, usage meters: tidy them
-behind one macOS menu bar icon. Tools with no menu bar app of their own — a
+Weather, calendar, battery, system stats, passwords, usage meters: native
+widgets in one macOS menu bar popup. Tools with no menu bar app of their own — a
 script, a command-line tool, a web page's data — show up there too.
 
 [![Platform](https://img.shields.io/badge/macOS-14%2B-000000?logo=apple&logoColor=white)](https://www.apple.com/macos/)
@@ -17,9 +17,9 @@ script, a command-line tool, a web page's data — show up there too.
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 [**Download**](https://github.com/Open330/barshelf/releases/latest) ·
-[**Getting Started**](docs/GETTING-STARTED.md) ·
+[**Getting Started**](https://barshelf.jiun.dev/guides/start-here/) ·
 [**Featured Widgets**](docs/widgets/README.md) ·
-[**Build a Widget**](docs/WIDGET-SPEC.md) ·
+[**Build a Widget**](https://barshelf.jiun.dev/guides/build-a-widget/) ·
 [**Publish**](docs/PUBLISHING.md)
 
 <a href="https://barshelf.jiun.dev/#film"><img src="assets/media/film-poster.jpg" width="640" alt="BarShelf film: the menu bar cluster with the System card open. Click to watch on barshelf.jiun.dev" /></a>
@@ -33,9 +33,12 @@ script, a command-line tool, a web page's data — show up there too.
 ## Why BarShelf
 
 Your most-checked things are scattered: a dozen menu bar icons, browser tabs,
-apps you keep open just to look. BarShelf is a menu bar for your menu bar. It
-collects them into **one icon and one popup** of native widgets. Start with the
-ready-made ones in the gallery; there is nothing to write.
+apps you keep open just to look. BarShelf shows them as native widgets behind
+**one icon, in one popup**. Start with the ready-made ones in the gallery; there
+is nothing to write.
+
+BarShelf doesn't hide or move other apps' menu bar icons. When one of its
+widgets does the job of an app you kept for its icon, you can quit that app.
 
 - **🪟 One icon, many widgets**: pages, trackpad swipe, a pinned row, and ⌘F search.
 - **🧺 Ready-made widgets**: 40+ in the gallery, from the weather, your
@@ -84,7 +87,8 @@ BarShelf checks for updates itself and can install them in place — only when
 the download is signed by the same Developer ID as the running build. Homebrew
 installs are left to `brew upgrade --cask barshelf`.
 
-Full guide, `barshelf` CLI, and troubleshooting: **[docs/INSTALL.md](docs/INSTALL.md)**.
+Full guide, `barshelf` CLI, and what to do when you can't find the icon:
+**[docs/INSTALL.en.md](docs/INSTALL.en.md)** ([한국어](docs/INSTALL.md)).
 
 > Requires macOS 14+ on Apple Silicon. The few widgets that run a script also
 > need [Deno](https://deno.land) (`brew install deno`); the gallery marks them.
@@ -318,18 +322,18 @@ Reference: **[docs/CLI.md](docs/CLI.md)**.
 
 | Doc | Contents |
 |---|---|
-| [Getting Started](docs/GETTING-STARTED.md) | Install, first widget, the bundled examples |
-| [Install](docs/INSTALL.md) | Release install, `barshelf`, source build, troubleshooting |
-| [Installing Widgets](docs/INSTALLING-WIDGETS.md) | Installing from a GitHub URL, archive, deep link, or the CLI |
+| [Getting Started](https://barshelf.jiun.dev/guides/start-here/) | Install, first shelf ([longer guide in Korean](docs/GETTING-STARTED.md)) |
+| [Install](docs/INSTALL.en.md) | Release install, `barshelf`, source build, troubleshooting ([한국어](docs/INSTALL.md)) |
+| [Installing Widgets](docs/INSTALLING-WIDGETS.md) | Installing from a GitHub URL, archive, deep link, or the CLI (in Korean) |
 | [Dock](docs/DOCK.md) | The optional BarShelf Dock, profiles, and Apple Dock switching |
 | [Automation](docs/AUTOMATION.md) | Keyboard and window extensions, Hammerspoon and Karabiner import |
-| [Widget Spec](docs/WIDGET-SPEC.md) | `widget.json`, UINode nodes, actions, refresh, permissions |
+| [Widget Spec](docs/WIDGET-SPEC.md) | `widget.json`, UINode nodes, actions, refresh, permissions (in Korean) |
 | [Agents](docs/AGENTS.md) | Self-contained widget-authoring spec for LLM agents (also `barshelf agent-spec`) |
-| [Workflow DSL](docs/WORKFLOW.md) | Sources, transforms, interpolation, built-ins, `forEach` |
-| [Script Runtime](docs/SCRIPT-RUNTIME.md) | Deno JSON-RPC protocol, `barshelf.*` SDK, sandboxing |
-| [Publishing](docs/PUBLISHING.md) | Repo layout, install badges, registry submission |
-| [Registry](docs/REGISTRY.md) | The curated gallery index and how to list a widget |
-| [CLI](docs/CLI.md) | CLI reference |
+| [Workflow DSL](docs/WORKFLOW.md) | Sources, transforms, interpolation, built-ins, `forEach` (in Korean) |
+| [Script Runtime](docs/SCRIPT-RUNTIME.md) | Deno JSON-RPC protocol, `barshelf.*` SDK, sandboxing (in Korean) |
+| [Publishing](docs/PUBLISHING.md) | Repo layout, install badges, registry submission (in Korean) |
+| [Registry](docs/REGISTRY.md) | The curated gallery index and how to list a widget (in Korean) |
+| [CLI](docs/CLI.md) | CLI reference (in Korean) |
 | [Privacy](docs/PRIVACY.md) | Local data, widget permissions, network access, support contact |
 
 JSON Schemas: [`widget-0.1.json`](schema/widget-0.1.json) ·

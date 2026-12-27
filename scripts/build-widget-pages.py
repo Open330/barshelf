@@ -647,7 +647,7 @@ def document(*, title: str, title_ko: str, description: str, path: str, image: s
       <a href="{gallery_path}" data-gallery-back>{localized("Widgets")}</a>
       <a href="/guides/">{localized("Guides", "가이드")}</a>
       <a href="{REPO_URL}" rel="noopener">GitHub</a>
-      <a href="{REPO_URL}/blob/main/docs/GETTING-STARTED.md" rel="noopener">{localized("Docs", "문서")}</a>
+      <a href="/guides/start-here/" rel="noopener">{localized("Docs", "문서")}</a>
       <a href="{REPO_URL}/blob/main/docs/PRIVACY.md" rel="noopener">{localized("Privacy")}</a>
       <span class="spacer"></span>
       <span>MIT © Jiun Bae</span>

@@ -728,9 +728,9 @@ struct RootView: View {
 
     // MARK: - Empty state
 
-    /// GETTING-STARTED guide on GitHub (opened from onboarding CTAs).
+    /// The start guide on the website, in English and Korean.
     static let gettingStartedURL = URL(
-        string: "https://github.com/Open330/barshelf/blob/main/docs/GETTING-STARTED.md"
+        string: "https://barshelf.jiun.dev/guides/start-here/"
     )!
 
     /// The welcome card sits above the seeded `hello` widget ("Everyday" panel);
