@@ -17,6 +17,8 @@ Review or change a decision in the BarShelf window under **Settings → Privacy*
 
 ## Pick a fix based on what you see
 
+- **The BarShelf icon is not in the menu bar.** Open **BarShelf** again from **Applications** to show its window. If the menu bar is full or the icon is behind the camera notch, hold **⌘** and drag other icons out. On macOS 26 or later, also open **System Settings → Menu Bar** and check that BarShelf is on under **Allow in the Menu Bar**.
+- **Other apps’ icons are still in the menu bar.** BarShelf shows its own widgets behind one icon. It does not hide or move other apps’ icons.
 - **The browser did not open BarShelf.** Open the app from Applications, then choose **⋯ → Add Widget…**. Find the widget by name or use **Install from URL…** with the source URL or archive. If you still need the app, [follow the initial setup](/guides/start-here/).
 - **The card is waiting for permission.** Review its access request or open **Settings → Privacy** to see your past decision. Try a widget with fewer requirements if you prefer to leave the request denied.
 - **A script reports a missing runtime or command.** Check the widget’s **Requires** list. TypeScript script widgets need Deno, and some also need a separate CLI. After installing the dependency, use **Retry** or **⌘R**.

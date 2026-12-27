@@ -281,7 +281,7 @@ struct OnboardingView: View {
 
     @ViewBuilder
     private var welcomeStep: some View {
-        title("Welcome to BarShelf", "One icon for your whole menu bar — and for everything that never had one.")
+        title("Welcome to BarShelf", "Everything you check, behind one menu bar icon")
         if AppLocation.shouldMoveToApplications {
             // First, before anything is set up: the copy that opens from
             // Applications shows this window again.

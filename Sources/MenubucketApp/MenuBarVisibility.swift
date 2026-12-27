@@ -90,13 +90,34 @@ struct MenuBarHiddenBanner: View {
     var padded = false
     let widgetName: (String) -> String?
 
+    /// macOS 26 added a switch per app: System Settings ▸ Menu Bar ▸ Allow in
+    /// the Menu Bar.
+    static var menuBarHasSwitches: Bool {
+        if #available(macOS 26, *) { return true }
+        return false
+    }
+
+    static let menuBarSettingsURL = URL(string: "x-apple.systempreferences:com.apple.ControlCenter-Settings.extension")!
+
+    /// What to do about a hidden icon, with the switch mentioned where macOS
+    /// has one.
+    static func mainHiddenMessage(menuBarHasSwitches: Bool) -> String {
+        let noRoom = String(localized: "The BarShelf icon is hidden: the menu bar is full, or the icon is behind the camera notch. Hold ⌘ and drag other icons out of the menu bar to make room, or quit apps that put icons there. Opening BarShelf from Finder or Spotlight always brings back this window.")
+        guard menuBarHasSwitches else { return noRoom }
+        return noRoom + " " + String(localized: "If there is room, check that BarShelf is on under Allow in the Menu Bar in System Settings.")
+    }
+
     var body: some View {
         if visibility.mainHidden {
             StatusBanner(
                 tone: .warning,
-                message: String(localized: "The BarShelf icon is hidden: the menu bar is full, or the icon is behind the camera notch. Hold ⌘ and drag other icons out of the menu bar to make room, or quit apps that put icons there. Opening BarShelf from Finder or Spotlight always brings back this window."),
+                message: Self.mainHiddenMessage(menuBarHasSwitches: Self.menuBarHasSwitches),
                 symbol: "menubar.rectangle"
-            ) { EmptyView() }
+            ) {
+                if Self.menuBarHasSwitches {
+                    Button("Menu Bar Settings…") { NSWorkspace.shared.open(Self.menuBarSettingsURL) }
+                }
+            }
             .padding(padded ? [.horizontal, .top] : [], Spacing.m)
         }
         let names = visibility.hiddenWidgetIDs.compactMap(widgetName)
