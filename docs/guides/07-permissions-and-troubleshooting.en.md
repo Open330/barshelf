@@ -17,7 +17,7 @@ Review or change a decision in the BarShelf window under **Settings → Privacy*
 
 ## Pick a fix based on what you see
 
-- **The BarShelf icon is not in the menu bar.** Open **BarShelf** again from **Applications** to show its window. If the menu bar is full or the icon is behind the camera notch, hold **⌘** and drag other icons out. On macOS 26 or later, also open **System Settings → Menu Bar** and check that BarShelf is on under **Allow in the Menu Bar**.
+- **The BarShelf icon is not in the menu bar.** Open **BarShelf** again from **Applications** to show its window. If the menu bar is full or the icon is behind the camera notch, hold **⌘** and drag other icons out. On macOS 26 or later, also open **System Settings → Menu Bar** and check that BarShelf is on in the list of apps. On macOS 27.3 the list opens from **Menu Bar Controls…** at the bottom; other versions may show it under **Allow in the Menu Bar**. If the icon doesn’t come back, quit BarShelf with **⌘Q** in its window and open it again.
 - **Other apps’ icons are still in the menu bar.** BarShelf shows its own widgets behind one icon. It does not hide or move other apps’ icons.
 - **The browser did not open BarShelf.** Open the app from Applications, then choose **⋯ → Add Widget…**. Find the widget by name or use **Install from URL…** with the source URL or archive. If you still need the app, [follow the initial setup](/guides/start-here/).
 - **The card is waiting for permission.** Review its access request or open **Settings → Privacy** to see your past decision. Try a widget with fewer requirements if you prefer to leave the request denied.

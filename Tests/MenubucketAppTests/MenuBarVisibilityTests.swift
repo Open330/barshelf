@@ -95,8 +95,8 @@ final class MenuBarVisibilityTests: XCTestCase {
     func testHiddenIconMessageNamesTheSwitchOnlyWhereThereIsOne() {
         let before = MenuBarHiddenBanner.mainHiddenMessage(menuBarHasSwitches: false)
         let after = MenuBarHiddenBanner.mainHiddenMessage(menuBarHasSwitches: true)
-        XCTAssertFalse(before.contains("Allow in the Menu Bar"))
+        XCTAssertFalse(before.contains("System Settings ▸ Menu Bar"))
         XCTAssertTrue(after.hasPrefix(before))
-        XCTAssertTrue(after.contains("Allow in the Menu Bar"))
+        XCTAssertTrue(after.contains("System Settings ▸ Menu Bar"))
     }
 }

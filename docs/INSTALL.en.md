@@ -84,7 +84,10 @@ icon doesn't. Then check:
   drag icons you don't need out of the menu bar, or quit the apps that put them
   there.
 - **On macOS 26 or later, BarShelf may be turned off.** Open **System Settings ▸
-  Menu Bar** and turn on BarShelf under **Allow in the Menu Bar**.
+  Menu Bar** and turn BarShelf on in the list of apps. On macOS 27.3 the list
+  opens from **Menu Bar Controls…** at the bottom; other versions may show it under
+  **Allow in the Menu Bar**. If the icon doesn't come back, quit BarShelf (⌘Q in
+  its window) and open it again.
 
 ### Other apps' icons are still in the menu bar
 
