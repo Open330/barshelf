@@ -835,15 +835,18 @@ final class RuntimeSupervisorTests: XCTestCase {
         XCTAssertTrue(armed)
 
         await supervisor.stop(widgetId: widget.id)
+        // The timer is due 100 ms after it is armed, so on a slow runner it
+        // can fire before the stop. Only what comes after the stop is wrong.
+        let atStop = capture.captured
         try? await Task.sleep(nanoseconds: 250_000_000)
-        XCTAssertEqual(capture.captured, ["timer-armed"])
+        XCTAssertEqual(capture.captured, atStop, "a stopped widget's timer must not fire")
         let runningAfterStop = await supervisor.isRunning(widgetId: widget.id)
         XCTAssertFalse(runningAfterStop)
 
         try await supervisor.load(widget, reason: "open")
-        let reloaded = await capture.waitForCount(3)
+        let reloaded = await capture.waitForCount(atStop.count + 2)
         XCTAssertTrue(reloaded)
-        XCTAssertEqual(Array(capture.captured.suffix(2)), ["timer-armed", "timer-fired"])
+        XCTAssertEqual(Array(capture.captured.dropFirst(atStop.count)), ["timer-armed", "timer-fired"])
         await supervisor.stopAll()
     }
 
