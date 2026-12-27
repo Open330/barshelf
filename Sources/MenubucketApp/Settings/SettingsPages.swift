@@ -166,13 +166,14 @@ struct GeneralSettingsPage: View {
     /// Registers or unregisters the login item. Returns the system's error if
     /// it failed, for `LoginItemErrorBanner`.
     static func setLaunchAtLogin(_ enabled: Bool, appPrefs: AppPrefs) -> String? {
+        // First: turning off an item that a cut-short move left unregistered fails.
+        LoginItemMove.userDidChoose()
         do {
             if enabled {
                 try SMAppService.mainApp.register()
             } else {
                 try SMAppService.mainApp.unregister()
             }
-            LoginItemMove.userDidChoose()
             appPrefs.update { $0.launchAtLogin = enabled }
             return nil
         } catch {
