@@ -44,7 +44,7 @@ enum SetupTransfer {
         // What is still being typed belongs in it.
         UnsavedEdits.save()
         do {
-            let (archive, omitted) = try SetupArchive.capture(appVersion: AppVersionInfo.current.version)
+            let (archive, omitted) = try SetupArchive.capture(appVersion: AppVersionInfo.current.version ?? "0.0.0")
             try archive.write(to: url)
             let alert = NSAlert()
             alert.messageText = String(localized: "Setup exported")
@@ -136,7 +136,7 @@ enum SetupTransfer {
 
     /// Before any store reads its file.
     static func applyAtLaunch() -> SetupArchive.Outcome? {
-        SetupArchive.applyPending(appVersion: AppVersionInfo.current.version)
+        SetupArchive.applyPending(appVersion: AppVersionInfo.current.version ?? "0.0.0")
     }
 
     static func presentAfterLaunch(_ outcome: SetupArchive.Outcome) {
