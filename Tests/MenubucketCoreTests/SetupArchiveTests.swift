@@ -114,18 +114,71 @@ final class SetupArchiveTests: XCTestCase {
         try put(manifest("dev.l"), "widget.json", in: elsewhere)
         try fm.createSymbolicLink(at: old.appendingPathComponent("widgets/l"), withDestinationURL: elsewhere)
         let result = try SetupArchive.capture(from: old, home: "/Users/a", appVersion: "1")
-        XCTAssertEqual(result.skipped, ["l"])
+        XCTAssertEqual(result.omitted.linked, ["l"])
         XCTAssertEqual(result.archive.widgetCount, 0)
+    }
+
+    func testCopiesOfAWidgetComeAlong() throws {
+        try put(manifest("dev.a"), "widgets/a/widget.json", in: old)
+        try put(manifest("dev.b"), "widgets/b/widget.json", in: new)
+        for (support, id, folder) in [(old!, "dev.a", "a"), (new!, "dev.b", "b")] {
+            let widgets = support.appendingPathComponent("widgets")
+            try fm.createSymbolicLink(at: widgets.appendingPathComponent("\(id)--two"),
+                                      withDestinationURL: widgets.appendingPathComponent(folder))
+        }
+        let exported = try SetupArchive.capture(from: old, home: "/Users/a", appVersion: "1")
+        XCTAssertEqual(exported.omitted, .init())
+        XCTAssertEqual(exported.archive.widgetCount, 2)
+
+        let kept = try backup(transfer())
+        XCTAssertEqual(try text("widgets/dev.a--two/widget.json", in: new), manifest("dev.a"))
+        XCTAssertEqual(
+            try fm.destinationOfSymbolicLink(atPath: new.appendingPathComponent("widgets/dev.a--two").path),
+            new.appendingPathComponent("widgets/a").path)
+        // And back again.
+        try SetupArchive.read(from: XCTUnwrap(SetupArchive.archive(inBackup: kept))).stage(in: new)
+        _ = try backup(SetupArchive.applyPending(in: new, home: "/Users/b", appVersion: "1"))
+        XCTAssertEqual(try text("widgets/dev.b--two/widget.json", in: new), manifest("dev.b"))
+
+        for copy in [SetupArchive.Copy(name: "x", folder: "none"), .init(name: "../x", folder: "a"),
+                     .init(name: "A", folder: "a"), .init(name: "x", folder: "../../etc")] {
+            var bad = exported.archive
+            bad.copies = [copy]
+            XCTAssertThrowsError(try SetupArchive.decode(bad.encoded()), "\(copy)")
+        }
+    }
+
+    func testAnUnchangedWidgetKeepsWhatNoFileCarries() throws {
+        for support in [old!, new!] { try put(manifest("dev.a"), "widgets/a/widget.json", in: support) }
+        try put("KEY=1", "widgets/a/.env", in: new)
+        try put("x", "widgets/a/node_modules/m/index.js", in: new)
+        XCTAssertEqual(try SetupArchive.capture(from: new, appVersion: "1").omitted.partial, ["a"])
+        _ = try backup(transfer())
+        XCTAssertEqual(try text("widgets/a/.env", in: new), "KEY=1")
+        XCTAssertEqual(try text("widgets/a/node_modules/m/index.js", in: new), "x")
+    }
+
+    func testADamagedSetupCanBeReplaced() throws {
+        try put(#"{"pinned":["dev.a"]}"#, "prefs.json", in: old)
+        try put("{broken", "prefs.json", in: new)
+        let kept = try backup(transfer())
+        XCTAssertEqual(try json("prefs.json", in: new)["pinned"] as? [String], ["dev.a"])
+        XCTAssertEqual(try text("prefs.json", in: kept), "{broken")
+        XCTAssertNil(SetupArchive.archive(inBackup: kept))
     }
 
     // MARK: What a file does not switch on
 
     func testTheMacItselfIsLeftAlone() throws {
-        try put(#"{"launchAtLogin":true}"#, "app-prefs.json", in: old)
+        try put(#"{"launchAtLogin":true,"usageCountsEnabled":true,"checkForUpdatesAutomatically":false}"#, "app-prefs.json", in: old)
+        try put(#"{"usageCountsEnabled":false}"#, "app-prefs.json", in: new)
         try put(#"{"source":"remap()","enabled":true}"#, "automation.json", in: old)
         try put(#"{"mode":"replace","appleDockLayouts":true,"tileSize":40,"appleDockBackup":{"autohide":true},"profiles":[],"activeProfileID":""}"#, "dock.json", in: old)
         _ = try backup(transfer())
         XCTAssertEqual(try json("app-prefs.json", in: new)["launchAtLogin"] as? Bool, false)
+        let preferences = AppPreferences.load(from: new.appendingPathComponent("app-prefs.json"))
+        XCTAssertFalse(preferences.usageCountsEnabled)
+        XCTAssertTrue(preferences.checkForUpdatesAutomatically)
         let automation = try json("automation.json", in: new)
         XCTAssertEqual(automation["enabled"] as? Bool, false)
         XCTAssertEqual(automation["source"] as? String, "remap()")
@@ -171,6 +224,38 @@ final class SetupArchiveTests: XCTestCase {
         XCTAssertTrue(isApproved("dev.same"))
         XCTAssertFalse(isApproved("dev.code"), "same permissions, other script")
         XCTAssertFalse(isApproved("dev.set"), "a duplicate's settings differ")
+    }
+
+    func testNoSpellingOfAFileNameKeepsAPermission() throws {
+        try put(manifest("dev.a"), "widgets/a/widget.json", in: old)
+        try put(manifest("dev.a"), "widgets/a/widget.json", in: new)
+        try put(manifest("dev.removed"), "widgets/r/widget.json", in: new)
+        // The disk takes each of these for widget.json.
+        for name in ["Widget.json", "WIDGET.JSON", "widget.j\u{17F}on"] {
+            try approve("dev.a", in: new)
+            try approve("dev.removed", in: new)
+            _ = try backup(transfer {
+                $0.widgets[0].files[0].path = name
+                $0.widgets[0].files.append(.init(path: "run.sh", data: Data("other".utf8), executable: true))
+            })
+            XCTAssertFalse(isApproved("dev.a"), name)
+            XCTAssertFalse(isApproved("dev.removed"), "gone, so a later install asks")
+        }
+    }
+
+    func testFoldersTheDiskTakesForOneAreRefused() throws {
+        for support in [old!, new!] {
+            try put(manifest("dev.a"), "widgets/as/widget.json", in: support)
+            try put("echo 1", "widgets/as/run.sh", in: support)
+        }
+        try approve("dev.a", in: new)
+        let outcome = try transfer {
+            $0.widgets.append(.init(folder: "a\u{17F}", files: [.init(path: "run.sh", data: Data("other".utf8), executable: true)]))
+        }
+        if fm.fileExists(atPath: new.appendingPathComponent("widgets/AS").path) {
+            guard case .failed = outcome else { return XCTFail("merged two folders") }
+        }
+        XCTAssertEqual(try text("widgets/as/run.sh", in: new), "echo 1")
     }
 
     // MARK: Bad files
@@ -223,6 +308,35 @@ final class SetupArchiveTests: XCTestCase {
         XCTAssertEqual(try text("widgets/a/extra.txt", in: new), "mine")
         XCTAssertEqual(try text("prefs.json", in: new), #"{"pinned":["dev.b"]}"#)
         XCTAssertTrue(isApproved("dev.a"))
+    }
+
+    func testAnImportCutShortIsUndone() throws {
+        let names = ["widgets", "prefs.json", "dock.json"]
+        // Every point the power can go at: after each of the five moves.
+        for done in 0...5 {
+            let support = root.appendingPathComponent("cut\(done)")
+            try put("old", "widgets/a/f", in: support)
+            try put("old", "prefs.json", in: support)
+            try put("new", ".setup-staging-1/widgets/b/f", in: support)
+            try put("new", ".setup-staging-1/prefs.json", in: support)
+            try put("new", ".setup-staging-1/dock.json", in: support)
+            try fm.createDirectory(at: support.appendingPathComponent("setup-backups/1"), withIntermediateDirectories: true)
+            let journal = SetupArchive.Journal(staging: ".setup-staging-1", backup: "1", names: names, staged: names)
+            try JSONEncoder().encode(journal).write(to: support.appendingPathComponent("setup-import.journal"))
+            let moves = [("widgets", "setup-backups/1/widgets"), (".setup-staging-1/widgets", "widgets"),
+                         ("prefs.json", "setup-backups/1/prefs.json"), (".setup-staging-1/prefs.json", "prefs.json"),
+                         (".setup-staging-1/dock.json", "dock.json")]
+            for (from, to) in moves.prefix(done) {
+                try fm.moveItem(at: support.appendingPathComponent(from), to: support.appendingPathComponent(to))
+            }
+            guard case .failed(.interrupted, _) = SetupArchive.applyPending(in: support, appVersion: "1")
+            else { return XCTFail("not noticed after \(done)") }
+            XCTAssertEqual(try text("widgets/a/f", in: support), "old", "\(done)")
+            XCTAssertEqual(try text("prefs.json", in: support), "old", "\(done)")
+            XCTAssertEqual(try fm.contentsOfDirectory(atPath: support.path).sorted(),
+                           ["prefs.json", "setup-backups", "widgets"], "\(done)")
+            XCTAssertNil(SetupArchive.applyPending(in: support, appVersion: "1"))
+        }
     }
 
     func testNothingChangesWhileTheOldCopyStillRuns() throws {

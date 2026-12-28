@@ -2817,6 +2817,16 @@
         }
       }
     },
+    "BarShelf stopped before the import was done.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "가져오기가 끝나기 전에 BarShelf가 종료되었습니다."
+          }
+        }
+      }
+    },
     "BarShelf was installed with Homebrew.": {
       "localizations": {
         "ko": {
@@ -7378,6 +7388,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "16진수"
+          }
+        }
+      }
+    },
+    "Hidden files, links and node_modules in these widgets are not in the file: %@.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다음 위젯의 숨김 파일, 링크, node_modules는 파일에 들어가지 않았습니다: %@"
           }
         }
       }
@@ -16418,12 +16438,12 @@
         }
       }
     },
-    "The file leaves out passwords and tokens in the Keychain, permissions, and what widgets have saved, such as pinned clips. Settings you typed, such as web addresses, are in it.": {
+    "The file leaves out the Keychain, permissions, and what widgets have saved, such as pinned clips. Anything typed into widget settings, the keyboard script or a widget’s own files is in it, tokens and passwords included.": {
       "localizations": {
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "키체인의 암호와 토큰, 권한, 고정한 클립처럼 위젯이 저장한 내용은 파일에 들어가지 않습니다. 웹 주소처럼 직접 입력한 설정은 들어갑니다."
+            "value": "키체인, 권한, 고정한 클립처럼 위젯이 저장한 내용은 파일에 들어가지 않습니다. 위젯 설정, 키보드 스크립트, 위젯 파일에 직접 적은 내용은 토큰과 암호까지 모두 들어갑니다."
           }
         }
       }
@@ -17014,6 +17034,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "다음 위젯은 다른 폴더로 연결된 링크라 파일에 들어가지 않았습니다: %@"
+          }
+        }
+      }
+    },
+    "These widgets are links to folders elsewhere and leave the shelf: %@. The folders stay.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다음 위젯은 다른 폴더로 연결된 링크라 선반에서 빠집니다: %@. 원래 폴더는 그대로 남습니다."
           }
         }
       }
@@ -19158,6 +19188,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "권한이 필요한 위젯은 카드에 표시됩니다. 되돌리려면 백업 폴더에 있는 파일을 가져오세요."
+          }
+        }
+      }
+    },
+    "Widgets that need permission show it on their card. Your previous setup couldn’t be made into a file to import, but its files are in the backup folder.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "권한이 필요한 위젯은 카드에 표시됩니다. 이전 설정은 가져올 수 있는 파일로 만들지 못했지만, 원본 파일은 백업 폴더에 있습니다."
           }
         }
       }

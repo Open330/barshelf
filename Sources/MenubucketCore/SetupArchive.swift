@@ -27,6 +27,11 @@ public struct SetupArchive: Codable, Equatable, Sendable {
     /// Which bundled widgets are untouched, so app updates keep reaching them.
     static let ledger = ".bundled-widgets.json"
     static let pendingFile = "setup-import.pending"
+    /// There only while an import is being swapped in.
+    static let journalFile = "setup-import.journal"
+    private static let stagingPrefix = ".setup-staging-"
+    private static let backupsFolder = "setup-backups"
+    static let backupArchive = "BarShelf Setup.\(fileExtension)"
 
     /// Stands for the home folder in settings, whose name differs per Mac.
     static let homeToken = "{{barshelf-home}}"
@@ -40,16 +45,13 @@ public struct SetupArchive: Codable, Equatable, Sendable {
     public struct Widget: Codable, Equatable, Sendable {
         var folder: String
         var files: [File]
+    }
 
-        /// The ids in it; a folder can hold more than one widget.
-        var manifestIDs: Set<String> {
-            Set(files.compactMap { file in
-                guard (file.path as NSString).lastPathComponent == "widget.json",
-                      let json = try? JSONSerialization.jsonObject(with: file.data) as? [String: Any]
-                else { return nil }
-                return json["id"] as? String
-            })
-        }
+    /// A copy of a widget: a link beside it, named `<id>--<label>`.
+    struct Copy: Codable, Equatable, Sendable {
+        var name: String
+        /// The widget folder it shows.
+        var folder: String
     }
 
     public private(set) var format: Int
@@ -57,8 +59,17 @@ public struct SetupArchive: Codable, Equatable, Sendable {
     public private(set) var exportedAt: Date
     var settings: [String: Data]
     var widgets: [Widget]
+    var copies: [Copy]
 
-    public var widgetCount: Int { widgets.count }
+    public var widgetCount: Int { widgets.count + copies.count }
+
+    /// Widget folders not carried whole.
+    public struct Omissions: Equatable, Sendable {
+        /// Links to a folder outside BarShelf.
+        public var linked: [String] = []
+        /// Missing hidden files, `node_modules` or links of their own.
+        public var partial: [String] = []
+    }
 
     public enum Failure: LocalizedError, Equatable {
         case notASetup
@@ -66,6 +77,7 @@ public struct SetupArchive: Codable, Equatable, Sendable {
         case tooLarge
         case damaged(String)
         case stillRunning
+        case interrupted
 
         public var errorDescription: String? {
             switch self {
@@ -74,20 +86,20 @@ public struct SetupArchive: Codable, Equatable, Sendable {
             case .tooLarge: return "larger than \(SetupArchive.maxBytes / 1_048_576) MB"
             case .damaged(let detail): return "damaged: \(detail)"
             case .stillRunning: return "the other copy of BarShelf did not quit"
+            case .interrupted: return "stopped before it was done"
             }
         }
     }
 
     // MARK: - Export
 
-    /// Reads the setup in `support`. `skipped` names widget folders that only
-    /// link elsewhere and so are not in the archive.
+    /// Reads the setup in `support`.
     public static func capture(
         from support: URL = BarShelfDirectories.applicationSupport,
         home: String = NSHomeDirectory(),
         appVersion: String,
         now: Date = Date()
-    ) throws -> (archive: SetupArchive, skipped: [String]) {
+    ) throws -> (archive: SetupArchive, omitted: Omissions) {
         let fm = FileManager.default
         var settings: [String: Data] = [:]
         for name in settingsFiles + [ledger] {
@@ -101,19 +113,48 @@ public struct SetupArchive: Codable, Equatable, Sendable {
             })
         }
 
-        var widgets: [Widget] = [], skipped: [String] = []
+        var widgets: [Widget] = [], omitted = Omissions()
         var budget = Budget()
         let root = support.appendingPathComponent("widgets", isDirectory: true)
+        let links = try linkedFolders(in: root)
         for folder in try contents(of: root) {
             let values = try folder.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
-            if values.isSymbolicLink == true { skipped.append(folder.lastPathComponent); continue }
-            guard values.isDirectory == true else { continue }
-            var files: [File] = []
-            try collect(folder, prefix: "", into: &files, budget: &budget)
+            guard values.isSymbolicLink != true, values.isDirectory == true else { continue }
+            var files: [File] = [], whole = true
+            try collect(folder, prefix: "", into: &files, budget: &budget, whole: &whole)
             widgets.append(Widget(folder: folder.lastPathComponent, files: files))
+            if !whole { omitted.partial.append(folder.lastPathComponent) }
         }
+        omitted.linked = links.outside
         return (SetupArchive(format: currentFormat, appVersion: appVersion, exportedAt: now,
-                             settings: settings, widgets: widgets), skipped)
+                             settings: settings, widgets: widgets, copies: links.copies), omitted)
+    }
+
+    /// Widgets in `support` that link outside it: an import takes them off
+    /// the shelf, as no archive can hold them.
+    public static func outsideWidgets(in support: URL = BarShelfDirectories.applicationSupport) -> [String] {
+        (try? linkedFolders(in: support.appendingPathComponent("widgets", isDirectory: true)).outside) ?? []
+    }
+
+    /// Sorts the links in the widgets folder into copies of a widget there
+    /// and the rest.
+    private static func linkedFolders(in root: URL) throws -> (copies: [Copy], outside: [String]) {
+        let entries = try contents(of: root).map { url in
+            (url: url, isLink: try url.resourceValues(forKeys: [.isSymbolicLinkKey]).isSymbolicLink == true)
+        }
+        let folders = Set(entries.filter { !$0.isLink }.map(\.url.lastPathComponent))
+        let parent = root.resolvingSymlinksInPath().path
+        var copies: [Copy] = [], outside: [String] = []
+        for entry in entries where entry.isLink {
+            let name = entry.url.lastPathComponent
+            let target = entry.url.resolvingSymlinksInPath()
+            if target.deletingLastPathComponent().path == parent, folders.contains(target.lastPathComponent) {
+                copies.append(Copy(name: name, folder: target.lastPathComponent))
+            } else {
+                outside.append(name)
+            }
+        }
+        return (copies, outside)
     }
 
     private struct Budget {
@@ -137,14 +178,18 @@ public struct SetupArchive: Codable, Equatable, Sendable {
     }
 
     private static func collect(
-        _ directory: URL, prefix: String, into files: inout [File], budget: inout Budget
+        _ directory: URL, prefix: String, into files: inout [File], budget: inout Budget, whole: inout Bool
     ) throws {
+        // The Finder's and Git's own files are no loss.
+        let hidden = try FileManager.default.contentsOfDirectory(atPath: directory.path)
+            .filter { $0.hasPrefix(".") && ![".DS_Store", ".git", ".gitignore"].contains($0) }
+        if !hidden.isEmpty { whole = false }
         for url in try contents(of: directory) {
             let name = url.lastPathComponent
             let values = try url.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey, .isRegularFileKey, .fileSizeKey])
-            if values.isSymbolicLink == true { continue }
+            if values.isSymbolicLink == true || name == "node_modules" { whole = false; continue }
             if values.isDirectory == true {
-                if name != "node_modules" { try collect(url, prefix: prefix + name + "/", into: &files, budget: &budget) }
+                try collect(url, prefix: prefix + name + "/", into: &files, budget: &budget, whole: &whole)
             } else if values.isRegularFile == true {
                 // Before reading, so a huge file is never loaded.
                 try budget.add(values.fileSize ?? 0)
@@ -207,6 +252,12 @@ public struct SetupArchive: Codable, Equatable, Sendable {
                 try budget.add(file.data.count)
             }
         }
+        let originals = Set(widgets.map(\.folder))
+        for copy in copies {
+            guard Self.isPlainName(copy.name), originals.contains(copy.folder),
+                  folders.insert(copy.name.lowercased()).inserted
+            else { throw Failure.damaged(copy.name) }
+        }
     }
 
     /// One visible path component: never empty, `..`, or a path of its own.
@@ -231,6 +282,12 @@ public struct SetupArchive: Codable, Equatable, Sendable {
         try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
     }
 
+    /// The replaced setup in `backup`, when it could be made into an archive.
+    public static func archive(inBackup backup: URL) -> URL? {
+        let file = backup.appendingPathComponent(backupArchive)
+        return FileManager.default.fileExists(atPath: file.path) ? file : nil
+    }
+
     public static func discardPending(in support: URL = BarShelfDirectories.applicationSupport) {
         try? FileManager.default.removeItem(at: support.appendingPathComponent(pendingFile))
     }
@@ -252,10 +309,16 @@ public struct SetupArchive: Codable, Equatable, Sendable {
         timeout: TimeInterval = 15,
         now: Date = Date()
     ) -> Outcome? {
+        // One copy of the app at a time; the lock ends with the process.
+        let lock = open(support.path, O_RDONLY | O_CLOEXEC)
+        if lock >= 0 { flock(lock, LOCK_EX) }
+        defer { if lock >= 0 { close(lock) } }
+
+        let recovered = recover(in: support)
         let file = support.appendingPathComponent(pendingFile)
-        guard let data = try? Data(contentsOf: file) else { return nil }
+        guard let data = try? Data(contentsOf: file) else { return recovered }
         // Gone first: whatever happens next, it is never tried twice.
-        guard (try? FileManager.default.removeItem(at: file)) != nil else { return nil }
+        guard (try? FileManager.default.removeItem(at: file)) != nil else { return recovered }
         do {
             let pending = try JSONDecoder().decode(Pending.self, from: data)
             let archive = try decode(pending.archive)
@@ -272,25 +335,63 @@ public struct SetupArchive: Codable, Equatable, Sendable {
         }
     }
 
-    /// Returns the folder the replaced setup was moved to.
+    /// Undoes an import that a crash or power cut stopped half way, and
+    /// clears what it had prepared.
+    private static func recover(in support: URL) -> Outcome? {
+        let fm = FileManager.default
+        let journal = support.appendingPathComponent(journalFile)
+        var outcome: Outcome?
+        if let data = try? Data(contentsOf: journal) {
+            do {
+                try JSONDecoder().decode(Journal.self, from: data).undo(in: support)
+                try fm.removeItem(at: journal)
+                outcome = .failed(.interrupted, detail: "")
+            } catch {
+                // Kept, with what it needs, for the next start.
+                NSLog("barshelf: undoing a setup import failed: \(error)")
+                return .failed(nil, detail: ErrorText.message(for: error))
+            }
+        }
+        for name in (try? fm.contentsOfDirectory(atPath: support.path)) ?? [] where name.hasPrefix(stagingPrefix) {
+            try? fm.removeItem(at: support.appendingPathComponent(name))
+        }
+        return outcome
+    }
+
+    /// Returns the folder the replaced setup was moved to. It also holds that
+    /// setup as an archive, unless it could not be read as one.
     func apply(to support: URL, home: String, appVersion: String, now: Date) throws -> URL {
         let fm = FileManager.default
-        let (current, _) = try Self.capture(from: support, home: home, appVersion: appVersion, now: now)
+        // A damaged or oversized setup must not keep a good one out.
+        let current = try? Self.capture(from: support, home: home, appVersion: appVersion, now: now).archive
 
         // Written whole beside the live files first, so the swap is renames.
-        let staging = support.appendingPathComponent(".setup-staging-\(UUID().uuidString)", isDirectory: true)
-        defer { try? fm.removeItem(at: staging) }
+        let staging = support.appendingPathComponent(Self.stagingPrefix + UUID().uuidString, isDirectory: true)
+        let journal = support.appendingPathComponent(Self.journalFile)
+        // An unfinished swap still needs it.
+        defer { if !fm.fileExists(atPath: journal.path) { try? fm.removeItem(at: staging) } }
         let widgetsRoot = staging.appendingPathComponent("widgets", isDirectory: true)
+        let liveWidgets = support.appendingPathComponent("widgets", isDirectory: true)
         try fm.createDirectory(at: widgetsRoot, withIntermediateDirectories: true)
         for widget in widgets {
             let folder = widgetsRoot.appendingPathComponent(widget.folder, isDirectory: true)
-            try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+            if current?.widgets.contains(widget) == true {
+                // Already here: keep it with the files no archive carries.
+                try fm.copyItem(at: liveWidgets.appendingPathComponent(widget.folder), to: folder)
+                continue
+            }
+            // Fails when the disk takes two names for the same one.
+            try fm.createDirectory(at: folder, withIntermediateDirectories: false)
             for file in widget.files {
                 let target = folder.appendingPathComponent(file.path)
                 try fm.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
-                try file.data.write(to: target)
+                try file.data.write(to: target, options: .withoutOverwriting)
                 try fm.setAttributes([.posixPermissions: file.executable ? 0o755 : 0o644], ofItemAtPath: target.path)
             }
+        }
+        for copy in copies {
+            try fm.createSymbolicLink(at: widgetsRoot.appendingPathComponent(copy.name),
+                                      withDestinationURL: liveWidgets.appendingPathComponent(copy.folder))
         }
         for (name, data) in settings {
             var object = try Self.jsonObject(data, name: name)
@@ -306,18 +407,19 @@ public struct SetupArchive: Codable, Equatable, Sendable {
         }
 
         let backup = try Self.newBackupFolder(in: support, now: now)
-        try current.write(to: backup.appendingPathComponent("BarShelf Setup.\(Self.fileExtension)"))
+        try current?.write(to: backup.appendingPathComponent(Self.backupArchive))
 
-        // Widgets that differ ask again: an approval was for what ran here.
         // Before the swap, so a crash can only cost an approval.
         let permissions = support.appendingPathComponent("permissions.json")
         let decisions = try? Data(contentsOf: permissions)
         do {
-            try resetApprovals(at: permissions, comparedTo: current)
+            try resetApprovals(at: permissions, staged: widgetsRoot, current: current)
             // A settings file the archive lacks stays; the ledger belongs to
             // the widgets and goes with them.
-            try Self.swap(["widgets", Self.ledger] + Self.settingsFiles.filter { settings[$0] != nil },
-                          from: staging, into: support, backup: backup)
+            let names = ["widgets", Self.ledger] + Self.settingsFiles.filter { settings[$0] != nil }
+            try Journal(staging: staging.lastPathComponent, backup: backup.lastPathComponent, names: names,
+                        staged: names.filter { fm.fileExists(atPath: staging.appendingPathComponent($0).path) })
+                .swap(in: support)
         } catch {
             if let decisions { try? decisions.write(to: permissions, options: .atomic) }
             throw error
@@ -325,33 +427,60 @@ public struct SetupArchive: Codable, Equatable, Sendable {
         return backup
     }
 
-    /// Moves each live item to `backup` and the staged one in its place. On
-    /// an error every move is undone, last first.
-    private static func swap(_ names: [String], from staging: URL, into support: URL, backup: URL) throws {
-        let fm = FileManager.default
-        var done: [(from: URL, to: URL)] = []
-        func move(_ from: URL, _ to: URL) throws {
-            guard fm.fileExists(atPath: from.path) else { return }
-            try fm.moveItem(at: from, to: to)
-            done.append((from, to))
+    /// The swap, written down before it starts so that it can be undone from
+    /// wherever it stopped, by this process or the next.
+    struct Journal: Codable {
+        var staging: String
+        var backup: String
+        /// What is replaced; `staged` are those with something to put there.
+        var names: [String]
+        var staged: [String]
+
+        private func places(_ name: String, in support: URL) -> (live: URL, staged: URL, backup: URL) {
+            (support.appendingPathComponent(name),
+             support.appendingPathComponent(staging).appendingPathComponent(name),
+             support.appendingPathComponent(SetupArchive.backupsFolder)
+                .appendingPathComponent(backup).appendingPathComponent(name))
         }
-        do {
-            for name in names {
-                let live = support.appendingPathComponent(name)
-                try move(live, backup.appendingPathComponent(name))
-                try move(staging.appendingPathComponent(name), live)
+
+        func swap(in support: URL) throws {
+            let fm = FileManager.default
+            let journal = support.appendingPathComponent(SetupArchive.journalFile)
+            try JSONEncoder().encode(self).write(to: journal, options: .atomic)
+            do {
+                for name in names {
+                    let at = places(name, in: support)
+                    if fm.fileExists(atPath: at.live.path) { try fm.moveItem(at: at.live, to: at.backup) }
+                    if staged.contains(name) { try fm.moveItem(at: at.staged, to: at.live) }
+                }
+                try fm.removeItem(at: journal)
+            } catch {
+                try undo(in: support)
+                try? fm.removeItem(at: journal)
+                throw error
             }
-        } catch {
-            for step in done.reversed() { try? fm.moveItem(at: step.to, to: step.from) }
-            throw error
+        }
+
+        /// Safe to repeat: each step looks at what is where.
+        func undo(in support: URL) throws {
+            let fm = FileManager.default
+            for name in names.reversed() {
+                let at = places(name, in: support)
+                if staged.contains(name), !fm.fileExists(atPath: at.staged.path), fm.fileExists(atPath: at.live.path) {
+                    try fm.moveItem(at: at.live, to: at.staged)
+                }
+                if fm.fileExists(atPath: at.backup.path) { try fm.moveItem(at: at.backup, to: at.live) }
+            }
         }
     }
 
-    /// What a file must not switch on by itself.
+    /// What a file must not decide for this Mac.
     private static func keepLocalChoices(_ object: inout [String: Any], from live: [String: Any], name: String) {
         switch name {
         case appPreferences:
             object["launchAtLogin"] = live["launchAtLogin"] ?? false
+            object["checkForUpdatesAutomatically"] = live["checkForUpdatesAutomatically"]
+            object["usageCountsEnabled"] = live["usageCountsEnabled"]
         case automation:
             let same = object["source"] as? String == live["source"] as? String
             object["enabled"] = same && live["enabled"] as? Bool == true
@@ -369,23 +498,27 @@ public struct SetupArchive: Codable, Equatable, Sendable {
         }
     }
 
-    /// Forgets the decision on every widget whose files or settings are not
-    /// exactly what this Mac had when it was made.
-    private func resetApprovals(at file: URL, comparedTo current: SetupArchive) throws {
+    /// Forgets every decision but those on widgets whose files and settings
+    /// are exactly what this Mac had: an approval was for what ran here.
+    private func resetApprovals(at file: URL, staged: URL, current: SetupArchive?) throws {
         guard FileManager.default.fileExists(atPath: file.path) else { return }
-        let store = PermissionStore(fileURL: file)
-        let ids = widgets.reduce(into: Set<String>()) { $0.formUnion($1.manifestIDs) }
-        for id in ids where !isSame(id, as: current) { store.reset(widgetId: id) }
+        // The ids as the app will read them, from the disk: it may take
+        // `Widget.json` for `widget.json`.
+        var same: [String: Bool] = [:]
+        for widget in widgets {
+            let url = staged.appendingPathComponent(widget.folder).appendingPathComponent("widget.json")
+            guard let data = try? Data(contentsOf: url), let id = try? Manifest.decode(from: data).id else { continue }
+            same[id] = same[id] != false && current?.widgets.contains(widget) == true
+        }
+        let kept = Set(same.filter { id, isSame in
+            isSame && NSDictionary(dictionary: widgetSettings(of: id))
+                == NSDictionary(dictionary: current?.widgetSettings(of: id) ?? [:])
+        }.keys)
+        PermissionStore(fileURL: file).keepOnly(kept)
         // Read back: a store that could not save must not leave approvals.
-        let saved = PermissionStore(fileURL: file)
-        for id in ids where !isSame(id, as: current) && saved.record(forWidget: id) != nil {
+        guard PermissionStore(fileURL: file).widgetIDs.isSubset(of: kept) else {
             throw Failure.damaged("permissions.json")
         }
-    }
-
-    private func isSame(_ id: String, as other: SetupArchive) -> Bool {
-        widgets.filter { $0.manifestIDs.contains(id) } == other.widgets.filter { $0.manifestIDs.contains(id) }
-            && NSDictionary(dictionary: widgetSettings(of: id)) == NSDictionary(dictionary: other.widgetSettings(of: id))
     }
 
     /// The settings of a widget and its duplicates (`<id>--<name>`).
@@ -400,7 +533,7 @@ public struct SetupArchive: Codable, Equatable, Sendable {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd HH.mm.ss"
-        let root = support.appendingPathComponent("setup-backups", isDirectory: true)
+        let root = support.appendingPathComponent(backupsFolder, isDirectory: true)
         try FileManager.default.createDirectory(
             at: root, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         let stamp = formatter.string(from: now)

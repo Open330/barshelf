@@ -23,7 +23,7 @@ BarShelf 0.7.55 or later can save the whole setup to one file.
 2. On the other Mac, open **Settings → Advanced**, choose **Import Setup…** and pick the file. BarShelf reopens with it and keeps the setup it replaced as a backup.
 3. Approve the widgets that ask. Permissions are not in the file. Turn on **Open at login** and the keyboard extension yourself if you want them there.
 
-The file leaves out passwords and tokens in the Keychain and what widgets have saved, such as pinned clips. Settings you typed, such as web addresses, are in it, so share it with care. Dock items and folders that don’t exist on the other Mac need to be chosen again.
+The file leaves out the Keychain and what widgets have saved, such as pinned clips. Anything typed into widget settings, the keyboard script or a widget’s own files is in it, tokens and passwords included, so share it with care. Hidden files, links and `node_modules` inside a widget’s folder are not in it. Dock items and folders that don’t exist on the other Mac need to be chosen again.
 
 ## Pick a fix based on what you see
 

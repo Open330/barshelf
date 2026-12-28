@@ -28,8 +28,10 @@ while permission is withdrawn.
 
 **Export Setup…** (0.7.55 or later) writes a file only where you choose. It
 holds your widgets, layout, widget settings, Dock profiles and keyboard script,
-including addresses and names you typed into them. It leaves out Keychain
-secrets, permission decisions, values widgets stored, and usage counts. An
+including anything you typed into them: addresses, names, and any token or
+password. It leaves out Keychain secrets, permission decisions, values widgets
+stored through BarShelf, and usage counts. Files a widget keeps in its own
+folder are included, except hidden files, links and `node_modules`. An
 import keeps the setup it replaced under
 `~/Library/Application Support/barshelf/setup-backups/` until you delete it.
 

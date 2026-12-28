@@ -23,7 +23,7 @@ struct SetupTransferSection: View {
             Text("Backup and Transfer")
                 .settingsSectionTitle()
         } footer: {
-            Text("The file leaves out passwords and tokens in the Keychain, permissions, and what widgets have saved, such as pinned clips. Settings you typed, such as web addresses, are in it.")
+            Text("The file leaves out the Keychain, permissions, and what widgets have saved, such as pinned clips. Anything typed into widget settings, the keyboard script or a widget’s own files is in it, tokens and passwords included.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
@@ -44,13 +44,18 @@ enum SetupTransfer {
         // What is still being typed belongs in it.
         UnsavedEdits.save()
         do {
-            let (archive, skipped) = try SetupArchive.capture(appVersion: AppVersionInfo.current.version)
+            let (archive, omitted) = try SetupArchive.capture(appVersion: AppVersionInfo.current.version)
             try archive.write(to: url)
             let alert = NSAlert()
             alert.messageText = String(localized: "Setup exported")
-            alert.informativeText = skipped.isEmpty
-                ? String(localized: "To use it on another Mac, open Settings ▸ Advanced in BarShelf there and choose Import Setup….")
-                : String(localized: "These widgets are links to folders elsewhere and are not in the file: \(skipped.joined(separator: ", ")).")
+            var text = [String(localized: "To use it on another Mac, open Settings ▸ Advanced in BarShelf there and choose Import Setup….")]
+            if !omitted.linked.isEmpty {
+                text.append(String(localized: "These widgets are links to folders elsewhere and are not in the file: \(omitted.linked.joined(separator: ", "))."))
+            }
+            if !omitted.partial.isEmpty {
+                text.append(String(localized: "Hidden files, links and node_modules in these widgets are not in the file: \(omitted.partial.joined(separator: ", "))."))
+            }
+            alert.informativeText = text.joined(separator: "\n\n")
             alert.addButton(withTitle: String(localized: "OK"))
             alert.addButton(withTitle: String(localized: "Show in Finder"))
             if alert.runModal() == .alertSecondButtonReturn {
@@ -93,9 +98,13 @@ enum SetupTransfer {
 
     static func confirmation(for archive: SetupArchive) -> String {
         let date = archive.exportedAt.formatted(date: .abbreviated, time: .shortened)
-        return String(localized: "The file is from \(date). Widgets in it: \(archive.widgetCount). BarShelf reopens with it and keeps your current setup as a backup.")
-            + "\n\n"
-            + String(localized: "New and changed widgets ask for permission again. Open at login, the keyboard extension and hiding the Apple Dock aren’t turned on by the file. Import only a setup you made or trust.")
+        var text = [String(localized: "The file is from \(date). Widgets in it: \(archive.widgetCount). BarShelf reopens with it and keeps your current setup as a backup.")]
+        text.append(String(localized: "New and changed widgets ask for permission again. Open at login, the keyboard extension and hiding the Apple Dock aren’t turned on by the file. Import only a setup you made or trust."))
+        let outside = SetupArchive.outsideWidgets()
+        if !outside.isEmpty {
+            text.append(String(localized: "These widgets are links to folders elsewhere and leave the shelf: \(outside.joined(separator: ", ")). The folders stay."))
+        }
+        return text.joined(separator: "\n\n")
     }
 
     /// The new copy waits for this one to quit before it reads the file.
@@ -135,7 +144,9 @@ enum SetupTransfer {
         case .applied(let backup):
             let alert = NSAlert()
             alert.messageText = String(localized: "Setup imported")
-            alert.informativeText = String(localized: "Widgets that need permission show it on their card. To go back, import the file in the backup folder.")
+            alert.informativeText = SetupArchive.archive(inBackup: backup) != nil
+                ? String(localized: "Widgets that need permission show it on their card. To go back, import the file in the backup folder.")
+                : String(localized: "Widgets that need permission show it on their card. Your previous setup couldn’t be made into a file to import, but its files are in the backup folder.")
             alert.addButton(withTitle: String(localized: "OK"))
             alert.addButton(withTitle: String(localized: "Show Backup"))
             NSApp.activate()
@@ -158,6 +169,7 @@ enum SetupTransfer {
         case .tooLarge: return String(localized: "The widgets are larger than 64 MB together.")
         case .damaged(let detail): return String(localized: "Part of the setup can’t be read: \(detail)")
         case .stillRunning: return String(localized: "The other copy of BarShelf didn’t quit in time. Try again.")
+        case .interrupted: return String(localized: "BarShelf stopped before the import was done.")
         case nil: return ErrorText.message(for: error)
         }
     }
