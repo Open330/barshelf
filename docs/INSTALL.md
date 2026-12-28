@@ -83,6 +83,8 @@ brew install barshelf-cli         # CLI (barshelf, bsf) — 선택
 
 탭을 영구적으로 추가하지 않으려면 `brew install --cask open330/tap/barshelf`.
 
+Homebrew는 앱을 대신 열어 주지 않는다. 설치한 뒤 응용 프로그램 폴더에서 **BarShelf**를 연다.
+
 최신 Homebrew는 서드파티 탭의 항목을 처음 쓸 때 신뢰를 요구한다. `Refusing to
 load formula ... from untrusted tap`이 나오면 안내대로
 `brew trust --formula open330/tap/barshelf-cli` (또는 `brew trust open330/tap`)를

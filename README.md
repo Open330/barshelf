@@ -80,12 +80,13 @@ brew install --cask open330/tap/barshelf
 
 Or grab `BarShelf-<version>-arm64.zip` from
 **[Releases](https://github.com/Open330/barshelf/releases/latest)**, move it to
-`/Applications`, then open it normally. The current v0.7.54 asset is Developer ID
+`/Applications`. The current v0.7.54 asset is Developer ID
 signed, Apple-notarized, and includes a stapled ticket for offline verification.
 
 Then open **BarShelf** from Applications, with either way of installing. A
 welcome window helps you set up; after that, click the BarShelf icon in the
-menu bar to see your widgets. No icon? Open BarShelf from Applications again.
+menu bar to see your widgets. No icon? Open BarShelf from
+Applications again to get its window.
 
 BarShelf checks for updates itself and can install them in place — only when
 the download is signed by the same Developer ID as the running build. Homebrew

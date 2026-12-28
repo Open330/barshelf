@@ -163,8 +163,9 @@ final class OnboardingWindowController: NSObject, NSWindowDelegate {
         if !isQuitting, let prefs = (runtime ?? HubWindowController.shared.runtime)?.prefs {
             // Still pending: closed with the window's own button, not by
             // `finish`. That is skipping setup, so it ends the same way
-            // instead of leaving nothing on screen.
-            if prefs.welcomePending { Self.openPopupAfterClosing() }
+            // instead of leaving nothing on screen. Not over the Gallery,
+            // which setup itself opens.
+            if prefs.welcomePending, !HubWindowController.shared.isShown { Self.openPopupAfterClosing() }
             prefs.dismissWelcome()
         }
         window = nil
