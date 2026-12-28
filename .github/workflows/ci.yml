@@ -99,6 +99,10 @@ jobs:
         run: |
           deno test sdk/mod_test.ts
           deno test --import-map=sdk/tests/import_map.json sdk/tests/
+      - name: Script widget bundles match their sources
+        run: |
+          bash scripts/bundle-script-widgets.sh
+          git diff --exit-code -- widgets
 
       - name: Build
         run: swift build

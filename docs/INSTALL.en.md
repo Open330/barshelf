@@ -101,5 +101,5 @@ kept for its icon, quit that app or turn its icon off in its own settings.
 | What you see | What to do |
 |---|---|
 | "Unidentified developer" warning | Download the app again from the official release and check it against `SHA256SUMS`. If it stays, [open an issue](https://github.com/Open330/barshelf/issues) with your macOS version and the output of `spctl -a -vv -t exec /Applications/BarShelf.app`. |
-| An "Install Deno" card | Run `brew install deno`, then refresh the widget. |
+| An "Install Deno" card | Update BarShelf to 0.7.55 or later. For a script widget from elsewhere, run `brew install deno`, then refresh the widget. |
 | A widget is waiting or empty | See [permissions and troubleshooting](https://barshelf.jiun.dev/guides/permissions-and-troubleshooting/). |

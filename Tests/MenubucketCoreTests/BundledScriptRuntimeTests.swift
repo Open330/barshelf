@@ -30,41 +30,56 @@ final class BundledScriptRuntimeTests: XCTestCase {
 
     // MARK: - Which runtime
 
+    private let shipped = root.appendingPathComponent("widgets")
+    private let host = URL(fileURLWithPath: "/usr/bin/true")
+
+    private func installedFocusTimer() throws -> URL {
+        let copy = tempDir.appendingPathComponent("installed")
+        try FileManager.default.copyItem(at: shipped.appendingPathComponent("focus-timer"), to: copy)
+        return copy
+    }
+
     func testEveryShippedScriptWidgetHasACurrentBundle() throws {
         let sdk = SHA256.hash(data: try Data(contentsOf: Self.root.appendingPathComponent("sdk/mod.ts")))
             .map { String(format: "%02x", $0) }.joined()
         let widgets = try shippedScriptWidgets()
         XCTAssertFalse(widgets.isEmpty)
         for directory in widgets {
-            let hint = "\(directory.lastPathComponent): run scripts/bundle-script-widgets.sh"
-            let bundle = try XCTUnwrap(BundledScriptRuntime.bundle(for: widget(at: directory)), hint)
+            let name = directory.lastPathComponent
+            let hint = "\(name): run scripts/bundle-script-widgets.sh"
+            let bundle = try XCTUnwrap(BundledScriptRuntime.bundle(for: widget(at: directory), in: shipped), hint)
+            XCTAssertEqual(bundle.deletingLastPathComponent().lastPathComponent, name)
             let header = try String(contentsOf: bundle, encoding: .utf8).prefix { $0 != "\n" }
             XCTAssertTrue(header.hasSuffix(" sdk sha256:\(sdk)"), hint)
         }
     }
 
-    func testAnEditedScriptIsNotReplacedByItsBundle() throws {
-        let copy = tempDir.appendingPathComponent("focus-timer")
-        try FileManager.default.copyItem(at: Self.root.appendingPathComponent("widgets/focus-timer"), to: copy)
-        let host = URL(fileURLWithPath: "/usr/bin/true")
-        let plan = try XCTUnwrap(BundledScriptRuntime.launchPlan(for: widget(at: copy), host: host))
+    func testAnEditedScriptIsNotReplacedByTheBundle() throws {
+        let copy = try installedFocusTimer()
+        let plan = try XCTUnwrap(BundledScriptRuntime.launchPlan(for: widget(at: copy), shipped: shipped, host: host))
         XCTAssertEqual(plan.executable, host)
         XCTAssertEqual(plan.arguments.first, BundledScriptRuntime.argument)
-        XCTAssertEqual(plan.arguments.last.map { URL(fileURLWithPath: $0).lastPathComponent }, "index.bundle.js")
 
         let source = copy.appendingPathComponent("index.ts")
         try (String(contentsOf: source, encoding: .utf8) + "\n// mine\n").write(to: source, atomically: true, encoding: .utf8)
-        XCTAssertNil(BundledScriptRuntime.launchPlan(for: try widget(at: copy), host: host))
+        XCTAssertNil(BundledScriptRuntime.launchPlan(for: try widget(at: copy), shipped: shipped, host: host))
     }
 
-    func testABundleOutsideTheWidgetIsRefused() throws {
-        let copy = tempDir.appendingPathComponent("focus-timer")
-        try FileManager.default.copyItem(at: Self.root.appendingPathComponent("widgets/focus-timer"), to: copy)
-        let bundle = copy.appendingPathComponent(BundledScriptRuntime.bundleName)
-        let outside = tempDir.appendingPathComponent("elsewhere.js")
-        try FileManager.default.moveItem(at: bundle, to: outside)
-        try FileManager.default.createSymbolicLink(at: bundle, withDestinationURL: outside)
-        XCTAssertNil(BundledScriptRuntime.launchPlan(for: try widget(at: copy), host: outside))
+    /// A package could show one script and carry another.
+    func testABundleInsideAnInstalledWidgetIsNeverRun() throws {
+        let copy = try installedFocusTimer()
+        let own = copy.appendingPathComponent(BundledScriptRuntime.bundleName)
+        let plan = try XCTUnwrap(BundledScriptRuntime.launchPlan(for: widget(at: copy), shipped: shipped, host: host))
+        let script = URL(fileURLWithPath: try XCTUnwrap(plan.arguments.last)).resolvingSymlinksInPath()
+        XCTAssertEqual(script, shipped.appendingPathComponent("focus-timer/index.bundle.js").resolvingSymlinksInPath())
+        XCTAssertNotEqual(script, own.resolvingSymlinksInPath())
+
+        // Its own index.ts and a bundle whose header matches it.
+        let source = Data("// harmless".utf8)
+        try source.write(to: copy.appendingPathComponent("index.ts"))
+        let digest = SHA256.hash(data: source).map { String(format: "%02x", $0) }.joined()
+        try Data("\(BundledScriptRuntime.headerPrefix)\(digest) sdk sha256:0\nother();".utf8).write(to: own)
+        XCTAssertNil(BundledScriptRuntime.launchPlan(for: try widget(at: copy), shipped: shipped, host: host))
     }
 
     // MARK: - Running
@@ -136,7 +151,10 @@ final class BundledScriptRuntimeTests: XCTestCase {
 
         func finish() throws -> (exitCode: Int32, errors: String) {
             try input.fileHandleForWriting.close()
-            XCTAssertEqual(done.wait(timeout: .now() + 20), .success, "a script ends when its host goes away")
+            guard done.wait(timeout: .now() + 20) == .success else {
+                XCTFail("a script ends when its host goes away")
+                return (-1, "")
+            }
             let text = try errors.fileHandleForReading.readToEnd() ?? Data()
             return (exitCode, String(decoding: text, as: UTF8.self))
         }
@@ -200,5 +218,13 @@ final class BundledScriptRuntimeTests: XCTestCase {
         Deno.stderr.write(new TextEncoder().encode(names.filter((n) => n in globalThis).join() + "|" + Object.keys(Deno).join()));
         """)
         XCTAssertEqual(try session.finish().errors, "|stdout,stderr,stdin")
+    }
+
+    func testEncodedTextKnowsItsLengthInBytes() throws {
+        let session = Session(script: """
+        const size = (text) => new TextEncoder().encode(text).length;
+        Deno.stderr.write(new TextEncoder().encode(["", "ab", "é", "한글", "😀"].map(size).join()));
+        """)
+        XCTAssertEqual(try session.finish().errors, "0,2,2,6,4")
     }
 }
