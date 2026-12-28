@@ -17,6 +17,8 @@ public struct InstallCandidate: Equatable, Sendable {
     public let displayVersion: String?
     /// Path relative to the discovery root (for messages).
     public let relativePath: String
+    /// See `WidgetDiscovery.Candidate.isWrappedPlugin`.
+    public private(set) var isWrappedPlugin = false
 
     public init(
         manifest: Manifest,
@@ -44,6 +46,7 @@ public struct InstallCandidate: Equatable, Sendable {
             displayVersion: discovered.displayVersion,
             relativePath: discovered.relativePath
         )
+        isWrappedPlugin = discovered.isWrappedPlugin
     }
 
     public static func loadWorkflow(
@@ -193,7 +196,8 @@ public enum HeadlessInstaller {
         do {
             try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
             let scaffold = try XbarPluginInstall.scaffold(pluginFile: pluginFile, into: staging, origin: origin)
-            let discovery = try WidgetDiscovery.discover(under: staging, subdirectory: nil)
+            var discovery = try WidgetDiscovery.discover(under: staging, subdirectory: nil)
+            for index in discovery.candidates.indices { discovery.candidates[index].isWrappedPlugin = true }
             let source = WidgetInstallSource(
                 kind: .archive,
                 downloadCandidates: [pluginFile.standardizedFileURL],
@@ -484,6 +488,9 @@ public enum HeadlessInstaller {
             if case let .installed(approved) = expecting,
                shownCopy(of: candidate.manifest.id, in: widgetsDir) != approved {
                 throw HeadlessInstallError.changedSinceConfirmation(candidate.manifest.id)
+            }
+            if !candidate.isWrappedPlugin, let installed = installedPackages(in: widgetsDir)[candidate.manifest.id] {
+                try XbarPluginInstall.checkReplacement(of: installed.directory, with: candidate.manifest)
             }
             let installed = try installDirectory(
                 from: candidate.sourceDirectory,

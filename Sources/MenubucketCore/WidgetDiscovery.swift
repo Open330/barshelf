@@ -16,6 +16,9 @@ public enum WidgetDiscovery {
         public let displayVersion: String?
         /// Path relative to the discovery root (for messages).
         public let relativePath: String
+        /// BarShelf made this package itself just now, from a plugin's file
+        /// or address. A package that arrived as one never is.
+        public internal(set) var isWrappedPlugin = false
     }
 
     public struct Failure: Equatable {

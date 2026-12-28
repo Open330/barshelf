@@ -169,7 +169,8 @@ script's SHA-256 (`contentSHA256`), so installing a different script over an
 allowed one needs a new approval. Editing the installed file by hand does not. A package that
 carries `contentSHA256` but is not exactly what BarShelf makes from that script
 (another script, extra files, changed settings) is refused; leave the field out
-of a `widget.json` you write.
+of a `widget.json` you write. Nor does a package replace an
+installed plugin with another script: update it from its own file or address.
 
 **File name → interval**: the segment before the extension, `<n>ms|s|m|h|d`
 (`cpu.10s.sh` = 10 s, `a.500ms.sh` = 0.5 s, subject to BarShelf's own minimum

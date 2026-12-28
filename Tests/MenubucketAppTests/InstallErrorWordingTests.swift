@@ -47,6 +47,7 @@ final class InstallErrorWordingTests: XCTestCase {
             CocoaError(.fileWriteNoPermission),
             XbarPluginInstall.InstallError.notScript("a.sh"),
             XbarPluginInstall.InstallError.altered("xbar.a"),
+            XbarPluginInstall.InstallError.replacesPlugin("xbar.a"),
             XbarPluginInstall.InstallError.streamable("a.sh"),
             XbarPluginInstall.InstallError.badInterval("a.0s.sh"),
         ]

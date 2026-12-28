@@ -18,6 +18,7 @@ public enum XbarPluginInstall {
         case badInterval(String)
         case notScript(String)
         case altered(String)
+        case replacesPlugin(String)
 
         public var errorDescription: String? {
             switch self {
@@ -27,6 +28,7 @@ public enum XbarPluginInstall {
             case let .badInterval(name): return "\(name) has a refresh interval BarShelf can't use (zero, or over a year)."
             case let .notScript(name): return "What was downloaded for \(name) is not a script (it does not start with #!)."
             case let .altered(id): return "\(id) says it is a plugin BarShelf wrapped (contentSHA256), but its files are not what BarShelf would make from that plugin. Install the plugin file itself, or remove contentSHA256 from widget.json; nothing was installed."
+            case let .replacesPlugin(id): return "\(id) is installed from an xbar or SwiftBar plugin, and this package holds something else. Update it from the plugin's own file or address, or remove it first; nothing was changed."
             }
         }
     }
@@ -91,18 +93,24 @@ public enum XbarPluginInstall {
     /// `scaffold` makes from that script. The hash lets a plugin keep its
     /// approval and saved passwords, and anyone can copy it into a package of
     /// their own: with another script, a module beside it that the script
-    /// loads, or settings that change how it runs. The name of the widget and
-    /// the purpose text may differ; everything else must match.
+    /// loads, or settings that change how it runs. Its id and purpose
+    /// text may differ; everything else must match. So a package wrapped by a
+    /// BarShelf whose `scaffold` wrote something else is refused too.
     static func verify(_ manifest: Manifest, in directory: URL) throws {
         let entries = manifest.permissions?.exec ?? []
         guard entries.contains(where: { $0.contentSHA256 != nil }) else { return }
         let altered = InstallError.altered(manifest.id)
-        let names = try FileManager.default.contentsOfDirectory(atPath: directory.path).filter { $0 != ".DS_Store" }
+        func isRegularFile(_ name: String) -> Bool {
+            let attributes = try? FileManager.default.attributesOfItem(atPath: directory.appendingPathComponent(name).path)
+            return attributes?[.type] as? FileAttributeType == .typeRegular
+        }
+        let all = try FileManager.default.contentsOfDirectory(atPath: directory.path)
+        guard all.allSatisfy(isRegularFile) else { throw altered }
+        // Finder's file, and the checksum `barshelf pack` adds.
+        let names = all.filter { $0 != ".DS_Store" && $0 != "manifest.sha256" }
         guard entries.count == 1, names.count == 2, names.contains("widget.json"),
               let fileName = names.first(where: { $0 != "widget.json" }) else { throw altered }
         let file = directory.appendingPathComponent(fileName)
-        guard try FileManager.default.attributesOfItem(atPath: file.path)[.type] as? FileAttributeType == .typeRegular
-        else { throw altered }
         let staging = FileManager.default.temporaryDirectory
             .appendingPathComponent("barshelf-verify-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: staging) }
@@ -112,6 +120,16 @@ public enum XbarPluginInstall {
         expected.id = manifest.id
         expected.permissions?.exec?[0].purpose = entries[0].purpose
         guard expected == manifest else { throw altered }
+    }
+
+    /// An installed plugin is replaced by its own file or address, not by a
+    /// package that took its id: the person would be asked again, but in the
+    /// package's words, and the script would get the passwords saved for the
+    /// plugin. The same script again is fine.
+    static func checkReplacement(of installed: URL, with manifest: Manifest) throws {
+        func hashes(_ manifest: Manifest?) -> [String] { (manifest?.permissions?.exec ?? []).compactMap(\.contentSHA256) }
+        let current = hashes((try? Data(contentsOf: installed.appendingPathComponent("widget.json"))).flatMap { try? Manifest.decode(from: $0) })
+        guard current.isEmpty || current == hashes(manifest) else { throw InstallError.replacesPlugin(manifest.id) }
     }
 
     static func sha256(_ data: Data) -> String {

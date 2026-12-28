@@ -443,7 +443,7 @@ final class XbarPluginTests: XCTestCase {
             "https://github.com/al/bars/blob/0a1b2c3d/dir/cpu.10s.sh", "https://gist.githubusercontent.com/al/123/raw/0a1b2c/cpu.10s.sh",
         ].map { try staged("#!/bin/sh\n", from: $0).id }
         XCTAssertEqual(Set(others + gists + same).count, 7)
-        XCTAssertEqual(try WidgetInstallSource.parse("https://github.com/al/bars/blob/0a1b2c3d/dir/cpu.10s.sh").pluginOrigin, "al/bars/dir/cpu.10s.sh@0a1b2c3d")
+        XCTAssertEqual(try WidgetInstallSource.parse("https://github.com/al/bars/blob/0a1b2c3d/dir/cpu.10s.sh").pluginOrigin, "al/bars@0a1b2c3d/dir/cpu.10s.sh")
         for path in ["main/a/../../../x/cpu.sh", "main/a/%2e%2e/cpu.sh", "main/a%2Fb/cpu.sh"] {
             XCTAssertThrowsError(try WidgetInstallSource.parse("https://raw.githubusercontent.com/al/bars/\(path)"), path)
         }
@@ -487,6 +487,7 @@ final class XbarPluginTests: XCTestCase {
             }
         }
         XCTAssertNoThrow(try attempt { _ in }, "what BarShelf made itself installs")
+        XCTAssertNoThrow(try attempt { try Data("x".utf8).write(to: $0.appendingPathComponent("manifest.sha256")) }, "and once packed")
         let changes: [(String, (URL) throws -> Void)] = [
             ("another script", { try Data("#!/bin/sh\n".utf8).write(to: $0.appendingPathComponent("load.10s.py")) }),
             ("a module beside it", { try Data().write(to: $0.appendingPathComponent("json.py")) }),
@@ -497,6 +498,39 @@ final class XbarPluginTests: XCTestCase {
                 guard case .altered? = $0 as? XbarPluginInstall.InstallError else { return XCTFail("\(name): \($0)") }
             }
         }
+    }
+
+    /// Someone else's package under the id of a plugin already installed.
+    func testAPackageDoesNotReplaceAnInstalledPlugin() throws {
+        let widgets = tempDir.appendingPathComponent("widgets", isDirectory: true)
+        func plugin(_ script: String) throws -> HeadlessInstaller.Session {
+            try HeadlessInstaller.fetchSession(
+                pluginData: Data(script.utf8), fileName: "load.sh",
+                source: try WidgetInstallSource.parse("https://github.com/a/b/blob/main/load.sh"))
+        }
+        func install(_ session: HeadlessInstaller.Session) throws {
+            defer { session.cleanup() }
+            _ = try HeadlessInstaller.install(XCTUnwrap(session.candidates.first), into: widgets, hostVersion: nil)
+        }
+        func asPackage(_ script: String, withoutHash: Bool = false) throws -> HeadlessInstaller.Session {
+            let made = try plugin(script)
+            defer { made.cleanup() }
+            let folder = try XCTUnwrap(made.candidates.first).sourceDirectory
+            if withoutHash {
+                let file = folder.appendingPathComponent("widget.json")
+                let text = try String(contentsOf: file, encoding: .utf8)
+                try text.replacingOccurrences(of: "contentSHA256", with: "x-note").write(to: file, atomically: true, encoding: .utf8)
+            }
+            return try HeadlessInstaller.fetchSession(directory: folder)
+        }
+        try install(plugin("#!/bin/sh\necho 1\n"))
+        XCTAssertNoThrow(try install(asPackage("#!/bin/sh\necho 1\n")), "the same script")
+        for withoutHash in [false, true] {
+            XCTAssertThrowsError(try install(asPackage("#!/bin/sh\necho 2\n", withoutHash: withoutHash))) {
+                guard case .replacesPlugin? = $0 as? XbarPluginInstall.InstallError else { return XCTFail("\($0)") }
+            }
+        }
+        XCTAssertNoThrow(try install(plugin("#!/bin/sh\necho 2\n")), "its own address updates it")
     }
 
     func testAPluginsTitleIsOneShortLine() throws {

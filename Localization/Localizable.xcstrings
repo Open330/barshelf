@@ -17332,6 +17332,16 @@
         }
       }
     },
+    "This package would replace a plugin you installed with something else. Nothing was changed.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 패키지는 설치해 둔 플러그인을 다른 것으로 바꾸려고 합니다. 아무것도 바꾸지 않았습니다."
+          }
+        }
+      }
+    },
     "This plugin runs all the time and streams its output, which BarShelf doesn’t support.": {
       "localizations": {
         "ko": {
@@ -18330,6 +18340,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "업데이트 소스 재지정됨: %@"
+          }
+        }
+      }
+    },
+    "Update the plugin from its own page on GitHub, or remove it before installing this package.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "플러그인의 GitHub 페이지 주소로 업데이트하거나, 플러그인을 제거한 뒤 이 패키지를 설치하세요."
           }
         }
       }

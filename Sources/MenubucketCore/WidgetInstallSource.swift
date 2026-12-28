@@ -75,7 +75,7 @@ public struct WidgetInstallSource: Equatable, Sendable {
     /// pasted: `owner/repo/path`, or `gist:user/id/name`. The widget's id is
     /// built on it, and the person sees it when asked. Nil for other kinds.
     ///
-    /// An address of one commit keeps it (`…@1a2b3c`): GitHub also serves a
+    /// An address of one commit keeps it (`owner/repo@1a2b3c/path`): GitHub also serves a
     /// fork's commits under the original repository, so such a file need not
     /// be its owner's.
     public var pluginOrigin: String? {
@@ -85,14 +85,14 @@ public struct WidgetInstallSource: Equatable, Sendable {
         let owner = parts[0].lowercased(), repo = parts[1].lowercased()
         if host == "gist.githubusercontent.com" { 
             let commit = parts.count > 4 ? "@\(parts[3])" : ""
-            return "gist:\(owner)/\(repo)/\(parts[parts.count - 1])\(commit)"
+            return "gist:\(owner)/\(repo)\(commit)/\(parts[parts.count - 1])"
         }
         parts.removeFirst(host == "raw.githubusercontent.com" ? 2 : 3)
         // GitHub's own Raw button writes a branch as `refs/heads/main`.
         if parts.count > 3, parts[0] == "refs", ["heads", "tags"].contains(parts[1]) { parts.removeFirst(2) }
         guard let ref = parts.first else { return nil }
-        let commit = ref.count >= 4 && ref.allSatisfy(\.isHexDigit) ? "@\(ref)" : ""
-        return ([owner, repo] + parts.dropFirst()).joined(separator: "/") + commit
+        let commit = ref.count >= 4 && ref.allSatisfy(\.isHexDigit) || ref.contains { "~^:@".contains($0) } ? "@\(ref)" : ""
+        return ([owner, repo + commit] + parts.dropFirst()).joined(separator: "/")
     }
 
     // MARK: - Parsing

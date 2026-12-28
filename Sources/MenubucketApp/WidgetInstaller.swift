@@ -307,6 +307,11 @@ enum WidgetInstallFlow {
                 cause: String(localized: "This package says it is an xbar or SwiftBar plugin, but its files don’t match that plugin. Nothing was installed."),
                 fix: String(localized: "Install the plugin from its own page on GitHub instead."),
                 detail: detail)
+        case .replacesPlugin:
+            return Failure(
+                cause: String(localized: "This package would replace a plugin you installed with something else. Nothing was changed."),
+                fix: String(localized: "Update the plugin from its own page on GitHub, or remove it before installing this package."),
+                detail: detail)
         case .streamable:
             return Failure(
                 cause: String(localized: "This plugin runs all the time and streams its output, which BarShelf doesn’t support."),
