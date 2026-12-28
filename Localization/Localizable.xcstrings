@@ -8255,6 +8255,16 @@
         }
       }
     },
+    "Install the plugin from its own page on GitHub instead.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "플러그인의 GitHub 페이지 주소로 직접 설치하세요."
+          }
+        }
+      }
+    },
     "Install this version again over the one on your Mac. Its settings stay.": {
       "localizations": {
         "ko": {
@@ -17308,6 +17318,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "오늘을 강조하여 보여 주는 이달의 달력입니다."
+          }
+        }
+      }
+    },
+    "This package says it is an xbar or SwiftBar plugin, but its files don’t match that plugin. Nothing was installed.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "xbar 또는 SwiftBar 플러그인이라고 적힌 패키지지만 파일이 그 플러그인과 다릅니다. 아무것도 설치하지 않았습니다."
           }
         }
       }

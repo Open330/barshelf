@@ -81,12 +81,14 @@ final class RunActionExecutor {
         guard let permission = ExecAllowlist.match(
             command: command, permissions: widget.manifest.permissions?.exec
         ) else {
+            // A plugin given a password may have put it in the arguments.
+            let shown = widget.isSensitive ? (command.first ?? "") : command.joined(separator: " ")
             NSLog(
                 "barshelf: BLOCKED run action from %@ — not in permissions.exec allowlist: %@",
-                widgetID, command.joined(separator: " ")
+                widgetID, shown
             )
             auditLog.record("exec.blocked", widgetId: widgetID, detail: [
-                "command": .string(command.joined(separator: " ")),
+                "command": .string(shown),
                 "reason": .string("run action not in permissions.exec allowlist"),
             ])
             host.reportRunActionFeedback(RuntimeFeedback(

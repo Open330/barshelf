@@ -476,6 +476,7 @@ public enum HeadlessInstaller {
         if let reason = candidate.manifest.incompatibility(hostVersion: hostVersion) {
             throw HeadlessInstallError.needsNewerHost(reason)
         }
+        try XbarPluginInstall.verify(candidate.manifest, in: candidate.sourceDirectory)
         // The swap and its ledger record happen under the refresher's lock,
         // so the app's launch refresh never sees the new files without
         // their record.

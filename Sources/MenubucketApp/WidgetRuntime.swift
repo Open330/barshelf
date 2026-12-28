@@ -2826,6 +2826,9 @@ extension WidgetRuntime {
 
     /// Saves a value; an empty one means none.
     func setSecretSetting(widgetID: String, key: String, value: String) throws {
+        // A field closing with its widget must not put back what removing
+        // the widget just deleted.
+        guard widgets.contains(where: { $0.id == widgetID }), !library.isRemoving(widgetID) else { return }
         try secretStore.set(widgetId: widgetID, key: key, value: value)
         refresh(widgetID: widgetID)
     }

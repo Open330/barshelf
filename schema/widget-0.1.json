@@ -545,7 +545,7 @@
           "minLength": 1
         },
         "contentSHA256": {
-          "description": "SHA-256 of the script behind this command, written when BarShelf wraps an xbar or SwiftBar plugin (0.7.56). Part of the permission hash: a different script asks for permission again. Not compared with the file before a run.",
+          "description": "SHA-256 of the script behind this command, written when BarShelf wraps an xbar or SwiftBar plugin (0.7.56). Part of the permission hash: a different script asks for permission again. An install is refused when the package is not what BarShelf makes from that script; do not write it by hand.",
           "type": "string",
           "pattern": "^[0-9a-f]{64}$"
         }

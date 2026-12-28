@@ -32,13 +32,14 @@ final class XbarPluginVariablesTests: XCTestCase {
     func testCredentialsAreSecretsWithoutADefault() {
         for name in ["VAR_GITHUB_TOKEN", "API_KEY", "USERTOKEN", "IMAP_PASS", "VAR_CLIENT_SECRET", "password",
                      "SSH_PASSPHRASE", "TOKEN_1", "API_KEY2", "AWS_ACCESSKEY", "BASIC_AUTH", "CREDENTIALS", "VAR_PIN", "DB_PW",
-                     "WEBHOOK_URL", "SLACK_WEBHOOK"] {
+                     "WEBHOOK_URL", "SLACK_WEBHOOK", "API_TOKENS", "API_KEYS", "SECRETS", "SECRETKEY", "AUTHKEY", "DBPASS",
+                     "githubPat"] {
             let setting = variables("string(\(name)=\"password\"): x")[0]
             XCTAssertEqual(setting.type, "secret", name)
             XCTAssertNil(setting.defaultValue, name)
         }
         for name in ["KEYFILE", "OA_KEYWORDS", "KEYCHAIN_SERVICE", "PASSES", "KEY_FILE", "TOKEN_NAME", "AUTHOR", "PINNED",
-                     "SPINNER", "API_URL"] {
+                     "SPINNER", "API_URL", "SORT_KEY", "PIN_TO_TOP", "AUTH_ENABLED", "WEBHOOK_PORT", "BYPASS", "VAR_LASTPASS_EMAIL"] {
             XCTAssertEqual(variables("string(\(name)=\"x\"): x")[0].type, "string", name)
         }
     }
@@ -58,6 +59,10 @@ final class XbarPluginVariablesTests: XCTestCase {
         XCTAssertNil(settings[0].defaultValue, "BarShelf does not read $HOME; the plugin does")
         XCTAssertEqual(XbarPlugin.variables(script: (0..<60).map { "<xbar.var>number(V\($0)=1): x</xbar.var>" }.joined(separator: "\n")).count,
                        XbarPlugin.maxVariables)
+    }
+
+    func testANumberTypedToGetInIsASecret() {
+        XCTAssertEqual(variables("number(VAR_PIN=1234): x", "number(MAX_TOKENS=5): x").map(\.type), ["secret", "number"])
     }
 
     func testADefaultMayHoldParentheses() {

@@ -17,6 +17,7 @@ public enum XbarPluginInstall {
         case streamable(String)
         case badInterval(String)
         case notScript(String)
+        case altered(String)
 
         public var errorDescription: String? {
             switch self {
@@ -25,6 +26,7 @@ public enum XbarPluginInstall {
             case let .streamable(name): return "\(name) is a streaming SwiftBar plugin; BarShelf runs plugins that print and exit."
             case let .badInterval(name): return "\(name) has a refresh interval BarShelf can't use (zero, or over a year)."
             case let .notScript(name): return "What was downloaded for \(name) is not a script (it does not start with #!)."
+            case let .altered(id): return "\(id) says it is a plugin BarShelf wrapped (contentSHA256), but its files are not what BarShelf would make from that plugin. Install the plugin file itself, or remove contentSHA256 from widget.json; nothing was installed."
             }
         }
     }
@@ -82,7 +84,34 @@ public enum XbarPluginInstall {
         guard let key = origin ?? (losesLetters ? baseName.precomposedStringWithCanonicalMapping : nil) else { return idPrefix + slug }
         var stem = String(slug.prefix(50))
         while stem.hasSuffix("-") { stem.removeLast() }
-        return "\(idPrefix)\(stem)-\(sha256(Data(key.utf8)).prefix(8))"
+        return "\(idPrefix)\(stem)-\(sha256(Data(key.utf8)).prefix(16))"
+    }
+
+    /// Refuses a package that carries a script's hash without being what
+    /// `scaffold` makes from that script. The hash lets a plugin keep its
+    /// approval and saved passwords, and anyone can copy it into a package of
+    /// their own: with another script, a module beside it that the script
+    /// loads, or settings that change how it runs. The name of the widget and
+    /// the purpose text may differ; everything else must match.
+    static func verify(_ manifest: Manifest, in directory: URL) throws {
+        let entries = manifest.permissions?.exec ?? []
+        guard entries.contains(where: { $0.contentSHA256 != nil }) else { return }
+        let altered = InstallError.altered(manifest.id)
+        let names = try FileManager.default.contentsOfDirectory(atPath: directory.path).filter { $0 != ".DS_Store" }
+        guard entries.count == 1, names.count == 2, names.contains("widget.json"),
+              let fileName = names.first(where: { $0 != "widget.json" }) else { throw altered }
+        let file = directory.appendingPathComponent(fileName)
+        guard try FileManager.default.attributesOfItem(atPath: file.path)[.type] as? FileAttributeType == .typeRegular
+        else { throw altered }
+        let staging = FileManager.default.temporaryDirectory
+            .appendingPathComponent("barshelf-verify-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: staging) }
+        guard let made = try? scaffold(pluginFile: file, into: staging),
+              let data = try? Data(contentsOf: made.directory.appendingPathComponent("widget.json")),
+              var expected = try? Manifest.decode(from: data) else { throw altered }
+        expected.id = manifest.id
+        expected.permissions?.exec?[0].purpose = entries[0].purpose
+        guard expected == manifest else { throw altered }
     }
 
     static func sha256(_ data: Data) -> String {

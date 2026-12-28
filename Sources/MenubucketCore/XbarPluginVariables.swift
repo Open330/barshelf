@@ -126,7 +126,7 @@ extension XbarPlugin {
         case "boolean":
             setting.type = "boolean"
             setting.defaultValue = .bool(value?.lowercased() == "true")
-        case "number":
+        case "number" where !isPIN(name):
             setting.type = "number"
             setting.defaultValue = value.flatMap(Double.init).flatMap { $0.isFinite ? .number($0) : nil }
         case "select" where !options.isEmpty:
@@ -149,24 +149,46 @@ extension XbarPlugin {
     /// `KEYCHAIN_SERVICE`) does not hold it. When in doubt it is one: the
     /// cost is a value typed once more, not one left in a settings file.
     static func isSecret(_ name: String) -> Bool {
-        var words = name.uppercased().split(separator: "_").map { word -> String in
+        let words = words(of: name)
+        let last = words.last ?? ""
+        let about: Set<String> = [
+            "FILE", "PATH", "DIR", "SERVICE", "NAME", "ACCOUNT", "USER", "TYPE", "METHOD", "HOST", "PORT", "ID",
+            "LENGTH", "COUNT", "LIMIT", "TIMEOUT", "ENABLED", "TOP", "EMAIL", "BIN",
+        ]
+        if about.contains(last) { return false }
+        if words.contains(where: { $0.hasPrefix("WEBHOOK") }) { return true }
+        if last == "URL" { return false }
+        if last == "KEY", words.count > 1, ["SORT", "HOT", "PRIMARY"].contains(words[words.count - 2]) { return false }
+        let whole: Set<String> = [
+            "KEY", "KEYS", "PASSWD", "PASSCODE", "PWD", "PW", "PIN", "PAT", "COOKIE", "COOKIES", "SESSION", "AUTH", "OAUTH",
+            "BEARER", "JWT", "CREDENTIAL", "CREDENTIALS", "CREDS",
+        ]
+        let endings = ["TOKEN", "PASSWORD", "PASSPHRASE", "SECRET", "APIKEY", "ACCESSKEY", "PRIVATEKEY", "SECRETKEY", "AUTHKEY"]
+        return words.contains { word in
+            whole.contains(word) || (word.hasSuffix("PASS") && !["BYPASS", "COMPASS", "LASTPASS"].contains(word))
+                || endings.contains { word.hasSuffix($0) || word.hasSuffix($0 + "S") }
+        }
+    }
+
+    /// A number that is typed to get in, not one to count with.
+    private static func isPIN(_ name: String) -> Bool {
+        isSecret(name) && words(of: name).contains { $0 == "PIN" || $0.hasPrefix("PASS") }
+    }
+
+    /// `githubPat2` → `GITHUB`, `PAT`.
+    private static func words(of name: String) -> [String] {
+        var spaced = ""
+        for character in name {
+            if character.isUppercase, spaced.last?.isLowercase == true { spaced.append("_") }
+            spaced.append(character)
+        }
+        var words = spaced.uppercased().split(separator: "_").map { word -> String in
             var word = String(word)
             while word.last?.isNumber == true { word.removeLast() }
             return word
         }
         words.removeAll(where: \.isEmpty)
-        if words.contains(where: { $0.hasPrefix("WEBHOOK") }) { return true }
-        let about: Set<String> = [
-            "FILE", "PATH", "DIR", "SERVICE", "NAME", "ACCOUNT", "USER", "TYPE", "METHOD", "URL", "HOST", "PORT", "ID",
-            "LENGTH", "COUNT", "LIMIT", "TIMEOUT",
-        ]
-        if let last = words.last, about.contains(last) { return false }
-        let whole: Set<String> = [
-            "KEY", "PASS", "PASSWD", "PASSCODE", "PWD", "PW", "PIN", "PAT", "COOKIE", "COOKIES", "SESSION", "AUTH", "OAUTH",
-            "BEARER", "JWT", "CREDENTIAL", "CREDENTIALS", "CREDS",
-        ]
-        let endings = ["TOKEN", "PASSWORD", "PASSPHRASE", "SECRET", "APIKEY", "ACCESSKEY", "PRIVATEKEY"]
-        return words.contains { word in whole.contains(word) || endings.contains { word.hasSuffix($0) } }
+        return words
     }
 
     /// `VAR_HOME_STATION` → `Home station`.

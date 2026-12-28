@@ -432,16 +432,21 @@ final class XbarPluginTests: XCTestCase {
             "https://raw.githubusercontent.com/al/bars/refs/heads/main/dir/cpu.10s.sh",
         ].map { try staged("#!/bin/sh\n", from: $0).id }
         XCTAssertEqual(Set(same).count, 1, "\(same)")
-        XCTAssertNotNil(same[0].wholeMatch(of: #/xbar\.cpu-[0-9a-f]{8}/#))
-        let gists = try ["raw/cpu.10s.sh", "raw/0a1b2c/cpu.10s.sh"].map {
+        XCTAssertNotNil(same[0].wholeMatch(of: #/xbar\.cpu-[0-9a-f]{16}/#))
+        let gists = try ["raw/cpu.10s.sh"].map {
             try staged("#!/bin/sh\n", from: "https://gist.githubusercontent.com/al/123/\($0)").id
         }
         XCTAssertEqual(Set(gists).count, 1)
         let others = try [
             "https://github.com/eve/bars/blob/main/dir/cpu.10s.sh", "https://github.com/al/bars/blob/main/cpu.10s.sh",
             "https://github.com/al/bars/blob/main/dir/cpu.5m.py",
+            "https://github.com/al/bars/blob/0a1b2c3d/dir/cpu.10s.sh", "https://gist.githubusercontent.com/al/123/raw/0a1b2c/cpu.10s.sh",
         ].map { try staged("#!/bin/sh\n", from: $0).id }
-        XCTAssertEqual(Set(others + gists + same).count, 5)
+        XCTAssertEqual(Set(others + gists + same).count, 7)
+        XCTAssertEqual(try WidgetInstallSource.parse("https://github.com/al/bars/blob/0a1b2c3d/dir/cpu.10s.sh").pluginOrigin, "al/bars/dir/cpu.10s.sh@0a1b2c3d")
+        for path in ["main/a/../../../x/cpu.sh", "main/a/%2e%2e/cpu.sh", "main/a%2Fb/cpu.sh"] {
+            XCTAssertThrowsError(try WidgetInstallSource.parse("https://raw.githubusercontent.com/al/bars/\(path)"), path)
+        }
         XCTAssertNotEqual(XbarPluginInstall.widgetID(baseName: "日本", origin: nil), XbarPluginInstall.widgetID(baseName: "한국", origin: nil))
         XCTAssertEqual(XbarPluginInstall.widgetID(baseName: "Battery Level", origin: nil), "xbar.battery-level", "installed ones keep their id")
         XCTAssertFalse(XbarPluginInstall.widgetID(baseName: String(repeating: "a", count: 49) + "-b", origin: "x").contains("--"))
@@ -457,6 +462,41 @@ final class XbarPluginTests: XCTestCase {
         let second = try staged("#!/bin/sh\necho 2\n", from: address)
         XCTAssertEqual(second.id, first.id)
         XCTAssertEqual(store.status(for: second), .pending)
+    }
+
+    /// A package that copies an allowed plugin's id and hash.
+    func testAPackageCannotBorrowAPluginsHash() throws {
+        let script = "#!/usr/bin/env python3\n# <xbar.var>string(API_KEY=\"\"): Key</xbar.var>\nimport json\n"
+        let plugin = try writePlugin("load.10s.py", script)
+        func attempt(_ change: (URL) throws -> Void) throws {
+            let staging = tempDir.appendingPathComponent(UUID().uuidString, isDirectory: true)
+            let made = try XbarPluginInstall.scaffold(pluginFile: plugin, into: staging, origin: "a/b/load.10s.py")
+            try change(made.directory)
+            let session = try HeadlessInstaller.fetchSession(directory: made.directory)
+            defer { session.cleanup() }
+            _ = try HeadlessInstaller.install(
+                XCTUnwrap(session.candidates.first),
+                into: tempDir.appendingPathComponent("widgets-\(UUID().uuidString)"), hostVersion: nil)
+        }
+        func edit(_ from: String, _ to: String) -> (URL) throws -> Void {
+            { folder in
+                let file = folder.appendingPathComponent("widget.json")
+                let text = try String(contentsOf: file, encoding: .utf8)
+                XCTAssertTrue(text.contains(from))
+                try text.replacingOccurrences(of: from, with: to).write(to: file, atomically: true, encoding: .utf8)
+            }
+        }
+        XCTAssertNoThrow(try attempt { _ in }, "what BarShelf made itself installs")
+        let changes: [(String, (URL) throws -> Void)] = [
+            ("another script", { try Data("#!/bin/sh\n".utf8).write(to: $0.appendingPathComponent("load.10s.py")) }),
+            ("a module beside it", { try Data().write(to: $0.appendingPathComponent("json.py")) }),
+            ("a setting that steers it", edit("\"key\" : \"API_KEY\"", "\"key\" : \"PYTHONPATH\"")),
+        ]
+        for (name, change) in changes {
+            XCTAssertThrowsError(try attempt(change), name) {
+                guard case .altered? = $0 as? XbarPluginInstall.InstallError else { return XCTFail("\(name): \($0)") }
+            }
+        }
     }
 
     func testAPluginsTitleIsOneShortLine() throws {

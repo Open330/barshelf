@@ -46,6 +46,7 @@ final class InstallErrorWordingTests: XCTestCase {
             WidgetDiscovery.DiscoveryError.subdirectoryNotFound("widgets/clock"),
             CocoaError(.fileWriteNoPermission),
             XbarPluginInstall.InstallError.notScript("a.sh"),
+            XbarPluginInstall.InstallError.altered("xbar.a"),
             XbarPluginInstall.InstallError.streamable("a.sh"),
             XbarPluginInstall.InstallError.badInterval("a.0s.sh"),
         ]

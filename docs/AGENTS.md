@@ -159,11 +159,17 @@ URL…** and in `barshelf install`: the page of the script
 address. Only that one file is downloaded; it must start with `#!`. For a
 plugin on another site, download the file first. Its folder is
 `xbar.<name>-<hash>`, the hash of `owner/repo/path`, so two authors' plugins of
-one name stay two widgets; the same file from another branch updates the first.
+one name stay two widgets; the same file from another branch updates the first. The address of
+one commit (`/blob/<sha>/…`, a gist's Raw button) is a widget of its own, and
+the permission text shows the commit: GitHub serves forks' commits under the
+original repository too.
 
 **A changed plugin asks again** (0.7.56): the exec permission records the
 script's SHA-256 (`contentSHA256`), so installing a different script over an
-allowed one needs a new approval. Editing the installed file by hand does not.
+allowed one needs a new approval. Editing the installed file by hand does not. A package that
+carries `contentSHA256` but is not exactly what BarShelf makes from that script
+(another script, extra files, changed settings) is refused; leave the field out
+of a `widget.json` you write.
 
 **File name → interval**: the segment before the extension, `<n>ms|s|m|h|d`
 (`cpu.10s.sh` = 10 s, `a.500ms.sh` = 0.5 s, subject to BarShelf's own minimum

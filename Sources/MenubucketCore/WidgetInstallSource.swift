@@ -74,16 +74,25 @@ public struct WidgetInstallSource: Equatable, Sendable {
     /// Which file on GitHub a plugin is, whatever branch or address form was
     /// pasted: `owner/repo/path`, or `gist:user/id/name`. The widget's id is
     /// built on it, and the person sees it when asked. Nil for other kinds.
+    ///
+    /// An address of one commit keeps it (`…@1a2b3c`): GitHub also serves a
+    /// fork's commits under the original repository, so such a file need not
+    /// be its owner's.
     public var pluginOrigin: String? {
         guard case .plugin = kind, let url = downloadCandidates.first, let host = url.host?.lowercased() else { return nil }
         var parts = url.path.split(separator: "/").map(String.init)
         guard parts.count >= 4 else { return nil }
         let owner = parts[0].lowercased(), repo = parts[1].lowercased()
-        if host == "gist.githubusercontent.com" { return "gist:\(owner)/\(repo)/\(parts[parts.count - 1])" }
+        if host == "gist.githubusercontent.com" { 
+            let commit = parts.count > 4 ? "@\(parts[3])" : ""
+            return "gist:\(owner)/\(repo)/\(parts[parts.count - 1])\(commit)"
+        }
         parts.removeFirst(host == "raw.githubusercontent.com" ? 2 : 3)
         // GitHub's own Raw button writes a branch as `refs/heads/main`.
         if parts.count > 3, parts[0] == "refs", ["heads", "tags"].contains(parts[1]) { parts.removeFirst(2) }
-        return ([owner, repo] + parts.dropFirst()).joined(separator: "/")
+        guard let ref = parts.first else { return nil }
+        let commit = ref.count >= 4 && ref.allSatisfy(\.isHexDigit) ? "@\(ref)" : ""
+        return ([owner, repo] + parts.dropFirst()).joined(separator: "/") + commit
     }
 
     // MARK: - Parsing
@@ -165,6 +174,9 @@ public struct WidgetInstallSource: Equatable, Sendable {
     private static func pluginSource(_ components: URLComponents, host: String, url: URL) -> WidgetInstallSource? {
         let fileName = url.lastPathComponent
         guard isSafePluginName(fileName) else { return nil }
+        // `x/../y` would show one place and download another.
+        let steps = components.percentEncodedPath.split(separator: "/").map { $0.removingPercentEncoding ?? ".." }
+        guard steps.allSatisfy({ $0 != "." && $0 != ".." && !$0.contains("/") }) else { return nil }
         var download = components
         if gitHubHosts.contains(host) {
             var path = components.percentEncodedPath.split(separator: "/", maxSplits: 4)

@@ -502,8 +502,8 @@ public struct Manifest: Codable, Equatable {
         public var purpose: String?
         /// The SHA-256 of the script this command is, written when BarShelf
         /// wraps a plugin (0.7.56). It is part of what the person allows, so
-        /// another script under the same name asks again. BarShelf does not
-        /// compare it with the file before a run.
+        /// another script under the same name asks again. Checked at install
+        /// (`XbarPluginInstall.verify`), not before each run.
         public var contentSHA256: String?
 
         public init(
