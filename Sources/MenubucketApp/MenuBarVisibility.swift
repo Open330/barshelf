@@ -5,7 +5,8 @@ import Combine
 ///
 /// macOS gives no notice when it has no room for a status item. On a full
 /// menu bar it moves the item's window off every screen; on a MacBook with a
-/// notch the item can also land in the gap the notch covers. Either way the
+/// notch the item can also land in the gap the notch covers; macOS 27 puts it
+/// behind a « button. Either way the
 /// item is "there" to AppKit and gone for the person — and BarShelf has no
 /// Dock icon, so a hidden main item leaves a new user with no way in. This
 /// notices, so the BarShelf window can say so.
@@ -48,6 +49,69 @@ final class MenuBarVisibility: ObservableObject {
         return true
     }
 
+    /// macOS 27 puts items it has no room for behind a « button and leaves
+    /// their window where it was, so the frame alone says "visible" (measured
+    /// on 27.3). It does stop drawing the window, which `drawn` reports.
+    /// Other things stop the drawing too, and then the answer is unknown, nil:
+    /// a menu bar that is itself away (a full-screen app, auto-hide), and a
+    /// window in front of the item (`covers`: a screen saver, a break timer).
+    nonisolated static func isHidden(itemFrame: NSRect, drawn: Bool, screens: [ScreenArea],
+                                     menuBars: [NSRect], covers: [NSRect] = []) -> Bool? {
+        let center = NSPoint(x: itemFrame.midX, y: itemFrame.midY)
+        let onScreen = screens.first { $0.frame.contains(center) }
+        // On no screen yet "visible" is above one, its menu bar slid away.
+        if onScreen == nil, isVisible(itemFrame: itemFrame, screens: screens) { return nil }
+        // Otherwise macOS parked it; the first screen has the main menu bar.
+        guard let screen = onScreen ?? screens.first,
+              let menuBar = menuBars.first(where: { isMenuBar($0, of: screen.frame) }) else { return nil }
+        guard isVisible(itemFrame: itemFrame, screens: screens) else { return true }
+        if drawn { return false }
+        // Outside that menu bar it was slid off the screen below this one.
+        guard menuBar.contains(center) else { return nil }
+        return covers.contains { $0.contains(itemFrame) } ? nil : true
+    }
+
+    /// How long an item must stay hidden before BarShelf says so.
+    nonisolated static let settling: TimeInterval = 2
+
+    /// What to show after a reading. A newly hidden item is only suspected
+    /// until a later reading agrees: displays going to sleep and full-screen
+    /// transitions stop the drawing for a moment before anything else tells.
+    nonisolated static func conclude(_ reading: Bool?, before: Bool, suspectedFor: TimeInterval?) -> (hidden: Bool, suspected: Bool) {
+        guard let reading else { return (before, false) }
+        if !reading || before { return (reading, false) }
+        return (suspectedFor ?? 0) >= settling ? (true, false) : (false, true)
+    }
+
+    /// Whether a window sits where a screen's menu bar does: along its whole
+    /// top edge, and no taller than a menu bar beside a notch.
+    nonisolated static func isMenuBar(_ window: NSRect, of screen: NSRect) -> Bool {
+        abs(window.minX - screen.minX) <= 1 && abs(window.width - screen.width) <= 1
+            && abs(window.maxY - screen.maxY) <= 1 && window.height <= 60
+    }
+
+    /// The menu bars on screen now and the windows in front of their level,
+    /// in AppKit coordinates; no menu bar while the screen is locked, asleep
+    /// or another user's. Reads window positions only, which needs no
+    /// permission.
+    private static func shownMenuBars() -> (bars: [NSRect], covers: [NSRect]) {
+        let session = CGSessionCopyCurrentDictionary() as? [String: Any]
+        guard !MenuBarController.barIsHidden, session?[kCGSessionOnConsoleKey as String] as? Bool != false,
+              let primary = NSScreen.screens.first,
+              let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]]
+        else { return ([], []) }
+        let level = Int(CGWindowLevelForKey(.mainMenuWindow))
+        var bars: [NSRect] = [], covers: [NSRect] = []
+        for window in windows {
+            guard let layer = window[kCGWindowLayer as String] as? Int, layer >= level,
+                  let bounds = window[kCGWindowBounds as String] as? NSDictionary,
+                  let rect = CGRect(dictionaryRepresentation: bounds as CFDictionary) else { continue }
+            let frame = NSRect(x: rect.minX, y: primary.frame.maxY - rect.maxY, width: rect.width, height: rect.height)
+            if layer == level { bars.append(frame) } else { covers.append(frame) }
+        }
+        return (bars, covers)
+    }
+
     static func currentScreens() -> [ScreenArea] {
         NSScreen.screens.map { screen in
             ScreenArea(frame: screen.frame,
@@ -66,18 +130,38 @@ final class MenuBarVisibility: ObservableObject {
     /// Re-reads the items' positions. Unknown while the menu bar itself is
     /// hidden (a full-screen app, or "Automatically hide and show the menu
     /// bar"): every item is off screen then, by design, so nothing changes.
-    func update(main: NSStatusItem, widgets: [String: NSStatusItem]) {
-        guard NSMenu.menuBarVisible() else { return }
+    ///
+    /// Returns whether an item looks newly hidden and needs another reading.
+    @discardableResult
+    func update(main: NSStatusItem, widgets: [String: NSStatusItem]) -> Bool {
+        guard NSMenu.menuBarVisible() else { return false }
         let screens = Self.currentScreens()
-        func hidden(_ item: NSStatusItem) -> Bool {
+        var occlusionTells = false
+        if #available(macOS 27, *) { occlusionTells = true }
+        let shown = occlusionTells ? Self.shownMenuBars() : ([], [])
+        let now = ProcessInfo.processInfo.systemUptime
+        var suspects: [String?: TimeInterval] = [:]
+        func hidden(_ item: NSStatusItem, id: String?, before: Bool) -> Bool {
             guard item.isVisible, let window = item.button?.window else { return false }
-            return !Self.isVisible(itemFrame: window.frame, screens: screens)
+            guard occlusionTells else { return !Self.isVisible(itemFrame: window.frame, screens: screens) }
+            let reading = Self.isHidden(itemFrame: window.frame, drawn: window.occlusionState.contains(.visible),
+                                        screens: screens, menuBars: shown.0, covers: shown.1)
+            let since = suspectedSince[id]
+            let result = Self.conclude(reading, before: before, suspectedFor: since.map { now - $0 })
+            if result.suspected { suspects[id] = since ?? now }
+            return result.hidden
         }
-        let main = hidden(main)
-        let widgetIDs = widgets.filter { hidden($0.value) }.map(\.key).sorted()
+        let main = hidden(main, id: nil, before: mainHidden)
+        let widgetIDs = widgets.filter { hidden($0.value, id: $0.key, before: hiddenWidgetIDs.contains($0.key)) }.map(\.key).sorted()
+        suspectedSince = suspects
         if main != mainHidden { mainHidden = main }
         if widgetIDs != hiddenWidgetIDs { hiddenWidgetIDs = widgetIDs }
+        return !suspects.isEmpty
     }
+
+    /// When a reading first found an item hidden (system uptime), by widget;
+    /// nil is the main item.
+    private var suspectedSince: [String?: TimeInterval] = [:]
 }
 
 import SwiftUI
