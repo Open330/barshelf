@@ -15,6 +15,16 @@ Review or change a decision in the BarShelf window under **Settings → Privacy*
 1. Open the BarShelf window and choose **Settings → Privacy**. Find the widget under the denied entries and select **Allow**.
 2. From the widget card, you can also choose **Review Permissions → Allow**. Reopen the shelf afterward to check the first reading. macOS controls its own notification or Automation settings separately.
 
+## Back up your setup or move it to another Mac {#move-setup}
+
+BarShelf 0.7.55 or later can save the whole setup to one file.
+
+1. Open **Settings → Advanced** and choose **Export Setup…**. The file holds your widgets, pages, menu bar, Dock profiles and keyboard script.
+2. On the other Mac, open **Settings → Advanced**, choose **Import Setup…** and pick the file. BarShelf reopens with it and keeps the setup it replaced as a backup.
+3. Approve the widgets that ask. Permissions are not in the file. Turn on **Open at login** and the keyboard extension yourself if you want them there.
+
+The file leaves out passwords and tokens in the Keychain and what widgets have saved, such as pinned clips. Settings you typed, such as web addresses, are in it, so share it with care. Dock items and folders that don’t exist on the other Mac need to be chosen again.
+
 ## Pick a fix based on what you see
 
 - **The BarShelf icon is not in the menu bar.** Open **BarShelf** again from **Applications** to show its window. If the menu bar is full or the icon is behind the camera notch, hold **⌘** and drag other icons out. On macOS 26 or later, also open **System Settings → Menu Bar** and check that BarShelf is on in the list of apps. On macOS 27.3 the list opens from **Menu Bar Controls…** at the bottom; other versions may show it under **Allow in the Menu Bar**. If the icon doesn’t come back, quit BarShelf with **⌘Q** in its window and open it again.

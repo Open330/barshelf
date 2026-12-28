@@ -24,6 +24,15 @@ shelf, Dock and menu bar and withdraws desktop exports; previously stored local
 values and render caches remain until removal. They are not displayed again
 while permission is withdrawn.
 
+## Exported Setup Files
+
+**Export Setup…** (0.7.55 or later) writes a file only where you choose. It
+holds your widgets, layout, widget settings, Dock profiles and keyboard script,
+including addresses and names you typed into them. It leaves out Keychain
+secrets, permission decisions, values widgets stored, and usage counts. An
+import keeps the setup it replaced under
+`~/Library/Application Support/barshelf/setup-backups/` until you delete it.
+
 ## Usage Counts
 
 To show you which widgets you actually use, BarShelf counts, per day, how often
