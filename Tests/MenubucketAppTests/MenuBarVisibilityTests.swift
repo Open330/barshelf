@@ -95,6 +95,15 @@ final class MenuBarVisibilityTests: XCTestCase {
         XCTAssertNil(MenuBarVisibility.isHidden(itemFrame: above, drawn: false, screens: [mac27, other], menuBars: [bar27]))
     }
 
+    /// The same with the screens stacked: slid above the lower one, the item
+    /// is at the bottom of the upper one, whose menu bar is showing.
+    func testAnItemSlidOntoTheScreenAboveIsNotJudgedByItsMenuBar() {
+        let upper = Area(frame: NSRect(x: 0, y: 768, width: 1920, height: 1080))
+        let upperBar = NSRect(x: 0, y: 1818, width: 1920, height: 30)
+        let slid = NSRect(x: 475, y: 768, width: 106, height: 30)
+        XCTAssertNil(MenuBarVisibility.isHidden(itemFrame: slid, drawn: false, screens: [mac27, upper], menuBars: [upperBar]))
+    }
+
     /// A screen saver or a break timer in front of the menu bar.
     func testNothingIsConcludedWhileAWindowCoversTheItem() {
         XCTAssertNil(MenuBarVisibility.isHidden(itemFrame: item27, drawn: false, screens: [mac27], menuBars: [bar27], covers: [mac27.frame]))

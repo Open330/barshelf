@@ -63,9 +63,11 @@ final class MenuBarVisibility: ObservableObject {
         if onScreen == nil, isVisible(itemFrame: itemFrame, screens: screens) { return nil }
         // Otherwise macOS parked it; the first screen has the main menu bar.
         guard let screen = onScreen ?? screens.first,
-              menuBars.contains(where: { isMenuBar($0, of: screen.frame) }) else { return nil }
+              let menuBar = menuBars.first(where: { isMenuBar($0, of: screen.frame) }) else { return nil }
         guard isVisible(itemFrame: itemFrame, screens: screens) else { return true }
         if drawn { return false }
+        // Outside that menu bar it was slid off the screen below this one.
+        guard menuBar.contains(center) else { return nil }
         return covers.contains { $0.contains(itemFrame) } ? nil : true
     }
 
@@ -137,15 +139,15 @@ final class MenuBarVisibility: ObservableObject {
         var occlusionTells = false
         if #available(macOS 27, *) { occlusionTells = true }
         let shown = occlusionTells ? Self.shownMenuBars() : ([], [])
-        let now = Date()
-        var suspects: [String?: Date] = [:]
+        let now = ProcessInfo.processInfo.systemUptime
+        var suspects: [String?: TimeInterval] = [:]
         func hidden(_ item: NSStatusItem, id: String?, before: Bool) -> Bool {
             guard item.isVisible, let window = item.button?.window else { return false }
             guard occlusionTells else { return !Self.isVisible(itemFrame: window.frame, screens: screens) }
             let reading = Self.isHidden(itemFrame: window.frame, drawn: window.occlusionState.contains(.visible),
                                         screens: screens, menuBars: shown.0, covers: shown.1)
             let since = suspectedSince[id]
-            let result = Self.conclude(reading, before: before, suspectedFor: since.map { now.timeIntervalSince($0) })
+            let result = Self.conclude(reading, before: before, suspectedFor: since.map { now - $0 })
             if result.suspected { suspects[id] = since ?? now }
             return result.hidden
         }
@@ -157,8 +159,9 @@ final class MenuBarVisibility: ObservableObject {
         return !suspects.isEmpty
     }
 
-    /// Items one reading found hidden, by widget (nil: the main item).
-    private var suspectedSince: [String?: Date] = [:]
+    /// When a reading first found an item hidden (system uptime), by widget;
+    /// nil is the main item.
+    private var suspectedSince: [String?: TimeInterval] = [:]
 }
 
 import SwiftUI
