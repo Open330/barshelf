@@ -274,7 +274,9 @@ final class StatusItemController: NSObject {
         // Read before opening: showing the widget is what forgets it.
         guard let id = runtime.unseenNewWidgetID else { return false }
         guard let index = PopupStartPage.index(ofNewWidget: id, pages: pages) else {
-            runtime.forgetNewWidget() // turned off before it was ever seen
+            // Turned off before it was ever seen. One that is not loaded yet
+            // (a pack still installing) keeps its turn.
+            if runtime.widgets.contains(where: { $0.id == id }) { runtime.forgetNewWidget() }
             return false
         }
         pager.jump(to: index, pageCount: pages.count)
@@ -291,8 +293,8 @@ final class StatusItemController: NSObject {
     private var pageToRestore = UserDefaults.standard.string(forKey: PopupStartPage.defaultsKey)
 
     /// A plain opening (the status item, the hotkey) starts on the last page
-    /// or the first, as Settings say. Openings that name their own page (a
-    /// Dock profile, revealing a widget) go through `showPopup` directly.
+    /// or the first, as Settings say. Revealing a widget names its own page
+    /// and goes through `showPopup` directly.
     private func applyStartPage() {
         let groups = runtime.pages.map(\.group)
         let index = PopupStartPage.index(
