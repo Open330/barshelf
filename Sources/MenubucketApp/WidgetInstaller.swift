@@ -405,6 +405,10 @@ final class WidgetInstaller {
     /// Called on the main thread after at least one widget was installed.
     var onInstalled: (() -> Void)?
 
+    /// A widget that was not there before was added (main thread): the first
+    /// one when several were. Updates do not count.
+    var onAdded: ((_ widgetID: String) -> Void)?
+
     /// Opens the popup after a multi-widget install summary is dismissed
     /// (main thread).
     var onOpenPopup: (() -> Void)?
@@ -567,7 +571,12 @@ final class WidgetInstaller {
                         continue
                     }
                     try WidgetInstallFlow.install(candidate: candidate)
-                    if firstInstalledID == nil { firstInstalledID = entry.id }
+                    if firstInstalledID == nil {
+                        firstInstalledID = entry.id
+                        // Now, not after the pack: the popup may show it
+                        // while the others still download.
+                        self.onAdded?(entry.id)
+                    }
                     done.insert(entry.id)
                     installed.append(String(localized: "Installed \(WidgetInstallFlow.describe(candidate))", comment: "A widget install finished; the argument names the widget."))
                 } catch is CancellationError {
@@ -677,6 +686,7 @@ final class WidgetInstaller {
 
         var installed: [String] = []
         var installedIDs: [String] = []
+        var firstAddedID: String?
         var failed: [String] = discovery.failures.map(WidgetInstallFlow.describeSkipped)
 
         candidates: for candidate in discovery.candidates {
@@ -712,6 +722,7 @@ final class WidgetInstaller {
                         : String(localized: "Installed \(description)", comment: "A widget install finished; the argument names the widget.")
                 )
                 installedIDs.append(candidate.manifest.id)
+                if existing == nil, firstAddedID == nil { firstAddedID = candidate.manifest.id }
             } catch {
                 NSLog("barshelf: install of %@ failed: %@", candidate.manifest.id, ErrorText.message(for: error))
                 failed.append(
@@ -722,6 +733,7 @@ final class WidgetInstaller {
 
         if !installed.isEmpty {
             onInstalled?()
+            if let firstAddedID { onAdded?(firstAddedID) }
         }
 
         // Post-install reveal: a clean single-widget install skips the summary

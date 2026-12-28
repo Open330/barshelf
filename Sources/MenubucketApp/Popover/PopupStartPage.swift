@@ -24,6 +24,12 @@ enum PopupStartPage {
         return min(max(current, 0), groups.count - 1)
     }
 
+    /// The page of a widget added since the popup was last open, which goes
+    /// before the last page. Nil when no page has it (turned off, removed).
+    static func index(ofNewWidget id: String, pages: [WidgetPage]) -> Int? {
+        pages.firstIndex { $0.widgets.contains { $0.id == id } }
+    }
+
     /// What to save when the pager lands on `index`: the page's name, or nil
     /// (forget) when the preference is off or there is no such page.
     static func nameToSave(remembers: Bool, index: Int, groups: [String]) -> String? {

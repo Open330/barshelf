@@ -313,7 +313,12 @@ struct RootView: View {
         highlightedID = id
         let token = UUID()
         revealToken = token
-        runtime.pendingReveal = nil
+        // After this delivery: `@Published` sends before it stores, so a nil
+        // written here would be overwritten by the id being delivered, and
+        // the next opening would reveal it again.
+        DispatchQueue.main.async {
+            if runtime.pendingReveal == id { runtime.pendingReveal = nil }
+        }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
             // A later reveal of the same card gets its own full flash.
             if highlightedID == id, revealToken == token { highlightedID = nil }
