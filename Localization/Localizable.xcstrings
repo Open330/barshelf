@@ -2466,6 +2466,16 @@
         }
       }
     },
+    "Backup and Transfer": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "백업 및 옮기기"
+          }
+        }
+      }
+    },
     "Balanced": {
       "comment": "Chip color strength",
       "localizations": {
@@ -2676,6 +2686,16 @@
         }
       }
     },
+    "BarShelf couldn’t reopen, so nothing was imported": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BarShelf를 다시 열지 못해 아무것도 가져오지 않았습니다"
+          }
+        }
+      }
+    },
     "BarShelf couldn’t save your settings.": {
       "localizations": {
         "ko": {
@@ -2793,6 +2813,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "BarShelf는 위젯이 선언한 명령만 실행하고, 선언한 호스트에만 접속하고, 선언한 경로만 읽습니다. 모두 허용한 뒤에만 합니다. 허용한 명령은 네트워크를 포함해 사용자 권한으로 실행되므로 믿을 수 있는 위젯만 허용하세요. 권한을 취소하면 카드에서 다시 허용할 때까지 위젯이 멈춥니다. 위젯의 사본은 권한을 공유합니다."
+          }
+        }
+      }
+    },
+    "BarShelf stopped before the import was done. Some widgets may ask for permission again.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "가져오기가 끝나기 전에 BarShelf가 종료되었습니다. 일부 위젯이 권한을 다시 물을 수 있습니다."
           }
         }
       }
@@ -6460,6 +6490,26 @@
         }
       }
     },
+    "Export Setup…": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "설정 내보내기…"
+          }
+        }
+      }
+    },
+    "Export setup": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "설정 내보내기"
+          }
+        }
+      }
+    },
     "Export…": {
       "localizations": {
         "ko": {
@@ -7342,6 +7392,16 @@
         }
       }
     },
+    "Hidden files, links and node_modules in these widgets are not in the file: %@.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다음 위젯의 숨김 파일, 링크, node_modules는 파일에 들어가지 않았습니다: %@"
+          }
+        }
+      }
+    },
     "Hidden until its reading reaches the level you set": {
       "localizations": {
         "ko": {
@@ -7668,12 +7728,42 @@
         }
       }
     },
+    "Import Setup…": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "설정 가져오기…"
+          }
+        }
+      }
+    },
+    "Import and Relaunch": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "가져오고 다시 실행"
+          }
+        }
+      }
+    },
     "Import key mappings without function key settings?": {
       "localizations": {
         "ko": {
           "stringUnit": {
             "state": "translated",
             "value": "기능 키 설정을 빼고 키 매핑을 가져올까요?"
+          }
+        }
+      }
+    },
+    "Import setup": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "설정 가져오기"
           }
         }
       }
@@ -10239,6 +10329,16 @@
         }
       }
     },
+    "New and changed widgets ask for permission again. Open at login, the keyboard extension and hiding the Apple Dock aren’t turned on by the file. Import only a setup you made or trust.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "새로 들어오거나 달라진 위젯은 권한을 다시 묻습니다. 로그인 시 열기, 키보드 확장, Apple Dock 숨기기는 파일로 켜지지 않습니다. 직접 만들었거나 믿을 수 있는 설정만 가져오세요."
+          }
+        }
+      }
+    },
     "New page name": {
       "localizations": {
         "ko": {
@@ -11469,6 +11569,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "페이지, 순서, 크기가 각 위젯의 기본값으로 돌아갑니다. 위젯과 위젯 설정은 유지됩니다."
+          }
+        }
+      }
+    },
+    "Part of the setup can’t be read: %@": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "설정의 일부를 읽을 수 없습니다: %@"
           }
         }
       }
@@ -13042,6 +13152,26 @@
         }
       }
     },
+    "Replace this Mac’s BarShelf setup?": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 Mac의 BarShelf 설정을 바꿀까요?"
+          }
+        }
+      }
+    },
+    "Replace this Mac’s setup with one from a file. The current one is kept as a backup.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 Mac의 설정을 파일에 담긴 설정으로 바꿉니다. 지금 설정은 백업으로 남습니다."
+          }
+        }
+      }
+    },
     "Replace with Current Apple Dock": {
       "extractionState": "stale",
       "localizations": {
@@ -13715,6 +13845,16 @@
         }
       }
     },
+    "Save your widgets, pages, menu bar, Dock profiles and keyboard script to one file, as a backup or for another Mac.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "위젯, 페이지, 메뉴 막대, Dock 프로필, 키보드 스크립트를 파일 하나로 저장합니다. 백업하거나 다른 Mac으로 옮길 때 쓰세요."
+          }
+        }
+      }
+    },
     "Saved data": {
       "comment": "Privacy by capability: widgets that keep small data on this Mac",
       "localizations": {
@@ -14200,6 +14340,26 @@
         }
       }
     },
+    "Setup exported": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "설정을 내보냈습니다"
+          }
+        }
+      }
+    },
+    "Setup imported": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "설정을 가져왔습니다"
+          }
+        }
+      }
+    },
     "Several commands joined with pipes, run as one script.": {
       "localizations": {
         "ko": {
@@ -14381,6 +14541,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "모든 위젯 보기"
+          }
+        }
+      }
+    },
+    "Show Backup": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "백업 보기"
           }
         }
       }
@@ -16238,6 +16408,46 @@
         }
       }
     },
+    "The file is from %@. Widgets in it: %lld. BarShelf reopens with it and keeps your current setup as a backup.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@에 만든 파일이며 위젯은 %2$lld개입니다. BarShelf가 이 설정으로 다시 열리고, 지금 설정은 백업으로 남습니다."
+          }
+        }
+      }
+    },
+    "The file is from a newer version of BarShelf. Update BarShelf on this Mac, then try again.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "더 새로운 버전의 BarShelf에서 만든 파일입니다. 이 Mac의 BarShelf를 업데이트한 뒤 다시 시도하세요."
+          }
+        }
+      }
+    },
+    "The file isn’t a BarShelf setup.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BarShelf 설정 파일이 아닙니다."
+          }
+        }
+      }
+    },
+    "The file leaves out the Keychain, permissions, and what widgets have saved, such as pinned clips. Anything typed into widget settings, the keyboard script or a widget’s own files is in it, tokens and passwords included.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "키체인, 권한, 고정한 클립처럼 위젯이 저장한 내용은 파일에 들어가지 않습니다. 위젯 설정, 키보드 스크립트, 위젯 파일에 직접 적은 내용은 토큰과 암호까지 모두 들어갑니다."
+          }
+        }
+      }
+    },
     "The folder “%@” isn’t in this repository.": {
       "localizations": {
         "ko": {
@@ -16255,6 +16465,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "BarShelf가 메뉴 막대에 표시하는 아이콘입니다."
+          }
+        }
+      }
+    },
+    "The import stopped part way, and BarShelf couldn’t put your previous setup back yet. Your files are in the backup folder.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "가져오기가 중간에 멈췄고 이전 설정을 아직 되돌리지 못했습니다. 원래 파일은 백업 폴더에 있습니다."
           }
         }
       }
@@ -16351,6 +16571,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "온라인 위젯 목록을 쓸 수 없어 BarShelf에 들어 있는 위젯을 보여 줍니다."
+          }
+        }
+      }
+    },
+    "The other copy of BarShelf didn’t quit in time. Try again.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "실행 중이던 BarShelf가 제때 종료되지 않았습니다. 다시 시도하세요."
           }
         }
       }
@@ -16481,6 +16711,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "서비스가 요청을 제한하고 있습니다."
+          }
+        }
+      }
+    },
+    "The setup wasn’t exported": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "설정을 내보내지 못했습니다"
+          }
+        }
+      }
+    },
+    "The setup wasn’t imported": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "설정을 가져오지 못했습니다"
           }
         }
       }
@@ -16676,6 +16926,16 @@
         }
       }
     },
+    "The widgets are larger than 64 MB together.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "위젯을 모두 합한 크기가 64MB를 넘습니다."
+          }
+        }
+      }
+    },
     "The widget’s author needs to fix its widget.json.": {
       "localizations": {
         "ko": {
@@ -16774,6 +17034,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "이 항목은 자체 너비, 텍스트 또는 색상을 사용합니다. 레이블, 아이콘, 행 순서는 어느 쪽이든 유지됩니다."
+          }
+        }
+      }
+    },
+    "These widgets are links to folders elsewhere and are not in the file: %@.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다음 위젯은 다른 폴더로 연결된 링크라 파일에 들어가지 않았습니다: %@"
+          }
+        }
+      }
+    },
+    "These widgets are links to folders elsewhere and leave the shelf: %@. The folders stay.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다음 위젯은 다른 폴더로 연결된 링크라 선반에서 빠집니다: %@. 원래 폴더는 그대로 남습니다."
           }
         }
       }
@@ -16959,6 +17239,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "이 스크립트 위젯에 필요한 Deno가 설치되어 있지 않습니다."
+          }
+        }
+      }
+    },
+    "This setup can’t be imported": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 설정은 가져올 수 없습니다"
           }
         }
       }
@@ -17224,6 +17514,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "업데이트하려면 링크가 가리키는 폴더를 업데이트하거나(예: git pull), 링크를 제거하고 위젯을 다시 설치하세요."
+          }
+        }
+      }
+    },
+    "To use it on another Mac, open Settings ▸ Advanced in BarShelf there and choose Import Setup….": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다른 Mac에서 쓰려면 그 Mac의 BarShelf에서 설정 ▸ 고급을 열고 ‘설정 가져오기…’를 선택하세요."
           }
         }
       }
@@ -18892,6 +19192,26 @@
         }
       }
     },
+    "Widgets that need permission show it on their card. To go back, import the file in the backup folder.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "권한이 필요한 위젯은 카드에 표시됩니다. 되돌리려면 백업 폴더에 있는 파일을 가져오세요."
+          }
+        }
+      }
+    },
+    "Widgets that need permission show it on their card. Your previous setup couldn’t be made into a file to import, but its files are in the backup folder.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "권한이 필요한 위젯은 카드에 표시됩니다. 이전 설정은 가져올 수 있는 파일로 만들지 못했지만, 원본 파일은 백업 폴더에 있습니다."
+          }
+        }
+      }
+    },
     "Widgets that publish no reading show their icon, and their status once they have one.": {
       "localizations": {
         "ko": {
@@ -19177,6 +19497,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "다음 캘린더 일정과 시작까지 남은 시간, 화상 회의 참가 버튼을 보여 줍니다. BarShelf가 캘린더를 읽어도 되는지 macOS가 한 번 묻습니다."
+          }
+        }
+      }
+    },
+    "Your setup is as it was.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "설정은 이전 그대로입니다."
           }
         }
       }
