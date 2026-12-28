@@ -228,6 +228,20 @@ public final class PermissionStore: @unchecked Sendable {
         persistLocked()
     }
 
+    /// The widgets there is a decision on.
+    public var widgetIDs: Set<String> {
+        lock.lock()
+        defer { lock.unlock() }
+        return Set(records.keys)
+    }
+
+    public func keepOnly(_ widgetIDs: Set<String>) {
+        lock.lock()
+        defer { lock.unlock() }
+        records = records.filter { widgetIDs.contains($0.key) }
+        persistLocked()
+    }
+
     // MARK: - Internals
 
     private func setDecision(_ decision: String, manifest: Manifest, date: Date) {

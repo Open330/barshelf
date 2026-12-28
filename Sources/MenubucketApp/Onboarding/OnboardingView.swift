@@ -147,19 +147,26 @@ final class OnboardingWindowController: NSObject, NSWindowDelegate {
     private func finish(runtime: WidgetRuntime, openPopup: Bool) {
         runtime.prefs.dismissWelcome()
         window?.close()
-        if openPopup {
-            // After the window has gone, so the popup is not dismissed by the
-            // focus change.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-                WidgetInstaller.shared.onOpenPopup?()
-            }
+        if openPopup { Self.openPopupAfterClosing() }
+    }
+
+    /// After the window has gone, so the popup is not dismissed by the focus
+    /// change.
+    private static func openPopupAfterClosing() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+            WidgetInstaller.shared.onOpenPopup?()
         }
     }
 
     func windowWillClose(_ notification: Notification) {
         guard let closing = notification.object as? NSWindow, closing === window else { return }
-        if !isQuitting {
-            (runtime ?? HubWindowController.shared.runtime)?.prefs.dismissWelcome()
+        if !isQuitting, let prefs = (runtime ?? HubWindowController.shared.runtime)?.prefs {
+            // Still pending: closed with the window's own button, not by
+            // `finish`. That is skipping setup, so it ends the same way
+            // instead of leaving nothing on screen. Not over the Gallery,
+            // which setup itself opens.
+            if prefs.welcomePending, !HubWindowController.shared.isShown { Self.openPopupAfterClosing() }
+            prefs.dismissWelcome()
         }
         window = nil
         runtime = nil

@@ -2,9 +2,10 @@
 
 한국어: [INSTALL.md](INSTALL.md) (also covers how the updater checks a download, and building a release)
 
-BarShelf needs an Apple Silicon Mac with macOS 14 or later. The few widgets
-that run a script also need [Deno](https://deno.land) (`brew install deno`);
-the gallery marks them.
+BarShelf needs an Apple Silicon Mac with macOS 14 or later. The script
+widgets it comes with (Focus Timer, Break Reminder, Clipboard Shelf) need
+nothing else from 0.7.55; before that, and for script widgets from elsewhere,
+install [Deno](https://deno.land) (`brew install deno`).
 
 ## The app
 
@@ -33,6 +34,8 @@ brew install --cask open330/tap/barshelf
 
 If Homebrew refuses to load it "from untrusted tap", run the `brew trust`
 command it suggests, then install again.
+
+Then open **BarShelf** from **Applications**; Homebrew does not open it for you.
 
 Next: [set up your first shelf](https://barshelf.jiun.dev/guides/start-here/).
 
@@ -100,5 +103,5 @@ kept for its icon, quit that app or turn its icon off in its own settings.
 | What you see | What to do |
 |---|---|
 | "Unidentified developer" warning | Download the app again from the official release and check it against `SHA256SUMS`. If it stays, [open an issue](https://github.com/Open330/barshelf/issues) with your macOS version and the output of `spctl -a -vv -t exec /Applications/BarShelf.app`. |
-| An "Install Deno" card | Run `brew install deno`, then refresh the widget. |
+| An "Install Deno" card | Update BarShelf to 0.7.55 or later. For a script widget from elsewhere, run `brew install deno`, then refresh the widget. |
 | A widget is waiting or empty | See [permissions and troubleshooting](https://barshelf.jiun.dev/guides/permissions-and-troubleshooting/). |

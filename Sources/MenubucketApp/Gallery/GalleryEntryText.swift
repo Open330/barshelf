@@ -228,9 +228,9 @@ enum GalleryEntryText {
         case "dev.barshelf.project-status":
             return String(localized: "A Git project at a glance: branch, uncommitted changes and latest commit. Uses the git that comes with Xcode’s Command Line Tools.")
         case "dev.barshelf.focus-timer":
-            return String(localized: "A focus countdown you can start, pause and reset, with a notification when it ends. Needs Deno.")
+            return String(localized: "A focus countdown you can start, pause and reset, with a notification when it ends.")
         case "dev.barshelf.clipboard-shelf":
-            return String(localized: "A searchable history of what you copied, kept only in memory and hiding secrets. Needs Deno.")
+            return String(localized: "A searchable history of what you copied, kept only in memory and hiding secrets.")
         case "dev.barshelf.developer-inbox":
             return String(localized: "GitHub review requests and unread notifications in one list. Needs the gh command-line tool.")
         case "dev.barshelf.bluetooth-battery":
@@ -266,7 +266,7 @@ enum GalleryEntryText {
         case "dev.barshelf.hacker-news":
             return String(localized: "Lists the Hacker News front page with points, comments and age; click a story to open it or the bubble for its comments. From the public Algolia HN API, no key.")
         case "dev.barshelf.break-reminder":
-            return String(localized: "Reminds you every 50 minutes (adjustable) to stand up and rest your eyes, and shows the time until the next break. Has Took a break, Snooze and Pause; needs Deno.")
+            return String(localized: "Reminds you every 50 minutes (adjustable) to stand up and rest your eyes, and shows the time until the next break. Has Took a break, Snooze and Pause.")
         default:
             return nil
         }

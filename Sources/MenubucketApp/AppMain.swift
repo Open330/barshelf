@@ -20,6 +20,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Before the stores load, so a settings file moved aside at launch
         // is reported.
         SettingsFileProblems.shared.start()
+        // Also before them: an imported setup replaces their files.
+        let setupImport = SetupTransfer.applyAtLaunch()
         statusItemController = StatusItemController()
         if let menu = NSApp.mainMenu { statusItemController?.installCommands(in: menu) }
         // First launch: the starter widgets were just seeded, so walk through
@@ -75,6 +77,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // newer release exists (menu item does an explicit check).
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
             UpdateChecker.check(explicit: false)
+        }
+        if let setupImport {
+            DispatchQueue.main.async { SetupTransfer.presentAfterLaunch(setupImport) }
         }
     }
 
@@ -143,6 +148,12 @@ public enum BarShelfApp {
         // process, started by the app (see AutomationHelperProcess).
         if commandLineArguments.count >= 2, commandLineArguments[1] == AutomationHelperProcess.argument {
             AutomationHelperProcess.run(arguments: Array(commandLineArguments.dropFirst(2)))
+        }
+
+        // `barshelf-app script-host <file>`: one script widget's own process,
+        // started by the app (see BundledScriptRuntime).
+        if commandLineArguments.count >= 2, commandLineArguments[1] == BundledScriptRuntime.argument {
+            BundledScriptRuntime.run(arguments: Array(commandLineArguments.dropFirst(2)))
         }
 
         // App-binary headless mode: `barshelf-app install <url>` installs and exits

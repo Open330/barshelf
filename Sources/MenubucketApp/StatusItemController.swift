@@ -77,9 +77,13 @@ final class StatusItemController: NSObject {
         WidgetInstaller.shared.onInstalled = { [weak self] in
             self?.runtime.loadWidgets()
         }
+        WidgetInstaller.shared.onAdded = { [weak self] id in
+            self?.runtime.noteNewWidget(id)
+        }
         // Install results and desktop widgets share the reveal path.
         WidgetInstaller.shared.onOpenPopup = { [weak self] in
-            self?.openPopupIfNeeded()
+            guard let self, !self.popup.isShown, !self.openPopupOnNewWidget() else { return }
+            self.showPopup()
         }
         WidgetInstaller.shared.onReveal = { [weak self] id in
             self?.revealWidget(id)
@@ -257,18 +261,40 @@ final class StatusItemController: NSObject {
     private func togglePopup() {
         if popup.isShown {
             popup.hide()
-        } else {
+        } else if !openPopupOnNewWidget() {
             applyStartPage()
             showPopup()
         }
+    }
+
+    /// Opens on the widget just added, once, and points it out. False when
+    /// there is none, so the caller opens the popup as usual.
+    private func openPopupOnNewWidget() -> Bool {
+        let pages = runtime.pages
+        // Read before opening: showing the widget is what forgets it.
+        guard let id = runtime.unseenNewWidgetID else { return false }
+        guard let index = PopupStartPage.index(ofNewWidget: id, pages: pages) else {
+            // Turned off before it was ever seen. One that is not loaded yet
+            // (a pack still installing) keeps its turn.
+            if runtime.widgets.contains(where: { $0.id == id }) { runtime.forgetNewWidget() }
+            return false
+        }
+        pager.jump(to: index, pageCount: pages.count)
+        showPopup()
+        if popup.isShown {
+            pageToRestore = nil
+            savePopupPage(index: index)
+            runtime.reveal(widgetID: id)
+        }
+        return true
     }
 
     /// The page saved by the previous run; consumed by the first opening.
     private var pageToRestore = UserDefaults.standard.string(forKey: PopupStartPage.defaultsKey)
 
     /// A plain opening (the status item, the hotkey) starts on the last page
-    /// or the first, as Settings say. Openings that name their own page (a
-    /// Dock profile, revealing a widget) go through `showPopup` directly.
+    /// or the first, as Settings say. Revealing a widget names its own page
+    /// and goes through `showPopup` directly.
     private func applyStartPage() {
         let groups = runtime.pages.map(\.group)
         let index = PopupStartPage.index(
@@ -828,6 +854,8 @@ final class StatusItemController: NSObject {
         let pages = runtime.pages
         guard let index = pages.firstIndex(where: { $0.group == page }) else { return }
         pager.jump(to: index, pageCount: pages.count)
+        // Chosen after the widget was added, so this page is the one to open.
+        runtime.forgetNewWidget()
     }
 
     // MARK: - Global hotkey (Carbon RegisterEventHotKey — no a11y permission)

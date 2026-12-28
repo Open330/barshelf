@@ -151,6 +151,10 @@ final class WidgetRuntime: ObservableObject {
     /// Widget id the UI should jump to and highlight (post-install reveal, R11).
     /// Consumers clear it after handling.
     @Published var pendingReveal: String?
+    /// A widget just added that the popup has not shown yet. The next plain
+    /// opening starts on it: its page is often not the one last used, and
+    /// nothing else in the popup says where it went.
+    private(set) var unseenNewWidgetID: String?
     /// The page "add a widget here" was chosen on: the next widget installed
     /// lands there (`landNewWidgets`) until `until`.
     var newWidgetPage: (name: String, until: Date)?
@@ -819,6 +823,7 @@ final class WidgetRuntime: ObservableObject {
         // even into an empty shelf; the first finds what was already there.
         if hasLoadedWidgets { armPlacePrompts(appeared) }
         hasLoadedWidgets = true
+        if let id = unseenNewWidgetID, !seenIDs.contains(id) { forgetNewWidget() }
         // Remove per-widget state of widgets that disappeared (hot reload).
         removeWidgetState(notIn: seenIDs)
         refreshLedger.retain(widgetIDs: seenIDs)
@@ -1221,6 +1226,19 @@ final class WidgetRuntime: ObservableObject {
         }
     }
 
+    /// Remembers a widget someone just added until the popup has shown it.
+    /// Adding several keeps the last.
+    func noteNewWidget(_ id: String) {
+        guard !(scheduler.popupIsOpen && visibleWidgetIDs.contains(id)) else { return }
+        unseenNewWidgetID = id
+    }
+
+    func forgetNewWidget() { unseenNewWidgetID = nil }
+
+    private func forgetNewWidget(seenIn ids: Set<String>) {
+        if let id = unseenNewWidgetID, ids.contains(id) { unseenNewWidgetID = nil }
+    }
+
     // MARK: - Hot reload
 
     /// Watches the widget directories; any manifest/script change triggers a
@@ -1581,7 +1599,10 @@ final class WidgetRuntime: ObservableObject {
         let changed = normalized != visibleWidgetIDs
         visibleWidgetIDs = normalized
         scheduler.setVisibleWidgetIDs(normalized)
-        if scheduler.popupIsOpen { countViews(normalized) }
+        if scheduler.popupIsOpen {
+            countViews(normalized)
+            forgetNewWidget(seenIn: normalized)
+        }
         syncScriptTimerActivity()
         guard changed, scheduler.popupIsOpen else { return }
         refreshVisibleWidgetsIfNeeded()
@@ -1593,6 +1614,7 @@ final class WidgetRuntime: ObservableObject {
         countUsage(.popupOpen)
         viewsCountedThisOpen = []
         countViews(visibleWidgetIDs)
+        forgetNewWidget(seenIn: visibleWidgetIDs)
         syncScriptTimerActivity()
         refreshVisibleWidgetsIfNeeded()
         refreshWidgetsAwaitingVisibility()

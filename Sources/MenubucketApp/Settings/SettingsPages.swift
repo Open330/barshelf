@@ -936,6 +936,8 @@ struct AdvancedSettingsPage: View {
                 }
             }
 
+            SetupTransferSection()
+
             Section {
                 LabeledContent {
                     Button("Reset Layout…", role: .destructive) { confirmingReset = true }

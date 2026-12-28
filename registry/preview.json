@@ -791,7 +791,7 @@
       "accent": "orange",
       "name": "Focus Timer",
       "description": "A persistent focus countdown with Start, Pause, Resume, Reset, a native live ring, completed-session count, and macOS notification.",
-      "version": "0.2.1",
+      "version": "0.2.2",
       "author": "barshelf",
       "icon": "timer",
       "kind": "script",
@@ -803,7 +803,6 @@
         "script"
       ],
       "category": "Productivity",
-      "requires": "Deno runtime",
       "screenshot": "https://raw.githubusercontent.com/Open330/barshelf/main/assets/widget-previews/tile-focus-timer.png",
       "readme": "https://github.com/Open330/barshelf/blob/main/widgets/focus-timer/README.md",
       "install": {
@@ -822,7 +821,7 @@
       "accent": "purple",
       "name": "Clipboard Shelf",
       "description": "A privacy-first clipboard history that keeps collecting every 5 seconds while the popup is closed (optional), with search, re-copy, pin, delete, secret detection and redacted caching. Only pinned items are kept on disk.",
-      "version": "0.2.2",
+      "version": "0.2.3",
       "author": "barshelf",
       "icon": "clipboard.fill",
       "kind": "script",
@@ -834,7 +833,6 @@
         "script"
       ],
       "category": "Productivity",
-      "requires": "Deno runtime",
       "screenshot": "https://raw.githubusercontent.com/Open330/barshelf/main/assets/widget-previews/tile-clipboard-shelf.png",
       "readme": "https://github.com/Open330/barshelf/blob/main/widgets/clipboard-shelf/README.md",
       "install": {
@@ -1432,7 +1430,7 @@
       "accent": "green",
       "name": "Break Reminder",
       "description": "Reminds you to stand up and rest your eyes every N minutes with a notification; a live ring counts down, with Took a break, Snooze and Pause/Resume.",
-      "version": "0.2.2",
+      "version": "0.2.3",
       "author": "barshelf",
       "icon": "figure.stand",
       "kind": "script",
@@ -1444,7 +1442,6 @@
         "script"
       ],
       "category": "Everyday",
-      "requires": "Deno runtime",
       "install": {
         "url": "https://github.com/Open330/barshelf/tree/main/widgets/break-reminder",
         "bundled": "break-reminder"

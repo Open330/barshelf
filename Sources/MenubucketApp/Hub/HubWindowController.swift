@@ -143,6 +143,8 @@ final class HubWindowController: NSObject, NSWindowDelegate {
     /// shims (e.g. `GalleryWindowController.show()`) can still open the hub.
     private weak var registeredRuntime: WidgetRuntime?
 
+    var isShown: Bool { window?.isVisible == true }
+
     /// The app's runtime, once `StatusItemController` has registered it.
     var runtime: WidgetRuntime? { registeredRuntime }
 
