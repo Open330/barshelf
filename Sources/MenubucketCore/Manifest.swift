@@ -555,6 +555,10 @@ public struct Manifest: Codable, Equatable {
         /// does not leave the row saying "Notes". Optional.
         public var labelKey: String?
 
+        /// `type: "secret"` (BarShelf 0.7.56), for an xbar/SwiftBar plugin: a
+        /// password or token. The host keeps it in the Keychain, never among
+        /// the saved settings, and gives it only to this widget's plugin.
+        public static let secretType = "secret"
         public static let sensorOptionsSource = "system.sensors"
         public static let placeLookup = "place"
         /// `"app"` (BarShelf 0.7.47) on a text setting: the person chooses an app from a list

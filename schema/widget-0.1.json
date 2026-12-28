@@ -578,7 +578,8 @@
             "enum",
             "directory",
             "select",
-            "path"
+            "path",
+            "secret"
           ]
         },
         "default": {},

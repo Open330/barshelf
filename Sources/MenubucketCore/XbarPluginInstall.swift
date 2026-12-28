@@ -108,14 +108,16 @@ public enum XbarPluginInstall {
         try data.write(to: pluginCopy)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: pluginCopy.path)
 
+        let settings = XbarPlugin.variables(script: script)
         var manifest: [String: Any] = [
             "$schema": "https://barshelf.jiun.dev/schema/widget-0.1.json",
             "schemaVersion": 1,
             "id": id,
             "name": title,
             "version": version(meta["version"]),
-            // `output: "xbar"` arrived in 0.7.35; an older app must refuse it.
-            "minHostVersion": "0.7.35",
+            // `output: "xbar"` arrived in 0.7.35 and passing the settings on
+            // in 0.7.56; an older app must refuse what it cannot do.
+            "minHostVersion": settings.isEmpty ? "0.7.35" : "0.7.56",
             "icon": "puzzlepiece.extension",
             "bucket": ["group": "Plugins", "size": "M"],
             "entry": ["kind": "exec"],
@@ -139,6 +141,9 @@ public enum XbarPluginInstall {
                 ]],
             ],
         ]
+        if !settings.isEmpty {
+            manifest["settings"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(settings))
+        }
         let json = try JSONSerialization.data(withJSONObject: manifest, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
         try json.write(to: directory.appendingPathComponent("widget.json"))
         manifest.removeValue(forKey: "$schema")

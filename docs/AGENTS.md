@@ -189,8 +189,18 @@ separator, `-----` one inside a submenu. At most 400 lines are read.
 | `tooltip` | Hover text. |
 | ANSI colour codes | Stripped. |
 | Fixed-width text | `font=` naming a fixed-width face (Courier, Menlo, Monaco, anything with "mono") draws the line in the code face on one line, sized so the widest such line of the list fits; other faces are ignored. `trim=false` keeps the line's leading spaces. |
-| **Not supported** (ignored) | `size`, `length`, `ansi`, `image`, `templateImage`, `alternate`, `dropdown`, `checked`, `key`, `md`, `sfcolor`, `sfconfig`, `sfsize`, `symbolize`, `badge`, `webview`, `webvieww`, `webviewh`, `shortcut`; xbar `<xbar.var>` user variables; SwiftBar `<swiftbar.schedule>`, refresh on wake/hide flags and other `<swiftbar.*>` options. |
+| **Not supported** (ignored) | `size`, `length`, `ansi`, `image`, `templateImage`, `alternate`, `dropdown`, `checked`, `key`, `md`, `sfcolor`, `sfconfig`, `sfsize`, `symbolize`, `badge`, `webview`, `webvieww`, `webviewh`, `shortcut`; SwiftBar `<swiftbar.schedule>`, refresh on wake/hide flags and other `<swiftbar.*>` options. |
 | **Refused at install** | Streaming plugins (`<swiftbar.type>streamable</swiftbar.type>`). |
+
+**Variables** (0.7.56): each `<xbar.var>type(NAME=default): description</xbar.var>`
+becomes a setting of the widget and reaches the plugin as the environment
+variable `NAME`, on refreshes and actions. `string`, `number`, `boolean` and
+`select … [a, b]` map to `string`, `number`, `boolean` and `enum`. A `string`
+whose name ends in `TOKEN`, `KEY`, `SECRET`, `PASSWORD` or the like becomes a
+`secret`: the person types it in the widget's settings, BarShelf keeps it in the
+Keychain, and its default is dropped. Names every command already gets (`PATH`,
+`HOME`, `LC_*`, `DYLD_*`, `BARSHELF*`…) are ignored, and at most 40 are read. A
+plugin with variables needs `minHostVersion: "0.7.56"`.
 
 `bash=` takes precedence over `href=` on the same line. Plugins see
 `BARSHELF=1`, `XBARDarkMode=true|false` and `OS_APPEARANCE=Light|Dark` on
@@ -210,7 +220,7 @@ shape):
 ```jsonc
 {
   "key": "folder",         // identifier used in ${settings.folder}
-  "type": "directory",     // e.g. "string" | "integer" | "number" | "boolean" | "enum" | "directory"
+  "type": "directory",     // e.g. "string" | "integer" | "number" | "boolean" | "enum" | "directory" | "secret" (plugins only, §4A)
   "title": "Folder",       // label shown in settings UI (label also accepted)
   "options": ["a", "b"],   // for enum types
   "min": 1, "max": 48,     // numeric bounds

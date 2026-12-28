@@ -4947,6 +4947,16 @@
         }
       }
     },
+    "Couldn’t save this in your Keychain. Unlock the Keychain, then try again.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "키체인에 저장하지 못했습니다. 키체인 잠금을 푼 뒤 다시 시도하세요."
+          }
+        }
+      }
+    },
     "Count how I use BarShelf": {
       "localizations": {
         "ko": {
@@ -13823,6 +13833,16 @@
         }
       }
     },
+    "Save": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "저장"
+          }
+        }
+      }
+    },
     "Save & Reload": {
       "localizations": {
         "ko": {
@@ -13922,6 +13942,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@에 저장됨"
+          }
+        }
+      }
+    },
+    "Saved in Keychain": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "키체인에 저장됨"
           }
         }
       }

@@ -1662,6 +1662,8 @@ struct WidgetSettingsView: View {
                 directoryRow(key: key, title: title)
                 customNameField(for: entry, key: key, title: title)
             }
+        case Manifest.Setting.secretType:
+            SecretSettingField(title: title, widgetID: widget.id, key: key, runtime: runtime)
         case _ where entry.looksUpApp:
             let labelEntry = followedLabelEntry(of: entry)
             AppSettingChooser(

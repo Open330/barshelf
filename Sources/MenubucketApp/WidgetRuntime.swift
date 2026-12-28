@@ -2799,6 +2799,34 @@ extension WidgetRuntime: ExecRefresherHost {
     func adapterSettings(for widget: LoadedWidget) -> [String: JSONValue] {
         prefs.effectiveSettings(for: widget.manifest, widgetID: widget.id).objectValue ?? [:]
     }
+
+    func pluginInputs(for widget: LoadedWidget) -> PluginInputs? {
+        guard widget.manifest.source?.output == "xbar", widget.manifest.settings?.isEmpty == false else { return nil }
+        let store = secretStore
+        let id = widget.id
+        return PluginInputs(values: adapterSettings(for: widget)) { key in
+            do { return try store.get(widgetId: id, key: key) } catch {
+                NSLog("barshelf: %@ could not read its %@ from the Keychain: %@", id, key, ErrorText.message(for: error))
+                return nil
+            }
+        }
+    }
+}
+
+// MARK: - Secret settings
+
+/// A `secret` setting's value stays in the Keychain: the settings pane can
+/// ask whether there is one and replace it, not read it.
+extension WidgetRuntime {
+    func hasSecretSetting(widgetID: String, key: String) -> Bool {
+        ((try? secretStore.get(widgetId: widgetID, key: key)) ?? "").isEmpty == false
+    }
+
+    /// Saves a value; an empty one means none.
+    func setSecretSetting(widgetID: String, key: String, value: String) throws {
+        try secretStore.set(widgetId: widgetID, key: key, value: value)
+        refresh(widgetID: widgetID)
+    }
 }
 
 // MARK: - Run actions

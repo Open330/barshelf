@@ -18,6 +18,8 @@ protocol RunActionExecutorHost: AnyObject {
     func reportRunActionFeedback(_ feedback: RuntimeFeedback)
     /// The action asked for a refresh once its command succeeded.
     func refreshAfterRunAction(widgetID: String)
+    /// See `ExecRefresherHost.pluginInputs(for:)`.
+    func pluginInputs(for widget: LoadedWidget) -> PluginInputs?
 }
 
 /// Runs a widget's declarative `run` action: checks its command against the
@@ -127,7 +129,8 @@ final class RunActionExecutor {
                     execService: execService,
                     widget: widget,
                     command: command,
-                    permission: permission
+                    permission: permission,
+                    inputs: host.pluginInputs(for: widget)
                 )
             }
             guard !Task.isCancelled, callbackGate.accepts(widgetID: widgetID, token: callbackToken),
@@ -192,7 +195,8 @@ final class RunActionExecutor {
         execService: ExecService,
         widget: LoadedWidget,
         command: [String],
-        permission: Manifest.ExecPermission
+        permission: Manifest.ExecPermission,
+        inputs: PluginInputs? = nil
     ) async -> Result<Data, ExecService.ExecError> {
         let source = widget.manifest.source
         let discover = (command.first == source?.command?.first) ? source?.discover : nil
@@ -203,7 +207,8 @@ final class RunActionExecutor {
             workingDirectory: widget.directory,
             extraEnvironment: ExecRefresher.pluginEnvironment(
                 for: widget.manifest,
-                ExecRefresher.secretEnvironment(for: widget.manifest, permission: permission)
+                ExecRefresher.secretEnvironment(for: widget.manifest, permission: permission),
+                inputs: inputs
             ),
             stdoutLimit: permission.maxOutputBytes ?? ExecService.maxStdoutBytes
         )

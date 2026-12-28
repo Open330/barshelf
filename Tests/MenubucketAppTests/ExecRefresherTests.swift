@@ -22,6 +22,9 @@ private final class StubHost: ExecRefresherHost {
         settingsRequests += 1
         return settings
     }
+
+    var inputs: PluginInputs?
+    func pluginInputs(for widget: LoadedWidget) -> PluginInputs? { inputs }
 }
 
 /// What the refresher launched and handed to an adapter, in place of a
@@ -287,6 +290,17 @@ final class ExecRefresherTests: XCTestCase {
         XCTAssertEqual(environment?["A"], "1")
         XCTAssertEqual(environment?["BARSHELF"], "mine")
         XCTAssertNotNil(environment?["OS_APPEARANCE"])
+    }
+
+    func testAPluginGetsItsSettingsAndSecretsButOtherWidgetsDoNot() {
+        var plugin = widget(source: .init(command: ["/bin/tool", "now"], output: "xbar")).manifest
+        plugin.settings = [.init(key: "CITY", type: "string"), .init(key: "A", type: "string"), .init(key: "API_KEY", type: "secret")]
+        let inputs = PluginInputs(values: ["CITY": .string("Seoul"), "A": .string("setting")]) { $0 == "API_KEY" ? "k" : nil }
+        let environment = ExecRefresher.pluginEnvironment(for: plugin, ["A": "declared"], inputs: inputs)
+        XCTAssertEqual(environment?["CITY"], "Seoul")
+        XCTAssertEqual(environment?["API_KEY"], "k")
+        XCTAssertEqual(environment?["A"], "declared")
+        XCTAssertNil(ExecRefresher.pluginEnvironment(for: widget().manifest, nil, inputs: inputs))
     }
 
     func testDeclaredEnvironmentVariablesAreListedOnceInOrder() {
