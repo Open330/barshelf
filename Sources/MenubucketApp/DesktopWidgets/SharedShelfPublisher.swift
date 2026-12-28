@@ -169,6 +169,16 @@ final class SharedShelfPublisher {
         return try? encoder.encode(timeless)
     }
 
+    /// How long before it turns stale an unchanged reading is written again.
+    /// A reading stays fresh for two of its refresh intervals or more, so the
+    /// next one can be half that time away: waiting for the last 15 minutes
+    /// would let one that refreshes hourly turn stale in between.
+    nonisolated static func rewriteMargin(for snapshot: SharedShelf.Snapshot) -> TimeInterval {
+        guard let staleAfter = snapshot.staleAfter, let updatedAt = snapshot.updatedAt else { return minimumReloadInterval }
+        // A little over half, for a refresh that comes late.
+        return max(minimumReloadInterval, staleAfter.timeIntervalSince(updatedAt) * 0.55)
+    }
+
     /// Whether a render can be skipped: the same as the one written, and
     /// that one is not about to read as old on the desktop. One that shows
     /// files is never skipped: a file can change under the same path, and
@@ -179,7 +189,7 @@ final class SharedShelfPublisher {
               content == last.content
         else { return false }
         guard let staleAfter = last.staleAfter else { return true }
-        return staleAfter.timeIntervalSince(now) > Self.minimumReloadInterval
+        return staleAfter.timeIntervalSince(now) > Self.rewriteMargin(for: snapshot)
     }
 
     var isEnabled: Bool { container != nil }
