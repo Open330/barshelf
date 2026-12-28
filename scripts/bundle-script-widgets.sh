@@ -3,7 +3,7 @@
 # the widget and the SDK as one JavaScript file that runs without Deno (see
 # Sources/MenubucketCore/BundledScriptRuntime.swift). Run it after changing a
 # widget's index.ts or sdk/mod.ts; a test fails while a bundle is out of date.
-# Needs Deno, on the developer's Mac only.
+# Needs Deno, here and in CI; the app does not.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 work=$(mktemp -d)

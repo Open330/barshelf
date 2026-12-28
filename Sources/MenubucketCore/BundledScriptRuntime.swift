@@ -131,7 +131,6 @@ public enum BundledScriptRuntime {
       const out = (isError) => ({
         write: async (data) => {
           if (!write(isError, data.text)) throw new Error("the host is gone");
-          return data.length;
         },
       });
       globalThis.TextEncoder = class {

@@ -102,6 +102,7 @@ jobs:
       - name: Script widget bundles match their sources
         run: |
           bash scripts/bundle-script-widgets.sh
+          git add --intent-to-add widgets  # a bundle nobody committed counts too
           git diff --exit-code -- widgets
 
       - name: Build
