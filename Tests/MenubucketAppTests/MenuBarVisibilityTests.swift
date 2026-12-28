@@ -111,6 +111,13 @@ final class MenuBarVisibilityTests: XCTestCase {
         XCTAssertEqual(MenuBarVisibility.isHidden(itemFrame: item27, drawn: false, screens: [mac27], menuBars: [bar27], covers: [pointer]), true)
     }
 
+    /// VoiceOver's clear window spans the screen for as long as it runs.
+    func testVoiceOversWindowDoesNotCountAsACover() {
+        XCTAssertFalse(MenuBarVisibility.canCover(owner: "com.apple.VoiceOver"))
+        XCTAssertTrue(MenuBarVisibility.canCover(owner: "com.apple.ScreenSaver.Engine"))
+        XCTAssertTrue(MenuBarVisibility.canCover(owner: nil))
+    }
+
     func testANewlyHiddenItemIsReportedOnlyWhenALaterReadingAgrees() {
         XCTAssertTrue(MenuBarVisibility.conclude(true, before: false, suspectedFor: nil) == (false, true))
         XCTAssertTrue(MenuBarVisibility.conclude(true, before: false, suspectedFor: 0.5) == (false, true))
