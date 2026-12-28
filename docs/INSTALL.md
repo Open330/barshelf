@@ -11,12 +11,12 @@ BarShelf은 macOS **메뉴바 앱**(`BarShelf.app`)과 선택 설치하는 개�
 
 1. [Releases](https://github.com/Open330/barshelf/releases)에서 `BarShelf-<버전>-arm64.zip` 다운로드
 2. 압축 해제 후 `BarShelf.app`을 `/Applications`로 이동
-3. 현재 **v0.7.54는 Developer ID 서명·Apple 공증·티켓 스테이플을 통과한 빌드**이므로 일반 더블클릭으로 실행한다.
+3. 현재 **v0.7.55는 Developer ID 서명·Apple 공증·티켓 스테이플을 통과한 빌드**이므로 일반 더블클릭으로 실행한다.
 4. 처음 실행하면 환영 창이 자동으로 열린다. 설정을 마치면 메뉴 막대 아이콘을 눌러 위젯을 연다. 로그인 시 실행은 환영 창이나 BarShelf 일반 설정에서 선택한다.
 
 메뉴 막대가 혼잡하거나 노치 때문에 아이콘을 찾을 수 없으면 응용 프로그램 폴더에서 **BarShelf.app을 다시 연다**. 이미 실행 중이어도 BarShelf 창이 나타나며, 선반·갤러리·설정에 접근할 수 있다.
 
-> 릴리스 설명과 `SHA256SUMS`를 함께 확인한다. v0.7.54 앱은 최종 ZIP을 다시 풀어 `codesign`, `stapler`, `spctl`, `syspolicy_check` 배포 검사를 통과했다.
+> 릴리스 설명과 `SHA256SUMS`를 함께 확인한다. v0.7.55 앱은 최종 ZIP을 다시 풀어 `codesign`, `stapler`, `spctl`, `syspolicy_check` 배포 검사를 통과했다.
 
 ### barshelf CLI (선택)
 
@@ -32,7 +32,7 @@ sudo mv barshelf bsf /usr/local/bin/
 barshelf --version
 ```
 
-> v0.7.54 CLI는 Developer ID로 서명되고 Apple 공증 티켓에 각 바이너리의
+> v0.7.55 CLI는 Developer ID로 서명되고 Apple 공증 티켓에 각 바이너리의
 > CDHash가 등록된다. 릴리스 스크립트는 최종 TAR의 CDHash까지 대조하며,
 > 미공증 산출물은 `dist/local-release/`에만 생성한다.
 
@@ -63,7 +63,7 @@ DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift run barshelf-app
 로컬 검증용 패키지(zip/tar.gz + SHA256SUMS) 생성:
 
 ```bash
-VERSION=0.7.54 NOTARIZE=0 ALLOW_UNNOTARIZED=1 SIGN_IDENTITY=- bash scripts/release.sh
+VERSION=0.7.55 NOTARIZE=0 ALLOW_UNNOTARIZED=1 SIGN_IDENTITY=- bash scripts/release.sh
 ```
 
 공개 릴리스는 `VERSION`, Developer ID Application `SIGN_IDENTITY`, App Store
@@ -96,7 +96,7 @@ load formula ... from untrusted tap`이 나오면 안내대로
 > `uninstall quit:`가 있지만 Homebrew가 앱을 종료하려면 Automation 권한이 필요하고,
 > 없으면 조용히 넘어간다(이 맥에서 실제로 그랬다). 업그레이드 후 메뉴바 아이콘을
 > 종료했다가 다시 열어라.
-현재 cask는 서명·공증된 v0.7.54 자산과 검증된 SHA-256을 사용한다.
+현재 cask는 서명·공증된 v0.7.55 자산과 검증된 SHA-256을 사용한다.
 
 > 이 저장소에도 cask 사본이 있었지만 삭제했다. 탭의 사본과 갈라져 0.1.3에 멈춰
 > 있었고, 그 결과 탭으로 설치한 사람은 앱에게 "brew로 올려라"라는 말을 듣고
@@ -154,7 +154,7 @@ BarShelf는 실행할 때 GitHub Releases를 조용히 확인한다. 새 버전�
 
 | 증상 | 해결 |
 |---|---|
-| "확인되지 않은 개발자" 경고 | v0.7.54 이상인지와 `SHA256SUMS`를 확인한 뒤 공식 Releases에서 다시 다운로드. 계속되면 이슈에 macOS 버전과 `spctl -a -vv -t exec BarShelf.app` 결과 첨부 |
+| "확인되지 않은 개발자" 경고 | v0.7.55 이상인지와 `SHA256SUMS`를 확인한 뒤 공식 Releases에서 다시 다운로드. 계속되면 이슈에 macOS 버전과 `spctl -a -vv -t exec BarShelf.app` 결과 첨부 |
 | 아이콘이 안 보임 | 응용 프로그램 폴더에서 BarShelf를 다시 열면 창이 나타난다. 메뉴 막대가 가득 찼거나 노치에 가렸으면 ⌘를 누른 채 다른 아이콘을 밖으로 끌어 자리를 만든다. macOS 26 이상은 **시스템 설정 ▸ 메뉴 막대**의 앱 목록에서 BarShelf가 켜져 있는지도 확인한다. macOS 27.3은 맨 아래 **메뉴 막대 제어 항목…**을 누르면 목록이 나오고, 다른 버전은 **메뉴 막대에서 허용** 아래에 있을 수 있다. 켠 뒤에도 안 보이면 BarShelf를 종료(창에서 ⌘Q)했다가 다시 연다 |
 | 다른 앱의 아이콘이 그대로 있음 | 정상이다. BarShelf는 자기 위젯만 아이콘 하나에 모으고, 다른 앱의 아이콘은 숨기거나 옮기지 않는다 |
 | script 위젯에 "Install Deno" 카드 | BarShelf를 0.7.55 이상으로 업데이트. 직접 만들거나 다른 곳에서 받은 스크립트 위젯이면 `brew install deno` 후 위젯 카드에서 Refresh |
@@ -164,8 +164,8 @@ BarShelf는 실행할 때 GitHub Releases를 조용히 확인한다. 새 버전�
 
 | 단계 | 상태 |
 |---|---|
-| GitHub Releases | ✅ v0.7.54 서명·공증 산출물 준비 완료 |
+| GitHub Releases | ✅ v0.7.55 서명·공증 산출물 준비 완료 |
 | Developer ID 서명 + 공증 | ✅ 앱/CLI Accepted, 앱 티켓 스테이플 및 배포 검사 통과 |
 | 자가 업데이트 | ✅ 앱은 **Check for Updates…**, 터미널은 `barshelf upgrade` — Sparkle 없이 직접 구현(런타임 의존성 0). Homebrew 설치본은 `brew upgrade`로 안내 |
-| Homebrew cask (`brew install --cask barshelf`) | ✅ v0.7.54 체크섬 반영 |
+| Homebrew cask (`brew install --cask barshelf`) | ✅ v0.7.55 체크섬 반영 |
 | Mac App Store | ❌ 계획 없음 — 임의 CLI 실행이 샌드박스와 충돌 (라이트 에디션만 장기 검토) |
