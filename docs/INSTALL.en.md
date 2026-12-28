@@ -35,6 +35,8 @@ brew install --cask open330/tap/barshelf
 If Homebrew refuses to load it "from untrusted tap", run the `brew trust`
 command it suggests, then install again.
 
+Then open **BarShelf** from **Applications**; Homebrew does not open it for you.
+
 Next: [set up your first shelf](https://barshelf.jiun.dev/guides/start-here/).
 
 ## Updates

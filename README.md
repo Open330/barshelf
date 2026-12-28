@@ -83,6 +83,10 @@ Or grab `BarShelf-<version>-arm64.zip` from
 `/Applications`, then open it normally. The current v0.7.54 asset is Developer ID
 signed, Apple-notarized, and includes a stapled ticket for offline verification.
 
+Then open **BarShelf** from Applications, with either way of installing. A
+welcome window helps you set up; after that, click the BarShelf icon in the
+menu bar to see your widgets. No icon? Open BarShelf from Applications again.
+
 BarShelf checks for updates itself and can install them in place — only when
 the download is signed by the same Developer ID as the running build. Homebrew
 installs are left to `brew upgrade --cask barshelf`.
