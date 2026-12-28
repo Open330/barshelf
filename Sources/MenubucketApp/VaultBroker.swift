@@ -443,6 +443,10 @@ final class VaultBroker {
     private var generations: [String: UUID] = [:]
     /// Provider → how to cancel each call in flight or queued.
     private var operations: [String: [UUID: () -> Void]] = [:]
+    /// Provider → the sync its last unlock still owes, and the session for it.
+    private var waitingSyncs: [String: (generation: UUID, key: String)] = [:]
+    /// How long that sync waits for a list before it runs anyway.
+    var syncWithoutListAfter: Duration = .seconds(5)
     /// Provider → the tail of its serial call chain.
     private var chains: [String: Task<Void, Never>] = [:]
     /// The pasteboard change BarShelf made with a vault field, if any.
@@ -646,9 +650,25 @@ final class VaultBroker {
         // Unlocking only decrypts the local copy: fetch what changed on the
         // server (sign-in already did), then redraw. A failure keeps the
         // local copy (offline is fine).
+        // The list the user is waiting for goes first: calls run one at a
+        // time, and a sync can take up to two minutes on a bad network.
         guard syncAfter else { return }
+        waitingSyncs[provider] = (generation, key)
+        let delay = syncWithoutListAfter
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: delay)
+            self?.startWaitingSync(provider, generation: generation)
+        }
+    }
+
+    /// Runs the sync an unlock left waiting, once: after the first list, or
+    /// after a few seconds when no widget asked for one.
+    private func startWaitingSync(_ provider: String, generation: UUID) {
+        guard let waiting = waitingSyncs[provider], waiting.generation == generation else { return }
+        waitingSyncs[provider] = nil
+        guard isCurrent(provider, generation) else { return }
         let vault = self.provider
-        let sync = enqueue(provider, generation: generation) { try await vault.sync(session: key) }
+        let sync = enqueue(provider, generation: generation) { try await vault.sync(session: waiting.key) }
         Task { @MainActor [weak self] in
             guard (try? await sync.value) != nil, let self, self.isCurrent(provider, generation) else { return }
             await self.refreshStatus(provider)
@@ -906,6 +926,7 @@ final class VaultBroker {
         let vault = self.provider
         let startedAt = now()
         let work = enqueue(provider, generation: generation) { try await vault.items(session: key) }
+        defer { startWaitingSync(provider, generation: generation) }
         do {
             let items = try await withTaskCancellationHandler { try await work.value } onCancel: { work.cancel() }
             audit("vault.listed", widgetID, ["provider": .string(provider), "count": .number(Double(items.count)),
@@ -989,6 +1010,7 @@ final class VaultBroker {
     /// cancelled calls, so it runs once they stopped.
     func end(provider: String, hard: Bool = true, runProviderLock: Bool = true) {
         generations[provider] = UUID()
+        waitingSyncs[provider] = nil
         let hadPending = pendingUnlocks.removeValue(forKey: provider) != nil
         let passwordUnderWay = pendingPasswordUnlocks.remove(provider) != nil
         for cancel in operations.removeValue(forKey: provider)?.values ?? [:].values { cancel() }
