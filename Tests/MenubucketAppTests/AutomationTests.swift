@@ -51,12 +51,35 @@ final class AutomationTests: XCTestCase {
         engine.runtimeFailed?("tap recovery failed")
         XCTAssertFalse(controller.isRunning)
         XCTAssertEqual(controller.message, "tap recovery failed")
+        XCTAssertTrue(controller.stoppedByItself)
         let config = try JSONDecoder().decode(AutomationController.Configuration.self, from: Data(contentsOf: url))
         XCTAssertTrue(config.enabled)
         controller.startAtLaunch()
         XCTAssertTrue(controller.isRunning)
         XCTAssertNil(controller.message)
+        XCTAssertFalse(controller.stoppedByItself, "it runs again")
+        engine.runtimeFailed?("tap recovery failed")
+        XCTAssertTrue(controller.stoppedByItself)
         controller.disable()
+        XCTAssertFalse(controller.stoppedByItself, "turned off by hand")
+    }
+
+    /// A first try without permission is not something that stopped.
+    func testAnExtensionThatNeverRanDidNotStop() throws {
+        let controller = AutomationController(fileURL: try savedExtension(enabled: false), makeEngine: { _ in StubEngine() },
+                                              isTrusted: { false }, hammerspoonRunning: { false })
+        XCTAssertFalse(controller.apply(source: AutomationScript.example, enabled: true))
+        XCTAssertNotNil(controller.message)
+        XCTAssertFalse(controller.stoppedByItself)
+    }
+
+    /// Saved as on, but macOS does not allow it at launch.
+    func testASavedExtensionThatCannotStartReportsIt() throws {
+        let controller = AutomationController(fileURL: try savedExtension(enabled: true), makeEngine: { _ in StubEngine() },
+                                              isTrusted: { false }, hammerspoonRunning: { false })
+        XCTAssertFalse(controller.stoppedByItself)
+        controller.startAtLaunch()
+        XCTAssertTrue(controller.stoppedByItself)
     }
 
     func testExampleCompilesAndCallbacksPreserveScreenAndDirection() throws {
@@ -336,6 +359,7 @@ final class AutomationTests: XCTestCase {
         XCTAssertTrue(controller.apply(source: AutomationScript.example, enabled: true))
         engine.permissionLost?()
         XCTAssertFalse(controller.isRunning)
+        XCTAssertTrue(controller.stoppedByItself)
         XCTAssertEqual(engine.stops, 1)
         let config = try JSONDecoder().decode(AutomationController.Configuration.self, from: Data(contentsOf: url))
         XCTAssertFalse(config.enabled)

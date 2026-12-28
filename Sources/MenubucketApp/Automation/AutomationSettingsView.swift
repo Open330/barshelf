@@ -43,6 +43,11 @@ struct AutomationSettingsView: View {
                     // A warning carries its symbol as well as its colour.
                     StatusBanner(tone: .warning, message: message)
                 }
+                // The switch already reads Off, so it cannot say "off is fine".
+                if controller.stoppedByItself {
+                    Button("Leave It Off") { controller.disable() }
+                        .help("Stops the menu bar icon from reporting that the extension is not running.")
+                }
                 // With no permission at all, "only chosen apps" is not the reason.
                 if controller.isRunning, !allowsRemapping, controller.message != AutomationController.permissionLostMessage,
                    controller.savedSummary()?.remaps ?? 0 > 0 {

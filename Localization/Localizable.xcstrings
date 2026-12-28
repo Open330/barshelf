@@ -9074,6 +9074,16 @@
         }
       }
     },
+    "Leave It Off": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "꺼진 채로 두기"
+          }
+        }
+      }
+    },
     "Left": {
       "localizations": {
         "ko": {
@@ -15815,6 +15825,16 @@
         }
       }
     },
+    "Stops the menu bar icon from reporting that the extension is not running.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "확장이 실행 중이 아니라는 메뉴 막대 아이콘 표시를 끕니다."
+          }
+        }
+      }
+    },
     "Strip": {
       "comment": "Widget size name",
       "localizations": {
@@ -19596,6 +19616,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "설치된 사본은 그대로 유지되었습니다."
+          }
+        }
+      }
+    },
+    "Your keyboard shortcuts stopped working. Open Automation in Settings.": {
+      "comment": "Menu bar icon tooltip",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "키보드 단축키가 작동을 멈췄습니다. 설정에서 자동화를 여세요."
           }
         }
       }

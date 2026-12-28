@@ -275,7 +275,9 @@ final class AutomationHelperTests: XCTestCase {
         app.permissionMayHaveChanged()
         XCTAssertEqual(app.message, AutomationController.permissionBackMessage)
         XCTAssertFalse(app.isRunning, "turned off by the loss")
+        XCTAssertTrue(app.stoppedByItself, "still off")
         XCTAssertTrue(app.apply(source: app.source, enabled: true))
+        XCTAssertFalse(app.stoppedByItself)
         XCTAssertNil(app.message)
 
         // The report arrives when the permission is already back.

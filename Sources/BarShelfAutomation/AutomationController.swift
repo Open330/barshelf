@@ -22,7 +22,21 @@ package final class AutomationController: ObservableObject {
     @Published package private(set) var message: String? {
         didSet {
             if messageIsAboutPermission { stoppedForPermission = true }
+            updateStoppedByItself()
         }
+    }
+    /// Supposed to be on, but not running: it failed, its helper is gone, or
+    /// macOS took the permission away. The keys then do nothing, so the menu
+    /// bar icon says so. Stays until it runs again or is turned off by hand.
+    @Published package private(set) var stoppedByItself = false
+    /// Every way it stops, or fails to start, sets the message last.
+    private func updateStoppedByItself() {
+        let stopped: Bool
+        if isRunning { stopped = false }
+        // A lost permission also turns the saved setting off.
+        else if message == Self.permissionLostMessage || (launchEnabled && message != nil) { stopped = true }
+        else { return }
+        if stopped != stoppedByItself { stoppedByItself = stopped }
     }
     /// Not running for want of permission. Outlives the message, which an
     /// import or a script that does not compile replaces.
@@ -278,6 +292,7 @@ package final class AutomationController: ObservableObject {
             launchEnabled = enabled
             isRunning = enabled
             message = nil
+            stoppedByItself = false
             inputSourceStatus = .idle
             runningBindings = enabled ? script.bindings.map(\.combination) : []
             refreshSystemShortcutConflicts()
@@ -321,6 +336,7 @@ package final class AutomationController: ObservableObject {
             try save(Configuration(source: source, enabled: false))
             message = nil
         } catch { message = String(localized: "Stopped for this session, but could not save disabled state: \(error.localizedDescription)") }
+        stoppedByItself = false
     }
 
     package func stopForTermination() {
