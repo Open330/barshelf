@@ -90,6 +90,14 @@ final class MenuBarVisibility: ObservableObject {
             && abs(window.maxY - screen.maxY) <= 1 && window.height <= 60
     }
 
+    /// Whether a window of this app in front of the menu bar can hide what is
+    /// under it. VoiceOver keeps a clear window over the whole screen for its
+    /// cursor, and an item under it is still drawn (measured on 27.3).
+    /// Counting it left VoiceOver users without the message.
+    nonisolated static func canCover(owner: String?) -> Bool {
+        owner != "com.apple.VoiceOver"
+    }
+
     /// The menu bars on screen now and the windows in front of their level,
     /// in AppKit coordinates; no menu bar while the screen is locked, asleep
     /// or another user's. Reads window positions only, which needs no
@@ -107,7 +115,12 @@ final class MenuBarVisibility: ObservableObject {
                   let bounds = window[kCGWindowBounds as String] as? NSDictionary,
                   let rect = CGRect(dictionaryRepresentation: bounds as CFDictionary) else { continue }
             let frame = NSRect(x: rect.minX, y: primary.frame.maxY - rect.maxY, width: rect.width, height: rect.height)
-            if layer == level { bars.append(frame) } else { covers.append(frame) }
+            if layer == level {
+                bars.append(frame)
+            } else {
+                let owner = (window[kCGWindowOwnerPID as String] as? pid_t).flatMap(NSRunningApplication.init(processIdentifier:))
+                if canCover(owner: owner?.bundleIdentifier) { covers.append(frame) }
+            }
         }
         return (bars, covers)
     }
