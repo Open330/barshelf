@@ -539,6 +539,7 @@ public struct SetupArchive: Codable, Equatable, Sendable {
         case automation:
             let same = object["source"] as? String == live["source"] as? String
             object["enabled"] = same && live["enabled"] as? Bool == true
+            object["stopped"] = live["stopped"]
         case dock:
             let replaces = DockConfiguration.Mode.replace.rawValue
             if live["mode"] as? String == replaces {

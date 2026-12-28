@@ -64,6 +64,27 @@ final class AutomationTests: XCTestCase {
         XCTAssertFalse(controller.stoppedByItself, "turned off by hand")
     }
 
+    /// Fixing the script of an extension that stopped starts it again; if it
+    /// still cannot start, the edit is kept and it still says it stopped.
+    func testSavingTheScriptOfAStoppedExtension() throws {
+        let url = try savedExtension(enabled: true)
+        var trusted = false
+        let controller = AutomationController(fileURL: url, makeEngine: { _ in StubEngine() },
+                                              isTrusted: { trusted }, hammerspoonRunning: { false })
+        controller.startAtLaunch()
+        let edited = AutomationScript.example + "\n// edited"
+        XCTAssertTrue(controller.saveScript(edited))
+        XCTAssertTrue(controller.stoppedByItself)
+        let saved = try JSONDecoder().decode(AutomationController.Configuration.self, from: Data(contentsOf: url))
+        XCTAssertEqual(saved.source, edited)
+        XCTAssertTrue(saved.enabled)
+        trusted = true
+        XCTAssertTrue(controller.saveScript(edited + "!"))
+        XCTAssertTrue(controller.isRunning)
+        XCTAssertFalse(controller.stoppedByItself)
+        controller.disable()
+    }
+
     /// A first try without permission is not something that stopped.
     func testAnExtensionThatNeverRanDidNotStop() throws {
         let controller = AutomationController(fileURL: try savedExtension(enabled: false), makeEngine: { _ in StubEngine() },
@@ -363,6 +384,14 @@ final class AutomationTests: XCTestCase {
         XCTAssertEqual(engine.stops, 1)
         let config = try JSONDecoder().decode(AutomationController.Configuration.self, from: Data(contentsOf: url))
         XCTAssertFalse(config.enabled)
+        // A restart still says so, until it is turned off by hand.
+        func relaunched() -> AutomationController {
+            AutomationController(fileURL: url, makeEngine: { _ in engine }, isTrusted: { false }, hammerspoonRunning: { false })
+        }
+        XCTAssertTrue(relaunched().stoppedByItself)
+        XCTAssertEqual(relaunched().message, AutomationController.permissionLostMessage)
+        relaunched().disable()
+        XCTAssertFalse(relaunched().stoppedByItself)
     }
 
     private func savedExtension(enabled: Bool) throws -> URL {

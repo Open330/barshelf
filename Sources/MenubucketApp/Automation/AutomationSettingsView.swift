@@ -127,7 +127,7 @@ struct AutomationSettingsView: View {
                     .accessibilityLabel("Automation JavaScript")
                 HStack {
                     Button(controller.isRunning ? String(localized: "Save & Reload") : String(localized: "Save Script")) {
-                        if controller.apply(source: draft, enabled: controller.isRunning) {
+                        if controller.saveScript(draft) {
                             controller.setDraft(controller.source)
                         }
                     }

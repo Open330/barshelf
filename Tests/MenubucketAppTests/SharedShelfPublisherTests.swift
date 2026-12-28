@@ -137,6 +137,18 @@ final class SharedShelfPublisherTests: XCTestCase {
         XCTAssertEqual(SharedShelfPublisher.reloadDelay(lastReload: now.addingTimeInterval(-3600), now: now), 0)
     }
 
+    /// A reading on the desktop is replaced before it turns stale.
+    func testAReadingAboutToTurnStaleDoesNotWaitForTheWindow() {
+        let now = Date()
+        func delay(_ staleIn: TimeInterval) -> TimeInterval {
+            SharedShelfPublisher.reloadDelay(lastReload: now.addingTimeInterval(-60), now: now, before: now.addingTimeInterval(staleIn))
+        }
+        XCTAssertEqual(delay(3600), 14 * 60, accuracy: 0.001)
+        XCTAssertEqual(delay(600), 570, accuracy: 0.001)
+        XCTAssertEqual(delay(10), 0)
+        XCTAssertEqual(delay(-10), 14 * 60, accuracy: 0.001, "already stale: the budget counts again")
+    }
+
     /// A test or dev build without the App Group writes nothing, so macOS
     /// never asks the user about another app's data.
     func testAnUnentitledBuildPublishesNothing() {

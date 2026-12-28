@@ -12,6 +12,14 @@ package final class AutomationController: ObservableObject {
     package struct Configuration: Codable {
         package var source: String
         package var enabled: Bool
+        /// Turned off by a lost permission, not by hand: a restart still says so.
+        package var stopped: Bool?
+
+        package init(source: String, enabled: Bool, stopped: Bool? = nil) {
+            self.source = source
+            self.enabled = enabled
+            self.stopped = stopped
+        }
     }
     @Published package private(set) var source = AutomationScript.example
     @Published package private(set) var isRunning = false
@@ -95,6 +103,11 @@ package final class AutomationController: ObservableObject {
             guard let config = try JSONFile.read(Configuration.self, from: fileURL) else { return }
             source = config.source
             launchEnabled = config.enabled
+            if config.stopped == true, !config.enabled {
+                message = Self.permissionLostMessage
+                stoppedForPermission = true
+                stoppedByItself = true
+            }
         } catch { message = String(localized: "Could not read your saved keyboard extension, so this is the example. When you save, your file is kept in the same folder with \"corrupt\" in its name. \(error.localizedDescription)") }
     }
 
@@ -252,6 +265,8 @@ package final class AutomationController: ObservableObject {
                 guard let self, let replacement, self.engine === replacement else { return }
                 self.disable()
                 self.message = Self.permissionLostMessage
+                // Only the note for the next launch: it is off either way.
+                try? self.save(Configuration(source: self.source, enabled: false, stopped: true))
             }
             replacement?.inputSourceStatusChanged = { [weak self, weak replacement] status in
                 // Only the engine that is running now may report: a
@@ -306,6 +321,25 @@ package final class AutomationController: ObservableObject {
             NSLog("BarShelf automation could not apply settings: %@", error.localizedDescription)
             return false
         }
+    }
+
+    /// Saves an edited script. One that runs, or stopped by itself, runs the
+    /// new version; if it still cannot start, the script is saved all the
+    /// same and the extension keeps saying that it stopped.
+    @discardableResult
+    package func saveScript(_ candidate: String) -> Bool {
+        guard stoppedByItself, !isRunning else { return apply(source: candidate, enabled: isRunning) }
+        if apply(source: candidate, enabled: true) { return true }
+        guard (try? AutomationScript(source: candidate)) != nil else { return false }
+        helper?.stop()
+        do {
+            try save(Configuration(source: candidate, enabled: launchEnabled, stopped: launchEnabled ? nil : true))
+        } catch {
+            message = error.localizedDescription
+            return false
+        }
+        source = candidate
+        return true
     }
 
     private func finishApplying(nested: Bool) {

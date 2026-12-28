@@ -792,6 +792,26 @@ final class VaultBrokerTests: XCTestCase {
         broker.lockAll()
     }
 
+    /// A copy does not wait for a sync that hangs, and the sync still runs
+    /// afterwards.
+    func testACopyPassesASlowSync() async throws {
+        let provider = FakeProvider()
+        provider.syncDelayNs = 60_000_000_000
+        let broker = makeBroker(provider)
+        broker.syncWithoutListAfter = .seconds(600)
+        broker.syncYieldsAfter = .milliseconds(50)
+        try await unlocked(broker)
+        let handle = try await firstHandle(broker)
+        await arrives(provider, "sync")
+        broker.copy(widgetID: "w", permission: permission, handle: handle, field: .password)
+        let again = provider.arrival("the copy, then the sync again") { seen in
+            seen.firstIndex(of: "value").map { seen[$0...].contains("sync") } ?? false
+        }
+        await fulfillment(of: [again], timeout: 10)
+        XCTAssertEqual(provider.lock.withLock { provider.syncs }, 2)
+        broker.lockAll()
+    }
+
     /// Locked before the sync's turn: it never runs.
     func testAWaitingSyncEndsWithItsSession() async throws {
         let provider = FakeProvider()

@@ -447,6 +447,17 @@ final class VaultBroker {
     private var waitingSyncs: [String: (generation: UUID, key: String)] = [:]
     /// How long that sync waits for a list before it runs anyway.
     var syncWithoutListAfter: Duration = .seconds(5)
+    private struct RunningSync {
+        let id: UUID
+        let generation: UUID
+        let key: String
+        let since: ContinuousClock.Instant
+        let cancel: () -> Void
+    }
+    /// Provider → the sync queued or running now.
+    private var runningSyncs: [String: RunningSync] = [:]
+    /// How long a sync may keep a list or a copy waiting.
+    var syncYieldsAfter: Duration = .seconds(4)
     /// Provider → the tail of its serial call chain.
     private var chains: [String: Task<Void, Never>] = [:]
     /// The pasteboard change BarShelf made with a vault field, if any.
@@ -653,6 +664,10 @@ final class VaultBroker {
         // The list the user is waiting for goes first: calls run one at a
         // time, and a sync can take up to two minutes on a bad network.
         guard syncAfter else { return }
+        oweSync(provider, generation: generation, key: key)
+    }
+
+    private func oweSync(_ provider: String, generation: UUID, key: String) {
         waitingSyncs[provider] = (generation, key)
         let delay = syncWithoutListAfter
         Task { @MainActor [weak self] in
@@ -661,18 +676,37 @@ final class VaultBroker {
         }
     }
 
-    /// Runs the sync an unlock left waiting, once: after the first list, or
-    /// after a few seconds when no widget asked for one.
+    /// Runs the sync an unlock still owes, once: after the first list or
+    /// copy, or after a few seconds when there is none.
     private func startWaitingSync(_ provider: String, generation: UUID) {
         guard let waiting = waitingSyncs[provider], waiting.generation == generation else { return }
         waitingSyncs[provider] = nil
         guard isCurrent(provider, generation) else { return }
         let vault = self.provider
         let sync = enqueue(provider, generation: generation) { try await vault.sync(session: waiting.key) }
+        let id = UUID()
+        runningSyncs[provider] = RunningSync(id: id, generation: generation, key: waiting.key, since: .now, cancel: { sync.cancel() })
         Task { @MainActor [weak self] in
-            guard (try? await sync.value) != nil, let self, self.isCurrent(provider, generation) else { return }
+            let synced = (try? await sync.value) != nil
+            if self?.runningSyncs[provider]?.id == id { self?.runningSyncs[provider] = nil }
+            guard synced, let self, self.isCurrent(provider, generation) else { return }
             await self.refreshStatus(provider)
             self.onChange?()
+        }
+    }
+
+    /// Lets what the user is waiting for go ahead of a sync that takes long,
+    /// which means the network and not the vault: it is stopped a few seconds
+    /// after it began, and runs again afterwards.
+    private func letPassSlowSync(_ provider: String) {
+        guard let running = runningSyncs[provider] else { return }
+        let deadline = running.since.advanced(by: syncYieldsAfter)
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(until: deadline, clock: .continuous)
+            guard let self, self.runningSyncs[provider]?.id == running.id else { return }
+            self.runningSyncs[provider] = nil
+            self.oweSync(provider, generation: running.generation, key: running.key)
+            running.cancel()
         }
     }
 
@@ -850,8 +884,10 @@ final class VaultBroker {
         let generation = session.generation
         let key = session.key
         let vault = self.provider
+        letPassSlowSync(provider)
         let work = enqueue(provider, generation: generation) { try await vault.value(of: field, itemID: itemID, session: key) }
         Task { @MainActor [weak self] in
+            defer { self?.startWaitingSync(provider, generation: generation) }
             do {
                 let value = try await work.value
                 guard let self, self.isCurrent(provider, generation) else { return }
@@ -925,6 +961,7 @@ final class VaultBroker {
         let key = session.key
         let vault = self.provider
         let startedAt = now()
+        letPassSlowSync(provider)
         let work = enqueue(provider, generation: generation) { try await vault.items(session: key) }
         defer { startWaitingSync(provider, generation: generation) }
         do {
@@ -1011,6 +1048,7 @@ final class VaultBroker {
     func end(provider: String, hard: Bool = true, runProviderLock: Bool = true) {
         generations[provider] = UUID()
         waitingSyncs[provider] = nil
+        runningSyncs[provider] = nil
         let hadPending = pendingUnlocks.removeValue(forKey: provider) != nil
         let passwordUnderWay = pendingPasswordUnlocks.remove(provider) != nil
         for cancel in operations.removeValue(forKey: provider)?.values ?? [:].values { cancel() }
