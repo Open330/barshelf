@@ -54,6 +54,7 @@ TITLES = {
     "developer-inbox": "GitHub review requests and notifications in the macOS menu bar",
     "sensors": "Mac temperatures, fans and power in the menu bar",
     "system": "CPU, memory and disk in the macOS menu bar",
+    "mac-alerts": "Low disk space, CPU and temperature alerts for Mac",
     "tend-watch": "Watch coding agents from the macOS menu bar",
     "codex-reset": "Will Codex reset? A quota reset forecast in the macOS menu bar",
     "github-status": "GitHub status in the macOS menu bar",

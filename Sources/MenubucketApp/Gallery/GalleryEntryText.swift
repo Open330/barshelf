@@ -140,6 +140,7 @@ enum GalleryEntryText {
         "dev.barshelf.clock": Official(installURL: repo + "clock", keywords: ["clock", "time", "시계", "시간"], names: ["ko": "시계"]),
         "dev.barshelf.system": Official(installURL: repo + "system", keywords: ["cpu", "memory", "ram", "disk", "시스템", "메모리", "디스크", "저장 공간"], names: ["ko": "시스템"]),
         "dev.barshelf.sensors": Official(installURL: repo + "sensors", keywords: ["temperature", "fan", "power", "센서", "온도", "팬", "전력"], names: ["ko": "센서"]),
+        "dev.barshelf.mac-alerts": Official(installURL: repo + "mac-alerts", keywords: ["alerts", "notifications", "disk space", "temperature", "cpu", "알림", "디스크", "용량", "온도", "발열"], names: ["ko": "Mac 알림"]),
         "dev.barshelf.weather": Official(installURL: repo + "weather", keywords: ["weather", "current temperature", "forecast", "날씨", "현재 기온", "온도", "일기예보"], names: ["ko": "날씨"]),
         "dev.barshelf.calendar": Official(installURL: repo + "calendar", keywords: ["calendar", "month", "달력", "캘린더", "월"], names: ["ko": "달력"]),
         "dev.barshelf.exchange": Official(installURL: repo + "exchange", keywords: ["exchange rate", "currency", "dollar", "won", "usd", "krw", "환율", "달러", "원화"], names: ["ko": "환율"]),
@@ -207,6 +208,8 @@ enum GalleryEntryText {
             return String(localized: "CPU, memory and disk use as colored meters. Can show a reading in the menu bar.")
         case "dev.barshelf.sensors":
             return String(localized: "Temperatures, fan speeds and power use. Can show a reading in the menu bar.")
+        case "dev.barshelf.mac-alerts":
+            return String(localized: "Notifies you when disk space runs low, the CPU stays busy or your Mac gets hot.")
         case "dev.barshelf.weather":
             return String(localized: "The current temperature and conditions for a place you choose. No account needed.")
         case "dev.barshelf.calendar":

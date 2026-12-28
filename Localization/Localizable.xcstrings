@@ -10919,6 +10919,16 @@
         }
       }
     },
+    "Notifies you when disk space runs low, the CPU stays busy or your Mac gets hot.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "디스크 공간이 부족하거나, CPU 사용이 계속 많거나, Mac이 뜨거워지면 알려 줍니다."
+          }
+        }
+      }
+    },
     "OK": {
       "comment": "VoiceOver: a status tone",
       "localizations": {

@@ -113,6 +113,7 @@ network, so they show readings right away. Packs add a few related widgets at on
 | **Today** · **Calendar** · **Clock** | Big date, a month grid with today circled, a live clock. The layout adapts to the widget's size. | `/bin/date` |
 | **Weather** · **Exchange** · **Stock** | Temperature, USD→KRW, and a stock quote. | web |
 | **Battery** · **Network** | Battery %, and the local IP. | shell |
+| **Mac Alerts** | A notification when disk space runs low, the CPU stays overloaded or your Mac gets hot. You set the limits. | native, notifications |
 | **System** · **Sensors** | CPU, memory and disk meters; temperatures, fans and power draw. Both can show a live value in the menu bar. | native, no subprocess |
 | **Recent Files** · **Downloads** | A grid or list of recent files with thumbnails, drag-out and click to open; what is new in Downloads since you last looked. | folder |
 | **Quick Shelf** · **Next Meeting** · **Focus Timer** | A permission-free launcher, your next Calendar event with a Join button, and a countdown that survives a restart. | mixed |

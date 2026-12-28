@@ -1,0 +1,183 @@
+{
+  "$schema": "https://barshelf.jiun.dev/schema/workflow-0.1.json",
+  "schemaVersion": 1,
+  "kind": "workflow",
+  "_comment": "Three opt-in notifications from the native `system` source; no command, no network. A separate widget because System and Sensors need no permission and notifications do. CPU uses the 5-minute load average per core, not a momentary percentage, so a short burst does not notify. A reading that is missing is null, which changes nothing.",
+  "sources": {
+    "data": {
+      "use": "system",
+      "with": {
+        "metrics": [
+          "cpu",
+          "disk",
+          "sensors"
+        ],
+        "sensors": [
+          "cpu"
+        ]
+      }
+    }
+  },
+  "transforms": {
+    "diskOn": {
+      "use": "assign",
+      "from": "coalesce(settings.diskAlert, true)"
+    },
+    "cpuOn": {
+      "use": "assign",
+      "from": "coalesce(settings.cpuAlert, false)"
+    },
+    "tempOn": {
+      "use": "assign",
+      "from": "coalesce(settings.tempAlert, true)"
+    },
+    "free": {
+      "use": "assign",
+      "from": "number(sources.data.disk.free)"
+    },
+    "low": {
+      "use": "assign",
+      "from": "if(eq(transforms.free, null), null, lt(transforms.free, mul(coalesce(settings.diskGB, 20), 1000000000)))"
+    },
+    "load": {
+      "use": "assign",
+      "from": "if(and(gt(coalesce(sources.data.cpu.coreCount, 0), 0), ne(sources.data.cpu.loadAverage.5m, null)), mul(div(number(sources.data.cpu.loadAverage.5m), sources.data.cpu.coreCount), 100), null)"
+    },
+    "busy": {
+      "use": "assign",
+      "from": "if(eq(transforms.load, null), null, gte(transforms.load, coalesce(settings.cpuPct, 100)))"
+    },
+    "temp": {
+      "use": "assign",
+      "from": "number(sources.data.sensors.cpu)"
+    },
+    "hot": {
+      "use": "assign",
+      "from": "if(eq(transforms.temp, null), null, gte(transforms.temp, coalesce(settings.tempC, 95)))"
+    },
+    "freeText": {
+      "use": "assign",
+      "from": "if(eq(transforms.free, null), '—', concat(string(round(div(transforms.free, 1000000000), 0)), ' GB'))"
+    },
+    "loadText": {
+      "use": "assign",
+      "from": "if(eq(transforms.load, null), '—', concat(string(round(transforms.load, 0)), '%'))"
+    },
+    "tempText": {
+      "use": "assign",
+      "from": "if(eq(transforms.temp, null), '—', concat(string(round(transforms.temp, 0)), ' °C'))"
+    }
+  },
+  "view": {
+    "switch": "${string(or(transforms.diskOn, or(transforms.cpuOn, transforms.tempOn)))}",
+    "cases": {
+      "true": {
+        "type": "vstack",
+        "spacing": 8,
+        "children": [
+          {
+            "type": "hstack",
+            "spacing": 6,
+            "hidden": "${not(transforms.diskOn)}",
+            "children": [
+              {
+                "type": "text",
+                "text": "Free disk space",
+                "role": "caption",
+                "foreground": "secondary",
+                "lineLimit": 1
+              },
+              {
+                "type": "spacer"
+              },
+              {
+                "type": "text",
+                "text": "${transforms.freeText}",
+                "role": "caption",
+                "monospacedDigit": true,
+                "lineLimit": 1,
+                "foreground": "${if(coalesce(transforms.low, false), 'danger', 'primary')}"
+              }
+            ]
+          },
+          {
+            "type": "hstack",
+            "spacing": 6,
+            "hidden": "${not(transforms.cpuOn)}",
+            "children": [
+              {
+                "type": "text",
+                "text": "CPU load, last 5 minutes",
+                "role": "caption",
+                "foreground": "secondary",
+                "lineLimit": 1
+              },
+              {
+                "type": "spacer"
+              },
+              {
+                "type": "text",
+                "text": "${transforms.loadText}",
+                "role": "caption",
+                "monospacedDigit": true,
+                "lineLimit": 1,
+                "foreground": "${if(coalesce(transforms.busy, false), 'danger', 'primary')}"
+              }
+            ]
+          },
+          {
+            "type": "hstack",
+            "spacing": 6,
+            "hidden": "${not(transforms.tempOn)}",
+            "children": [
+              {
+                "type": "text",
+                "text": "CPU temperature",
+                "role": "caption",
+                "foreground": "secondary",
+                "lineLimit": 1
+              },
+              {
+                "type": "spacer"
+              },
+              {
+                "type": "text",
+                "text": "${transforms.tempText}",
+                "role": "caption",
+                "monospacedDigit": true,
+                "lineLimit": 1,
+                "foreground": "${if(coalesce(transforms.hot, false), 'danger', 'primary')}"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "default": {
+      "type": "empty",
+      "icon": "bell.slash",
+      "title": "All alerts are off",
+      "subtitle": "Turn on the ones you want in this widget’s settings."
+    }
+  },
+  "alerts": {
+    "disk": {
+      "when": "${if(not(transforms.diskOn), false, transforms.low)}",
+      "title": "Disk space is low: ${transforms.freeText} left",
+      "body": "Free up some space before the disk fills up.",
+      "cooldownSec": 21600
+    },
+    "cpu": {
+      "when": "${if(not(transforms.cpuOn), false, transforms.busy)}",
+      "title": "The CPU has been busy for a few minutes",
+      "body": "Load is ${transforms.loadText} of what this Mac can run at once.",
+      "cooldownSec": 3600
+    },
+    "temperature": {
+      "when": "${if(not(transforms.tempOn), false, transforms.hot)}",
+      "title": "Your Mac is hot: ${transforms.tempText}",
+      "body": "Quit something heavy, and keep the vents clear.",
+      "cooldownSec": 3600
+    }
+  }
+}
