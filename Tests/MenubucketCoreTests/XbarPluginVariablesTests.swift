@@ -73,12 +73,16 @@ final class XbarPluginVariablesTests: XCTestCase {
         let texts = [
             "<xbar.var>string(A=" + String(repeating: " ", count: n),
             String(repeating: "<xbar.var>", count: n / 10),
+            String(repeating: "<xbar.a>", count: n / 8),
             String(repeating: "<xbar.var>string(A=\(spaces)</xbar.var>\n", count: n / 940),
             String(repeating: "<xbar.var>select(A=\"\"): \(String(repeating: "[", count: 900))</xbar.var>\n", count: n / 940),
             String(repeating: "<xbar.var>string(A=" + String(repeating: "\" ", count: 450) + "</xbar.var>\n", count: n / 940),
         ]
         let start = Date()
-        for text in texts { _ = XbarPlugin.variables(script: text) }
+        for text in texts {
+            _ = XbarPlugin.variables(script: text)
+            _ = XbarPlugin.metadata(script: text)
+        }
         XCTAssertLessThan(Date().timeIntervalSince(start), 2)
     }
 
