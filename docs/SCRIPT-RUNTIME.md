@@ -79,6 +79,14 @@ Deno 탐색 순서:
 
 SDK 위치는 개발 모드에서 `./sdk/mod.ts`이고, 번들 모드에서는 앱 리소스 안의 SDK를 가리킨다.
 
+### Deno 없이 실행 (기본 제공 위젯)
+
+앱에 들어 있는 스크립트 위젯은 `index.ts` 옆에 `index.bundle.js`를 함께 둔다. 위젯과 SDK를 JavaScript 파일 하나로 묶은 것이며, 호스트는 macOS의 JavaScriptCore로 이를 실행한다(`barshelf-app script-host <파일>`). 프로세스 분리와 JSON-RPC 계약은 Deno와 같고, 스크립트가 직접 쓸 수 있는 것은 stdin·stdout뿐이다. 파일 읽기, 네트워크, `setTimeout`은 없다.
+
+첫 줄에는 원본 `index.ts`의 SHA-256이 있다. 설치한 뒤 `index.ts`를 고치면 값이 달라져 Deno로 실행하므로, 고친 내용이 무시되지 않는다.
+
+`index.ts`나 `sdk/mod.ts`를 바꾸면 `bash scripts/bundle-script-widgets.sh`로 다시 만든다. 오래된 묶음은 테스트에서 실패한다.
+
 샌드박스 플래그의 의미:
 
 - `--quiet`: 런타임 noise를 줄여 stdout JSON-RPC framing을 보호한다.

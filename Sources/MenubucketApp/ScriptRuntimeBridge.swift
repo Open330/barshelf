@@ -189,7 +189,8 @@ final class ScriptRuntimeBridge {
         }
     }
 
-    /// The shipped configuration: deno launch plans, and the host services
+    /// The shipped configuration: the engine in macOS for the widgets BarShelf
+    /// ships, deno for other scripts, and the host services
     /// scripts reach through `host.*`.
     static func denoConfiguration(
         stateDirectory: URL,
@@ -201,7 +202,7 @@ final class ScriptRuntimeBridge {
     ) -> RuntimeSupervisorConfiguration {
         var configuration = RuntimeSupervisorConfiguration(
             makeLaunchPlan: { widget in
-                try DenoRuntime.makeLaunchPlan(
+                try BundledScriptRuntime.launchPlan(for: widget) ?? DenoRuntime.makeLaunchPlan(
                     widget: widget,
                     stateDirectory: stateDirectory
                 )

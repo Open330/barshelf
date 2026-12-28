@@ -21,7 +21,7 @@ Review or change a decision in the BarShelf window under **Settings → Privacy*
 - **Other apps’ icons are still in the menu bar.** BarShelf shows its own widgets behind one icon. It does not hide or move other apps’ icons.
 - **The browser did not open BarShelf.** Open the app from Applications, then choose **⋯ → Add Widget…**. Find the widget by name or use **Install from URL…** with the source URL or archive. If you still need the app, [follow the initial setup](/guides/start-here/).
 - **The card is waiting for permission.** Review its access request or open **Settings → Privacy** to see your past decision. Try a widget with fewer requirements if you prefer to leave the request denied.
-- **A script reports a missing runtime or command.** Check the widget’s **Requires** list. TypeScript script widgets need Deno, and some also need a separate CLI. After installing the dependency, use **Retry** or **⌘R**.
+- **A script reports a missing runtime or command.** Check the widget’s **Requires** list. Script widgets that don’t come with BarShelf need Deno, and some also need a separate CLI. After installing the dependency, use **Retry** or **⌘R**.
 - **The widget opened but has no data.** Open **Details**, if available. Check the selected folder, city, or account first. If a folder moved, reselect it in widget settings. For a network widget, check the connection and refresh after service returns.
 
 For more on sources and access, see the [v0.7.45 approval logic](https://github.com/Open330/barshelf/blob/v0.7.45/Sources/MenubucketCore/PermissionStore.swift) and [privacy documentation](https://github.com/Open330/barshelf/blob/v0.7.45/docs/PRIVACY.md).

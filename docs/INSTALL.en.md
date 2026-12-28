@@ -2,9 +2,10 @@
 
 한국어: [INSTALL.md](INSTALL.md) (also covers how the updater checks a download, and building a release)
 
-BarShelf needs an Apple Silicon Mac with macOS 14 or later. The few widgets
-that run a script also need [Deno](https://deno.land) (`brew install deno`);
-the gallery marks them.
+BarShelf needs an Apple Silicon Mac with macOS 14 or later. The script
+widgets it comes with (Focus Timer, Break Reminder, Clipboard Shelf) need
+nothing else from 0.7.55; before that, and for script widgets from elsewhere,
+install [Deno](https://deno.land) (`brew install deno`).
 
 ## The app
 

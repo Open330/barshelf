@@ -90,8 +90,8 @@ installs are left to `brew upgrade --cask barshelf`.
 Full guide, `barshelf` CLI, and what to do when you can't find the icon:
 **[docs/INSTALL.en.md](docs/INSTALL.en.md)** ([한국어](docs/INSTALL.md)).
 
-> Requires macOS 14+ on Apple Silicon. The few widgets that run a script also
-> need [Deno](https://deno.land) (`brew install deno`); the gallery marks them.
+> Requires macOS 14+ on Apple Silicon. Script widgets that
+> don't come with BarShelf also need [Deno](https://deno.land) (`brew install deno`).
 
 ## Gallery widgets
 
@@ -174,7 +174,7 @@ it only differs in where its data comes from:
 │             (${…} interpolation, forEach, fs.directory + QL      │
 │              thumbnails, drag-out) — no code                    │
 │                                                                  │
-│  script     resident Deno subprocess over JSON-RPC + TS SDK     │
+│  script     resident subprocess over JSON-RPC + TS SDK (Deno)   │
 │             host-mediated exec / storage / secret / timer       │
 └────────────────────────────────────────────────────────────────┘
 ```
@@ -197,7 +197,7 @@ Install BarShelf on my Mac and scaffold my first widget.
    then install it:    barshelf install ./my-widget
 4. Confirm the widget appears in the menu bar popup.
 
-Requires macOS 14+ on Apple Silicon. Script widgets also need Deno (brew install deno).
+Requires macOS 14+ on Apple Silicon. Script widgets you write also need Deno (brew install deno).
 ```
 <div><img src="https://quickstart-for-agents.vercel.app/api/footer.svg?theme=claude-code&tokens=1.2k&model=Opus+4.8&project=barshelf" width="100%" /></div>
 

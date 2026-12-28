@@ -145,6 +145,12 @@ public enum BarShelfApp {
             AutomationHelperProcess.run(arguments: Array(commandLineArguments.dropFirst(2)))
         }
 
+        // `barshelf-app script-host <file>`: one script widget's own process,
+        // started by the app (see BundledScriptRuntime).
+        if commandLineArguments.count >= 2, commandLineArguments[1] == BundledScriptRuntime.argument {
+            BundledScriptRuntime.run(arguments: Array(commandLineArguments.dropFirst(2)))
+        }
+
         // App-binary headless mode: `barshelf-app install <url>` installs and exits
         // before NSApplication starts. Public automation should use the standalone
         // `barshelf install` CLI, which shares the same installer pipeline.

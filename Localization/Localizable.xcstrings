@@ -1249,12 +1249,12 @@
         }
       }
     },
-    "A focus countdown you can start, pause and reset, with a notification when it ends. Needs Deno.": {
+    "A focus countdown you can start, pause and reset, with a notification when it ends.": {
       "localizations": {
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "시작·일시 정지·재설정할 수 있는 집중 타이머입니다. 종료 시 알림을 보냅니다. Deno가 필요합니다."
+            "value": "시작·일시 정지·재설정할 수 있는 집중 타이머입니다. 종료 시 알림을 보냅니다."
           }
         }
       }
@@ -1351,12 +1351,12 @@
         }
       }
     },
-    "A searchable history of what you copied, kept only in memory and hiding secrets. Needs Deno.": {
+    "A searchable history of what you copied, kept only in memory and hiding secrets.": {
       "localizations": {
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "복사한 내용을 검색할 수 있습니다. 기록은 메모리에만 보관하며 비밀 정보는 숨깁니다. Deno가 필요합니다."
+            "value": "복사한 내용을 검색할 수 있습니다. 기록은 메모리에만 보관하며 비밀 정보는 숨깁니다."
           }
         }
       }
@@ -12697,12 +12697,12 @@
         }
       }
     },
-    "Reminds you every 50 minutes (adjustable) to stand up and rest your eyes, and shows the time until the next break. Has Took a break, Snooze and Pause; needs Deno.": {
+    "Reminds you every 50 minutes (adjustable) to stand up and rest your eyes, and shows the time until the next break. Has Took a break, Snooze and Pause.": {
       "localizations": {
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "50분(조정 가능)마다 일어나 눈을 쉬라고 알려 주고, 다음 휴식까지 남은 시간을 보여 줍니다. 쉬었어요, 미루기, 일시 정지 버튼이 있으며 Deno가 필요합니다."
+            "value": "50분(조정 가능)마다 일어나 눈을 쉬라고 알려 주고, 다음 휴식까지 남은 시간을 보여 줍니다. 쉬었어요, 미루기, 일시 정지 버튼이 있습니다."
           }
         }
       }

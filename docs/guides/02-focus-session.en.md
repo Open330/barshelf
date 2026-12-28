@@ -4,10 +4,10 @@ Use Today and Focus Timer in the BarShelf popup to finish one concrete study tas
 
 ## Choose how to time your session
 
-- **Use Focus Timer in BarShelf.** It needs Deno. To install Deno with Homebrew, run `brew install deno` in Terminal. Without Homebrew, use the shell installer in the [official Deno installation guide](https://docs.deno.com/runtime/getting_started/installation/#download-and-install). Run `deno --version` to check the installation, then choose **Retry** on the card’s missing-runtime message if it is still shown.
+- **Use Focus Timer in BarShelf.** In BarShelf 0.7.55 or later it needs nothing else. Earlier versions need Deno. To install Deno with Homebrew, run `brew install deno` in Terminal. Without Homebrew, use the shell installer in the [official Deno installation guide](https://docs.deno.com/runtime/getting_started/installation/#download-and-install). Run `deno --version` to check the installation, then choose **Retry** on the card’s missing-runtime message if it is still shown.
 - **Allow the widget in BarShelf.** When the Focus Timer permission card appears, it lists notification access for this widget. Choose **Allow** to run the timer. Declining on this card prevents the widget from running.
 - **Choose whether macOS shows alerts.** The separate macOS prompt controls notifications for BarShelf as an app. Allow them if you want an alert when the session ends. You can decline this prompt and still check **Complete** and today's session count on the card.
-- **Start without Deno or the widget approval.** Open **Clock → Timers** on your Mac, set 25 minutes, and record the completed session in your notes. You can still use Today to check the date. [Set timers in Clock on Mac](https://support.apple.com/guide/clock-mac/set-timers-apdw3d5aebf9/mac)
+- **Start without the widget or its approval.** Open **Clock → Timers** on your Mac, set 25 minutes, and record the completed session in your notes. You can still use Today to check the date. [Set timers in Clock on Mac](https://support.apple.com/guide/clock-mac/set-timers-apdw3d5aebf9/mac)
 
 ## Prepare your session
 

@@ -5,7 +5,7 @@ English: [INSTALL.en.md](INSTALL.en.md)
 BarShelf은 macOS **메뉴바 앱**(`BarShelf.app`)과 선택 설치하는 개발자용 CLI(`barshelf`)로 배포된다.
 
 - 요구 사항: **macOS 14 (Sonoma) 이상**, Apple Silicon(arm64) — 현재 릴리스는 arm64 빌드만 제공
-- 스크립트 위젯을 쓰려면 [Deno](https://deno.land) 필요 (`brew install deno`) — 없어도 exec/workflow 위젯은 전부 동작
+- 직접 만들거나 다른 곳에서 받은 스크립트 위젯을 쓰려면 [Deno](https://deno.land) 필요 (`brew install deno`). 기본 제공하는 집중 타이머·휴식 알림·클립보드 선반은 0.7.55부터 Deno 없이 동작하고, exec/workflow 위젯에는 원래 필요 없음
 
 ## 방법 A — GitHub Releases (권장)
 
