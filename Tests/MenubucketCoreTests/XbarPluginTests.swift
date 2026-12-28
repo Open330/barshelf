@@ -408,10 +408,63 @@ final class XbarPluginTests: XCTestCase {
             pluginData: Data("#!/bin/sh\necho 1\necho 'Sleep | bash=/usr/bin/pmset'\n".utf8), fileName: "load.10s.sh", source: source)
         defer { session.cleanup() }
         XCTAssertEqual(session.source, source)
-        XCTAssertEqual(session.candidates.map(\.manifest.id), ["xbar.load"])
+        XCTAssertEqual(session.candidates.map(\.manifest.id), [XbarPluginInstall.widgetID(baseName: "load", origin: "a/b/load.10s.sh")])
+        XCTAssertTrue(session.candidates[0].manifest.permissions?.exec?.first?.purpose?.contains(" from a/b/load.10s.sh.") ?? false)
         XCTAssertEqual(session.candidates.first?.manifest.refresh?.interval, 10)
         XCTAssertEqual(session.blockedPluginCommands, ["/usr/bin/pmset"])
         XCTAssertFalse(session.candidates.first?.permissionSummary.isEmpty ?? true)
+    }
+
+    private func staged(_ script: String, from address: String) throws -> Manifest {
+        let source = try WidgetInstallSource.parse(address)
+        guard case let .plugin(fileName) = source.kind else { throw XCTSkip("not a plugin address") }
+        let session = try HeadlessInstaller.fetchSession(pluginData: Data(script.utf8), fileName: fileName, source: source)
+        defer { session.cleanup() }
+        return try XCTUnwrap(session.candidates.first).manifest
+    }
+
+    /// The same file by any address is one widget; another author's is not.
+    func testWhereAPluginCameFromMakesItsID() throws {
+        let same = try [
+            "https://github.com/Al/Bars/blob/main/dir/cpu.10s.sh", "https://github.com/al/bars/raw/dev/dir/cpu.10s.sh#L3",
+            "https://github.com/al/bars/raw/refs/heads/main/dir/cpu.10s.sh",
+            "https://raw.githubusercontent.com/al/bars/main/dir/cpu.10s.sh",
+            "https://raw.githubusercontent.com/al/bars/refs/heads/main/dir/cpu.10s.sh",
+        ].map { try staged("#!/bin/sh\n", from: $0).id }
+        XCTAssertEqual(Set(same).count, 1, "\(same)")
+        XCTAssertNotNil(same[0].wholeMatch(of: #/xbar\.cpu-[0-9a-f]{8}/#))
+        let gists = try ["raw/cpu.10s.sh", "raw/0a1b2c/cpu.10s.sh"].map {
+            try staged("#!/bin/sh\n", from: "https://gist.githubusercontent.com/al/123/\($0)").id
+        }
+        XCTAssertEqual(Set(gists).count, 1)
+        let others = try [
+            "https://github.com/eve/bars/blob/main/dir/cpu.10s.sh", "https://github.com/al/bars/blob/main/cpu.10s.sh",
+            "https://github.com/al/bars/blob/main/dir/cpu.5m.py",
+        ].map { try staged("#!/bin/sh\n", from: $0).id }
+        XCTAssertEqual(Set(others + gists + same).count, 5)
+        XCTAssertNotEqual(XbarPluginInstall.widgetID(baseName: "日本", origin: nil), XbarPluginInstall.widgetID(baseName: "한국", origin: nil))
+        XCTAssertEqual(XbarPluginInstall.widgetID(baseName: "Battery Level", origin: nil), "xbar.battery-level", "installed ones keep their id")
+        XCTAssertFalse(XbarPluginInstall.widgetID(baseName: String(repeating: "a", count: 49) + "-b", origin: "x").contains("--"))
+    }
+
+    /// An allowed plugin replaced by another script must be allowed again.
+    func testAnotherScriptUnderTheSameNameAsksAgain() throws {
+        let address = "https://github.com/a/b/blob/main/load.10s.sh"
+        let store = PermissionStore(fileURL: tempDir.appendingPathComponent("permissions.json"))
+        let first = try staged("#!/bin/sh\necho 1\n", from: address)
+        store.approve(first)
+        XCTAssertEqual(store.status(for: try staged("#!/bin/sh\necho 1\n", from: address)), .approved)
+        let second = try staged("#!/bin/sh\necho 2\n", from: address)
+        XCTAssertEqual(second.id, first.id)
+        XCTAssertEqual(store.status(for: second), .pending)
+    }
+
+    func testAPluginsTitleIsOneShortLine() throws {
+        let title = "Safe\u{202E}\u{07} " + String(repeating: "x", count: 500)
+        let manifest = try staged("#!/bin/sh\n# <xbar.title>\(title)</xbar.title>\n", from: "https://github.com/a/b/blob/main/load.sh")
+        XCTAssertEqual(manifest.name.count, 60)
+        XCTAssertTrue(manifest.name.hasPrefix("Safe  xxx"))
+        XCTAssertEqual(XbarPlugin.plainText("👨‍👩‍👧 배터리", limit: 60), "👨‍👩‍👧 배터리")
     }
 
     func testPageServedInsteadOfAPluginIsRefused() throws {

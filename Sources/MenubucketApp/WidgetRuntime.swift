@@ -39,12 +39,13 @@ struct LoadedWidget: Identifiable {
 
     /// Sensitive widgets never log stdout and never cache renders to disk.
     /// A vault or reminders widget always is: its card lists item names or
-    /// the person's reminders.
+    /// the person's reminders. So is one given a password: it may print it.
     var isSensitive: Bool {
         (manifest.permissions?.exec?.contains { $0.sensitiveOutput == true } ?? false)
             || manifest.permissions?.vault != nil
             || manifest.permissions?.reminders == true
             || manifest.permissions?.calendar == true
+            || (manifest.settings?.contains { $0.type == Manifest.Setting.secretType } ?? false)
     }
 }
 
@@ -2355,7 +2356,8 @@ final class WidgetRuntime: ObservableObject {
             }
             scheduler.noteRefreshFailed(widgetID: id)
             recordRefreshFailure(
-                widgetID: id, error: message,
+                widgetID: id,
+                error: widget.isSensitive || sensitiveRenderIDs.contains(id) ? ErrorText.withoutOutput(for: error) : message,
                 startedAt: startedAt, completedAt: completedAt
             )
         }

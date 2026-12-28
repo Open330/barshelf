@@ -30,12 +30,15 @@ final class XbarPluginVariablesTests: XCTestCase {
     }
 
     func testCredentialsAreSecretsWithoutADefault() {
-        for name in ["VAR_GITHUB_TOKEN", "API_KEY", "USERTOKEN", "IMAP_PASS", "VAR_CLIENT_SECRET", "password"] {
+        for name in ["VAR_GITHUB_TOKEN", "API_KEY", "USERTOKEN", "IMAP_PASS", "VAR_CLIENT_SECRET", "password",
+                     "SSH_PASSPHRASE", "TOKEN_1", "API_KEY2", "AWS_ACCESSKEY", "BASIC_AUTH", "CREDENTIALS", "VAR_PIN", "DB_PW",
+                     "WEBHOOK_URL", "SLACK_WEBHOOK"] {
             let setting = variables("string(\(name)=\"password\"): x")[0]
             XCTAssertEqual(setting.type, "secret", name)
             XCTAssertNil(setting.defaultValue, name)
         }
-        for name in ["KEYFILE", "OA_KEYWORDS", "KEYCHAIN_SERVICE", "PASSES"] {
+        for name in ["KEYFILE", "OA_KEYWORDS", "KEYCHAIN_SERVICE", "PASSES", "KEY_FILE", "TOKEN_NAME", "AUTHOR", "PINNED",
+                     "SPINNER", "API_URL"] {
             XCTAssertEqual(variables("string(\(name)=\"x\"): x")[0].type, "string", name)
         }
     }
@@ -53,8 +56,43 @@ final class XbarPluginVariablesTests: XCTestCase {
         let settings = variables(#"string(FILE="$HOME/.otp"): File"#, #"string(FILE="b"): Again"#, "string(: x", "list(A=1): x")
         XCTAssertEqual(settings.map(\.key), ["FILE"])
         XCTAssertNil(settings[0].defaultValue, "BarShelf does not read $HOME; the plugin does")
-        XCTAssertEqual(XbarPlugin.variables(script: (0..<60).map { "<xbar.var>number(V\($0)=1): x</xbar.var>" }.joined()).count,
+        XCTAssertEqual(XbarPlugin.variables(script: (0..<60).map { "<xbar.var>number(V\($0)=1): x</xbar.var>" }.joined(separator: "\n")).count,
                        XbarPlugin.maxVariables)
+    }
+
+    func testADefaultMayHoldParentheses() {
+        let settings = variables(#"string(FORMAT="%d (%s)"): Format (short)"#, #"string(A = 'it"s' ) : A"#, "string(B=x): B", "string(C=\"open): C")
+        XCTAssertEqual(settings.map(\.defaultValue), [.string("%d (%s)"), .string("it\"s"), .string("x"), .string("\"open")])
+        XCTAssertEqual(settings.map(\.title), ["Format (short)", "A", "B", "C"])
+    }
+
+    /// Text made to be slow to read: it is read before anyone allowed it.
+    func testHostileTextIsReadQuickly() {
+        let n = 64 * 1024
+        let spaces = String(repeating: " ", count: 900)
+        let texts = [
+            "<xbar.var>string(A=" + String(repeating: " ", count: n),
+            String(repeating: "<xbar.var>", count: n / 10),
+            String(repeating: "<xbar.var>string(A=\(spaces)</xbar.var>\n", count: n / 940),
+            String(repeating: "<xbar.var>select(A=\"\"): \(String(repeating: "[", count: 900))</xbar.var>\n", count: n / 940),
+            String(repeating: "<xbar.var>string(A=" + String(repeating: "\" ", count: 450) + "</xbar.var>\n", count: n / 940),
+        ]
+        let start = Date()
+        for text in texts { _ = XbarPlugin.variables(script: text) }
+        XCTAssertLessThan(Date().timeIntervalSince(start), 2)
+    }
+
+    /// What a plugin with a password reads is kept off the disk.
+    func testAPluginWithASecretIsSensitive() throws {
+        for (name, sensitive) in [("API_TOKEN", true), ("CITY", nil)] as [(String, Bool?)] {
+            let session = try HeadlessInstaller.fetchSession(
+                pluginData: Data("#!/bin/sh\n# <xbar.var>string(\(name)=\"\"): x</xbar.var>\n".utf8), fileName: "a.sh",
+                source: try WidgetInstallSource.parse("https://github.com/a/b/blob/main/a.sh"))
+            defer { session.cleanup() }
+            XCTAssertEqual(session.candidates.first?.manifest.permissions?.exec?.first?.sensitiveOutput, sensitive, name)
+        }
+        let error = ExecService.ExecError.nonZeroExit(code: 3, stderr: "bad token s3cret")
+        XCTAssertEqual(ErrorText.withoutOutput(for: error), "exited with code 3")
     }
 
     func testASecretComesOnlyFromTheKeychain() {

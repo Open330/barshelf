@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 /// `barshelf install ./battery.5m.sh`, or the file's GitHub address: an xbar/SwiftBar plugin file becomes
@@ -71,6 +72,23 @@ public enum XbarPluginInstall {
         return String((out.isEmpty ? "plugin" : out).prefix(60))
     }
 
+    /// The widget id of a plugin. One from GitHub carries a short hash of
+    /// where it came from: two people's `cpu.10s.sh` are two widgets, with
+    /// their own settings and saved passwords. A local file keeps its plain
+    /// name, or gets a hash of it when the name has letters an id cannot hold.
+    static func widgetID(baseName: String, origin: String?) -> String {
+        let slug = slug(baseName)
+        let losesLetters = baseName.unicodeScalars.contains { !$0.isASCII && $0.properties.isAlphabetic }
+        guard let key = origin ?? (losesLetters ? baseName.precomposedStringWithCanonicalMapping : nil) else { return idPrefix + slug }
+        var stem = String(slug.prefix(50))
+        while stem.hasSuffix("-") { stem.removeLast() }
+        return "\(idPrefix)\(stem)-\(sha256(Data(key.utf8)).prefix(8))"
+    }
+
+    static func sha256(_ data: Data) -> String {
+        SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+    }
+
     public struct Scaffold: Equatable {
         public var directory: URL
         public var manifest: [String: Any]
@@ -86,8 +104,9 @@ public enum XbarPluginInstall {
     }
 
     /// Builds `<staging>/xbar.<slug>/` holding the plugin (original name,
-    /// executable) and its `widget.json`.
-    public static func scaffold(pluginFile: URL, into staging: URL) throws -> Scaffold {
+    /// executable) and its `widget.json`. `origin` is the plugin's place on
+    /// GitHub, nil for a local file.
+    public static func scaffold(pluginFile: URL, into staging: URL, origin: String? = nil) throws -> Scaffold {
         let fileName = pluginFile.lastPathComponent
         let attributes = try FileManager.default.attributesOfItem(atPath: pluginFile.path)
         if let size = attributes[.size] as? Int, size > maxPluginBytes { throw InstallError.tooLarge(fileName) }
@@ -98,8 +117,10 @@ public enum XbarPluginInstall {
         guard let interval = XbarPlugin.refreshInterval(fileName: fileName) else { throw InstallError.badInterval(fileName) }
 
         let base = XbarPlugin.baseName(fileName: fileName)
-        let id = idPrefix + slug(base)
-        let title = meta["title"].flatMap { $0.isEmpty ? nil : $0 } ?? base
+        let id = widgetID(baseName: base, origin: origin)
+        let declared = XbarPlugin.plainText(meta["title"] ?? "", limit: 60)
+        let title = declared.isEmpty ? XbarPlugin.plainText(base, limit: 60) : declared
+        let place = origin.map { " from \(XbarPlugin.plainText($0, limit: 200))" } ?? ""
         let command = "./" + fileName
 
         let directory = staging.appendingPathComponent(id, isDirectory: true)
@@ -109,6 +130,13 @@ public enum XbarPluginInstall {
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: pluginCopy.path)
 
         let settings = XbarPlugin.variables(script: script)
+        var permission: [String: Any] = [
+            "command": command,
+            "purpose": "Run the \(title) plugin\(place). Once allowed it runs with your access, like any program you run.",
+            "contentSHA256": sha256(data),
+        ]
+        // A plugin given a password may print it, or what it unlocks.
+        if settings.contains(where: { $0.type == Manifest.Setting.secretType }) { permission["sensitiveOutput"] = true }
         var manifest: [String: Any] = [
             "$schema": "https://barshelf.jiun.dev/schema/widget-0.1.json",
             "schemaVersion": 1,
@@ -135,10 +163,7 @@ public enum XbarPluginInstall {
             ] as [String: Any],
             "statusItem": ["mode": "dynamic"],
             "permissions": [
-                "exec": [[
-                    "command": command,
-                    "purpose": "Run the \(title) plugin. Once allowed it runs with your access, like any program you run.",
-                ]],
+                "exec": [permission],
             ],
         ]
         if !settings.isEmpty {

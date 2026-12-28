@@ -146,7 +146,8 @@ final class RunActionExecutor {
                 // snapshot keeps it — no "Cached — refresh failed" badge for
                 // something that was not a refresh.
                 let raw = ErrorText.message(for: error)
-                NSLog("barshelf: run action from %@ failed: %@", widgetID, raw)
+                NSLog("barshelf: run action from %@ failed: %@", widgetID,
+                      widget.isSensitive ? ErrorText.withoutOutput(for: error) : raw)
                 let explanation = ErrorExplainer.explain(raw, context: .action)
                 host.reportRunActionFeedback(RuntimeFeedback(
                     message: Self.actionFailureTitle(title),

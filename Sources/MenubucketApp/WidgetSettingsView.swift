@@ -279,7 +279,7 @@ struct WidgetSettingsView: View {
         if widget.isSensitive {
             // Said, so a widget that used to be on the desktop is not
             // simply missing from the list.
-            settingsHint(String(localized: "Not offered as a desktop widget: what it shows is private (reminder titles, vault items), and the desktop is visible to anyone at this Mac. Its readings are not kept on disk either."))
+            settingsHint(String(localized: "Not offered as a desktop widget: what it shows is private (reminder titles, vault items, what a saved password unlocks), and the desktop is visible to anyone at this Mac. Its readings are not kept on disk either."))
         } else if widget.manifest.desktop?.offer != false {
             DisclosureGroup("Desktop widget updates") {
                 Text("Desktop widgets show BarShelf’s last result. Placing one on the desktop does not keep its source running. Open its page in the popup or use Refresh to update it. To keep updating while the popup is closed, show the source in the menu bar or Dock while BarShelf runs.")
@@ -1664,6 +1664,9 @@ struct WidgetSettingsView: View {
             }
         case Manifest.Setting.secretType:
             SecretSettingField(title: title, widgetID: widget.id, key: key, runtime: runtime)
+                // Another widget's field is another field: what was typed
+                // here is saved here, never there.
+                .id("\(widget.id)/\(key)")
         case _ where entry.looksUpApp:
             let labelEntry = followedLabelEntry(of: entry)
             AppSettingChooser(

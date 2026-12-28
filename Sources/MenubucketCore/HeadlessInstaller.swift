@@ -185,12 +185,14 @@ public enum HeadlessInstaller {
 
     /// An xbar/SwiftBar plugin file: scaffolded into a widget folder in a
     /// staging root, then discovered like any other install.
-    public static func fetchSession(pluginFile: URL) throws -> Session {
+    /// - Parameter origin: where a downloaded plugin came from
+    ///   (`WidgetInstallSource.pluginOrigin`).
+    public static func fetchSession(pluginFile: URL, origin: String? = nil) throws -> Session {
         let staging = FileManager.default.temporaryDirectory
             .appendingPathComponent("barshelf-install-\(UUID().uuidString)", isDirectory: true)
         do {
             try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
-            let scaffold = try XbarPluginInstall.scaffold(pluginFile: pluginFile, into: staging)
+            let scaffold = try XbarPluginInstall.scaffold(pluginFile: pluginFile, into: staging, origin: origin)
             let discovery = try WidgetDiscovery.discover(under: staging, subdirectory: nil)
             let source = WidgetInstallSource(
                 kind: .archive,
@@ -217,7 +219,7 @@ public enum HeadlessInstaller {
         defer { try? FileManager.default.removeItem(at: download) }
         let file = download.appendingPathComponent(fileName)
         try data.write(to: file)
-        let staged = try fetchSession(pluginFile: file)
+        let staged = try fetchSession(pluginFile: file, origin: source.pluginOrigin)
         return Session(source: source, stagingRoot: staged.stagingRoot, discovery: staged.discovery,
                        blockedPluginCommands: staged.blockedPluginCommands)
     }

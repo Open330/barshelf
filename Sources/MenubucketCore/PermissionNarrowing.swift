@@ -87,6 +87,8 @@ public enum PermissionNarrowing {
     /// What a run caught by `new` gets is no more than `old` gave: the
     /// variables passed, the output allowed, and whether it is hidden.
     private static func attributesWithin(_ new: Manifest.ExecPermission, _ old: Manifest.ExecPermission) -> Bool {
+        // Another script is another program, whatever its name.
+        guard new.contentSHA256 == old.contentSHA256 else { return false }
         guard subset(new.env, of: old.env) else { return false }
         switch (new.maxOutputBytes, old.maxOutputBytes) {
         case (nil, nil): break

@@ -15,6 +15,9 @@ goes to the network.
 Change each limit, or turn an alert off, in the widget's settings. A reading
 your Mac does not report shows as "—" and never notifies.
 
+Free space is what `df` reports. Finder can show more, because it also counts
+space macOS would clear when needed.
+
 ## When it notifies
 
 A notification is sent when a reading crosses its limit. If your disk is

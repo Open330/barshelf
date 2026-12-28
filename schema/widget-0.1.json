@@ -543,6 +543,11 @@
           "description": "What running this command does, in a few plain words, shown on the permission request instead of the command line. Translated through localizations; not part of the permission hash.",
           "type": "string",
           "minLength": 1
+        },
+        "contentSHA256": {
+          "description": "SHA-256 of the script behind this command, written when BarShelf wraps an xbar or SwiftBar plugin (0.7.56). Part of the permission hash: a different script asks for permission again. Not compared with the file before a run.",
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
         }
       },
       "additionalProperties": true

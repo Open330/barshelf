@@ -13,6 +13,7 @@ struct SecretSettingField: View {
     @State private var draft = ""
     @State private var isSaved = false
     @State private var failed = false
+    @FocusState private var isFocused: Bool
 
     var body: some View {
         LabeledContent(title) {
@@ -22,6 +23,7 @@ struct SecretSettingField: View {
                         .textFieldStyle(.roundedBorder)
                         .labelsHidden()
                         .accessibilityLabel(title)
+                        .focused($isFocused)
                         .onSubmit(save)
                     if !draft.isEmpty {
                         Button("Save", action: save)
@@ -39,9 +41,12 @@ struct SecretSettingField: View {
                 }
             }
         }
-        .task(id: "\(widgetID)/\(key)") {
-            draft = ""
-            failed = false
+        // Like every other setting, it is kept without pressing anything.
+        .onChange(of: isFocused) { _, focused in
+            if !focused { save() }
+        }
+        .onDisappear(perform: save)
+        .task {
             isSaved = runtime.hasSecretSetting(widgetID: widgetID, key: key)
         }
     }

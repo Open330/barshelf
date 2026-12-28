@@ -7,33 +7,112 @@ extension XbarPlugin {
     /// More than any plugin in xbar's catalog declares.
     static let maxVariables = 40
 
+    /// A longer line is not a variable; the longest in the catalog is 300.
+    static let maxVariableLineBytes = 1000
+
     /// The settings a plugin's text declares, in order. A variable BarShelf
     /// cannot pass on (`isUsableVariable`) or cannot read is left out.
+    ///
+    /// Read line by line with plain searches, in time that grows with the
+    /// text: a downloaded script is read before anyone has allowed it.
     public static func variables(script: String) -> [Manifest.Setting] {
-        let tag = #/<(?:xbar|bitbar|swiftbar)\.var>(.*?)</(?:xbar|bitbar|swiftbar)\.var>/#
-        let body = #/^\s*(string|number|boolean|select)\(\s*(\w+)\s*(?:=\s*(.*?))?\s*\)\s*:?\s*(.*?)\s*$/#
         var settings: [Manifest.Setting] = []
         var seen: Set<String> = []
-        for match in script.prefix(64 * 1024).matches(of: tag) {
-            guard settings.count < maxVariables, let parts = match.1.wholeMatch(of: body) else { continue }
-            let name = String(parts.2)
-            guard isUsableVariable(name), seen.insert(name).inserted else { continue }
-            settings.append(setting(
-                kind: String(parts.1), name: name,
-                fallback: parts.3.map { unquoted(String($0)) }, text: String(parts.4)))
+        for line in script.prefix(64 * 1024).split(whereSeparator: \.isNewline) where line.utf8.count <= maxVariableLineBytes {
+            for declaration in declarations(in: line) {
+                guard settings.count < maxVariables else { return settings }
+                guard let parts = parse(declaration), isUsableVariable(parts.name), seen.insert(parts.name).inserted else { continue }
+                settings.append(setting(kind: parts.kind, name: parts.name, fallback: parts.fallback, text: parts.text))
+            }
         }
         return settings
+    }
+
+    /// What stands between each `<xbar.var>` and `</xbar.var>` of a line.
+    private static func declarations(in line: Substring) -> [Substring] {
+        var found: [Substring] = []
+        for family in ["xbar", "bitbar", "swiftbar"] {
+            var rest = line
+            while let open = rest.range(of: "<\(family).var>"),
+                  let close = rest[open.upperBound...].range(of: "</\(family).var>") {
+                found.append(rest[open.upperBound..<close.lowerBound])
+                rest = rest[close.upperBound...]
+            }
+        }
+        return found
+    }
+
+    /// `type(NAME=default): description`. A quoted default ends at the quote
+    /// before the closing parenthesis, so it may hold one itself.
+    private static func parse(_ declaration: Substring) -> (kind: String, name: String, fallback: String?, text: String)? {
+        guard let open = declaration.firstIndex(of: "(") else { return nil }
+        let kind = trimmed(declaration[..<open])
+        guard ["string", "number", "boolean", "select"].contains(kind) else { return nil }
+        var rest = declaration[declaration.index(after: open)...].drop(while: \.isWhitespace)
+        let name = String(rest.prefix { $0.isLetter || $0.isNumber || $0 == "_" })
+        rest = rest.dropFirst(name.count).drop(while: \.isWhitespace)
+        var fallback: String?
+        if rest.first == "=" {
+            rest = rest.dropFirst().drop(while: \.isWhitespace)
+            if let quoted = quotedDefault(rest) {
+                (fallback, rest) = quoted
+            } else {
+                guard let close = rest.firstIndex(of: ")") else { return nil }
+                fallback = unquoted(trimmed(rest[..<close]))
+                rest = rest[close...]
+            }
+        }
+        guard !name.isEmpty, rest.first == ")" else { return nil }
+        rest = rest.dropFirst().drop(while: \.isWhitespace)
+        if rest.first == ":" { rest = rest.dropFirst() }
+        return (kind, name, fallback, trimmed(rest))
+    }
+
+    /// The text of a default in quotes and the rest from its `)`, or nil when
+    /// it does not start with a quote or is never closed.
+    private static func quotedDefault(_ text: Substring) -> (String?, Substring)? {
+        guard let quote = text.first, quote == "\"" || quote == "'" else { return nil }
+        let start = text.index(after: text.startIndex)
+        var search = text[start...]
+        while let end = search.firstIndex(of: quote) {
+            search = search[search.index(after: end)...]
+            let after = search.prefix(while: \.isWhitespace).endIndex
+            if after < text.endIndex, text[after] == ")" { return (String(text[start..<end]), text[after...]) }
+        }
+        return nil
+    }
+
+    private static func trimmed(_ text: some StringProtocol) -> String {
+        text.trimmingCharacters(in: .whitespaces)
+    }
+
+    /// Someone else's text as one short line: no control characters, nothing
+    /// that turns the writing direction, cut at `limit`.
+    static func plainText(_ text: String, limit: Int) -> String {
+        var out = String.UnicodeScalarView()
+        for scalar in text.unicodeScalars.prefix(limit * 8) {
+            switch scalar.properties.generalCategory {
+            case .control, .lineSeparator, .paragraphSeparator: out.append(" ")
+            default:
+                switch scalar.value {
+                case 0x200E, 0x200F, 0x061C, 0x202A...0x202E, 0x2066...0x2069: break
+                default: out.append(scalar)
+                }
+            }
+        }
+        let line = String(out).trimmingCharacters(in: .whitespaces)
+        return line.count > limit ? line.prefix(limit - 1).trimmingCharacters(in: .whitespaces) + "…" : line
     }
 
     private static func setting(kind: String, name: String, fallback: String?, text: String) -> Manifest.Setting {
         var description = text
         var options: [String] = []
-        if kind == "select", let list = text.firstMatch(of: #/\[([^\[\]]*)\]\s*$/#) {
-            options = list.1.split(separator: ",").map { unquoted($0.trimmingCharacters(in: .whitespaces)) }
+        if kind == "select", text.hasSuffix("]"), let open = text.lastIndex(of: "[") {
+            options = text[text.index(after: open)...].dropLast().split(separator: ",").map { unquoted(trimmed($0)) }
                 .filter { !$0.isEmpty }
-            description = String(text[..<list.range.lowerBound])
+            description = String(text[..<open])
         }
-        description = description.trimmingCharacters(in: .whitespaces)
+        description = plainText(description, limit: 200)
         if description.hasSuffix(".") { description.removeLast() }
 
         // A short description reads as a label; a long one goes under it.
@@ -64,12 +143,30 @@ extension XbarPlugin {
         return setting
     }
 
-    /// Whether a variable holds a credential, by the last word of its name
-    /// (`VAR_GITHUB_TOKEN`, `API_KEY`, `USERTOKEN`; not `KEYFILE`).
+    /// Whether a variable holds a credential, by the words of its name
+    /// (`VAR_GITHUB_TOKEN`, `API_KEY2`, `USERTOKEN`, `WEBHOOK_URL`). One
+    /// that says something about a credential (`KEY_FILE`, `TOKEN_NAME`,
+    /// `KEYCHAIN_SERVICE`) does not hold it. When in doubt it is one: the
+    /// cost is a value typed once more, not one left in a settings file.
     static func isSecret(_ name: String) -> Bool {
-        let last = name.uppercased().split(separator: "_").last.map(String.init) ?? ""
-        return ["KEY", "PASS", "PASSWD", "PAT", "COOKIE", "SESSION"].contains(last)
-            || ["TOKEN", "PASSWORD", "SECRET", "APIKEY"].contains { last.hasSuffix($0) }
+        var words = name.uppercased().split(separator: "_").map { word -> String in
+            var word = String(word)
+            while word.last?.isNumber == true { word.removeLast() }
+            return word
+        }
+        words.removeAll(where: \.isEmpty)
+        if words.contains(where: { $0.hasPrefix("WEBHOOK") }) { return true }
+        let about: Set<String> = [
+            "FILE", "PATH", "DIR", "SERVICE", "NAME", "ACCOUNT", "USER", "TYPE", "METHOD", "URL", "HOST", "PORT", "ID",
+            "LENGTH", "COUNT", "LIMIT", "TIMEOUT",
+        ]
+        if let last = words.last, about.contains(last) { return false }
+        let whole: Set<String> = [
+            "KEY", "PASS", "PASSWD", "PASSCODE", "PWD", "PW", "PIN", "PAT", "COOKIE", "COOKIES", "SESSION", "AUTH", "OAUTH",
+            "BEARER", "JWT", "CREDENTIAL", "CREDENTIALS", "CREDS",
+        ]
+        let endings = ["TOKEN", "PASSWORD", "PASSPHRASE", "SECRET", "APIKEY", "ACCESSKEY", "PRIVATEKEY"]
+        return words.contains { word in whole.contains(word) || endings.contains { word.hasSuffix($0) } }
     }
 
     /// `VAR_HOME_STATION` → `Home station`.

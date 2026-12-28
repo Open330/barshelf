@@ -31,6 +31,15 @@ public enum ErrorText {
         return "\(text) (\(host)\(system.domain) \(system.code))"
     }
 
+    /// The message without what the command itself printed, for a log or a
+    /// file: a widget with sensitive output may print it in an error too.
+    public static func withoutOutput(for error: Error) -> String {
+        if case let ExecService.ExecError.nonZeroExit(code, _) = error {
+            return message(for: ExecService.ExecError.nonZeroExit(code: code, stderr: ""))
+        }
+        return message(for: error)
+    }
+
     /// `https://api.example.com` for an address: enough to say what was
     /// contacted, without a path or query that can hold a key.
     public static func origin(of address: String) -> String {

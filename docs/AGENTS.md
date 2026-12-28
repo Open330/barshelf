@@ -157,7 +157,13 @@ From 0.7.56 a plugin's GitHub address works too, in the app's **Install from
 URL…** and in `barshelf install`: the page of the script
 (`https://github.com/matryer/xbar-plugins/blob/main/…/name.5m.sh`) or its raw
 address. Only that one file is downloaded; it must start with `#!`. For a
-plugin on another site, download the file first.
+plugin on another site, download the file first. Its folder is
+`xbar.<name>-<hash>`, the hash of `owner/repo/path`, so two authors' plugins of
+one name stay two widgets; the same file from another branch updates the first.
+
+**A changed plugin asks again** (0.7.56): the exec permission records the
+script's SHA-256 (`contentSHA256`), so installing a different script over an
+allowed one needs a new approval. Editing the installed file by hand does not.
 
 **File name → interval**: the segment before the extension, `<n>ms|s|m|h|d`
 (`cpu.10s.sh` = 10 s, `a.500ms.sh` = 0.5 s, subject to BarShelf's own minimum
@@ -196,9 +202,10 @@ separator, `-----` one inside a submenu. At most 400 lines are read.
 becomes a setting of the widget and reaches the plugin as the environment
 variable `NAME`, on refreshes and actions. `string`, `number`, `boolean` and
 `select … [a, b]` map to `string`, `number`, `boolean` and `enum`. A `string`
-whose name ends in `TOKEN`, `KEY`, `SECRET`, `PASSWORD` or the like becomes a
-`secret`: the person types it in the widget's settings, BarShelf keeps it in the
-Keychain, and its default is dropped. Names every command already gets (`PATH`,
+whose name says it is a credential (`TOKEN`, `KEY`, `SECRET`, `PASSWORD`, `AUTH`,
+`PIN`, `WEBHOOK_URL`…) becomes a `secret`: the person types it in the widget's settings, BarShelf keeps it in the
+Keychain, its default is dropped, and the plugin is marked `sensitiveOutput`
+(readings not kept on disk, no desktop widget). Names every command already gets (`PATH`,
 `HOME`, `LC_*`, `DYLD_*`, `BARSHELF*`…) are ignored, and at most 40 are read. A
 plugin with variables needs `minHostVersion: "0.7.56"`.
 

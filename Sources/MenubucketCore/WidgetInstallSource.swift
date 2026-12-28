@@ -71,6 +71,21 @@ public struct WidgetInstallSource: Equatable, Sendable {
         )
     }
 
+    /// Which file on GitHub a plugin is, whatever branch or address form was
+    /// pasted: `owner/repo/path`, or `gist:user/id/name`. The widget's id is
+    /// built on it, and the person sees it when asked. Nil for other kinds.
+    public var pluginOrigin: String? {
+        guard case .plugin = kind, let url = downloadCandidates.first, let host = url.host?.lowercased() else { return nil }
+        var parts = url.path.split(separator: "/").map(String.init)
+        guard parts.count >= 4 else { return nil }
+        let owner = parts[0].lowercased(), repo = parts[1].lowercased()
+        if host == "gist.githubusercontent.com" { return "gist:\(owner)/\(repo)/\(parts[parts.count - 1])" }
+        parts.removeFirst(host == "raw.githubusercontent.com" ? 2 : 3)
+        // GitHub's own Raw button writes a branch as `refs/heads/main`.
+        if parts.count > 3, parts[0] == "refs", ["heads", "tags"].contains(parts[1]) { parts.removeFirst(2) }
+        return ([owner, repo] + parts.dropFirst()).joined(separator: "/")
+    }
+
     // MARK: - Parsing
 
     private static let maxDeepLinkDepth = 1
