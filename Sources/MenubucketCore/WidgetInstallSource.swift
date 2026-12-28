@@ -6,7 +6,10 @@ import Foundation
 /// 1. GitHub repo URL: `https://github.com/{user}/{repo}` or
 ///    `https://github.com/{user}/{repo}/tree/{branch}[/{subdir}]`
 /// 2. Direct archive URL: `https://…/*.zip` or `*.mbw`
-/// 3. Deep link: `barshelf://install?url=<percent-encoded-url>`
+/// 3. xbar/SwiftBar plugin file on GitHub: its page
+///    (`https://github.com/{user}/{repo}/blob/{ref}/…/battery.5m.sh`) or its
+///    raw address (`raw.githubusercontent.com`, `gist.githubusercontent.com`)
+/// 4. Deep link: `barshelf://install?url=<percent-encoded-url>`
 ///
 /// GitHub repo URLs resolve to codeload archive URLs
 /// (`https://codeload.github.com/{user}/{repo}/zip/refs/heads/{branch}`);
@@ -15,6 +18,8 @@ public struct WidgetInstallSource: Equatable, Sendable {
     public enum Kind: Equatable, Sendable {
         case gitHubRepo(owner: String, repo: String, branch: String?)
         case archive
+        /// One plugin script, wrapped into a widget after the download.
+        case plugin(fileName: String)
     }
 
     /// One (archive URL, discovery subdirectory) attempt. GitHub `/tree/a/b/c`
@@ -71,6 +76,12 @@ public struct WidgetInstallSource: Equatable, Sendable {
     private static let maxDeepLinkDepth = 1
     private static let archiveExtensions: Set<String> = ["zip", "mbw"]
     private static let gitHubHosts: Set<String> = ["github.com", "www.github.com"]
+    private static let gitHubFileHosts: Set<String> = ["raw.githubusercontent.com", "gist.githubusercontent.com"]
+    /// Script kinds the public xbar and SwiftBar catalogs use. Other files
+    /// on GitHub (a README, an image) are not offered as plugins.
+    private static let pluginExtensions: Set<String> = [
+        "sh", "bash", "zsh", "py", "rb", "js", "mjs", "ts", "php", "pl", "swift", "lua", "go",
+    ]
     private static let deepLinkSchemes: Set<String> = ["barshelf"]
 
     public static func parse(_ input: String) throws -> WidgetInstallSource {
@@ -123,11 +134,42 @@ public struct WidgetInstallSource: Equatable, Sendable {
             )
         }
 
+        if pluginExtensions.contains(ext), let plugin = pluginSource(components, host: host, url: url) {
+            return plugin
+        }
+
         if gitHubHosts.contains(host) {
             return try parseGitHubRepo(url: url)
         }
 
         throw WidgetInstallSourceError.unsupportedURL(trimmed)
+    }
+
+    /// A plugin script on GitHub, or nil for any other address. Only GitHub's
+    /// file hosts: a script link on an arbitrary site stays unsupported.
+    private static func pluginSource(_ components: URLComponents, host: String, url: URL) -> WidgetInstallSource? {
+        let fileName = url.lastPathComponent
+        guard isSafePluginName(fileName) else { return nil }
+        var download = components
+        if gitHubHosts.contains(host) {
+            var path = components.percentEncodedPath.split(separator: "/", maxSplits: 4)
+            guard path.count == 5, path[2] == "blob" || path[2] == "raw" else { return nil }
+            path[2] = "raw"
+            download.host = "github.com"
+            download.percentEncodedPath = "/" + path.joined(separator: "/")
+        } else if !gitHubFileHosts.contains(host) {
+            return nil
+        }
+        // A link to a line of the file (`#L10`) is still the file.
+        download.fragment = nil
+        guard let address = download.url else { return nil }
+        return WidgetInstallSource(kind: .plugin(fileName: fileName), downloadCandidates: [address], displayName: fileName)
+    }
+
+    /// The name becomes a file and a command (`./name`), so it stays plain.
+    static func isSafePluginName(_ name: String) -> Bool {
+        guard let first = name.first, first != ".", first != "-", name.count <= 120 else { return false }
+        return name.allSatisfy { $0.isLetter || $0.isNumber || "-_.+ ".contains($0) }
     }
 
     /// `barshelf://install?url=<percent-encoded-url>`
@@ -240,7 +282,7 @@ public enum WidgetInstallSourceError: Error, Equatable, LocalizedError {
         case let .unsupportedScheme(scheme):
             return "unsupported URL scheme \"\(scheme)\" (expected https, or barshelf://install)"
         case let .unsupportedURL(input):
-            return "unsupported URL: \(input) (expected a GitHub repo URL or a .zip/.mbw archive URL)"
+            return "unsupported URL: \(input) (expected a GitHub repo URL, a .zip/.mbw archive URL, or an xbar/SwiftBar plugin file on GitHub)"
         case let .malformedGitHubURL(input):
             return "malformed GitHub URL: \(input) (expected https://github.com/{user}/{repo}[/tree/{branch}[/{subdir}]])"
         case let .unsupportedDeepLinkAction(action):

@@ -185,6 +185,37 @@ final class WidgetInstallSourceTests: XCTestCase {
         )
     }
 
+    // MARK: Plugin scripts
+
+    func testPluginAddressesOnGitHub() throws {
+        let page = try WidgetInstallSource.parse(
+            "https://github.com/matryer/xbar-plugins/blob/main/Dev/GitHub/my%20plugin.5m.py?plain=1#L10")
+        XCTAssertEqual(page.kind, .plugin(fileName: "my plugin.5m.py"))
+        XCTAssertEqual(page.downloadCandidates.map(\.absoluteString),
+                       ["https://github.com/matryer/xbar-plugins/raw/main/Dev/GitHub/my%20plugin.5m.py?plain=1"])
+        for raw in ["https://raw.githubusercontent.com/a/b/main/x.1h.sh",
+                    "https://gist.githubusercontent.com/a/0123/raw/4567/x.1h.sh"] {
+            let source = try WidgetInstallSource.parse(raw)
+            XCTAssertEqual(source.kind, .plugin(fileName: "x.1h.sh"))
+            XCTAssertEqual(source.downloadCandidates.map(\.absoluteString), [raw])
+        }
+        let link = try WidgetInstallSource.parse("barshelf://install?url=https%3A%2F%2Fgithub.com%2Fa%2Fb%2Fblob%2Fmain%2Fx.sh")
+        XCTAssertEqual(link.kind, .plugin(fileName: "x.sh"))
+    }
+
+    func testOtherFilesAndSitesAreNotPlugins() throws {
+        for value in ["https://example.com/x.1h.sh", "https://github.com/a/b/blob/main/README.md",
+                      "https://github.com/a/b/blob/main/.hidden.sh", "https://github.com/a/b/blob/main/-x.sh",
+                      "https://github.com/a/b/blob/main/a%2Fb.sh", "https://github.com/a/b/blob/main/a%24%7Bx%7D.sh",
+                      "http://raw.githubusercontent.com/a/b/main/x.sh"] {
+            XCTAssertThrowsError(try WidgetInstallSource.parse(value), value)
+        }
+        // A repository or folder whose name ends like a script is still one.
+        guard case .gitHubRepo = try WidgetInstallSource.parse("https://github.com/a/tool.sh").kind,
+              case .gitHubRepo = try WidgetInstallSource.parse("https://github.com/a/b/tree/main/tool.sh").kind
+        else { return XCTFail("taken for a plugin") }
+    }
+
     // MARK: General rejection
 
     func testUnsupportedInputsAreRejected() {

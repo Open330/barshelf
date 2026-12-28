@@ -206,6 +206,22 @@ public enum HeadlessInstaller {
         }
     }
 
+    /// A plugin script downloaded from `source`: staged under its own name,
+    /// then handled as a local plugin file. The file must start with `#!`, so
+    /// a sign-in or error page served in its place is not taken for one.
+    static func fetchSession(pluginData data: Data, fileName: String, source: WidgetInstallSource) throws -> Session {
+        guard data.starts(with: Data("#!".utf8)) else { throw XbarPluginInstall.InstallError.notScript(fileName) }
+        let download = FileManager.default.temporaryDirectory
+            .appendingPathComponent("barshelf-plugin-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: download, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: download) }
+        let file = download.appendingPathComponent(fileName)
+        try data.write(to: file)
+        let staged = try fetchSession(pluginFile: file)
+        return Session(source: source, stagingRoot: staged.stagingRoot, discovery: staged.discovery,
+                       blockedPluginCommands: staged.blockedPluginCommands)
+    }
+
     /// Installs from a local widget directory (e.g. `barshelf install ./my-widget`).
     /// The directory is copied into a temp staging root — never discovered in
     /// place — so `Session.cleanup()` and permission-preserving copy behave
@@ -259,6 +275,11 @@ public enum HeadlessInstaller {
     public static func fetchSession(
         source: WidgetInstallSource
     ) async throws -> Session {
+        if case let .plugin(fileName) = source.kind {
+            guard let address = source.downloadCandidates.first else { throw HeadlessInstallError.noDownloadCandidates }
+            let data = try await download(from: address, limitBytes: XbarPluginInstall.maxPluginBytes)
+            return try fetchSession(pluginData: data, fileName: fileName, source: source)
+        }
         var lastError: Error = HeadlessInstallError.noDownloadCandidates
         for candidate in source.candidates {
             // Subdirectory install: fetch just that folder via the GitHub
@@ -691,7 +712,7 @@ public enum HeadlessInstaller {
         throw lastError
     }
 
-    public static func download(from url: URL) async throws -> Data {
+    public static func download(from url: URL, limitBytes: Int = maxDownloadBytes) async throws -> Data {
         if url.isFileURL {
             return try readLocalArchive(at: url)
         }
@@ -716,17 +737,17 @@ public enum HeadlessInstaller {
             throw HeadlessInstallError.httpStatus(http.statusCode, url)
         }
         let expected = response.expectedContentLength
-        if expected > Int64(maxDownloadBytes) {
-            throw HeadlessInstallError.downloadTooLarge(limitBytes: maxDownloadBytes)
+        if expected > Int64(limitBytes) {
+            throw HeadlessInstallError.downloadTooLarge(limitBytes: limitBytes)
         }
 
         var data = Data()
         data.reserveCapacity(expected > 0 ? Int(expected) : 1 << 20)
         for try await byte in bytes {
             data.append(byte)
-            if data.count > maxDownloadBytes {
+            if data.count > limitBytes {
                 throw HeadlessInstallError.downloadTooLarge(
-                    limitBytes: maxDownloadBytes
+                    limitBytes: limitBytes
                 )
             }
         }

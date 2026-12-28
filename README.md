@@ -307,6 +307,7 @@ install straight from a repo:
 ```bash
 barshelf install https://github.com/Open330/aas       # GitHub repo
 barshelf install ./MyWidget.mbw                        # packed archive
+barshelf install ./battery.5m.sh                       # xbar / SwiftBar plugin, or its GitHub address
 open "barshelf://install?url=…"                   # deep link (README badge)
 ```
 

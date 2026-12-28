@@ -11,7 +11,7 @@ final class WidgetInstallURLPrompt: NSObject, NSTextFieldDelegate {
     override init() {
         super.init()
         alert.messageText = String(localized: "Install Widget from URL")
-        alert.informativeText = String(localized: "Enter a GitHub repository URL or a direct .zip/.mbw archive URL.")
+        alert.informativeText = String(localized: "Paste the address of a GitHub repository, an xbar or SwiftBar plugin on GitHub, or a .zip/.mbw file.")
         field.placeholderString = "https://github.com/user/widget-repo"
         field.setAccessibilityLabel(String(localized: "Widget URL"))
         field.delegate = self
@@ -56,7 +56,7 @@ final class WidgetInstallURLPrompt: NSObject, NSTextFieldDelegate {
         } catch {
             // Keep guidance short enough to read below the field; the input
             // itself stays editable instead of being repeated in an error.
-            return String(localized: "Use an HTTPS GitHub repository or a .zip/.mbw archive URL.")
+            return String(localized: "Use an https:// address of a GitHub repository, a plugin script on GitHub, or a .zip/.mbw file.")
         }
     }
 }

@@ -401,4 +401,24 @@ final class XbarPluginTests: XCTestCase {
         XCTAssertEqual(session.candidates.map(\.manifest.id), ["xbar.cpu"])
         XCTAssertEqual(session.blockedPluginCommands, ["/usr/bin/top"])
     }
+
+    func testDownloadedPluginIsStagedUnderItsOwnName() throws {
+        let source = try WidgetInstallSource.parse("https://github.com/a/b/blob/main/load.10s.sh")
+        let session = try HeadlessInstaller.fetchSession(
+            pluginData: Data("#!/bin/sh\necho 1\necho 'Sleep | bash=/usr/bin/pmset'\n".utf8), fileName: "load.10s.sh", source: source)
+        defer { session.cleanup() }
+        XCTAssertEqual(session.source, source)
+        XCTAssertEqual(session.candidates.map(\.manifest.id), ["xbar.load"])
+        XCTAssertEqual(session.candidates.first?.manifest.refresh?.interval, 10)
+        XCTAssertEqual(session.blockedPluginCommands, ["/usr/bin/pmset"])
+        XCTAssertFalse(session.candidates.first?.permissionSummary.isEmpty ?? true)
+    }
+
+    func testPageServedInsteadOfAPluginIsRefused() throws {
+        let source = try WidgetInstallSource.parse("https://github.com/a/b/blob/main/load.10s.sh")
+        XCTAssertThrowsError(try HeadlessInstaller.fetchSession(
+            pluginData: Data("<!DOCTYPE html>".utf8), fileName: "load.10s.sh", source: source)) {
+            XCTAssertEqual($0 as? XbarPluginInstall.InstallError, .notScript("load.10s.sh"))
+        }
+    }
 }

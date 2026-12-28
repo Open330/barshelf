@@ -1,6 +1,6 @@
 import Foundation
 
-/// `barshelf install ./battery.5m.sh`: an xbar/SwiftBar plugin file becomes
+/// `barshelf install ./battery.5m.sh`, or the file's GitHub address: an xbar/SwiftBar plugin file becomes
 /// a widget folder (the plugin plus a `widget.json` around it), which then
 /// goes through the ordinary install and the ordinary declare → approve →
 /// enforce path. The plugin's text is read for its metadata; it is never
@@ -15,6 +15,7 @@ public enum XbarPluginInstall {
         case notText(String)
         case streamable(String)
         case badInterval(String)
+        case notScript(String)
 
         public var errorDescription: String? {
             switch self {
@@ -22,6 +23,7 @@ public enum XbarPluginInstall {
             case let .notText(name): return "\(name) is not a text script."
             case let .streamable(name): return "\(name) is a streaming SwiftBar plugin; BarShelf runs plugins that print and exit."
             case let .badInterval(name): return "\(name) has a refresh interval BarShelf can't use (zero, or over a year)."
+            case let .notScript(name): return "What was downloaded for \(name) is not a script (it does not start with #!)."
             }
         }
     }

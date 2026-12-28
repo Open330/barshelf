@@ -26,6 +26,7 @@ final class WidgetInstallURLPromptTests: XCTestCase {
             "  https://example.com/widget.zip?token=example  ",
             "https://example.com/widget.mbw",
             "barshelf://install?url=https%3A%2F%2Fexample.com%2Fwidget.zip",
+            "https://github.com/matryer/xbar-plugins/blob/main/System/cpu.10s.sh",
         ] {
             XCTAssertNil(WidgetInstallURLPrompt.validationMessage(for: value))
         }

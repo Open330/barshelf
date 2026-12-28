@@ -159,7 +159,11 @@ name, made executable, plus a `widget.json` with `source.output: "xbar"`,
 `minHostVersion: "0.7.35"`, and one exec permission: the plugin itself, any
 arguments. The plugin's text is read for `<xbar.title>`/`<xbar.version>`
 metadata and never run before the person allows it, like any exec widget.
-Plugin URLs are not installed directly; download the file first.
+From 0.7.56 a plugin's GitHub address works too, in the app's **Install from
+URL…** and in `barshelf install`: the page of the script
+(`https://github.com/matryer/xbar-plugins/blob/main/…/name.5m.sh`) or its raw
+address. Only that one file is downloaded; it must start with `#!`. For a
+plugin on another site, download the file first.
 
 **File name → interval**: the segment before the extension, `<n>ms|s|m|h|d`
 (`cpu.10s.sh` = 10 s, `a.500ms.sh` = 0.5 s, subject to BarShelf's own minimum
