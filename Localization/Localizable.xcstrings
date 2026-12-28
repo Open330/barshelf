@@ -2619,7 +2619,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "이 플러그인의 파일 이름에 적힌 새로 고침 간격은 BarShelf에서 쓸 수 없습니다."
+            "value": "이 플러그인의 파일 이름에 적힌 새로고침 간격은 BarShelf에서 쓸 수 없습니다."
           }
         }
       }

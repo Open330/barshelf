@@ -4,7 +4,7 @@
   "id": "dev.barshelf.mac-alerts",
   "name": "Mac Alerts",
   "version": "0.1.0",
-  "minHostVersion": "0.7.21",
+  "minHostVersion": "0.7.53",
   "icon": "bell.badge",
   "bucket": {
     "group": "System",
@@ -91,6 +91,7 @@
       "Free disk space": "디스크 여유 공간",
       "CPU load, last 5 minutes": "CPU 부하 (최근 5분)",
       "CPU temperature": "CPU 온도",
+      "Settings…": "설정…",
       "All alerts are off": "모든 알림이 꺼져 있습니다",
       "Turn on the ones you want in this widget’s settings.": "이 위젯의 설정에서 받을 알림을 켜세요.",
       "Disk space is low: ${transforms.freeText} left": "디스크 공간 부족: ${transforms.freeText} 남음",

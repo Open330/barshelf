@@ -474,7 +474,7 @@
       "name": "Mac Alerts",
       "description": "Notifies you when free disk space runs low, when the CPU has been overloaded for a few minutes, or when the CPU gets hot. Choose which alerts you want and where each limit is; the card shows the current readings. Native readings, no command and no network.",
       "version": "0.1.0",
-      "minHostVersion": "0.7.21",
+      "minHostVersion": "0.7.53",
       "author": "barshelf",
       "icon": "bell.badge",
       "kind": "workflow",

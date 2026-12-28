@@ -62,6 +62,6 @@ final class MacAlertsWidgetTests: XCTestCase {
         let output = try evaluate(freeGB: 1, load: 80, temp: 110,
                                   settings: ["diskAlert": .bool(false), "tempAlert": .bool(false)])
         for id in ["disk", "cpu", "temperature"] { XCTAssertEqual(try active(id, output), false, id) }
-        XCTAssertEqual(output.viewTree.title, "All alerts are off", "\(output.viewTree)")
+        XCTAssertEqual(texts(output.viewTree).first, "All alerts are off", "\(output.viewTree)")
     }
 }

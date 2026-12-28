@@ -109,8 +109,7 @@
                 "type": "text",
                 "text": "CPU load, last 5 minutes",
                 "role": "caption",
-                "foreground": "secondary",
-                "lineLimit": 1
+                "foreground": "secondary"
               },
               {
                 "type": "spacer"
@@ -154,10 +153,35 @@
       }
     },
     "default": {
-      "type": "empty",
-      "icon": "bell.slash",
-      "title": "All alerts are off",
-      "subtitle": "Turn on the ones you want in this widget’s settings."
+      "type": "vstack",
+      "spacing": 8,
+      "children": [
+        {
+          "type": "empty",
+          "icon": "bell.slash",
+          "title": "All alerts are off",
+          "subtitle": "Turn on the ones you want in this widget’s settings."
+        },
+        {
+          "type": "hstack",
+          "children": [
+            {
+              "type": "spacer"
+            },
+            {
+              "type": "button",
+              "title": "Settings…",
+              "icon": "slider.horizontal.3",
+              "action": {
+                "type": "openSettings"
+              }
+            },
+            {
+              "type": "spacer"
+            }
+          ]
+        }
+      ]
     }
   },
   "alerts": {
