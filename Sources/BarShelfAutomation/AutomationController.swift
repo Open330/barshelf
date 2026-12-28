@@ -330,6 +330,8 @@ package final class AutomationController: ObservableObject {
     package func saveScript(_ candidate: String) -> Bool {
         guard stoppedByItself, !isRunning else { return apply(source: candidate, enabled: isRunning) }
         if apply(source: candidate, enabled: true) { return true }
+        // A new helper went back to the script saved before: leave it running.
+        guard !isRunning else { return false }
         guard (try? AutomationScript(source: candidate)) != nil else { return false }
         helper?.stop()
         do {

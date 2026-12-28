@@ -240,6 +240,36 @@ final class AutomationHelperTests: XCTestCase {
         XCTAssertNil(app.message)
     }
 
+    /// Saving a script that cannot start, after the helper was gone: the new
+    /// helper runs the script saved before, and must be left running.
+    func testAScriptThatCannotStartLeavesTheOldOneRunning() throws {
+        let file = directory.appendingPathComponent("automation.json")
+        try JSONEncoder().encode(AutomationController.Configuration(source: AutomationScript.example, enabled: true))
+            .write(to: file)
+        let app = AutomationController(
+            fileURL: file, makeEngine: { _ in XCTFail("the app must not run the engine itself"); return StubEngine() },
+            isTrusted: { true }, hammerspoonRunning: { false })
+        app.useHelper(AutomationHelperClient(executable: URL(fileURLWithPath: "/usr/bin/false"),
+                                             channel: channel, build: "test", appPID: 31337))
+        app.startAtLaunch()
+        XCTAssertTrue(app.stoppedByItself, "no helper to run it")
+
+        let old = StubEngine(), broken = StubEngine()
+        broken.startError = AutomationFailure("the shortcut is taken")
+        var engines = [old, broken]
+        let server = AutomationHelperServer(
+            controller: AutomationController(fileURL: file, makeEngine: { _ in engines.removeFirst() },
+                                             isTrusted: { true }, hammerspoonRunning: { false }),
+            channel: channel, ownerPID: 1, build: "test")
+        server.start()
+        XCTAssertFalse(app.saveScript(AutomationScript.example + "\n// edited"))
+        XCTAssertTrue(app.isRunning)
+        XCTAssertEqual(old.started, old.stopped + 1, "still running")
+        XCTAssertEqual(app.source, AutomationScript.example)
+        XCTAssertNotNil(app.message)
+        app.disable()
+    }
+
     /// The shipped app: the helper notices the loss, the app shows it. With
     /// the permission back the app must not go on repeating it, even when the
     /// helper's report comes in late.
