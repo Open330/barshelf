@@ -153,6 +153,16 @@ enum SetupTransfer {
             if alert.runModal() == .alertSecondButtonReturn {
                 NSWorkspace.shared.activateFileViewerSelecting([backup])
             }
+        case .unfinished(let backups):
+            let alert = NSAlert()
+            alert.messageText = String(localized: "The setup wasn’t imported")
+            alert.informativeText = String(localized: "The import stopped part way, and BarShelf couldn’t put your previous setup back yet. Your files are in the backup folder.")
+            alert.addButton(withTitle: String(localized: "OK"))
+            alert.addButton(withTitle: String(localized: "Show Backup"))
+            NSApp.activate()
+            if alert.runModal() == .alertSecondButtonReturn {
+                NSWorkspace.shared.activateFileViewerSelecting([backups])
+            }
         case .failed(let failure, let detail):
             present(String(localized: "The setup wasn’t imported"),
                     (failure.map { reason(for: $0) } ?? detail) + "\n\n"
@@ -169,7 +179,7 @@ enum SetupTransfer {
         case .tooLarge: return String(localized: "The widgets are larger than 64 MB together.")
         case .damaged(let detail): return String(localized: "Part of the setup can’t be read: \(detail)")
         case .stillRunning: return String(localized: "The other copy of BarShelf didn’t quit in time. Try again.")
-        case .interrupted: return String(localized: "BarShelf stopped before the import was done.")
+        case .interrupted: return String(localized: "BarShelf stopped before the import was done. Some widgets may ask for permission again.")
         case nil: return ErrorText.message(for: error)
         }
     }

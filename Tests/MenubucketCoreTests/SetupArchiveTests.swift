@@ -339,6 +339,49 @@ final class SetupArchiveTests: XCTestCase {
         }
     }
 
+    /// Swapped in, with the way back blocked for `prefs.json`.
+    private func blockedUndo() throws -> URL {
+        try put(manifest("dev.new"), "widgets/n/widget.json", in: new)
+        try put("new", "prefs.json", in: new)
+        try fm.createDirectory(at: new.appendingPathComponent(".setup-staging-1"), withIntermediateDirectories: true)
+        try put(manifest("dev.old"), "setup-backups/1/widgets/o/widget.json", in: new)
+        try put("old", "setup-backups/1/prefs.json", in: new)
+        let names = ["widgets", "prefs.json"]
+        let journal = SetupArchive.Journal(staging: ".setup-staging-1", backup: "1", names: names, staged: names)
+        try JSONEncoder().encode(journal).write(to: new.appendingPathComponent("setup-import.journal"))
+        let blocked = new.appendingPathComponent("setup-backups/1/prefs.json")
+        try fm.setAttributes([.immutable: true], ofItemAtPath: blocked.path)
+        return blocked
+    }
+
+    func testAFailedUndoIsTriedAgain() throws {
+        let blocked = try blockedUndo()
+        defer { try? fm.setAttributes([.immutable: false], ofItemAtPath: blocked.path) }
+        // Asked for meanwhile; it must not replace the way back.
+        try put(manifest("dev.x"), "widgets/x/widget.json", in: old)
+        try SetupArchive.capture(from: old, appVersion: "1").archive.stage(in: new)
+        guard case .unfinished = SetupArchive.applyPending(in: new, appVersion: "1") else { return XCTFail("called done") }
+        XCTAssertEqual(try text("widgets/o/widget.json", in: new), manifest("dev.old"), "the rest is undone")
+
+        // The app ran on and saved.
+        try put("since", "prefs.json", in: new)
+        try fm.setAttributes([.immutable: false], ofItemAtPath: blocked.path)
+        guard case .failed(.interrupted, _) = SetupArchive.applyPending(in: new, appVersion: "1")
+        else { return XCTFail("not tried again") }
+        XCTAssertEqual(try text("prefs.json", in: new), "old")
+        XCTAssertFalse(fm.fileExists(atPath: new.appendingPathComponent("widgets/x").path))
+        let aside = try fm.contentsOfDirectory(atPath: new.appendingPathComponent("setup-backups/1").path)
+        XCTAssertEqual(aside.count, 1)
+        XCTAssertEqual(try text("setup-backups/1/" + XCTUnwrap(aside.first), in: new), "since")
+        XCTAssertNil(SetupArchive.applyPending(in: new, appVersion: "1"))
+    }
+
+    func testADamagedRecordIsReportedOnce() throws {
+        try put("", "setup-import.journal", in: new)
+        guard case .unfinished = SetupArchive.applyPending(in: new, appVersion: "1") else { return XCTFail("silent") }
+        XCTAssertNil(SetupArchive.applyPending(in: new, appVersion: "1"))
+    }
+
     func testNothingChangesWhileTheOldCopyStillRuns() throws {
         try put(manifest("dev.a"), "widgets/a/widget.json", in: old)
         let sleeper = Process()

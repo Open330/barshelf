@@ -298,6 +298,9 @@ public struct SetupArchive: Codable, Equatable, Sendable {
         /// Everything is as it was.
         /// `failure` is nil for an error of the system's.
         case failed(Failure?, detail: String)
+        /// Stopped part way and not undone yet; `backups` holds what is
+        /// missing. The next start tries again.
+        case unfinished(backups: URL)
     }
 
     /// Puts a staged archive in place; nil when there is none. Call before
@@ -311,10 +314,23 @@ public struct SetupArchive: Codable, Equatable, Sendable {
     ) -> Outcome? {
         // One copy of the app at a time; the lock ends with the process.
         let lock = open(support.path, O_RDONLY | O_CLOEXEC)
-        if lock >= 0 { flock(lock, LOCK_EX) }
-        defer { if lock >= 0 { close(lock) } }
+        guard lock >= 0 else { return nil }
+        defer { close(lock) }
+        let patience = Date().addingTimeInterval(timeout + 5)
+        while flock(lock, LOCK_EX | LOCK_NB) != 0 {
+            guard Date() < patience else {
+                NSLog("barshelf: another copy is still importing a setup")
+                return nil
+            }
+            Thread.sleep(forTimeInterval: 0.05)
+        }
 
         let recovered = recover(in: support)
+        if case .unfinished = recovered {
+            // Another import now would lose the way back.
+            discardPending(in: support)
+            return recovered
+        }
         let file = support.appendingPathComponent(pendingFile)
         guard let data = try? Data(contentsOf: file) else { return recovered }
         // Gone first: whatever happens next, it is never tried twice.
@@ -331,6 +347,9 @@ public struct SetupArchive: Codable, Equatable, Sendable {
             return .applied(backup: try archive.apply(to: support, home: home, appVersion: appVersion, now: now))
         } catch {
             NSLog("barshelf: setup import failed: \(error)")
+            if FileManager.default.fileExists(atPath: support.appendingPathComponent(journalFile).path) {
+                return .unfinished(backups: support.appendingPathComponent(backupsFolder))
+            }
             return .failed(error as? Failure, detail: ErrorText.message(for: error))
         }
     }
@@ -341,15 +360,23 @@ public struct SetupArchive: Codable, Equatable, Sendable {
         let fm = FileManager.default
         let journal = support.appendingPathComponent(journalFile)
         var outcome: Outcome?
-        if let data = try? Data(contentsOf: journal) {
+        if fm.fileExists(atPath: journal.path) {
+            let backups = support.appendingPathComponent(backupsFolder)
             do {
-                try JSONDecoder().decode(Journal.self, from: data).undo(in: support)
+                let data = try Data(contentsOf: journal)
+                guard let plan = try? JSONDecoder().decode(Journal.self, from: data) else {
+                    // Nothing says what to undo, now or later.
+                    NSLog("barshelf: the record of a setup import is damaged")
+                    try fm.removeItem(at: journal)
+                    return .unfinished(backups: backups)
+                }
+                try plan.undo(in: support)
                 try fm.removeItem(at: journal)
                 outcome = .failed(.interrupted, detail: "")
             } catch {
                 // Kept, with what it needs, for the next start.
                 NSLog("barshelf: undoing a setup import failed: \(error)")
-                return .failed(nil, detail: ErrorText.message(for: error))
+                return .unfinished(backups: backups)
             }
         }
         for name in (try? fm.contentsOfDirectory(atPath: support.path)) ?? [] where name.hasPrefix(stagingPrefix) {
@@ -421,7 +448,8 @@ public struct SetupArchive: Codable, Equatable, Sendable {
                         staged: names.filter { fm.fileExists(atPath: staging.appendingPathComponent($0).path) })
                 .swap(in: support)
         } catch {
-            if let decisions { try? decisions.write(to: permissions, options: .atomic) }
+            // Not while the new widgets may still be in place.
+            if !fm.fileExists(atPath: journal.path), let decisions { try? decisions.write(to: permissions, options: .atomic) }
             throw error
         }
         return backup
@@ -446,7 +474,14 @@ public struct SetupArchive: Codable, Equatable, Sendable {
         func swap(in support: URL) throws {
             let fm = FileManager.default
             let journal = support.appendingPathComponent(SetupArchive.journalFile)
+            // On the disk before the first move, for a power cut.
+            let written = FileManager.default.enumerator(
+                at: support.appendingPathComponent(staging), includingPropertiesForKeys: [.isRegularFileKey])
+            while let url = written?.nextObject() as? URL {
+                if try url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true { Self.flush(url) }
+            }
             try JSONEncoder().encode(self).write(to: journal, options: .atomic)
+            Self.flush(journal, wholeDrive: true)
             do {
                 for name in names {
                     let at = places(name, in: support)
@@ -461,16 +496,36 @@ public struct SetupArchive: Codable, Equatable, Sendable {
             }
         }
 
-        /// Safe to repeat: each step looks at what is where.
+        private static func flush(_ url: URL, wholeDrive: Bool = false) {
+            let file = open(url.path, O_RDONLY | O_CLOEXEC)
+            guard file >= 0 else { return }
+            if !wholeDrive || fcntl(file, F_FULLFSYNC) != 0 { fsync(file) }
+            close(file)
+        }
+
+        /// Safe to repeat: each step looks at what is where. One that fails
+        /// does not keep the others from being undone.
         func undo(in support: URL) throws {
-            let fm = FileManager.default
+            var failure: Error?
             for name in names.reversed() {
-                let at = places(name, in: support)
-                if staged.contains(name), !fm.fileExists(atPath: at.staged.path), fm.fileExists(atPath: at.live.path) {
-                    try fm.moveItem(at: at.live, to: at.staged)
-                }
-                if fm.fileExists(atPath: at.backup.path) { try fm.moveItem(at: at.backup, to: at.live) }
+                do { try undo(name, in: support) } catch { failure = failure ?? error }
             }
+            if let failure { throw failure }
+        }
+
+        private func undo(_ name: String, in support: URL) throws {
+            let fm = FileManager.default
+            let at = places(name, in: support)
+            if staged.contains(name), !fm.fileExists(atPath: at.staged.path), fm.fileExists(atPath: at.live.path) {
+                try fm.moveItem(at: at.live, to: at.staged)
+            }
+            guard fm.fileExists(atPath: at.backup.path) else { return }
+            if fm.fileExists(atPath: at.live.path) {
+                // Written by the app since; kept, but not in the way.
+                try fm.moveItem(at: at.live, to: at.backup.deletingLastPathComponent()
+                    .appendingPathComponent("Replaced \(UUID().uuidString) \(name)"))
+            }
+            try fm.moveItem(at: at.backup, to: at.live)
         }
     }
 
