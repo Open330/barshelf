@@ -105,8 +105,14 @@ final class OnboardingPermissionTests: XCTestCase {
     func testQuittingKeepsSetupForTheNextLaunchAndClosingEndsIt() throws {
         let (runtime, _) = try onboardingFixture(widget: "today")
         defer { runtime.prefs.dismissWelcome() }
+        // Closing the window skips setup, which ends with the popup open.
+        let previousHook = WidgetInstaller.shared.onOpenPopup
+        defer { WidgetInstaller.shared.onOpenPopup = previousHook }
 
         for quitting in [true, false] {
+            let opened = expectation(description: "popup opened, quitting \(quitting)")
+            opened.isInverted = quitting
+            WidgetInstaller.shared.onOpenPopup = { opened.fulfill() }
             runtime.prefs.markWelcomePending()
             let before = NSApp.windows
             let notifications = NotificationCenter()
@@ -119,6 +125,7 @@ final class OnboardingPermissionTests: XCTestCase {
             if quitting { notifications.post(name: NSApplication.willTerminateNotification, object: NSApp) }
             window.close()
             XCTAssertEqual(runtime.prefs.welcomePending, quitting)
+            wait(for: [opened], timeout: quitting ? 0.6 : 5)
         }
     }
 
