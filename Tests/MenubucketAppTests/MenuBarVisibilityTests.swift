@@ -59,6 +59,41 @@ final class MenuBarVisibilityTests: XCTestCase {
         XCTAssertTrue(MenuBarVisibility.isVisible(itemFrame: item(x: 1200, y: 982), screens: [notched]))
     }
 
+    // MARK: macOS 27, measured on 27.3 (1024×768, menu bar 30 points)
+
+    private let mac27 = Area(frame: NSRect(x: 0, y: 0, width: 1024, height: 768))
+    private let bar27 = NSRect(x: 0, y: 738, width: 1024, height: 30)
+    private let item27 = NSRect(x: 475, y: 738, width: 106, height: 30)
+
+    /// Pushed behind «, an item keeps its old frame and is no longer drawn.
+    func testItemBehindTheOverflowButtonIsHiddenThoughItsFrameIsOnScreen() {
+        XCTAssertTrue(MenuBarVisibility.isVisible(itemFrame: item27, screens: [mac27]), "the frame alone cannot tell")
+        XCTAssertEqual(MenuBarVisibility.isHidden(itemFrame: item27, drawn: false, screens: [mac27], menuBars: [bar27]), true)
+        XCTAssertEqual(MenuBarVisibility.isHidden(itemFrame: item27, drawn: true, screens: [mac27], menuBars: [bar27]), false)
+    }
+
+    /// An item that never had room: parked below the screen, reported drawn.
+    func testItemParkedBelowTheScreenIsHiddenThoughReportedDrawn() {
+        let parked = NSRect(x: 0, y: -30, width: 56, height: 30)
+        XCTAssertEqual(MenuBarVisibility.isHidden(itemFrame: parked, drawn: true, screens: [mac27], menuBars: [bar27]), true)
+    }
+
+    /// In front of a full-screen app nothing is drawn, for want of a menu bar.
+    func testNothingIsConcludedWhileTheItemsScreenShowsNoMenuBar() {
+        XCTAssertNil(MenuBarVisibility.isHidden(itemFrame: item27, drawn: false, screens: [mac27], menuBars: []))
+        let other = Area(frame: NSRect(x: 1024, y: 0, width: 1920, height: 1080))
+        let otherBar = NSRect(x: 1024, y: 1050, width: 1920, height: 30)
+        XCTAssertNil(MenuBarVisibility.isHidden(itemFrame: item27, drawn: false, screens: [mac27, other], menuBars: [otherBar]))
+        XCTAssertNil(MenuBarVisibility.isHidden(itemFrame: item27, drawn: false, screens: [], menuBars: [bar27]))
+    }
+
+    func testOnlyAStripAlongTheWholeTopEdgeIsAMenuBar() {
+        XCTAssertTrue(MenuBarVisibility.isMenuBar(bar27, of: mac27.frame))
+        XCTAssertFalse(MenuBarVisibility.isMenuBar(bar27.offsetBy(dx: 0, dy: 30), of: mac27.frame), "slid away")
+        XCTAssertFalse(MenuBarVisibility.isMenuBar(mac27.frame, of: mac27.frame), "a window over the whole screen")
+        XCTAssertFalse(MenuBarVisibility.isMenuBar(NSRect(x: 200, y: 738, width: 400, height: 30), of: mac27.frame))
+    }
+
     func testNotchAreasRelativeToTheirScreenAreMadeGlobal() {
         let screen = NSRect(x: 2560, y: 0, width: 1512, height: 982)
         let relative = NSRect(x: 856, y: 950, width: 656, height: 32)

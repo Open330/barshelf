@@ -440,6 +440,17 @@ final class StatusItemController: NSObject {
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in self?.scheduleVisibilityCheck() }
             .store(in: &cancellables)
+        // macOS 27 says so when it hides or shows an item.
+        NotificationCenter.default.publisher(for: NSWindow.didChangeOcclusionStateNotification)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] note in
+                guard let self, let window = note.object as? NSWindow else { return }
+                guard window === self.statusItem.button?.window
+                        || self.menuBar.separateStatusItems.values.contains(where: { $0.button?.window === window })
+                else { return }
+                self.scheduleVisibilityCheck()
+            }
+            .store(in: &cancellables)
         Timer.publish(every: 60, tolerance: 10, on: .main, in: .common)
             .autoconnect()
             .sink { [weak self] _ in self?.checkVisibility() }
