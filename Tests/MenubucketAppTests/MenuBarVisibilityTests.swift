@@ -87,6 +87,31 @@ final class MenuBarVisibilityTests: XCTestCase {
         XCTAssertNil(MenuBarVisibility.isHidden(itemFrame: item27, drawn: false, screens: [], menuBars: [bar27]))
     }
 
+    /// Beside a screen with its menu bar showing, a second one has a
+    /// full-screen app and its items are slid above the top edge.
+    func testAnItemAboveTheSecondScreenIsNotJudgedByTheFirstScreensMenuBar() {
+        let other = Area(frame: NSRect(x: 1024, y: 0, width: 1920, height: 1080))
+        let above = NSRect(x: 2000, y: 1080, width: 106, height: 30)
+        XCTAssertNil(MenuBarVisibility.isHidden(itemFrame: above, drawn: false, screens: [mac27, other], menuBars: [bar27]))
+    }
+
+    /// A screen saver or a break timer in front of the menu bar.
+    func testNothingIsConcludedWhileAWindowCoversTheItem() {
+        XCTAssertNil(MenuBarVisibility.isHidden(itemFrame: item27, drawn: false, screens: [mac27], menuBars: [bar27], covers: [mac27.frame]))
+        let pointer = NSRect(x: 470, y: 740, width: 28, height: 40)
+        XCTAssertEqual(MenuBarVisibility.isHidden(itemFrame: item27, drawn: false, screens: [mac27], menuBars: [bar27], covers: [pointer]), true)
+    }
+
+    func testANewlyHiddenItemIsReportedOnlyWhenALaterReadingAgrees() {
+        XCTAssertTrue(MenuBarVisibility.conclude(true, before: false, suspectedFor: nil) == (false, true))
+        XCTAssertTrue(MenuBarVisibility.conclude(true, before: false, suspectedFor: 0.5) == (false, true))
+        XCTAssertTrue(MenuBarVisibility.conclude(true, before: false, suspectedFor: 2) == (true, false))
+        XCTAssertTrue(MenuBarVisibility.conclude(true, before: true, suspectedFor: nil) == (true, false))
+        XCTAssertTrue(MenuBarVisibility.conclude(false, before: true, suspectedFor: nil) == (false, false))
+        XCTAssertTrue(MenuBarVisibility.conclude(nil, before: true, suspectedFor: 9) == (true, false))
+        XCTAssertTrue(MenuBarVisibility.conclude(nil, before: false, suspectedFor: 9) == (false, false))
+    }
+
     func testOnlyAStripAlongTheWholeTopEdgeIsAMenuBar() {
         XCTAssertTrue(MenuBarVisibility.isMenuBar(bar27, of: mac27.frame))
         XCTAssertFalse(MenuBarVisibility.isMenuBar(bar27.offsetBy(dx: 0, dy: 30), of: mac27.frame), "slid away")

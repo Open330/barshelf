@@ -478,7 +478,9 @@ final class StatusItemController: NSObject {
     }
 
     private func checkVisibility() {
-        MenuBarVisibility.shared.update(main: statusItem, widgets: menuBar.separateStatusItems)
+        if MenuBarVisibility.shared.update(main: statusItem, widgets: menuBar.separateStatusItems) {
+            scheduleVisibilityCheck()
+        }
     }
 
     private func openPopupIfNeeded() {
@@ -489,7 +491,7 @@ final class StatusItemController: NSObject {
     private func revealWidget(_ id: String) {
         let pages = runtime.pages
         let anchorFrame = statusItem?.button?.window?.frame
-        let anchorIsVisible = anchorFrame.map {
+        let anchorIsVisible = !MenuBarVisibility.shared.mainHidden && anchorFrame.map {
             MenuBarVisibility.isVisible(itemFrame: $0, screens: MenuBarVisibility.currentScreens())
         } ?? false
         let destination = WidgetRevealRouting.destination(
