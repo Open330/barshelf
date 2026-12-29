@@ -374,6 +374,8 @@ enum WidgetPermissionSummary {
             lines.append(Line(symbol: "exclamationmark.triangle", text: String(localized: "Reads system information it hasn't declared, so it will be blocked"), tone: .blocked))
         }
         guard let permissions = manifest.permissions else { return lines }
+        // Variables handed to a command count too, as on the permission card.
+        var environment = permissions.env ?? []
         // What the commands do, as the permission request says it; the
         // commands themselves in the tooltip.
         if let exec = ExecPermissionText.summary(for: manifest, localization: manifest.localization()) {
@@ -383,6 +385,7 @@ enum WidgetPermissionSummary {
             let help = exec.toolsAreComplete
                 ? String(localized: "Commands: \(names)", comment: "Permission summary tooltip: the programs behind an effect")
                 : String(localized: "Commands: \(names) and others", comment: "Permission summary tooltip: some of the programs behind an effect; there may be more")
+            for name in exec.environment where !environment.contains(name) { environment.append(name) }
             for phrase in exec.phrases {
                 lines.append(Line(symbol: "terminal", text: phrase, help: help))
             }
@@ -412,7 +415,6 @@ enum WidgetPermissionSummary {
         if permissions.quitApps == true {
             lines.append(Line(symbol: "xmark.app", text: String(localized: "Quit apps you choose, asking each time"), tone: .sensitive))
         }
-        let environment = permissions.env ?? []
         if !environment.isEmpty {
             lines.append(Line(symbol: "list.bullet.rectangle", text: String(localized: "Read the environment variables \(list(environment))", comment: "Permission summary: environment variables the widget may read"), tone: .sensitive))
         }

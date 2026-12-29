@@ -719,7 +719,7 @@ final class WidgetInstaller {
     private func installBundledWidget(at directory: URL, onInstalledOne: ((String) -> Void)?, completion: (() -> Void)?) {
         do {
             let discovery = try WidgetInstallFlow.discoverBundledWidget(at: directory)
-            if processDiscovery(discovery, isBundled: true, onInstalledOne: onInstalledOne) {
+            if processDiscovery(discovery, isBundled: InstallConsent.isInsideApp(directory), onInstalledOne: onInstalledOne) {
                 completion?()
             }
         } catch {
@@ -860,9 +860,11 @@ final class WidgetInstaller {
                 ? String(localized: "Installing allows this widget to:", comment: "Install window: heads the list of permissions")
                 : String(localized: "Requested permissions:"))
             info.append(contentsOf: permissions.map { "• \($0)" })
-            info.append(allows
-                ? String(localized: "You can take this back in Settings ▸ Privacy.")
-                : String(localized: "Nothing runs automatically — each permission still requires your approval on the widget's first run."))
+            if allows {
+                info.append(String(localized: "You can take this back in Settings ▸ Privacy."))
+            } else if PermissionStore.requiresApproval(for: candidate.manifest) {
+                info.append(String(localized: "Nothing runs automatically — each permission still requires your approval on the widget's first run."))
+            }
         }
         if existing != nil {
             info.append(String(localized: "An existing install will be replaced. Changed permissions must be approved again before they take effect."))

@@ -679,7 +679,8 @@ The popup ignores `desktopRole`.
 ## 9. Permission model
 
 Declared in `permissions`; approval is **per-widget and all-at-once**: the host
-hashes the whole declared set and asks the user to approve on first run.
+hashes the whole declared set and asks the user to approve on first run. (A
+widget that ships inside BarShelf is approved in its install window instead.)
 **Deny-by-default** — nothing gated runs until approved. Changing the declared
 permissions invalidates approval (re-approval required), except when an update
 only removes or narrows grants the user already approved: then the approval

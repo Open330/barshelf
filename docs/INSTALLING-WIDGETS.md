@@ -133,7 +133,7 @@ https://github.com/example/barshelf-widgets/tree/release/widgets/clock
 
 ### 설치는 됐지만 위젯이 실행되지 않는다
 
-팝업에서 해당 위젯의 권한 승인 카드를 확인한다. `Approve`를 누르기 전에는 exec, Keychain, notifications 권한이 실행되지 않는다.
+갤러리에서 새로 설치한 기본 제공 위젯은 설치 창에서 **설치하고 허용**을 누를 때 승인된다(0.7.57부터). 그 밖의 위젯은 팝업에서 해당 위젯의 권한 승인 카드를 확인한다. `Approve`를 누르기 전에는 exec, Keychain, notifications 권한이 실행되지 않는다.
 
 ### 같은 위젯을 다시 설치하면 어떻게 되나
 

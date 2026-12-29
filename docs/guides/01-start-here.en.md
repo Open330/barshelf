@@ -30,7 +30,7 @@ Look for your app ZIP’s filename followed by **OK**. If it shows **FAILED** or
 1. In the welcome window, choose the starter widgets you want to use. You can set up a shortcut and launch at login later.
 2. Click the BarShelf icon in the menu bar. If the icon is out of view, reopen **BarShelf** from **Applications** to show the shelf.
 3. Try [Today](/widgets/today/) to see the date, or [Quick Shelf](/widgets/quick-shelf/) for shortcuts to places you use frequently. If the card is missing, choose **⋯ → Add Widget…** and search the Gallery for its name.
-4. For a widget with an access request, read the purpose and choose **Allow** or **Deny**. A web link that opens BarShelf brings you to a confirmation screen in the app.
+4. For a widget with an access request, read the purpose and choose **Allow** or **Deny**. Widgets that come with BarShelf ask in the install window; others ask on their card. A web link that opens BarShelf brings you to a confirmation screen in the app.
 
 ## 3. Make it easy to return to
 

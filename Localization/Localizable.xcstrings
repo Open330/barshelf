@@ -1444,12 +1444,12 @@
         }
       }
     },
-    "A widget that needs to run a command or reach the network asks first, on its card.": {
+    "A widget that needs to run a command or reach the network asks first: when you install it, or on its card.": {
       "localizations": {
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "명령을 실행하거나 네트워크에 접근해야 하는 위젯은 먼저 카드에서 허용을 요청합니다."
+            "value": "명령을 실행하거나 네트워크에 접속해야 하는 위젯은 설치할 때나 자기 카드에서 먼저 묻습니다."
           }
         }
       }
@@ -2590,16 +2590,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "BarShelf 앱 아이콘, 손쉬운 사용 목록으로 끌어 넣기"
-          }
-        }
-      }
-    },
-    "BarShelf asks you to allow these the first time the widget runs.": {
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "위젯을 처음 실행할 때 BarShelf가 이 권한을 허용할지 묻습니다."
           }
         }
       }
@@ -7713,6 +7703,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "자리가 있는데도 보이지 않으면 시스템 설정 ▸ 메뉴 막대에서 BarShelf가 켜져 있는지 확인하세요."
+          }
+        }
+      }
+    },
+    "If these need your permission, BarShelf asks when you install the widget or before it first runs.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "허락이 필요한 항목은 위젯을 설치할 때나 처음 실행하기 전에 BarShelf가 묻습니다."
           }
         }
       }
@@ -16645,16 +16645,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "마지막 전환 후 입력 소스가 바뀌었습니다. 입력 중인 앱에도 반영됐는지 확인하세요."
-          }
-        }
-      }
-    },
-    "The install window lists these, and installing allows them.": {
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "설치 창에 이 내용이 표시되며, 설치하면 허용됩니다."
           }
         }
       }

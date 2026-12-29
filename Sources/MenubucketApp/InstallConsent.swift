@@ -19,6 +19,14 @@ enum InstallConsent {
         return lines
     }
 
+    /// Bundled widgets can also be found in the checkout a build was made
+    /// from; only the ones inside the running, signed app count here.
+    static func isInsideApp(_ directory: URL, resources: URL? = Bundle.main.resourceURL) -> Bool {
+        guard let resources else { return false }
+        let root = resources.appendingPathComponent("widgets", isDirectory: true).resolvingSymlinksInPath().path
+        return directory.resolvingSymlinksInPath().path.hasPrefix(root + "/")
+    }
+
     /// What a pack's window showed for one bundled widget. The widget is read
     /// again when its turn comes, so the answer counts only for the same set.
     struct Shown {
@@ -31,6 +39,7 @@ enum InstallConsent {
     static func shown(for entry: RegistryWidgetEntry) -> Shown? {
         guard let name = entry.install.bundled,
               let directory = WidgetInstallFlow.bundledWidgetDirectory(named: name),
+              isInsideApp(directory),
               let discovery = try? WidgetInstallFlow.discoverBundledWidget(at: directory),
               let candidate = discovery.candidates.first(where: { $0.manifest.id == entry.id }),
               let lines = lines(
