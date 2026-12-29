@@ -263,6 +263,9 @@ final class WorkflowWatchRuntimeTests: XCTestCase {
 
         let manifest = Manifest(schemaVersion: 1, id: "dev.test.workflow-watch", name: "Watched folder",
                                 entry: .init(kind: "workflow", main: "workflow.json"),
+                                // Fresh for an hour, so an old reading is not
+                                // why the card is read again.
+                                refresh: .init(staleAfterSec: 3600),
                                 permissions: .init(readPaths: [watched.path]))
         let folder = WidgetRuntime.userWidgetsRoot.appendingPathComponent(manifest.id)
         try? FileManager.default.removeItem(at: folder)
@@ -329,5 +332,65 @@ final class WorkflowWatchRuntimeTests: XCTestCase {
         try await wait("the dock to read the folder again") {
             relaunched.snapshots[manifest.id]?.updatedAt.map { $0 > restored } ?? false
         }
+    }
+
+    /// A folder the person picked in the widget's settings counts as a
+    /// watched one too, though its manifest declares no path.
+    func testAFolderPickedInSettingsIsReadAgainAfterARelaunch() async throws {
+        guard let home = ProcessInfo.processInfo.environment["CFFIXED_USER_HOME"],
+              home.contains("barshelf-quality-home-"),
+              WidgetRuntime.applicationSupportDirectory.resolvingSymlinksInPath().path.hasPrefix(
+                URL(fileURLWithPath: home).resolvingSymlinksInPath().path + "/") else {
+            throw XCTSkip("run with CFFIXED_USER_HOME set to a disposable barshelf-quality-home-* directory")
+        }
+        _ = NSApplication.shared
+        let root = WidgetRuntime.applicationSupportDirectory
+        let picked = FileManager.default.temporaryDirectory
+            .appendingPathComponent("workflow-watch-picked-\(UUID().uuidString)", isDirectory: true)
+            .resolvingSymlinksInPath()
+        try FileManager.default.createDirectory(at: picked, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: picked) }
+
+        let manifest = Manifest(schemaVersion: 1, id: "dev.test.workflow-watch-picked", name: "Picked folder",
+                                entry: .init(kind: "workflow", main: "workflow.json"),
+                                // Fresh for an hour, so an old reading is not
+                                // why the card is read again.
+                                refresh: .init(staleAfterSec: 3600),
+                                settings: [.init(key: "folder", type: "directory")])
+        let folder = WidgetRuntime.userWidgetsRoot.appendingPathComponent(manifest.id)
+        try? FileManager.default.removeItem(at: folder)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try JSONEncoder().encode(manifest).write(to: folder.appendingPathComponent("widget.json"))
+        let workflow: [String: Any] = [
+            "schemaVersion": 1,
+            "sources": ["d": ["use": "fs.directory", "with": ["path": picked.path, "watch": true]]],
+            "view": ["type": "text", "text": "x"],
+        ]
+        try JSONSerialization.data(withJSONObject: workflow).write(to: folder.appendingPathComponent("workflow.json"))
+
+        // The reading saved just before the app last quit: still fresh.
+        var saved = WidgetSnapshot(widgetID: manifest.id)
+        saved.updatedAt = Date().addingTimeInterval(-5)
+        SnapshotDiskCache().writeNow(saved)
+        defer { SnapshotDiskCache().removeFile(widgetID: manifest.id) }
+
+        let permissionsURL = root.appendingPathComponent("workflow-watch-picked-permissions.json")
+        defer { try? FileManager.default.removeItem(at: permissionsURL) }
+        let runtime = WidgetRuntime(
+            appPrefs: AppPrefs(fileURL: root.appendingPathComponent("workflow-watch-picked-prefs.json")),
+            permissionStore: PermissionStore(fileURL: permissionsURL)
+        )
+        runtime.prefs.setSetting(widgetID: manifest.id, key: "folder", value: .string(picked.path))
+        defer { runtime.prefs.setSetting(widgetID: manifest.id, key: "folder", value: nil) }
+        runtime.loadWidgets()
+        let restored = try XCTUnwrap(runtime.snapshots[manifest.id]?.updatedAt)
+        runtime.setDockWidgetIDs([manifest.id])
+        let deadline = Date().addingTimeInterval(15)
+        while !(runtime.snapshots[manifest.id]?.updatedAt.map { $0 > restored } ?? false) {
+            guard Date() < deadline else { return XCTFail("the picked folder was not read again") }
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+        XCTAssertNil(runtime.snapshots[manifest.id]?.error)
     }
 }
