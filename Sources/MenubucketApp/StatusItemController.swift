@@ -77,6 +77,9 @@ final class StatusItemController: NSObject {
         WidgetInstaller.shared.onInstalled = { [weak self] in
             self?.runtime.loadWidgets()
         }
+        WidgetInstaller.shared.onAllowed = { [weak self] manifest in
+            self?.runtime.allowInstalled(manifest)
+        }
         WidgetInstaller.shared.onAdded = { [weak self] id in
             self?.runtime.noteNewWidget(id)
         }

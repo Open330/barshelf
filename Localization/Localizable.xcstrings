@@ -1434,6 +1434,16 @@
         }
       }
     },
+    "A widget marked “Will ask to” asks on its card before it runs.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“요청할 권한”이 적힌 위젯은 실행 전에 자기 카드에서 묻습니다."
+          }
+        }
+      }
+    },
     "A widget that needs to run a command or reach the network asks first, on its card.": {
       "localizations": {
         "ko": {
@@ -8132,6 +8142,16 @@
         }
       }
     },
+    "Install and Allow": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "설치하고 허용"
+          }
+        }
+      }
+    },
     "Install and Relaunch": {
       "localizations": {
         "ko": {
@@ -8416,6 +8436,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "위젯 설치 중"
+          }
+        }
+      }
+    },
+    "Installing allows this widget to:": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "설치하면 이 위젯에 다음을 허용합니다:"
+          }
+        }
+      }
+    },
+    "Installing allows what is listed under each widget. You can take it back in Settings ▸ Privacy.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "설치하면 각 위젯 아래에 적힌 내용을 허용합니다. 설정 ▸ 개인정보 보호에서 언제든 취소할 수 있습니다."
           }
         }
       }
@@ -16609,6 +16649,16 @@
         }
       }
     },
+    "The install window lists these, and installing allows them.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "설치 창에 이 내용이 표시되며, 설치하면 허용됩니다."
+          }
+        }
+      }
+    },
     "The keyboard extension did not respond. Try again, or restart BarShelf.": {
       "localizations": {
         "ko": {
@@ -19513,6 +19563,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dock 위에서 두 손가락으로 옆으로 쓸거나, ⌘를 누른 채 스크롤하거나, BarShelf 메뉴에서 프로필을 고를 수도 있습니다."
+          }
+        }
+      }
+    },
+    "You can take this back in Settings ▸ Privacy.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "설정 ▸ 개인정보 보호에서 언제든 취소할 수 있습니다."
           }
         }
       }

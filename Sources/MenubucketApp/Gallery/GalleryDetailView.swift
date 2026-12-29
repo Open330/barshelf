@@ -229,7 +229,9 @@ struct GalleryDetailView: View {
                 }
             }
             if !lines.isEmpty {
-                Text("BarShelf asks you to allow these the first time the widget runs.")
+                Text(entry.install.bundled == nil
+                    ? "BarShelf asks you to allow these the first time the widget runs."
+                    : "The install window lists these, and installing allows them.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

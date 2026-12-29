@@ -443,6 +443,10 @@ final class WidgetInstaller {
     /// one when several were. Updates do not count.
     var onAdded: ((_ widgetID: String) -> Void)?
 
+    /// The install window listed this widget's permissions and the answer
+    /// allowed them (main thread, before `onInstalled`).
+    var onAllowed: ((_ manifest: Manifest) -> Void)?
+
     /// Opens the popup after a multi-widget install summary is dismissed
     /// (main thread).
     var onOpenPopup: (() -> Void)?
@@ -557,12 +561,15 @@ final class WidgetInstaller {
     /// Installs a registry pack: one confirmation for the set, then each
     /// widget in turn, then one summary. Only the widget each entry names is
     /// taken from its source (a repository with several widgets adds just
-    /// that one). Nothing is approved here: every widget still asks for its
-    /// permissions on its card, as when installed alone.
+    /// that one). The confirmation allows what it lists for the widgets that ship
+    /// inside BarShelf; any other widget still asks on its card.
     func installPack(name: String, entries: [RegistryWidgetEntry], completion: (() -> Void)? = nil) {
         // One pack at a time: two overlapping packs could both decide a shared
         // widget is missing.
-        guard !packInFlight, !entries.isEmpty, confirmPack(name: name, entries: entries) else { return }
+        guard !packInFlight, !entries.isEmpty else { return }
+        var shown: [String: InstallConsent.Shown] = [:]
+        for entry in entries { shown[entry.id] = InstallConsent.shown(for: entry) }
+        guard confirmPack(name: name, entries: entries, shown: shown) else { return }
         packInFlight = true
         let panel = DownloadProgressPanel(
             title: String(localized: "Installing \(name)", comment: "Progress panel title while a widget pack installs"),
@@ -582,9 +589,11 @@ final class WidgetInstaller {
                 do {
                     let discovery: WidgetDiscovery.Result
                     var staging: URL?
+                    var isBundled = false
                     if let bundled = entry.install.bundled,
                        let directory = WidgetInstallFlow.bundledWidgetDirectory(named: bundled) {
                         discovery = try WidgetInstallFlow.discoverBundledWidget(at: directory)
+                        isBundled = true
                     } else {
                         let prepared = try await WidgetInstallFlow.prepare(input: entry.install.downloadURL) { _, _ in }
                         discovery = prepared.discovery
@@ -605,6 +614,9 @@ final class WidgetInstaller {
                         continue
                     }
                     try WidgetInstallFlow.install(candidate: candidate)
+                    if isBundled, shown[entry.id]?.covers(candidate.manifest) == true {
+                        self.onAllowed?(candidate.manifest)
+                    }
                     if firstInstalledID == nil {
                         firstInstalledID = entry.id
                         // Now, not after the pack: the popup may show it
@@ -640,7 +652,9 @@ final class WidgetInstaller {
     /// One confirmation for a pack: what it adds, and what each widget says
     /// it will ask for (the registry's summary, display-only: the installed
     /// manifest is what each widget's card asks about).
-    private func confirmPack(name: String, entries: [RegistryWidgetEntry]) -> Bool {
+    private func confirmPack(
+        name: String, entries: [RegistryWidgetEntry], shown: [String: InstallConsent.Shown]
+    ) -> Bool {
         NSApp.activate()
         let alert = NSAlert()
         alert.messageText = String(localized: "Install the \(name) pack?", comment: "Confirmation title for installing a widget pack")
@@ -656,15 +670,24 @@ final class WidgetInstaller {
             }
             lines.append(line)
             let asks = Self.permissionPhrases(entry.permissions)
-            if !asks.isEmpty {
+            if let allows = shown[entry.id]?.phrases {
+                lines.append(contentsOf: allows.map { "   – \($0)" })
+            } else if !asks.isEmpty {
                 lines.append("   " + String(localized: "Will ask to: \(asks.joined(separator: ", "))",
                                             comment: "Pack confirmation: what a widget declares it will ask for"))
             }
         }
         lines.append("")
-        lines.append(String(localized: "Installing grants no new permissions. A widget that needs one asks on its card before it runs."))
+        if shown.isEmpty {
+            lines.append(String(localized: "Installing grants no new permissions. A widget that needs one asks on its card before it runs."))
+        } else {
+            lines.append(String(localized: "Installing allows what is listed under each widget. You can take it back in Settings ▸ Privacy."))
+            if entries.contains(where: { shown[$0.id] == nil && !Self.permissionPhrases($0.permissions).isEmpty }) {
+                lines.append(String(localized: "A widget marked “Will ask to” asks on its card before it runs."))
+            }
+        }
         alert.informativeText = lines.joined(separator: "\n")
-        alert.addButton(withTitle: String(localized: "Install"))
+        alert.addButton(withTitle: shown.isEmpty ? String(localized: "Install") : String(localized: "Install and Allow"))
         alert.addButton(withTitle: String(localized: "Cancel"))
         return alert.runModal() == .alertFirstButtonReturn
     }
@@ -696,7 +719,7 @@ final class WidgetInstaller {
     private func installBundledWidget(at directory: URL, onInstalledOne: ((String) -> Void)?, completion: (() -> Void)?) {
         do {
             let discovery = try WidgetInstallFlow.discoverBundledWidget(at: directory)
-            if processDiscovery(discovery, onInstalledOne: onInstalledOne) {
+            if processDiscovery(discovery, isBundled: true, onInstalledOne: onInstalledOne) {
                 completion?()
             }
         } catch {
@@ -710,7 +733,9 @@ final class WidgetInstaller {
     }
 
     @discardableResult
-    private func processDiscovery(_ discovery: WidgetDiscovery.Result, onInstalledOne: ((String) -> Void)? = nil) -> Bool {
+    private func processDiscovery(
+        _ discovery: WidgetDiscovery.Result, isBundled: Bool = false, onInstalledOne: ((String) -> Void)? = nil
+    ) -> Bool {
         guard !discovery.candidates.isEmpty else {
             showError(WidgetInstallFlowError.noWidgetsFound(
                 details: discovery.failures.map { "\($0.relativePath): \($0.reason)" }
@@ -731,6 +756,7 @@ final class WidgetInstaller {
             }
             var existing = installedCopy()
             var replacement: HeadlessInstaller.Replacement
+            var allowed: [WidgetPermissionSummary.Line]?
             // Ask again when another install (the CLI, a second window)
             // replaced the copy while the alert was open, so the answer always
             // covers the copy that will be replaced.
@@ -738,7 +764,13 @@ final class WidgetInstaller {
                 replacement = HeadlessInstaller.Replacement(
                     installed: existing?.package, incomingVersion: candidate.displayVersion
                 )
-                guard confirmInstall(candidate, existing: existing?.package, replacement: replacement) else {
+                allowed = InstallConsent.lines(
+                    for: candidate.manifest, workflow: InstallCandidate.loadWorkflow(for: candidate),
+                    isBundled: isBundled, isInstalled: existing != nil
+                )
+                guard confirmInstall(
+                    candidate, existing: existing?.package, replacement: replacement, allows: allowed != nil
+                ) else {
                     continue candidates
                 }
                 let current = installedCopy()
@@ -749,6 +781,7 @@ final class WidgetInstaller {
                 // Replace only the copy the alert showed: the check runs
                 // under the install lock, after this loop's last look.
                 try WidgetInstallFlow.install(candidate: candidate, expecting: .installed(existing))
+                if allowed != nil { onAllowed?(candidate.manifest) }
                 let description = WidgetInstallFlow.describe(candidate)
                 installed.append(
                     replacement == .update
@@ -794,7 +827,8 @@ final class WidgetInstaller {
     private func confirmInstall(
         _ candidate: WidgetDiscovery.Candidate,
         existing: HeadlessInstaller.InstalledPackage?,
-        replacement: HeadlessInstaller.Replacement
+        replacement: HeadlessInstaller.Replacement,
+        allows: Bool
     ) -> Bool {
         NSApp.activate()
 
@@ -822,9 +856,13 @@ final class WidgetInstaller {
         if permissions.isEmpty {
             info.append(String(localized: "Requested permissions: none"))
         } else {
-            info.append(String(localized: "Requested permissions:"))
+            info.append(allows
+                ? String(localized: "Installing allows this widget to:", comment: "Install window: heads the list of permissions")
+                : String(localized: "Requested permissions:"))
             info.append(contentsOf: permissions.map { "• \($0)" })
-            info.append(String(localized: "Nothing runs automatically — each permission still requires your approval on the widget's first run."))
+            info.append(allows
+                ? String(localized: "You can take this back in Settings ▸ Privacy.")
+                : String(localized: "Nothing runs automatically — each permission still requires your approval on the widget's first run."))
         }
         if existing != nil {
             info.append(String(localized: "An existing install will be replaced. Changed permissions must be approved again before they take effect."))
@@ -845,7 +883,9 @@ final class WidgetInstaller {
             defer { escape.map(NSEvent.removeMonitor) }
             return alert.runModal() == .alertSecondButtonReturn
         }
-        alert.addButton(withTitle: replacement == .update ? String(localized: "Update") : String(localized: "Install"))
+        alert.addButton(withTitle: replacement == .update
+            ? String(localized: "Update")
+            : allows ? String(localized: "Install and Allow") : String(localized: "Install"))
         alert.addButton(withTitle: String(localized: "Cancel"))
         return alert.runModal() == .alertFirstButtonReturn
     }

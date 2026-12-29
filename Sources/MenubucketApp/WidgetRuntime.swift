@@ -614,6 +614,19 @@ final class WidgetRuntime: ObservableObject {
         }
     }
 
+    /// The install window's answer, for the exact manifest it listed. The
+    /// widget is not loaded yet: the scan that follows finds it allowed.
+    func allowInstalled(_ manifest: Manifest) {
+        permissionStore.approve(manifest)
+        auditLog.record("permission.approved", widgetId: manifest.id, detail: [
+            "hash": .string(PermissionStore.permissionsHash(of: manifest)),
+            "at": .string("install"),
+        ])
+        if manifest.permissions?.notifications == true {
+            NotificationService.requestAuthorization()
+        }
+    }
+
     func denyPermissions(widgetID: String) {
         guard let widget = widgets.first(where: { $0.id == widgetID }) else { return }
         permissionStore.deny(widget.manifest)
