@@ -39,14 +39,17 @@ enum InstallConsent {
     static func shown(for entry: RegistryWidgetEntry) -> Shown? {
         guard let name = entry.install.bundled,
               let directory = WidgetInstallFlow.bundledWidgetDirectory(named: name),
-              isInsideApp(directory),
               let discovery = try? WidgetInstallFlow.discoverBundledWidget(at: directory),
-              let candidate = discovery.candidates.first(where: { $0.manifest.id == entry.id }),
-              let lines = lines(
-                for: candidate.manifest, workflow: InstallCandidate.loadWorkflow(for: candidate),
-                isBundled: true, isInstalled: WidgetInstallFlow.isInstalled(id: entry.id)
-              )
+              let candidate = discovery.candidates.first(where: { $0.manifest.id == entry.id })
         else { return nil }
+        return shown(for: candidate, in: directory)
+    }
+
+    static func shown(for candidate: WidgetDiscovery.Candidate, in directory: URL) -> Shown? {
+        guard let lines = lines(
+            for: candidate.manifest, workflow: InstallCandidate.loadWorkflow(for: candidate),
+            isBundled: isInsideApp(directory), isInstalled: WidgetInstallFlow.isInstalled(id: candidate.manifest.id)
+        ) else { return nil }
         return Shown(permissions: candidate.manifest.permissions, phrases: lines.map(\.text))
     }
 }

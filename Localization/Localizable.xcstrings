@@ -1598,16 +1598,6 @@
         }
       }
     },
-    "Add Weather": {
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "날씨 추가"
-          }
-        }
-      }
-    },
     "Add Widget": {
       "localizations": {
         "ko": {
@@ -1668,6 +1658,16 @@
         }
       }
     },
+    "Add and Allow": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "추가하고 허용"
+          }
+        }
+      }
+    },
     "Add column": {
       "localizations": {
         "ko": {
@@ -1714,6 +1714,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "입력 중에 단축키가 실행되지 않도록 ⌘, ⌥ 또는 ⌃를 추가하세요."
+          }
+        }
+      }
+    },
+    "Adding allows what is listed.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "추가하면 목록에 적힌 권한을 허용합니다."
+          }
+        }
+      }
+    },
+    "Adding allows what is listed. macOS also asks once before BarShelf reads your calendars or Downloads folder.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "추가하면 목록에 적힌 권한을 허용합니다. BarShelf가 캘린더나 다운로드 폴더를 읽기 전에 macOS도 한 번 묻습니다."
           }
         }
       }
@@ -6055,6 +6075,16 @@
         }
       }
     },
+    "Each one asks on its card before it runs.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "각 위젯은 실행하기 전에 카드에서 권한을 묻습니다."
+          }
+        }
+      }
+    },
     "Each profile has its own dock items, and can carry an Apple Dock layout and a popup page. Drag to reorder; the first nine get ⌃⌥1–9.": {
       "localizations": {
         "ko": {
@@ -6906,16 +6936,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "예: ⇧⌘B"
-          }
-        }
-      }
-    },
-    "For your city. It asks before it reaches the weather service.": {
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "내 도시의 날씨입니다. 날씨 서비스에 연결하기 전에 먼저 묻습니다."
           }
         }
       }
@@ -15747,6 +15767,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "로그인할 때 BarShelf를 시작합니다."
+          }
+        }
+      }
+    },
+    "Start the popup with your day": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "하루에 필요한 정보로 팝업 시작하기"
           }
         }
       }
