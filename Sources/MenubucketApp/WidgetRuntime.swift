@@ -614,6 +614,19 @@ final class WidgetRuntime: ObservableObject {
         }
     }
 
+    /// The install window's answer, for the exact manifest it listed. The
+    /// widget is not loaded yet: the scan that follows finds it allowed.
+    func allowInstalled(_ manifest: Manifest) {
+        permissionStore.approve(manifest)
+        auditLog.record("permission.approved", widgetId: manifest.id, detail: [
+            "hash": .string(PermissionStore.permissionsHash(of: manifest)),
+            "at": .string("install"),
+        ])
+        if manifest.permissions?.notifications == true {
+            NotificationService.requestAuthorization()
+        }
+    }
+
     func denyPermissions(widgetID: String) {
         guard let widget = widgets.first(where: { $0.id == widgetID }) else { return }
         permissionStore.deny(widget.manifest)
@@ -856,6 +869,16 @@ final class WidgetRuntime: ObservableObject {
                         for: widget.id
                     )
                 }
+            }
+            // A watch starts with a listing in this process. Until then the
+            // card shows the reading saved before BarShelf last quit, which
+            // knows nothing of the files that arrived since.
+            if widget.manifest.entry.kind == "workflow", !effectiveReadPaths(for: widget).isEmpty,
+               !workflowWatches.isWatching(widgetID: widget.id),
+               let url = try? WidgetEntryResolver.resolve(
+                   directory: widget.directory, main: widget.manifest.entry.main, defaultName: "workflow.json"
+               ), workflows.watchesDirectory(workflowURL: url) {
+                workflowWatches.readWhenShown(widgetID: widget.id)
             }
             // Unsupported entry kinds still load, but the card states why the
             // widget cannot run (clear error instead of a silent blank).
@@ -1642,6 +1665,8 @@ final class WidgetRuntime: ObservableObject {
                 refresh(widget, manual: false)
             }
         }
+        // A dock coming back catches up on folders that changed meanwhile.
+        workflowWatches.refreshMissed()
     }
 
     /// Whether this widget's card is on screen: the shelf is open on its page,
@@ -1660,6 +1685,7 @@ final class WidgetRuntime: ObservableObject {
     /// up to a full refresh interval. Only widgets that actually read the flag
     /// and last ran with it off are refreshed.
     private func refreshWidgetsAwaitingVisibility() {
+        workflowWatches.refreshMissed()
         for widget in widgets where visibilityAwareWidgetIDs.contains(widget.id) {
             guard isCardVisible(widget.id), lastRefreshVisibility[widget.id] == false
             else { continue }
@@ -2782,7 +2808,7 @@ extension WidgetRuntime: WorkflowRefresherHost {
 /// What `WorkflowWatchRegistry` asks when a watched directory changes.
 extension WidgetRuntime: WorkflowWatchRegistryHost {
     func workflowWatchMayRefresh(widgetID: String) -> Bool {
-        scheduler.popupIsOpen && visibleWidgetIDs.contains(widgetID)
+        isCardVisible(widgetID)
     }
 
     func refreshForWorkflowWatch(widgetID: String) {

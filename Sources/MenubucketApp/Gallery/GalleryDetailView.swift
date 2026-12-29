@@ -229,7 +229,7 @@ struct GalleryDetailView: View {
                 }
             }
             if !lines.isEmpty {
-                Text("BarShelf asks you to allow these the first time the widget runs.")
+                Text("If these need your permission, BarShelf asks when you install the widget or before it first runs.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

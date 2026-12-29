@@ -197,6 +197,13 @@ struct OnboardingView: View {
     @State private var addError: String?
     /// Why adding Weather failed, if it did.
     @State private var weatherError: String?
+    /// The everyday widgets still to add, the ones left out, and why adding
+    /// one failed, if it did.
+    @State private var everyday = EverydayWidgets.missing()
+    @State private var everydaySkipped: Set<String> = []
+    @State private var everydayProblems: [EverydayWidgets.Problem] = []
+    /// Weather's block keeps its place under the offer once it asked there.
+    @State private var weatherStaysUp: Bool
     /// Bumped on each Allow: the permission store is not observable.
     @State private var approvals = 0
     /// The step's content and the space it has, to fade the bottom edge
@@ -220,6 +227,7 @@ struct OnboardingView: View {
         self.onFittedHeight = onFittedHeight
         self.finish = finish
         _step = State(initialValue: step)
+        _weatherStaysUp = State(initialValue: runtime.prefs.needsPlace(Self.weatherID))
     }
 
     enum Step: Int, CaseIterable {
@@ -304,18 +312,18 @@ struct OnboardingView: View {
         let widgets = Self.pageOrder(runtime.widgets.filter { $0.id != Self.weatherID }) {
             runtime.prefs.override(for: $0.id)
         }
-        if widgets.contains(where: { PermissionStore.requiresApproval(for: $0.manifest) }) {
-            // Setup reopened after something that asks was added.
-            title(
-                "Choose your widgets",
-                "We added a few widgets to start with. Turn off the ones you don't need. Ones that ask for permission run after you allow them."
-            )
-        } else {
+        title("Choose your widgets", "Pick what the popup starts with. You can change it any time.")
+        everydayOffer
+        // Just added, its city is the one question left: next to the button
+        // that added it, not below every starter.
+        let asksForCity = weatherStaysUp || runtime.prefs.needsPlace(Self.weatherID)
+        if asksForCity { weatherOffer }
+        if !widgets.contains(where: { PermissionStore.requiresApproval(for: $0.manifest) }) {
             // The starters: none asks for anything.
-            title(
-                "Choose your widgets",
-                "The starter widgets below work right away, with nothing to allow. Turn off the ones you don't need."
-            )
+            Text("The starter widgets below work right away, with nothing to allow. Turn off the ones you don't need.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
         VStack(spacing: 0) {
             ForEach(widgets) { widget in
@@ -335,7 +343,7 @@ struct OnboardingView: View {
         }
         .padding(.horizontal, Spacing.s)
         .cardSurface()
-        weatherOffer
+        if !asksForCity { weatherOffer }
         HStack(alignment: .firstTextBaseline) {
             Text("The Gallery has more, ready to add: calendars, world clocks, battery, air quality and system sensors. A pack adds a few at once.")
                 .font(.callout)
@@ -350,12 +358,95 @@ struct OnboardingView: View {
         }
     }
 
+    /// Next event, weather and new downloads, added and allowed with one
+    /// button. Each says what it is allowed to do before it is pressed.
+    @ViewBuilder
+    private var everydayOffer: some View {
+        if !everyday.isEmpty {
+            let chosen = everyday.filter { !everydaySkipped.contains($0.id) }
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Start the popup with your day")
+                    .font(.headline)
+                    .accessibilityAddTraits(.isHeader)
+                    .padding(.top, Spacing.s)
+                    .padding(.bottom, Spacing.xxs)
+                ForEach(everyday) { item in
+                    // A checkbox, not the starters' switch: it only picks
+                    // what the button adds.
+                    Toggle(isOn: Binding(
+                        get: { !everydaySkipped.contains(item.id) },
+                        set: { if $0 { everydaySkipped.remove(item.id) } else { everydaySkipped.insert(item.id) } }
+                    )) {
+                        widgetLabel(item.widget)
+                    }
+                    .toggleStyle(.checkbox)
+                    .padding(.vertical, Spacing.stack)
+                    if let allows = item.allows {
+                        Text(allows.phrases.joined(separator: "\n"))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.leading, Spacing.l)
+                            .padding(.bottom, Spacing.xs)
+                    }
+                    Divider()
+                }
+                HStack(spacing: Spacing.s) {
+                    Text(Self.everydayNote(chosen))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: Spacing.xs)
+                    Button(chosen.contains { $0.allows != nil }
+                           ? String(localized: "Add and Allow") : String(localized: "Add")) {
+                        everydayProblems = EverydayWidgets.add(chosen, to: runtime)
+                        everyday = EverydayWidgets.missing()
+                        approvals += 1
+                    }
+                    .buttonStyle(.glass(.secondary))
+                    .controlSize(.small)
+                    .disabled(chosen.isEmpty)
+                }
+                .padding(.vertical, Spacing.xs)
+            }
+            .padding(.horizontal, Spacing.s)
+            .cardSurface()
+        }
+        // Open Gallery below can add or remove one meanwhile.
+        Color.clear.frame(height: 0)
+            .onChange(of: runtime.widgets.map(\.id)) { _, loaded in
+                everyday = EverydayWidgets.missing()
+                everydayProblems.removeAll { problem in loaded.contains(problem.id) }
+                if runtime.prefs.needsPlace(Self.weatherID) { weatherStaysUp = true }
+            }
+        if !everydayProblems.isEmpty {
+            StatusBanner(tone: .critical, message: everydayProblems.map(\.text).joined(separator: "\n"))
+        }
+    }
+
+    /// What pressing the button means for the chosen widgets.
+    static func everydayNote(_ chosen: [EverydayWidgets.Item]) -> String {
+        guard chosen.contains(where: { $0.allows != nil }) else {
+            return String(localized: "Nothing is added until you press the button. Each one asks on its card before it runs.")
+        }
+        let calendar = chosen.contains { $0.candidate.manifest.permissions?.calendar == true }
+        let folder = chosen.lazy.compactMap { protectedFolder(in: $0.candidate.manifest) }.first
+        let adds = String(localized: "Nothing is added until you press the button. It also allows what is listed.")
+        switch (calendar, folder) {
+        case (true, let folder?):
+            return adds + " " + String(localized: "macOS asks once more for your calendars and your \(folder) folder.")
+        case (true, nil): return adds + " " + String(localized: "macOS asks once more for your calendars.")
+        case (false, let folder?): return adds + " " + String(localized: "macOS asks once more for your \(folder) folder.")
+        case (false, nil): return adds
+        }
+    }
+
     static let weatherID = "dev.barshelf.weather"
 
     /// Weather in one block, in the order it is set up: switched on, its
     /// city (search, or keep the default), then its permission with its own
     /// Allow. Both are optional: left undecided, the card asks for the city
-    /// and the permission instead. Not added, nothing is half set up.
+    /// and the permission instead. Before it is added, `everydayOffer` has it.
     @ViewBuilder
     private var weatherOffer: some View {
         if let weather = runtime.widgets.first(where: { $0.id == Self.weatherID }) {
@@ -396,8 +487,7 @@ struct OnboardingView: View {
             }
             .padding(.horizontal, Spacing.s)
             .cardSurface()
-        } else {
-            let installedButNotLoaded = WidgetInstallFlow.isInstalled(id: Self.weatherID)
+        } else if WidgetInstallFlow.isInstalled(id: Self.weatherID) {
             HStack(spacing: Spacing.xs) {
                 // The tile the widget wears in every list, as the rows
                 // above have theirs (Weather's icon and accent).
@@ -405,19 +495,15 @@ struct OnboardingView: View {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: Spacing.hair) {
                     Text("Weather")
-                    Text(installedButNotLoaded
-                         ? String(localized: "Weather is installed but didn't load. Reinstalling puts back the copy that comes with BarShelf.")
-                         : String(localized: "For your city. It asks before it reaches the weather service."))
+                    Text("Weather is installed but didn't load. Reinstalling puts back the copy that comes with BarShelf.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: Spacing.xs)
-                Button(installedButNotLoaded ? String(localized: "Reinstall Weather") : String(localized: "Add Weather")) {
-                    addWeather(reinstall: installedButNotLoaded)
-                }
-                .buttonStyle(.glass(.secondary))
-                .controlSize(.small)
+                Button("Reinstall Weather") { reinstallWeather() }
+                    .buttonStyle(.glass(.secondary))
+                    .controlSize(.small)
             }
             .padding(.vertical, Spacing.xs)
             .padding(.horizontal, Spacing.s)
@@ -428,30 +514,21 @@ struct OnboardingView: View {
         }
     }
 
-    /// Adds Weather. One already installed is loaded where it is, its page
-    /// and place untouched; `reinstall` replaces an installed copy that
-    /// would not load with the bundled one. A new one goes on the starters'
-    /// page, after them. Its block above then asks for the city.
-    private func addWeather(reinstall: Bool = false) {
+    /// Replaces an installed Weather that would not load with the bundled
+    /// one, its page and place untouched.
+    private func reinstallWeather() {
         weatherError = nil
         do {
-            let installed = WidgetInstallFlow.isInstalled(id: Self.weatherID)
-            if !installed || reinstall {
-                guard let directory = WidgetInstallFlow.bundledWidgetDirectory(named: "weather"),
-                      let candidate = try WidgetInstallFlow.discoverBundledWidget(at: directory).candidates.first
-                else {
-                    weatherError = String(localized: "Weather isn't in this copy of BarShelf. Add it from the Gallery instead.")
-                    return
-                }
-                try WidgetInstallFlow.install(candidate: candidate)
-            }
-            runtime.loadWidgets()
-            guard let widget = runtime.widgets.first(where: { $0.id == Self.weatherID }) else {
-                weatherError = String(localized: "Weather is installed but didn't load. Try Reinstall Weather, or add it from the Gallery.")
+            guard let directory = WidgetInstallFlow.bundledWidgetDirectory(named: "weather"),
+                  let candidate = try WidgetInstallFlow.discoverBundledWidget(at: directory).candidates.first
+            else {
+                weatherError = String(localized: "Weather isn't in this copy of BarShelf. Add it from the Gallery instead.")
                 return
             }
-            if !installed, runtime.prefs.override(for: widget.id)?.group == nil {
-                runtime.prefs.setOverride(group: WidgetRuntime.starterPage, order: 50, size: nil, for: widget.id)
+            try WidgetInstallFlow.install(candidate: candidate)
+            runtime.loadWidgets()
+            if !runtime.widgets.contains(where: { $0.id == Self.weatherID }) {
+                weatherError = String(localized: "Weather is installed but didn't load. Try Reinstall Weather, or add it from the Gallery.")
             }
         } catch {
             weatherError = WidgetInstallFlow.userFacingDescription(of: error)
@@ -752,7 +829,7 @@ struct OnboardingView: View {
             tip("rectangle.on.rectangle", "Swipe with two fingers, press ← →, or click the page name to switch pages.")
             tip("ellipsis.circle", "Use ⋯ at the top of the popup to add widgets, rearrange them (Edit Shelf, ⌘E), or open Settings.")
             tip("textformat.size", "Change the text size in BarShelf ▸ General ▸ Text Size.")
-            tip("hand.raised", "A widget that needs to run a command or reach the network asks first, on its card.")
+            tip("hand.raised", "A widget that needs to run a command or reach the network asks first: when you install it, or on its card.")
         }
         .font(.callout)
         .frame(maxWidth: .infinity, alignment: .leading)

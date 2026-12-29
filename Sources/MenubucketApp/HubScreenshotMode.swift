@@ -94,14 +94,9 @@ enum HubScreenshotMode {
                    size: NSSize(width: OnboardingView.width, height: OnboardingView.maximumHeight),
                    name: "wx-1-onboarding-offer", to: dir)
 
-        step("add Weather in onboarding", clicks: "Add Weather (1 click)") {
-            guard let directory = WidgetInstallFlow.bundledWidgetDirectory(named: "weather"),
-                  let candidate = try? WidgetInstallFlow.discoverBundledWidget(at: directory).candidates.first,
-                  (try? WidgetInstallFlow.install(candidate: candidate)) != nil else { return false }
-            runtime.loadWidgets()
-            if runtime.prefs.override(for: id)?.group == nil {
-                runtime.prefs.setOverride(group: WidgetRuntime.starterPage, order: 50, size: nil, for: id)
-            }
+        step("add Weather in onboarding", clicks: "leave out the other two, Add and Allow (3 clicks)") {
+            guard let item = EverydayWidgets.missing().first(where: { $0.id == id }),
+                  EverydayWidgets.add([item], to: runtime).isEmpty else { return false }
             RunLoop.main.run(until: Date().addingTimeInterval(0.3))
             _ = render(OnboardingView(runtime: runtime, appPrefs: prefs, startAt: .widgets) { _ in },
                        size: NSSize(width: OnboardingView.width, height: OnboardingView.maximumHeight),
@@ -205,7 +200,7 @@ enum HubScreenshotMode {
             return !runtime.prefs.needsPlace(id)
                 && runtime.prefs.settings(for: id)["place"] == .string(place.name)
         }
-        step("allow it and read", clicks: "Allow (1 click)") {
+        step("allow it and read", clicks: "none in the signed app: Add and Allow covered it") {
             let before = runtime.snapshots[id]?.updatedAt ?? .distantPast
             runtime.approvePermissions(widgetID: id)
             runtime.refresh(widgetID: id, manual: true)
@@ -226,7 +221,7 @@ enum HubScreenshotMode {
             }
             return fresh
         }
-        print(String(format: "wx: smoke test %@ in %.1f s of app time (runtime calls, not clicks); a person in onboarding: 4 clicks and 1 bit of typing",
+        print(String(format: "wx: smoke test %@ in %.1f s of app time (runtime calls, not clicks); a person in onboarding: 5 clicks and 1 bit of typing",
                      ok ? "passed" : "FAILED", Date().timeIntervalSince(started)))
         return ok
     }

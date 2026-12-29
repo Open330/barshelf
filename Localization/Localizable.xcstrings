@@ -307,6 +307,16 @@
         }
       }
     },
+    "%@ is installed but didn't load. Reinstall it from its page in the Gallery.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 위젯이 설치되었지만 열리지 않았습니다. 갤러리의 위젯 페이지에서 다시 설치하세요."
+          }
+        }
+      }
+    },
     "%@ is on your shelf": {
       "localizations": {
         "ko": {
@@ -1434,12 +1444,22 @@
         }
       }
     },
-    "A widget that needs to run a command or reach the network asks first, on its card.": {
+    "A widget marked “Will ask to” asks on its card before it runs.": {
       "localizations": {
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "명령을 실행하거나 네트워크에 접근해야 하는 위젯은 먼저 카드에서 허용을 요청합니다."
+            "value": "“요청할 권한”이 적힌 위젯은 실행 전에 자기 카드에서 묻습니다."
+          }
+        }
+      }
+    },
+    "A widget that needs to run a command or reach the network asks first: when you install it, or on its card.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "명령을 실행하거나 네트워크에 접속해야 하는 위젯은 설치할 때나 자기 카드에서 먼저 묻습니다."
           }
         }
       }
@@ -1588,16 +1608,6 @@
         }
       }
     },
-    "Add Weather": {
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "날씨 추가"
-          }
-        }
-      }
-    },
     "Add Widget": {
       "localizations": {
         "ko": {
@@ -1654,6 +1664,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "팝업에 빈 페이지를 추가합니다"
+          }
+        }
+      }
+    },
+    "Add and Allow": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "추가하고 허용"
           }
         }
       }
@@ -2580,16 +2600,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "BarShelf 앱 아이콘, 손쉬운 사용 목록으로 끌어 넣기"
-          }
-        }
-      }
-    },
-    "BarShelf asks you to allow these the first time the widget runs.": {
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "위젯을 처음 실행할 때 BarShelf가 이 권한을 허용할지 묻습니다."
           }
         }
       }
@@ -6910,16 +6920,6 @@
         }
       }
     },
-    "For your city. It asks before it reaches the weather service.": {
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "내 도시의 날씨입니다. 날씨 서비스에 연결하기 전에 먼저 묻습니다."
-          }
-        }
-      }
-    },
     "Forget": {
       "localizations": {
         "ko": {
@@ -7707,6 +7707,16 @@
         }
       }
     },
+    "If these need your permission, BarShelf asks when you install the widget or before it first runs.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "허용이 필요한 항목은 위젯을 설치할 때나 처음 실행하기 전에 BarShelf가 묻습니다."
+          }
+        }
+      }
+    },
     "Immediately": {
       "localizations": {
         "ko": {
@@ -8132,6 +8142,16 @@
         }
       }
     },
+    "Install and Allow": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "설치하고 허용"
+          }
+        }
+      }
+    },
     "Install and Relaunch": {
       "localizations": {
         "ko": {
@@ -8416,6 +8436,27 @@
           "stringUnit": {
             "state": "translated",
             "value": "위젯 설치 중"
+          }
+        }
+      }
+    },
+    "Installing allows this widget to:": {
+      "comment": "Install window: heads the list of permissions",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "설치하면 이 위젯에 다음을 허용합니다:"
+          }
+        }
+      }
+    },
+    "Installing allows what is listed under each widget. You can take it back in Settings ▸ Privacy.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "설치하면 각 위젯 아래에 적힌 내용을 허용합니다. 설정 ▸ 개인정보 보호에서 언제든 취소할 수 있습니다."
           }
         }
       }
@@ -10896,6 +10937,26 @@
         }
       }
     },
+    "Nothing is added until you press the button. Each one asks on its card before it runs.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "버튼을 누르기 전에는 아무것도 추가되지 않습니다. 각 위젯은 실행하기 전에 카드에서 권한을 묻습니다."
+          }
+        }
+      }
+    },
+    "Nothing is added until you press the button. It also allows what is listed.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "버튼을 누르기 전에는 아무것도 추가되지 않습니다. 버튼을 누르면 목록에 적힌 권한도 허용합니다."
+          }
+        }
+      }
+    },
     "Nothing on this Mac answers to that; a click will show the card instead.": {
       "localizations": {
         "ko": {
@@ -11833,6 +11894,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ 권한"
+          }
+        }
+      }
+    },
+    "Pick what the popup starts with. You can change it any time.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "팝업에 처음 보일 위젯을 고르세요. 언제든 바꿀 수 있습니다."
           }
         }
       }
@@ -15711,6 +15782,16 @@
         }
       }
     },
+    "Start the popup with your day": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "하루에 필요한 정보로 팝업 시작하기"
+          }
+        }
+      }
+    },
     "Starts empty. Add apps, folders, and widgets below.": {
       "localizations": {
         "ko": {
@@ -18877,16 +18958,6 @@
         }
       }
     },
-    "We added a few widgets to start with. Turn off the ones you don't need. Ones that ask for permission run after you allow them.": {
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "바로 시작할 수 있도록 기본 위젯을 추가했습니다. 필요 없는 위젯은 끄세요. 권한을 요청하는 위젯은 허용한 뒤에 실행됩니다."
-          }
-        }
-      }
-    },
     "We installed a couple of starter widgets so this popup isn't empty. Browse the gallery for more — like usage meters and OTP codes — or remove the starters anytime.": {
       "extractionState": "stale",
       "localizations": {
@@ -19513,6 +19584,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dock 위에서 두 손가락으로 옆으로 쓸거나, ⌘를 누른 채 스크롤하거나, BarShelf 메뉴에서 프로필을 고를 수도 있습니다."
+          }
+        }
+      }
+    },
+    "You can take this back in Settings ▸ Privacy.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "설정 ▸ 개인정보 보호에서 언제든 취소할 수 있습니다."
           }
         }
       }
@@ -20166,6 +20247,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "macOS에서 BarShelf가 허용되었습니다."
+          }
+        }
+      }
+    },
+    "macOS asks once more for your %@ folder.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 폴더는 macOS가 한 번 더 묻습니다."
+          }
+        }
+      }
+    },
+    "macOS asks once more for your calendars and your %@ folder.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "캘린더와 %@ 폴더는 macOS가 한 번 더 묻습니다."
+          }
+        }
+      }
+    },
+    "macOS asks once more for your calendars.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "캘린더는 macOS가 한 번 더 묻습니다."
           }
         }
       }

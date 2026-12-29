@@ -103,6 +103,49 @@ final class WorkflowWatchRegistryTests: XCTestCase {
         XCTAssertEqual(host.refreshed, ["w"])
     }
 
+    /// New downloads that arrive while the popup is closed must show the next
+    /// time it opens, however fresh the last reading is.
+    func testAChangeWhileHiddenRefreshesOnceTheCardIsOnScreen() throws {
+        host.mayRefresh = false
+        registry.watch(try directory("a"), widgetID: "w")
+        made[0].onChange()
+        made[0].onChange()
+        registry.refreshMissed()
+        XCTAssertTrue(host.refreshed.isEmpty, "still hidden")
+
+        host.mayRefresh = true
+        registry.refreshMissed()
+        registry.refreshMissed()
+        XCTAssertEqual(host.refreshed, ["w"])
+
+        host.mayRefresh = false
+        made[0].onChange()
+        registry.cancel(widgetIDs: ["w"])
+        host.mayRefresh = true
+        registry.refreshMissed()
+        XCTAssertEqual(host.refreshed, ["w"], "a stopped widget has nothing to catch up on")
+    }
+
+    /// After a relaunch the card shows its saved reading and nothing watches
+    /// the folder yet: the first look at the card reads it again, once.
+    func testAFolderNothingWatchedYetIsReadOnceTheCardIsOnScreen() throws {
+        host.mayRefresh = false
+        XCTAssertFalse(registry.isWatching(widgetID: "w"))
+        registry.readWhenShown(widgetID: "w")
+        registry.readWhenShown(widgetID: "gone")
+        registry.refreshMissed()
+        XCTAssertTrue(host.refreshed.isEmpty, "still hidden")
+
+        registry.retain(widgetIDs: ["w"])
+        host.mayRefresh = true
+        registry.refreshMissed()
+        registry.refreshMissed()
+        XCTAssertEqual(host.refreshed, ["w"])
+
+        registry.watch(try directory("a"), widgetID: "w")
+        XCTAssertTrue(registry.isWatching(widgetID: "w"))
+    }
+
     func testTheWatchIsOnTheDirectoryItWasHanded() throws {
         let handed = try directory("a")
         registry.watch(handed, widgetID: "w")
@@ -262,5 +305,29 @@ final class WorkflowWatchRuntimeTests: XCTestCase {
 
         try Data("x".utf8).write(to: watched.appendingPathComponent("new-file"))
         try await wait("the watch to refresh the widget") { rendered().map { $0 > first } ?? false }
+
+        // A relaunch: the saved reading is recent, and no watch saw this file.
+        runtime.popupClosed()
+        let saved = try XCTUnwrap(runtime.snapshots[manifest.id])
+        SnapshotDiskCache().writeNow(saved)
+        try await wait("the reading to be saved") {
+            // The file keeps the time to a coarser step than `Date`.
+            guard let onDisk = SnapshotDiskCache().load(widgetID: manifest.id)?.updatedAt,
+                  let inMemory = saved.updatedAt else { return false }
+            return abs(onDisk.timeIntervalSince(inMemory)) < 1
+        }
+        try Data("y".utf8).write(to: watched.appendingPathComponent("while-quit"))
+        let relaunched = WidgetRuntime(
+            appPrefs: AppPrefs(fileURL: root.appendingPathComponent("workflow-watch-prefs.json")),
+            permissionStore: PermissionStore(fileURL: permissionsURL)
+        )
+        relaunched.loadWidgets()
+        let restored = try XCTUnwrap(relaunched.snapshots[manifest.id]?.updatedAt)
+        try await Task.sleep(nanoseconds: 300_000_000)
+        XCTAssertEqual(relaunched.snapshots[manifest.id]?.updatedAt, restored, "nothing is read while no card shows")
+        relaunched.setDockWidgetIDs([manifest.id])
+        try await wait("the dock to read the folder again") {
+            relaunched.snapshots[manifest.id]?.updatedAt.map { $0 > restored } ?? false
+        }
     }
 }

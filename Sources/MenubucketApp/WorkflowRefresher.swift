@@ -110,6 +110,15 @@ final class WorkflowRefresher {
         workflowDefinitions.retain(fileURLs: fileURLs)
     }
 
+    /// Whether the definition at `workflowURL` has a source that watches its
+    /// directory. The decode is kept for the widget's next refresh.
+    func watchesDirectory(workflowURL: URL) -> Bool {
+        guard let definition = try? workflowDefinitions.load(workflowURL).definition else { return false }
+        return definition.sources.values.contains {
+            $0.use == "fs.directory" && $0.with?.objectValue?["watch"]?.boolValue == true
+        }
+    }
+
     /// Forgets what the widget's alerts last saw.
     func forgetAlerts(widgetID: String) {
         alertStates.forget(widgetID: widgetID)
