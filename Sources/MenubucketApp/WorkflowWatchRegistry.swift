@@ -41,8 +41,9 @@ final class WorkflowWatchRegistry {
     weak var host: WorkflowWatchRegistryHost?
 
     private var watches: [String: WorkflowWatch] = [:]
-    /// Widgets whose directory changed while their card was not on screen:
-    /// what they show is out of date however recent it is.
+    /// Widgets whose directory changed, or may have changed unwatched, while
+    /// their card was not on screen: what they show is out of date however
+    /// recent it is.
     private var missed: Set<String> = []
     private let makeWatch: WatchFactory
 
@@ -83,6 +84,14 @@ final class WorkflowWatchRegistry {
         }
     }
 
+    /// Whether a change in the widget's directory would be noticed.
+    func isWatching(widgetID: String) -> Bool { watches[widgetID] != nil }
+
+    /// Nothing has watched the widget's directory so far, so it may have
+    /// changed since the reading its card shows: read it again once the card
+    /// is on screen.
+    func readWhenShown(widgetID: String) { missed.insert(widgetID) }
+
     /// Refreshes the widgets that are on screen now and missed a change.
     func refreshMissed() {
         guard let host else { return }
@@ -103,6 +112,6 @@ final class WorkflowWatchRegistry {
 
     /// Stops watching for every widget that is gone.
     func retain(widgetIDs liveIDs: Set<String>) {
-        cancel(widgetIDs: Set(watches.keys).subtracting(liveIDs))
+        cancel(widgetIDs: missed.union(watches.keys).subtracting(liveIDs))
     }
 }
