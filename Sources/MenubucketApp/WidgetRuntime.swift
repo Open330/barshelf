@@ -1655,6 +1655,8 @@ final class WidgetRuntime: ObservableObject {
                 refresh(widget, manual: false)
             }
         }
+        // A dock coming back catches up on folders that changed meanwhile.
+        workflowWatches.refreshMissed()
     }
 
     /// Whether this widget's card is on screen: the shelf is open on its page,

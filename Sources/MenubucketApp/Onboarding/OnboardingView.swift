@@ -203,7 +203,7 @@ struct OnboardingView: View {
     @State private var everydaySkipped: Set<String> = []
     @State private var everydayProblems: [EverydayWidgets.Problem] = []
     /// Weather's block keeps its place under the offer once it asked there.
-    @State private var weatherStaysUp = false
+    @State private var weatherStaysUp: Bool
     /// Bumped on each Allow: the permission store is not observable.
     @State private var approvals = 0
     /// The step's content and the space it has, to fade the bottom edge
@@ -227,6 +227,7 @@ struct OnboardingView: View {
         self.onFittedHeight = onFittedHeight
         self.finish = finish
         _step = State(initialValue: step)
+        _weatherStaysUp = State(initialValue: runtime.prefs.needsPlace(Self.weatherID))
     }
 
     enum Step: Int, CaseIterable {
