@@ -6,7 +6,7 @@ final class InstallConsentTests: XCTestCase {
     private func manifest(_ permissions: String) throws -> Manifest {
         try JSONDecoder().decode(Manifest.self, from: Data("""
         {"schemaVersion":1,"id":"dev.test.consent","name":"Consent","version":"1.0.0",
-         "entry":{"type":"workflow","path":"workflow.json"},"permissions":\(permissions)}
+         "entry":{"kind":"workflow"},"permissions":\(permissions)}
         """.utf8))
     }
 

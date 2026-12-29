@@ -7712,7 +7712,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "허락이 필요한 항목은 위젯을 설치할 때나 처음 실행하기 전에 BarShelf가 묻습니다."
+            "value": "허용이 필요한 항목은 위젯을 설치할 때나 처음 실행하기 전에 BarShelf가 묻습니다."
           }
         }
       }
