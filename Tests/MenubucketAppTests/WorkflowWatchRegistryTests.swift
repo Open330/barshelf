@@ -263,6 +263,9 @@ final class WorkflowWatchRuntimeTests: XCTestCase {
 
         let manifest = Manifest(schemaVersion: 1, id: "dev.test.workflow-watch", name: "Watched folder",
                                 entry: .init(kind: "workflow", main: "workflow.json"),
+                                // Fresh for an hour, so an old reading is not
+                                // why the card is read again.
+                                refresh: .init(staleAfterSec: 3600),
                                 permissions: .init(readPaths: [watched.path]))
         let folder = WidgetRuntime.userWidgetsRoot.appendingPathComponent(manifest.id)
         try? FileManager.default.removeItem(at: folder)
@@ -350,6 +353,9 @@ final class WorkflowWatchRuntimeTests: XCTestCase {
 
         let manifest = Manifest(schemaVersion: 1, id: "dev.test.workflow-watch-picked", name: "Picked folder",
                                 entry: .init(kind: "workflow", main: "workflow.json"),
+                                // Fresh for an hour, so an old reading is not
+                                // why the card is read again.
+                                refresh: .init(staleAfterSec: 3600),
                                 settings: [.init(key: "folder", type: "directory")])
         let folder = WidgetRuntime.userWidgetsRoot.appendingPathComponent(manifest.id)
         try? FileManager.default.removeItem(at: folder)
