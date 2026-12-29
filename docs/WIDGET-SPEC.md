@@ -281,6 +281,8 @@ Workflow DSL 상세 계약은 [`docs/WORKFLOW.md`](WORKFLOW.md)를 따른다.
 
 지원 타입은 `string`, `integer`, `boolean`, `enum`, `directory`다. `number`, `select`, `path`는 기존 manifest 호환을 위해 계속 디코딩할 수 있다.
 
+`secret`(0.7.56)은 xbar·SwiftBar 플러그인 위젯(`source.output: "xbar"`)에만 쓰는 비밀번호·토큰 입력이다. 값은 설정 파일이나 내보내기에 들어가지 않고 키체인에 저장되며, 그 플러그인의 환경 변수로만 전달된다. `secret` 설정이 있는 위젯은 민감한 위젯으로 다룬다. 다른 위젯에는 저절로 전달되지 않지만, `permissions.keychain`이 있는 스크립트 위젯은 자기 키체인 값을 읽는 `host.secret.get`으로 읽을 수 있다.
+
 `string` 설정의 `lookup`은 호스트가 주는 입력 도우미다. `"place"`는 도시 검색으로 장소 이름과 `lat`/`lon` 설정을 함께 채운다. `"app"`(0.7.47)은 앱 선택기(열린 앱, 설치된 앱, 응용 프로그램 폴더)를 보여 주고 고른 앱의 번들 ID를 저장한다. 이를 쓰는 위젯은 `minHostVersion`을 `0.7.47` 이상으로 선언한다. `"labelKey"`에 다른 문자열 설정의 키를 주면 그 설정이 앱의 표시 이름이 된다. 비워 두면 고른 앱의 이름을 앱 언어로 보여 주고(메모), 설정 화면은 그 설정을 선택기 아래 "사용자 지정 이름"으로만 보여 준다. 같은 `labelKey`는 `directory` 설정(Finder가 보여 주는 폴더 이름, 다운로드)과 웹사이트 주소 설정(호스트, github.com)에도 쓸 수 있다. 이때 이름 설정의 기본값은 비워 둔다. `lookup`을 모르는 호스트는 일반 텍스트 필드를 보여 준다.
 
 ## 팝업 UX 계약

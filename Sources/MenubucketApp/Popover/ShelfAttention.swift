@@ -20,6 +20,8 @@ final class ShelfAttention: ObservableObject {
         static let dockNeedsAttention = Reasons(rawValue: 1 << 3)
         /// The keyboard extension's last input source switch did not take.
         static let automationNeedsAttention = Reasons(rawValue: 1 << 4)
+        /// The keyboard extension should be on but is not running.
+        static let automationStopped = Reasons(rawValue: 1 << 5)
     }
 
     @Published private(set) var reasons: Reasons = []
@@ -62,6 +64,9 @@ final class ShelfAttention: ObservableObject {
         }
         if reasons.contains(.dockNeedsAttention) {
             lines.append(String(localized: "The Dock needs attention", comment: "Menu bar icon tooltip"))
+        }
+        if reasons.contains(.automationStopped) {
+            lines.append(String(localized: "Your keyboard shortcuts stopped working. Open Automation in Settings.", comment: "Menu bar icon tooltip"))
         }
         if reasons.contains(.automationNeedsAttention) {
             lines.append(String(localized: "Keyboard switching needs attention", comment: "Menu bar icon tooltip"))

@@ -78,9 +78,11 @@ final class VaultBrokerTests: XCTestCase {
             return VaultStatus(account: lock.withLock { accountState }, lastSync: "2026-11-11T00:00:00.000Z", server: "https://vault.example")
         }
         var syncs = 0
+        var syncDelayNs: UInt64 = 0
         func sync(session: String) async throws {
             lock.withLock { syncs += 1 }
             record("sync", listed: false)
+            if syncDelayNs > 0 { try await Task.sleep(nanoseconds: syncDelayNs) }
         }
         func suggestedAccount() async -> (server: String?, email: String?) { ("https://vault.example", "me@example.com") }
         func signIn(_ request: VaultSignIn) async throws -> String {
@@ -373,6 +375,7 @@ final class VaultBrokerTests: XCTestCase {
     func testALateUnlockDoesNotLockTheNextSession() async throws {
         let provider = FakeProvider()
         let broker = makeBroker(provider)
+        broker.syncWithoutListAfter = .milliseconds(20)
         let relocked = expectation(description: "second unlock accepted")
         relocked.assertForOverFulfill = false
         provider.beforeUnlockReturns = { [permission] in
@@ -763,6 +766,7 @@ final class VaultBrokerTests: XCTestCase {
     func testEachUnlockSyncsOnce() async throws {
         let provider = FakeProvider()
         let broker = makeBroker(provider)
+        broker.syncWithoutListAfter = .milliseconds(20)
         try await unlocked(broker)
         // The sync is followed by a status read; a second sync would have
         // been queued, and so run, before that.
@@ -771,6 +775,53 @@ final class VaultBrokerTests: XCTestCase {
         }
         await fulfillment(of: [synced], timeout: 10)
         XCTAssertEqual(provider.lock.withLock { provider.syncs }, 1)
+    }
+
+    /// The first list does not wait for the sync, which can hang on a bad
+    /// network; the sync follows it at once.
+    func testTheFirstListComesBeforeTheSync() async throws {
+        let provider = FakeProvider()
+        provider.syncDelayNs = 60_000_000_000
+        let broker = makeBroker(provider)
+        broker.syncWithoutListAfter = .seconds(600)
+        try await unlocked(broker)
+        let source = await broker.itemsSource(widgetID: "w", permission: permission)
+        XCTAssertEqual(source.objectValue?["state"]?.stringValue, "unlocked")
+        await arrives(provider, "sync")
+        XCTAssertEqual(provider.lock.withLock { provider.seen.filter { $0 == "items" || $0 == "sync" } }, ["items", "sync"])
+        broker.lockAll()
+    }
+
+    /// A copy does not wait for a sync that hangs, and the sync still runs
+    /// afterwards.
+    func testACopyPassesASlowSync() async throws {
+        let provider = FakeProvider()
+        provider.syncDelayNs = 60_000_000_000
+        let broker = makeBroker(provider)
+        broker.syncWithoutListAfter = .seconds(600)
+        broker.syncYieldsAfter = .milliseconds(50)
+        try await unlocked(broker)
+        let handle = try await firstHandle(broker)
+        await arrives(provider, "sync")
+        broker.copy(widgetID: "w", permission: permission, handle: handle, field: .password)
+        let again = provider.arrival("the copy, then the sync again") { seen in
+            seen.firstIndex(of: "value").map { seen[$0...].contains("sync") } ?? false
+        }
+        await fulfillment(of: [again], timeout: 10)
+        XCTAssertEqual(provider.lock.withLock { provider.syncs }, 2)
+        broker.lockAll()
+    }
+
+    /// Locked before the sync's turn: it never runs.
+    func testAWaitingSyncEndsWithItsSession() async throws {
+        let provider = FakeProvider()
+        let broker = makeBroker(provider)
+        broker.syncWithoutListAfter = .milliseconds(100)
+        try await unlocked(broker)
+        broker.lockAll()
+        await arrives(provider, "lock")
+        try await Task.sleep(for: .milliseconds(300))
+        XCTAssertEqual(provider.lock.withLock { provider.syncs }, 0)
     }
 
     /// An unlock that finds the profile signed out turns into a sign-in.

@@ -172,7 +172,7 @@ final class SetupArchiveTests: XCTestCase {
     func testTheMacItselfIsLeftAlone() throws {
         try put(#"{"launchAtLogin":true,"usageCountsEnabled":true,"checkForUpdatesAutomatically":false}"#, "app-prefs.json", in: old)
         try put(#"{"usageCountsEnabled":false}"#, "app-prefs.json", in: new)
-        try put(#"{"source":"remap()","enabled":true}"#, "automation.json", in: old)
+        try put(#"{"source":"remap()","enabled":true,"stopped":true}"#, "automation.json", in: old)
         try put(#"{"mode":"replace","appleDockLayouts":true,"tileSize":40,"appleDockBackup":{"autohide":true},"profiles":[],"activeProfileID":""}"#, "dock.json", in: old)
         _ = try backup(transfer())
         XCTAssertEqual(try json("app-prefs.json", in: new)["launchAtLogin"] as? Bool, false)
@@ -180,6 +180,7 @@ final class SetupArchiveTests: XCTestCase {
         XCTAssertFalse(preferences.usageCountsEnabled)
         XCTAssertTrue(preferences.checkForUpdatesAutomatically)
         let automation = try json("automation.json", in: new)
+        XCTAssertNil(automation["stopped"], "that happened on the other Mac")
         XCTAssertEqual(automation["enabled"] as? Bool, false)
         XCTAssertEqual(automation["source"] as? String, "remap()")
         let dock = try json("dock.json", in: new)

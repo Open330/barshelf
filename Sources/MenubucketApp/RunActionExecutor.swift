@@ -18,6 +18,8 @@ protocol RunActionExecutorHost: AnyObject {
     func reportRunActionFeedback(_ feedback: RuntimeFeedback)
     /// The action asked for a refresh once its command succeeded.
     func refreshAfterRunAction(widgetID: String)
+    /// See `ExecRefresherHost.pluginInputs(for:)`.
+    func pluginInputs(for widget: LoadedWidget) -> PluginInputs?
 }
 
 /// Runs a widget's declarative `run` action: checks its command against the
@@ -79,12 +81,14 @@ final class RunActionExecutor {
         guard let permission = ExecAllowlist.match(
             command: command, permissions: widget.manifest.permissions?.exec
         ) else {
+            // A plugin given a password may have put it in the arguments.
+            let shown = widget.isSensitive ? (command.first ?? "") : command.joined(separator: " ")
             NSLog(
                 "barshelf: BLOCKED run action from %@ — not in permissions.exec allowlist: %@",
-                widgetID, command.joined(separator: " ")
+                widgetID, shown
             )
             auditLog.record("exec.blocked", widgetId: widgetID, detail: [
-                "command": .string(command.joined(separator: " ")),
+                "command": .string(shown),
                 "reason": .string("run action not in permissions.exec allowlist"),
             ])
             host.reportRunActionFeedback(RuntimeFeedback(
@@ -127,7 +131,8 @@ final class RunActionExecutor {
                     execService: execService,
                     widget: widget,
                     command: command,
-                    permission: permission
+                    permission: permission,
+                    inputs: host.pluginInputs(for: widget)
                 )
             }
             guard !Task.isCancelled, callbackGate.accepts(widgetID: widgetID, token: callbackToken),
@@ -143,7 +148,8 @@ final class RunActionExecutor {
                 // snapshot keeps it — no "Cached — refresh failed" badge for
                 // something that was not a refresh.
                 let raw = ErrorText.message(for: error)
-                NSLog("barshelf: run action from %@ failed: %@", widgetID, raw)
+                NSLog("barshelf: run action from %@ failed: %@", widgetID,
+                      widget.isSensitive ? ErrorText.withoutOutput(for: error) : raw)
                 let explanation = ErrorExplainer.explain(raw, context: .action)
                 host.reportRunActionFeedback(RuntimeFeedback(
                     message: Self.actionFailureTitle(title),
@@ -192,7 +198,8 @@ final class RunActionExecutor {
         execService: ExecService,
         widget: LoadedWidget,
         command: [String],
-        permission: Manifest.ExecPermission
+        permission: Manifest.ExecPermission,
+        inputs: PluginInputs? = nil
     ) async -> Result<Data, ExecService.ExecError> {
         let source = widget.manifest.source
         let discover = (command.first == source?.command?.first) ? source?.discover : nil
@@ -203,7 +210,8 @@ final class RunActionExecutor {
             workingDirectory: widget.directory,
             extraEnvironment: ExecRefresher.pluginEnvironment(
                 for: widget.manifest,
-                ExecRefresher.secretEnvironment(for: widget.manifest, permission: permission)
+                ExecRefresher.secretEnvironment(for: widget.manifest, permission: permission),
+                inputs: inputs
             ),
             stdoutLimit: permission.maxOutputBytes ?? ExecService.maxStdoutBytes
         )

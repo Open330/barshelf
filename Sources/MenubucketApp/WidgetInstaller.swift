@@ -99,6 +99,8 @@ enum WidgetInstallFlow {
         guard !source.candidates.contains(where: { $0.url.isFileURL }) else {
             return try await prepare(input: input)
         }
+        // One small file: nothing to show progress for.
+        if case .plugin = source.kind { return try await prepare(input: input) }
 
         var lastError: Error = WidgetInstallFlowError.noDownloadCandidates
         for candidate in source.candidates {
@@ -278,6 +280,7 @@ enum WidgetInstallFlow {
         case nil:
             break
         }
+        if let plugin = error as? XbarPluginInstall.InstallError { return pluginFailure(plugin) }
         if case let .subdirectoryNotFound(folder)? = error as? WidgetDiscovery.DiscoveryError {
             return Failure(
                 cause: String(localized: "The folder “\(folder)” isn’t in this repository."),
@@ -289,6 +292,37 @@ enum WidgetInstallFlow {
         let raw = ErrorText.message(for: error)
         let explanation = ErrorExplainer.explain(raw, context: .install)
         return Failure(cause: explanation.cause, fix: explanation.fix, detail: raw)
+    }
+
+    private static func pluginFailure(_ error: XbarPluginInstall.InstallError) -> Failure {
+        let detail = error.localizedDescription
+        switch error {
+        case .notScript, .notText, .tooLarge:
+            return Failure(
+                cause: String(localized: "That link doesn’t lead to an xbar or SwiftBar plugin."),
+                fix: String(localized: "Open the plugin’s script on GitHub and copy the address of that page."),
+                detail: detail)
+        case .altered:
+            return Failure(
+                cause: String(localized: "This package says it is an xbar or SwiftBar plugin, but its files don’t match that plugin. Nothing was installed."),
+                fix: String(localized: "Install the plugin from its own page on GitHub instead."),
+                detail: detail)
+        case .replacesPlugin:
+            return Failure(
+                cause: String(localized: "This package would replace a plugin you installed with something else. Nothing was changed."),
+                fix: String(localized: "Update the plugin from its own page on GitHub, or remove it before installing this package."),
+                detail: detail)
+        case .streamable:
+            return Failure(
+                cause: String(localized: "This plugin runs all the time and streams its output, which BarShelf doesn’t support."),
+                fix: String(localized: "Look for a version that runs on a schedule."),
+                detail: detail)
+        case .badInterval:
+            return Failure(
+                cause: String(localized: "BarShelf can’t use the refresh time in this plugin’s file name."),
+                fix: String(localized: "Download it, rename it to refresh between every second and once a year (such as name.5m.sh), then run barshelf install with that file in Terminal."),
+                detail: detail)
+        }
     }
 
     private static func noDownload(detail: String?) -> Failure {

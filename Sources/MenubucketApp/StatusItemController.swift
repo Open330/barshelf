@@ -108,6 +108,10 @@ final class StatusItemController: NSObject {
             .receive(on: RunLoop.main)
             .sink { [weak runtime] status in runtime?.attention.set(.automationNeedsAttention, status.needsAttention) }
             .store(in: &cancellables)
+        AutomationController.shared.$stoppedByItself
+            .receive(on: RunLoop.main)
+            .sink { [weak runtime] stopped in runtime?.attention.set(.automationStopped, stopped) }
+            .store(in: &cancellables)
         let dockStore = DockStore.shared
         dockStore.$lastError
             .receive(on: RunLoop.main)

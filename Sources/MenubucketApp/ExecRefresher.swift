@@ -21,6 +21,13 @@ struct ExecRefreshPlan: Equatable {
     var permission: Manifest.ExecPermission
 }
 
+/// What a plugin's settings give it: their values, and its secrets. Read
+/// off the main actor, when the plugin is about to start.
+struct PluginInputs: Sendable {
+    var values: [String: JSONValue]
+    var secret: @Sendable (_ key: String) -> String?
+}
+
 /// The runtime's side of an exec refresh: the main-actor state a refresh
 /// running off it has to ask for. Starting the refresh and applying its
 /// outcome are the runtime's.
@@ -32,6 +39,9 @@ protocol ExecRefresherHost: AnyObject {
     /// What an adapter reads as its settings: the manifest's defaults under
     /// what the user saved.
     func adapterSettings(for widget: LoadedWidget) -> [String: JSONValue]
+    /// What an xbar/SwiftBar plugin's settings hold; nil for other widgets
+    /// and for a plugin without settings.
+    func pluginInputs(for widget: LoadedWidget) -> PluginInputs?
 }
 
 /// Runs one exec (`source.command`) refresh: decides which command runs under
@@ -147,12 +157,14 @@ final class ExecRefresher {
         if let launch {
             execResult = await launch(widget, source, command, permission)
         } else {
+            let inputs = await MainActor.run { self.host?.pluginInputs(for: widget) }
             execResult = await Self.dispatchDirectExec(
                 execService: execService,
                 widget: widget,
                 source: source,
                 command: command,
-                permission: permission
+                permission: permission,
+                inputs: inputs
             )
         }
 
@@ -215,7 +227,8 @@ final class ExecRefresher {
         widget: LoadedWidget,
         source: Manifest.Source,
         command: [String],
-        permission: Manifest.ExecPermission
+        permission: Manifest.ExecPermission,
+        inputs: PluginInputs? = nil
     ) async -> Result<Data, ExecService.ExecError> {
         await execService.run(
             command: command,
@@ -224,7 +237,8 @@ final class ExecRefresher {
             workingDirectory: widget.directory,
             extraEnvironment: pluginEnvironment(
                 for: widget.manifest,
-                secretEnvironment(for: widget.manifest, permission: permission)
+                secretEnvironment(for: widget.manifest, permission: permission),
+                inputs: inputs
             ),
             stdoutLimit: permission.maxOutputBytes ?? ExecService.maxStdoutBytes
         )
@@ -232,11 +246,19 @@ final class ExecRefresher {
 
     // MARK: - xbar / SwiftBar plugins
 
-    /// An xbar/SwiftBar plugin also gets BarShelf's appearance markers, on
-    /// its refresh and on the actions it runs (`XbarPlugin.environment`).
-    nonisolated static func pluginEnvironment(for manifest: Manifest, _ base: [String: String]?) -> [String: String]? {
+    /// An xbar/SwiftBar plugin also gets BarShelf's appearance markers and
+    /// its settings, on its refresh and on the actions it runs
+    /// (`XbarPlugin.environment`).
+    nonisolated static func pluginEnvironment(
+        for manifest: Manifest, _ base: [String: String]?, inputs: PluginInputs? = nil
+    ) -> [String: String]? {
         guard manifest.source?.output == "xbar" else { return base }
-        return (base ?? [:]).merging(XbarPlugin.environment(darkMode: systemIsDark)) { current, _ in current }
+        let settings = inputs.map {
+            XbarPlugin.environment(settings: manifest.settings ?? [], values: $0.values, secret: $0.secret)
+        } ?? [:]
+        return (base ?? [:])
+            .merging(XbarPlugin.environment(darkMode: systemIsDark)) { current, _ in current }
+            .merging(settings) { current, _ in current }
     }
 
     nonisolated static var systemIsDark: Bool {

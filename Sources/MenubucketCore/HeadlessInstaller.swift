@@ -17,6 +17,8 @@ public struct InstallCandidate: Equatable, Sendable {
     public let displayVersion: String?
     /// Path relative to the discovery root (for messages).
     public let relativePath: String
+    /// See `WidgetDiscovery.Candidate.isWrappedPlugin`.
+    public private(set) var isWrappedPlugin = false
 
     public init(
         manifest: Manifest,
@@ -44,6 +46,7 @@ public struct InstallCandidate: Equatable, Sendable {
             displayVersion: discovered.displayVersion,
             relativePath: discovered.relativePath
         )
+        isWrappedPlugin = discovered.isWrappedPlugin
     }
 
     public static func loadWorkflow(
@@ -185,13 +188,16 @@ public enum HeadlessInstaller {
 
     /// An xbar/SwiftBar plugin file: scaffolded into a widget folder in a
     /// staging root, then discovered like any other install.
-    public static func fetchSession(pluginFile: URL) throws -> Session {
+    /// - Parameter origin: where a downloaded plugin came from
+    ///   (`WidgetInstallSource.pluginOrigin`).
+    public static func fetchSession(pluginFile: URL, origin: String? = nil) throws -> Session {
         let staging = FileManager.default.temporaryDirectory
             .appendingPathComponent("barshelf-install-\(UUID().uuidString)", isDirectory: true)
         do {
             try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
-            let scaffold = try XbarPluginInstall.scaffold(pluginFile: pluginFile, into: staging)
-            let discovery = try WidgetDiscovery.discover(under: staging, subdirectory: nil)
+            let scaffold = try XbarPluginInstall.scaffold(pluginFile: pluginFile, into: staging, origin: origin)
+            var discovery = try WidgetDiscovery.discover(under: staging, subdirectory: nil)
+            for index in discovery.candidates.indices { discovery.candidates[index].isWrappedPlugin = true }
             let source = WidgetInstallSource(
                 kind: .archive,
                 downloadCandidates: [pluginFile.standardizedFileURL],
@@ -204,6 +210,22 @@ public enum HeadlessInstaller {
             try? FileManager.default.removeItem(at: staging)
             throw error
         }
+    }
+
+    /// A plugin script downloaded from `source`: staged under its own name,
+    /// then handled as a local plugin file. The file must start with `#!`, so
+    /// a sign-in or error page served in its place is not taken for one.
+    static func fetchSession(pluginData data: Data, fileName: String, source: WidgetInstallSource) throws -> Session {
+        guard data.starts(with: Data("#!".utf8)) else { throw XbarPluginInstall.InstallError.notScript(fileName) }
+        let download = FileManager.default.temporaryDirectory
+            .appendingPathComponent("barshelf-plugin-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: download, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: download) }
+        let file = download.appendingPathComponent(fileName)
+        try data.write(to: file)
+        let staged = try fetchSession(pluginFile: file, origin: source.pluginOrigin)
+        return Session(source: source, stagingRoot: staged.stagingRoot, discovery: staged.discovery,
+                       blockedPluginCommands: staged.blockedPluginCommands)
     }
 
     /// Installs from a local widget directory (e.g. `barshelf install ./my-widget`).
@@ -259,6 +281,11 @@ public enum HeadlessInstaller {
     public static func fetchSession(
         source: WidgetInstallSource
     ) async throws -> Session {
+        if case let .plugin(fileName) = source.kind {
+            guard let address = source.downloadCandidates.first else { throw HeadlessInstallError.noDownloadCandidates }
+            let data = try await download(from: address, limitBytes: XbarPluginInstall.maxPluginBytes)
+            return try fetchSession(pluginData: data, fileName: fileName, source: source)
+        }
         var lastError: Error = HeadlessInstallError.noDownloadCandidates
         for candidate in source.candidates {
             // Subdirectory install: fetch just that folder via the GitHub
@@ -453,6 +480,7 @@ public enum HeadlessInstaller {
         if let reason = candidate.manifest.incompatibility(hostVersion: hostVersion) {
             throw HeadlessInstallError.needsNewerHost(reason)
         }
+        try XbarPluginInstall.verify(candidate.manifest, in: candidate.sourceDirectory)
         // The swap and its ledger record happen under the refresher's lock,
         // so the app's launch refresh never sees the new files without
         // their record.
@@ -460,6 +488,9 @@ public enum HeadlessInstaller {
             if case let .installed(approved) = expecting,
                shownCopy(of: candidate.manifest.id, in: widgetsDir) != approved {
                 throw HeadlessInstallError.changedSinceConfirmation(candidate.manifest.id)
+            }
+            if !candidate.isWrappedPlugin, let installed = installedPackages(in: widgetsDir)[candidate.manifest.id] {
+                try XbarPluginInstall.checkReplacement(of: installed.directory, with: candidate.manifest)
             }
             let installed = try installDirectory(
                 from: candidate.sourceDirectory,
@@ -691,7 +722,7 @@ public enum HeadlessInstaller {
         throw lastError
     }
 
-    public static func download(from url: URL) async throws -> Data {
+    public static func download(from url: URL, limitBytes: Int = maxDownloadBytes) async throws -> Data {
         if url.isFileURL {
             return try readLocalArchive(at: url)
         }
@@ -716,17 +747,17 @@ public enum HeadlessInstaller {
             throw HeadlessInstallError.httpStatus(http.statusCode, url)
         }
         let expected = response.expectedContentLength
-        if expected > Int64(maxDownloadBytes) {
-            throw HeadlessInstallError.downloadTooLarge(limitBytes: maxDownloadBytes)
+        if expected > Int64(limitBytes) {
+            throw HeadlessInstallError.downloadTooLarge(limitBytes: limitBytes)
         }
 
         var data = Data()
         data.reserveCapacity(expected > 0 ? Int(expected) : 1 << 20)
         for try await byte in bytes {
             data.append(byte)
-            if data.count > maxDownloadBytes {
+            if data.count > limitBytes {
                 throw HeadlessInstallError.downloadTooLarge(
-                    limitBytes: maxDownloadBytes
+                    limitBytes: limitBytes
                 )
             }
         }

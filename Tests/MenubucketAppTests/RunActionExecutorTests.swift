@@ -36,6 +36,9 @@ private final class StubHost: RunActionExecutorHost {
     }
 
     func refreshAfterRunAction(widgetID: String) { events.append("refresh:\(widgetID)") }
+
+    var inputs: PluginInputs?
+    func pluginInputs(for widget: LoadedWidget) -> PluginInputs? { inputs }
 }
 
 /// What the executor launched, in place of a process, and what happens

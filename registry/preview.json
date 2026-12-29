@@ -469,6 +469,43 @@
       "homepage": "https://github.com/Open330/barshelf"
     },
     {
+      "id": "dev.barshelf.mac-alerts",
+      "accent": "red",
+      "name": "Mac Alerts",
+      "description": "Notifies you when free disk space runs low, when the CPU has been overloaded for a few minutes, or when the CPU gets hot. Choose which alerts you want and where each limit is; the card shows the current readings. Native readings, no command and no network.",
+      "version": "0.1.0",
+      "minHostVersion": "0.7.53",
+      "author": "barshelf",
+      "icon": "bell.badge",
+      "kind": "workflow",
+      "tags": [
+        "system",
+        "alerts",
+        "notifications",
+        "disk",
+        "cpu",
+        "temperature",
+        "native"
+      ],
+      "category": "System",
+      "readme": "https://github.com/Open330/barshelf/blob/main/widgets/mac-alerts/README.md",
+      "install": {
+        "url": "https://github.com/Open330/barshelf/tree/main/widgets/mac-alerts",
+        "bundled": "mac-alerts"
+      },
+      "permissions": {
+        "exec": [],
+        "system": [
+          "cpu",
+          "disk",
+          "sensors"
+        ],
+        "keychain": false,
+        "notifications": true
+      },
+      "homepage": "https://github.com/Open330/barshelf"
+    },
+    {
       "id": "dev.barshelf.weather",
       "accent": "blue",
       "name": "Weather",

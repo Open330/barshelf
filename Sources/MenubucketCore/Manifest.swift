@@ -500,6 +500,11 @@ public struct Manifest: Codable, Equatable {
         /// manifest's `localizations`, and left out of the permission hash,
         /// so writing or rewording it never asks the user again.
         public var purpose: String?
+        /// The SHA-256 of the script this command is, written when BarShelf
+        /// wraps a plugin (0.7.56). It is part of what the person allows, so
+        /// another script under the same name asks again. Checked at install
+        /// (`XbarPluginInstall.verify`), not before each run.
+        public var contentSHA256: String?
 
         public init(
             command: String,
@@ -507,7 +512,8 @@ public struct Manifest: Codable, Equatable {
             env: [String]? = nil,
             maxOutputBytes: Int? = nil,
             sensitiveOutput: Bool? = nil,
-            purpose: String? = nil
+            purpose: String? = nil,
+            contentSHA256: String? = nil
         ) {
             self.command = command
             self.allowedArgs = allowedArgs
@@ -515,6 +521,7 @@ public struct Manifest: Codable, Equatable {
             self.maxOutputBytes = maxOutputBytes
             self.sensitiveOutput = sensitiveOutput
             self.purpose = purpose
+            self.contentSHA256 = contentSHA256
         }
     }
 
@@ -555,6 +562,10 @@ public struct Manifest: Codable, Equatable {
         /// does not leave the row saying "Notes". Optional.
         public var labelKey: String?
 
+        /// `type: "secret"` (BarShelf 0.7.56), for an xbar/SwiftBar plugin: a
+        /// password or token. The host keeps it in the Keychain, never among
+        /// the saved settings, and gives it only to this widget's plugin.
+        public static let secretType = "secret"
         public static let sensorOptionsSource = "system.sensors"
         public static let placeLookup = "place"
         /// `"app"` (BarShelf 0.7.47) on a text setting: the person chooses an app from a list

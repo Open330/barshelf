@@ -45,6 +45,11 @@ final class InstallErrorWordingTests: XCTestCase {
             HeadlessInstallError.needsNewerHost("Needs BarShelf 9.0 or later"),
             WidgetDiscovery.DiscoveryError.subdirectoryNotFound("widgets/clock"),
             CocoaError(.fileWriteNoPermission),
+            XbarPluginInstall.InstallError.notScript("a.sh"),
+            XbarPluginInstall.InstallError.altered("xbar.a"),
+            XbarPluginInstall.InstallError.replacesPlugin("xbar.a"),
+            XbarPluginInstall.InstallError.streamable("a.sh"),
+            XbarPluginInstall.InstallError.badInterval("a.0s.sh"),
         ]
         for error in errors {
             let failure = WidgetInstallFlow.explainFailure(error)

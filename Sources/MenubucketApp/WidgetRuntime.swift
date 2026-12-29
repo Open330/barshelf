@@ -39,12 +39,13 @@ struct LoadedWidget: Identifiable {
 
     /// Sensitive widgets never log stdout and never cache renders to disk.
     /// A vault or reminders widget always is: its card lists item names or
-    /// the person's reminders.
+    /// the person's reminders. So is one given a password: it may print it.
     var isSensitive: Bool {
         (manifest.permissions?.exec?.contains { $0.sensitiveOutput == true } ?? false)
             || manifest.permissions?.vault != nil
             || manifest.permissions?.reminders == true
             || manifest.permissions?.calendar == true
+            || (manifest.settings?.contains { $0.type == Manifest.Setting.secretType } ?? false)
     }
 }
 
@@ -2355,7 +2356,8 @@ final class WidgetRuntime: ObservableObject {
             }
             scheduler.noteRefreshFailed(widgetID: id)
             recordRefreshFailure(
-                widgetID: id, error: message,
+                widgetID: id,
+                error: widget.isSensitive || sensitiveRenderIDs.contains(id) ? ErrorText.withoutOutput(for: error) : message,
                 startedAt: startedAt, completedAt: completedAt
             )
         }
@@ -2798,6 +2800,37 @@ extension WidgetRuntime: ExecRefresherHost {
 
     func adapterSettings(for widget: LoadedWidget) -> [String: JSONValue] {
         prefs.effectiveSettings(for: widget.manifest, widgetID: widget.id).objectValue ?? [:]
+    }
+
+    func pluginInputs(for widget: LoadedWidget) -> PluginInputs? {
+        guard widget.manifest.source?.output == "xbar", widget.manifest.settings?.isEmpty == false else { return nil }
+        let store = secretStore
+        let id = widget.id
+        return PluginInputs(values: adapterSettings(for: widget)) { key in
+            do { return try store.get(widgetId: id, key: key) } catch {
+                NSLog("barshelf: %@ could not read its %@ from the Keychain: %@", id, key, ErrorText.message(for: error))
+                return nil
+            }
+        }
+    }
+}
+
+// MARK: - Secret settings
+
+/// A `secret` setting's value stays in the Keychain: the settings pane can
+/// ask whether there is one and replace it, not read it.
+extension WidgetRuntime {
+    func hasSecretSetting(widgetID: String, key: String) -> Bool {
+        ((try? secretStore.get(widgetId: widgetID, key: key)) ?? "").isEmpty == false
+    }
+
+    /// Saves a value; an empty one means none.
+    func setSecretSetting(widgetID: String, key: String, value: String) throws {
+        // A field closing with its widget must not put back what removing
+        // the widget just deleted.
+        guard widgets.contains(where: { $0.id == widgetID }), !library.isRemoving(widgetID) else { return }
+        try secretStore.set(widgetId: widgetID, key: key, value: value)
+        refresh(widgetID: widgetID)
     }
 }
 

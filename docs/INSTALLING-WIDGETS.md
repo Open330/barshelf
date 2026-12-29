@@ -59,7 +59,7 @@ barshelf://install?url=https%3A%2F%2Fgithub.com%2Fexample%2Fbarshelf-widgets
 
 1. 팝업의 ⋯ 메뉴 → **Add Widget…** 으로 BarShelf 창의 갤러리를 연다.
 2. 위쪽의 **Install from URL…** 을 누른다.
-3. GitHub URL, `.zip`, `.mbw` URL 중 하나를 붙여 넣는다.
+3. GitHub 저장소, GitHub에 있는 xbar·SwiftBar 플러그인 스크립트(0.7.56부터), `.zip`, `.mbw` URL 중 하나를 붙여 넣는다.
 4. 설치 확인 화면에서 위젯 이름, 버전, 요구 권한을 확인하고 설치한다.
 
 ### 딥링크로 설치

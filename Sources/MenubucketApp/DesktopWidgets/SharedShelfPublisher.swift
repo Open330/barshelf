@@ -29,6 +29,7 @@ final class SharedShelfPublisher {
     private let scheduleRefreshTimeout: (@escaping @MainActor @Sendable () -> Void) -> Void
     private var lastReload: Date?
     private var pendingReload: DispatchWorkItem?
+    private var pendingReloadDue: Date?
     private var lastIndex: SharedShelf.Index?
     /// Thumbnail exports still running, one per widget; a newer publish or a
     /// withdrawal cancels the one before it.
@@ -169,6 +170,16 @@ final class SharedShelfPublisher {
         return try? encoder.encode(timeless)
     }
 
+    /// How long before it turns stale an unchanged reading is written again.
+    /// A reading stays fresh for two of its refresh intervals or more, so the
+    /// next one can be half that time away: waiting for the last 15 minutes
+    /// would let one that refreshes hourly turn stale in between.
+    nonisolated static func rewriteMargin(for snapshot: SharedShelf.Snapshot) -> TimeInterval {
+        guard let staleAfter = snapshot.staleAfter, let updatedAt = snapshot.updatedAt else { return minimumReloadInterval }
+        // A little over half, for a refresh that comes late.
+        return max(minimumReloadInterval, staleAfter.timeIntervalSince(updatedAt) * 0.55)
+    }
+
     /// Whether a render can be skipped: the same as the one written, and
     /// that one is not about to read as old on the desktop. One that shows
     /// files is never skipped: a file can change under the same path, and
@@ -179,7 +190,7 @@ final class SharedShelfPublisher {
               content == last.content
         else { return false }
         guard let staleAfter = last.staleAfter else { return true }
-        return staleAfter.timeIntervalSince(now) > Self.minimumReloadInterval
+        return staleAfter.timeIntervalSince(now) > Self.rewriteMargin(for: snapshot)
     }
 
     var isEnabled: Bool { container != nil }
@@ -329,6 +340,8 @@ final class SharedShelfPublisher {
     private func write(_ snapshot: SharedShelf.Snapshot, to container: URL, source: SharedShelf.Snapshot) {
         do {
             try SharedShelf.writeSnapshot(snapshot, to: container)
+            // What the desktop may still show: the reading being replaced.
+            let shownUntil = written[source.widgetID]?.staleAfter
             if let content = Self.content(of: source) {
                 written[source.widgetID] = (content, source.staleAfter)
             }
@@ -343,7 +356,7 @@ final class SharedShelfPublisher {
                 finishFlush(snapshot.widgetID)
                 return
             }
-            scheduleReload()
+            scheduleReload(before: shownUntil)
         } catch {
             NSLog("barshelf: could not share \(snapshot.widgetID) with widgets: \(error)")
             finishFlush(snapshot.widgetID)
@@ -496,16 +509,23 @@ final class SharedShelfPublisher {
     private func reloadNow() {
         pendingReload?.cancel()
         pendingReload = nil
+        pendingReloadDue = nil
         lastReload = Date()
         reloadTimelines()
     }
 
-    private func scheduleReload(now: Date = Date()) {
-        guard pendingReload == nil else { return }
-        let wait = Self.reloadDelay(lastReload: lastReload, now: now)
+    /// Reloads once the window closes, or a little before `deadline`, when
+    /// the reading now on the desktop turns stale.
+    private func scheduleReload(before deadline: Date? = nil, now: Date = Date()) {
+        let wait = Self.reloadDelay(lastReload: lastReload, now: now, before: deadline)
+        let due = now.addingTimeInterval(wait)
+        if pendingReload != nil, let pendingReloadDue, pendingReloadDue <= due { return }
+        pendingReload?.cancel()
+        pendingReloadDue = due
         let item = DispatchWorkItem { [weak self] in
             guard let self else { return }
             self.pendingReload = nil
+            self.pendingReloadDue = nil
             self.lastReload = Date()
             self.reloadTimelines()
         }
@@ -514,10 +534,13 @@ final class SharedShelfPublisher {
     }
 
     /// How long to wait before the next reload: none if the last was long
-    /// enough ago, otherwise until the window closes.
-    nonisolated static func reloadDelay(lastReload: Date?, now: Date) -> TimeInterval {
+    /// enough ago, otherwise until the window closes. A reading about to turn
+    /// stale does not wait that long; one that already did gains nothing.
+    nonisolated static func reloadDelay(lastReload: Date?, now: Date, before deadline: Date? = nil) -> TimeInterval {
         guard let lastReload else { return 0 }
-        return max(0, minimumReloadInterval - now.timeIntervalSince(lastReload))
+        let wait = max(0, minimumReloadInterval - now.timeIntervalSince(lastReload))
+        guard let deadline, deadline > now else { return wait }
+        return min(wait, max(0, deadline.timeIntervalSince(now) - 30))
     }
 
     /// The group container, when this copy of BarShelf is signed with the

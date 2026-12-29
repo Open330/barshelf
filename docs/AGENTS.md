@@ -153,7 +153,24 @@ name, made executable, plus a `widget.json` with `source.output: "xbar"`,
 `minHostVersion: "0.7.35"`, and one exec permission: the plugin itself, any
 arguments. The plugin's text is read for `<xbar.title>`/`<xbar.version>`
 metadata and never run before the person allows it, like any exec widget.
-Plugin URLs are not installed directly; download the file first.
+From 0.7.56 a plugin's GitHub address works too, in the app's **Install from
+URL…** and in `barshelf install`: the page of the script
+(`https://github.com/matryer/xbar-plugins/blob/main/…/name.5m.sh`) or its raw
+address. Only that one file is downloaded; it must start with `#!`. For a
+plugin on another site, download the file first. Its folder is
+`xbar.<name>-<hash>`, the hash of `owner/repo/path`, so two authors' plugins of
+one name stay two widgets; the same file from another branch updates the first. The address of
+one commit (`/blob/<sha>/…`, a gist's Raw button) is a widget of its own, and
+the permission text shows the commit: GitHub serves forks' commits under the
+original repository too.
+
+**A changed plugin asks again** (0.7.56): the exec permission records the
+script's SHA-256 (`contentSHA256`), so installing a different script over an
+allowed one needs a new approval. Editing the installed file by hand does not. A package that
+carries `contentSHA256` but is not exactly what BarShelf makes from that script
+(another script, extra files, changed settings) is refused; leave the field out
+of a `widget.json` you write. Nor does a package replace an
+installed plugin with another script: update it from its own file or address.
 
 **File name → interval**: the segment before the extension, `<n>ms|s|m|h|d`
 (`cpu.10s.sh` = 10 s, `a.500ms.sh` = 0.5 s, subject to BarShelf's own minimum
@@ -185,8 +202,19 @@ separator, `-----` one inside a submenu. At most 400 lines are read.
 | `tooltip` | Hover text. |
 | ANSI colour codes | Stripped. |
 | Fixed-width text | `font=` naming a fixed-width face (Courier, Menlo, Monaco, anything with "mono") draws the line in the code face on one line, sized so the widest such line of the list fits; other faces are ignored. `trim=false` keeps the line's leading spaces. |
-| **Not supported** (ignored) | `size`, `length`, `ansi`, `image`, `templateImage`, `alternate`, `dropdown`, `checked`, `key`, `md`, `sfcolor`, `sfconfig`, `sfsize`, `symbolize`, `badge`, `webview`, `webvieww`, `webviewh`, `shortcut`; xbar `<xbar.var>` user variables; SwiftBar `<swiftbar.schedule>`, refresh on wake/hide flags and other `<swiftbar.*>` options. |
+| **Not supported** (ignored) | `size`, `length`, `ansi`, `image`, `templateImage`, `alternate`, `dropdown`, `checked`, `key`, `md`, `sfcolor`, `sfconfig`, `sfsize`, `symbolize`, `badge`, `webview`, `webvieww`, `webviewh`, `shortcut`; SwiftBar `<swiftbar.schedule>`, refresh on wake/hide flags and other `<swiftbar.*>` options. |
 | **Refused at install** | Streaming plugins (`<swiftbar.type>streamable</swiftbar.type>`). |
+
+**Variables** (0.7.56): each `<xbar.var>type(NAME=default): description</xbar.var>`
+becomes a setting of the widget and reaches the plugin as the environment
+variable `NAME`, on refreshes and actions. `string`, `number`, `boolean` and
+`select … [a, b]` map to `string`, `number`, `boolean` and `enum`. A `string`
+whose name says it is a credential (`TOKEN`, `KEY`, `SECRET`, `PASSWORD`, `AUTH`,
+`PIN`, `WEBHOOK_URL`…) becomes a `secret`: the person types it in the widget's settings, BarShelf keeps it in the
+Keychain, its default is dropped, and the plugin is marked `sensitiveOutput`
+(readings not kept on disk, no desktop widget). Names every command already gets (`PATH`,
+`HOME`, `LC_*`, `DYLD_*`, `BARSHELF*`…) are ignored, and at most 40 are read. A
+plugin with variables needs `minHostVersion: "0.7.56"`.
 
 `bash=` takes precedence over `href=` on the same line. Plugins see
 `BARSHELF=1`, `XBARDarkMode=true|false` and `OS_APPEARANCE=Light|Dark` on
@@ -206,7 +234,7 @@ shape):
 ```jsonc
 {
   "key": "folder",         // identifier used in ${settings.folder}
-  "type": "directory",     // e.g. "string" | "integer" | "number" | "boolean" | "enum" | "directory"
+  "type": "directory",     // e.g. "string" | "integer" | "number" | "boolean" | "enum" | "directory" | "secret" (plugins only, §4A)
   "title": "Folder",       // label shown in settings UI (label also accepted)
   "options": ["a", "b"],   // for enum types
   "min": 1, "max": 48,     // numeric bounds

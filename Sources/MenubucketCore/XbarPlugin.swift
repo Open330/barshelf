@@ -530,7 +530,7 @@ public enum XbarPlugin {
     /// (`type`, `schedule`, …), prefixed `swiftbar.`.
     public static func metadata(script: String) -> [String: String] {
         var out: [String: String] = [:]
-        let pattern = #"<(xbar|bitbar|swiftbar)\.([A-Za-z.]+)>(.*?)</\1\.\2>"#
+        let pattern = #"<(xbar|bitbar|swiftbar)\.([A-Za-z.]+)>(.{0,1000}?)</\1\.\2>"#
         guard let regex = try? NSRegularExpression(pattern: pattern) else { return out }
         let ns = script as NSString
         for match in regex.matches(in: script, range: NSRange(location: 0, length: min(ns.length, 64 * 1024))) {

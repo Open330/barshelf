@@ -177,7 +177,7 @@ final class RegistryTests: XCTestCase {
             .appendingPathComponent("registry/preview.json")
         let (index, warnings) = try RegistryIndex.parse(Data(contentsOf: sample))
         XCTAssertEqual(index.schemaVersion, 1)
-        XCTAssertEqual(index.widgets.count, 45)
+        XCTAssertEqual(index.widgets.count, 46)
         XCTAssertTrue(warnings.isEmpty, "\(warnings)")
         XCTAssertEqual(
             Set(index.widgets.compactMap(\.kind)),

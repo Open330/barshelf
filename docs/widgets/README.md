@@ -71,6 +71,12 @@ Silicon HID sensor plane as a fallback.
 Both widgets can show a live value in the menu bar — turn it on in the widget's
 **Settings → Menu Bar**.
 
+### Mac Alerts
+
+A notification when disk space runs low, the CPU stays overloaded for a few
+minutes, or your Mac gets hot. Pick the alerts and set each limit in the
+widget's settings. [When it notifies](../../widgets/mac-alerts/README.md).
+
 ### Keep Awake
 
 Keep the Mac awake for 1, 2 or 4 hours or until a set time — never

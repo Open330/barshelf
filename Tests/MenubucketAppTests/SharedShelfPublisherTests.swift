@@ -108,12 +108,45 @@ final class SharedShelfPublisherTests: XCTestCase {
         XCTAssertEqual(writtenAt(), start.addingTimeInterval(nearStale))
     }
 
+    /// The same reading at every refresh never turns stale before the next
+    /// one, whatever the interval, even when refreshes come a little late.
+    func testAnUnchangedReadingNeverTurnsStaleBetweenRefreshes() throws {
+        for interval: TimeInterval in [60, 600, 890, 900, 1800, 3600, 10800] {
+            let container = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            defer { try? FileManager.default.removeItem(at: container) }
+            let publisher = SharedShelfPublisher(container: container, reload: {}, placementProbe: nil)
+            publisher.publishIndex([.init(id: "sys", name: "System")])
+            let start = Date(timeIntervalSince1970: Date().timeIntervalSince1970.rounded(.down))
+            let step = (interval * 1.02).rounded(.up)
+            for turn in 0..<40 {
+                let now = start.addingTimeInterval(Double(turn) * step)
+                publisher.publish(.init(widgetID: "sys", name: "System", viewTree: UINode(type: "text", text: "same"),
+                                        updatedAt: now, staleAfter: SharedShelf.staleAfter(updatedAt: now, interval: interval)),
+                                  now: now)
+                let staleAfter = try XCTUnwrap(SharedShelf.readSnapshot(widgetID: "sys", from: container)?.staleAfter)
+                XCTAssertGreaterThan(staleAfter, now.addingTimeInterval(step), "every \(interval) s, turn \(turn)")
+            }
+        }
+    }
+
     /// macOS budgets widget reloads; changes inside 15 minutes wait.
     func testReloadsAreAtLeastFifteenMinutesApart() {
         let now = Date()
         XCTAssertEqual(SharedShelfPublisher.reloadDelay(lastReload: nil, now: now), 0)
         XCTAssertEqual(SharedShelfPublisher.reloadDelay(lastReload: now.addingTimeInterval(-60), now: now), 14 * 60, accuracy: 0.001)
         XCTAssertEqual(SharedShelfPublisher.reloadDelay(lastReload: now.addingTimeInterval(-3600), now: now), 0)
+    }
+
+    /// A reading on the desktop is replaced before it turns stale.
+    func testAReadingAboutToTurnStaleDoesNotWaitForTheWindow() {
+        let now = Date()
+        func delay(_ staleIn: TimeInterval) -> TimeInterval {
+            SharedShelfPublisher.reloadDelay(lastReload: now.addingTimeInterval(-60), now: now, before: now.addingTimeInterval(staleIn))
+        }
+        XCTAssertEqual(delay(3600), 14 * 60, accuracy: 0.001)
+        XCTAssertEqual(delay(600), 570, accuracy: 0.001)
+        XCTAssertEqual(delay(10), 0)
+        XCTAssertEqual(delay(-10), 14 * 60, accuracy: 0.001, "already stale: the budget counts again")
     }
 
     /// A test or dev build without the App Group writes nothing, so macOS
