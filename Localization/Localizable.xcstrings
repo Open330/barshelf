@@ -8441,6 +8441,7 @@
       }
     },
     "Installing allows this widget to:": {
+      "comment": "Install window: heads the list of permissions",
       "localizations": {
         "ko": {
           "stringUnit": {
