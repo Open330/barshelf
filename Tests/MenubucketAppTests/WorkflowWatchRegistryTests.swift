@@ -311,7 +311,10 @@ final class WorkflowWatchRuntimeTests: XCTestCase {
         let saved = try XCTUnwrap(runtime.snapshots[manifest.id])
         SnapshotDiskCache().writeNow(saved)
         try await wait("the reading to be saved") {
-            SnapshotDiskCache().load(widgetID: manifest.id)?.updatedAt == saved.updatedAt
+            // The file keeps the time to a coarser step than `Date`.
+            guard let onDisk = SnapshotDiskCache().load(widgetID: manifest.id)?.updatedAt,
+                  let inMemory = saved.updatedAt else { return false }
+            return abs(onDisk.timeIntervalSince(inMemory)) < 1
         }
         try Data("y".utf8).write(to: watched.appendingPathComponent("while-quit"))
         let relaunched = WidgetRuntime(
