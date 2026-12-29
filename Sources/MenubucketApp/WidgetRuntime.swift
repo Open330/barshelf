@@ -873,7 +873,7 @@ final class WidgetRuntime: ObservableObject {
             // A watch starts with a listing in this process. Until then the
             // card shows the reading saved before BarShelf last quit, which
             // knows nothing of the files that arrived since.
-            if widget.manifest.entry.kind == "workflow", widget.manifest.permissions?.readPaths?.isEmpty == false,
+            if widget.manifest.entry.kind == "workflow", !effectiveReadPaths(for: widget).isEmpty,
                !workflowWatches.isWatching(widgetID: widget.id),
                let url = try? WidgetEntryResolver.resolve(
                    directory: widget.directory, main: widget.manifest.entry.main, defaultName: "workflow.json"
