@@ -307,6 +307,16 @@
         }
       }
     },
+    "%@ is installed but didn't load. Remove it in Settings and add it again from the Gallery.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 위젯이 설치되었지만 열리지 않았습니다. 설정에서 제거한 다음 갤러리에서 다시 추가하세요."
+          }
+        }
+      }
+    },
     "%@ is on your shelf": {
       "localizations": {
         "ko": {
@@ -1714,26 +1724,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "입력 중에 단축키가 실행되지 않도록 ⌘, ⌥ 또는 ⌃를 추가하세요."
-          }
-        }
-      }
-    },
-    "Adding allows what is listed.": {
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "추가하면 목록에 적힌 권한을 허용합니다."
-          }
-        }
-      }
-    },
-    "Adding allows what is listed. macOS also asks once before BarShelf reads your calendars or Downloads folder.": {
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "추가하면 목록에 적힌 권한을 허용합니다. BarShelf가 캘린더나 다운로드 폴더를 읽기 전에 macOS도 한 번 묻습니다."
           }
         }
       }
@@ -6071,16 +6061,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "각 미터는 숫자 필드의 값을 읽고 최댓값에 도달하면 가득 찹니다."
-          }
-        }
-      }
-    },
-    "Each one asks on its card before it runs.": {
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "각 위젯은 실행하기 전에 카드에서 권한을 묻습니다."
           }
         }
       }
@@ -10956,6 +10936,26 @@
         }
       }
     },
+    "Nothing is added until you press the button. Each one asks on its card before it runs.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "버튼을 누르기 전에는 아무것도 추가되지 않습니다. 각 위젯은 실행하기 전에 카드에서 권한을 묻습니다."
+          }
+        }
+      }
+    },
+    "Nothing is added until you press the button. It also allows what is listed.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "버튼을 누르기 전에는 아무것도 추가되지 않습니다. 버튼을 누르면 목록에 적힌 권한도 허용합니다."
+          }
+        }
+      }
+    },
     "Nothing on this Mac answers to that; a click will show the card instead.": {
       "localizations": {
         "ko": {
@@ -11893,6 +11893,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ 권한"
+          }
+        }
+      }
+    },
+    "Pick what the popup starts with. You can change it any time.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "팝업에 처음 보일 위젯을 고르세요. 언제든 바꿀 수 있습니다."
           }
         }
       }
@@ -18947,16 +18957,6 @@
         }
       }
     },
-    "We added a few widgets to start with. Turn off the ones you don't need. Ones that ask for permission run after you allow them.": {
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "바로 시작할 수 있도록 기본 위젯을 추가했습니다. 필요 없는 위젯은 끄세요. 권한을 요청하는 위젯은 허용한 뒤에 실행됩니다."
-          }
-        }
-      }
-    },
     "We installed a couple of starter widgets so this popup isn't empty. Browse the gallery for more — like usage meters and OTP codes — or remove the starters anytime.": {
       "extractionState": "stale",
       "localizations": {
@@ -20246,6 +20246,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "macOS에서 BarShelf가 허용되었습니다."
+          }
+        }
+      }
+    },
+    "macOS asks once more for your %@ folder.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 폴더는 macOS가 한 번 더 묻습니다."
+          }
+        }
+      }
+    },
+    "macOS asks once more for your calendars and your %@ folder.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "캘린더와 %@ 폴더는 macOS가 한 번 더 묻습니다."
+          }
+        }
+      }
+    },
+    "macOS asks once more for your calendars.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "캘린더는 macOS가 한 번 더 묻습니다."
           }
         }
       }

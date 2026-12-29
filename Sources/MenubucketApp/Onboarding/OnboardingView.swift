@@ -309,20 +309,19 @@ struct OnboardingView: View {
         let widgets = Self.pageOrder(runtime.widgets.filter { $0.id != Self.weatherID }) {
             runtime.prefs.override(for: $0.id)
         }
-        if widgets.contains(where: { PermissionStore.requiresApproval(for: $0.manifest) }) {
-            // Setup reopened after something that asks was added.
-            title(
-                "Choose your widgets",
-                "We added a few widgets to start with. Turn off the ones you don't need. Ones that ask for permission run after you allow them."
-            )
-        } else {
-            // The starters: none asks for anything.
-            title(
-                "Choose your widgets",
-                "The starter widgets below work right away, with nothing to allow. Turn off the ones you don't need."
-            )
-        }
+        title("Choose your widgets", "Pick what the popup starts with. You can change it any time.")
         everydayOffer
+        // Just added, its city is the one question left: next to the button
+        // that added it, not below every starter.
+        let asksForCity = runtime.prefs.needsPlace(Self.weatherID)
+        if asksForCity { weatherOffer }
+        if !widgets.contains(where: { PermissionStore.requiresApproval(for: $0.manifest) }) {
+            // The starters: none asks for anything.
+            Text("The starter widgets below work right away, with nothing to allow. Turn off the ones you don't need.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
         VStack(spacing: 0) {
             ForEach(widgets) { widget in
                 let isOn = !runtime.prefs.isDisabled(widget.id)
@@ -341,7 +340,7 @@ struct OnboardingView: View {
         }
         .padding(.horizontal, Spacing.s)
         .cardSurface()
-        weatherOffer
+        if !asksForCity { weatherOffer }
         HStack(alignment: .firstTextBaseline) {
             Text("The Gallery has more, ready to add: calendars, world clocks, battery, air quality and system sensors. A pack adds a few at once.")
                 .font(.callout)
@@ -369,12 +368,16 @@ struct OnboardingView: View {
                     .padding(.top, Spacing.s)
                     .padding(.bottom, Spacing.xxs)
                 ForEach(everyday) { item in
-                    switchRow(isOn: Binding(
+                    // A checkbox, not the starters' switch: it only picks
+                    // what the button adds.
+                    Toggle(isOn: Binding(
                         get: { !everydaySkipped.contains(item.id) },
                         set: { if $0 { everydaySkipped.remove(item.id) } else { everydaySkipped.insert(item.id) } }
                     )) {
                         widgetLabel(item.widget)
                     }
+                    .toggleStyle(.checkbox)
+                    .padding(.vertical, Spacing.stack)
                     if let allows = item.allows {
                         Text(allows.phrases.joined(separator: "\n"))
                             .font(.caption)
@@ -406,6 +409,9 @@ struct OnboardingView: View {
             .padding(.horizontal, Spacing.s)
             .cardSurface()
         }
+        // Open Gallery below can add or remove one meanwhile.
+        Color.clear.frame(height: 0)
+            .onChange(of: runtime.widgets.map(\.id)) { everyday = EverydayWidgets.missing() }
         if !everydayProblems.isEmpty {
             StatusBanner(tone: .critical, message: everydayProblems.joined(separator: "\n"))
         }
@@ -414,14 +420,18 @@ struct OnboardingView: View {
     /// What pressing the button means for the chosen widgets.
     static func everydayNote(_ chosen: [EverydayWidgets.Item]) -> String {
         guard chosen.contains(where: { $0.allows != nil }) else {
-            return String(localized: "Each one asks on its card before it runs.")
+            return String(localized: "Nothing is added until you press the button. Each one asks on its card before it runs.")
         }
-        let macOSAsks = chosen.contains {
-            $0.candidate.manifest.permissions?.calendar == true || protectedFolder(in: $0.candidate.manifest) != nil
+        let calendar = chosen.contains { $0.candidate.manifest.permissions?.calendar == true }
+        let folder = chosen.lazy.compactMap { protectedFolder(in: $0.candidate.manifest) }.first
+        let adds = String(localized: "Nothing is added until you press the button. It also allows what is listed.")
+        switch (calendar, folder) {
+        case (true, let folder?):
+            return adds + " " + String(localized: "macOS asks once more for your calendars and your \(folder) folder.")
+        case (true, nil): return adds + " " + String(localized: "macOS asks once more for your calendars.")
+        case (false, let folder?): return adds + " " + String(localized: "macOS asks once more for your \(folder) folder.")
+        case (false, nil): return adds
         }
-        return macOSAsks
-            ? String(localized: "Adding allows what is listed. macOS also asks once before BarShelf reads your calendars or Downloads folder.")
-            : String(localized: "Adding allows what is listed.")
     }
 
     static let weatherID = "dev.barshelf.weather"

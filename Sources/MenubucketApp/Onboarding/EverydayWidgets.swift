@@ -41,6 +41,7 @@ enum EverydayWidgets {
     /// them at the top of the starters' page. Returns what went wrong.
     static func add(_ items: [Item], to runtime: WidgetRuntime) -> [String] {
         var problems: [String] = []
+        var added: [Item] = []
         for item in items where !WidgetInstallFlow.isInstalled(id: item.id) {
             do {
                 try WidgetInstallFlow.install(candidate: item.candidate)
@@ -48,6 +49,7 @@ enum EverydayWidgets {
                 problems.append("\(item.widget.displayName): \(WidgetInstallFlow.userFacingDescription(of: error))")
                 continue
             }
+            added.append(item)
             if item.allows != nil { runtime.allowInstalled(item.candidate.manifest) }
             if runtime.prefs.override(for: item.id)?.group == nil {
                 let size = names.first { $0.name == item.widget.directory.lastPathComponent }?.size
@@ -55,6 +57,9 @@ enum EverydayWidgets {
             }
         }
         runtime.loadWidgets()
+        for item in added where !runtime.widgets.contains(where: { $0.id == item.id }) {
+            problems.append(String(localized: "\(item.widget.displayName) is installed but didn't load. Remove it in Settings and add it again from the Gallery."))
+        }
         return problems
     }
 }
