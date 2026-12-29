@@ -201,7 +201,9 @@ struct OnboardingView: View {
     /// one failed, if it did.
     @State private var everyday = EverydayWidgets.missing()
     @State private var everydaySkipped: Set<String> = []
-    @State private var everydayProblems: [String] = []
+    @State private var everydayProblems: [EverydayWidgets.Problem] = []
+    /// Weather's block keeps its place under the offer once it asked there.
+    @State private var weatherStaysUp = false
     /// Bumped on each Allow: the permission store is not observable.
     @State private var approvals = 0
     /// The step's content and the space it has, to fade the bottom edge
@@ -313,7 +315,7 @@ struct OnboardingView: View {
         everydayOffer
         // Just added, its city is the one question left: next to the button
         // that added it, not below every starter.
-        let asksForCity = runtime.prefs.needsPlace(Self.weatherID)
+        let asksForCity = weatherStaysUp || runtime.prefs.needsPlace(Self.weatherID)
         if asksForCity { weatherOffer }
         if !widgets.contains(where: { PermissionStore.requiresApproval(for: $0.manifest) }) {
             // The starters: none asks for anything.
@@ -411,9 +413,13 @@ struct OnboardingView: View {
         }
         // Open Gallery below can add or remove one meanwhile.
         Color.clear.frame(height: 0)
-            .onChange(of: runtime.widgets.map(\.id)) { everyday = EverydayWidgets.missing() }
+            .onChange(of: runtime.widgets.map(\.id)) { _, loaded in
+                everyday = EverydayWidgets.missing()
+                everydayProblems.removeAll { problem in loaded.contains(problem.id) }
+                if runtime.prefs.needsPlace(Self.weatherID) { weatherStaysUp = true }
+            }
         if !everydayProblems.isEmpty {
-            StatusBanner(tone: .critical, message: everydayProblems.joined(separator: "\n"))
+            StatusBanner(tone: .critical, message: everydayProblems.map(\.text).joined(separator: "\n"))
         }
     }
 

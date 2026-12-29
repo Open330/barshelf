@@ -14,7 +14,7 @@ extension DirectoryWatcher: WorkflowWatch {}
 @MainActor
 protocol WorkflowWatchRegistryHost: AnyObject {
     /// Whether a change seen now is worth a refresh: the widget's card is
-    /// on the open shelf.
+    /// on screen.
     func workflowWatchMayRefresh(widgetID: String) -> Bool
     /// An automatic refresh of the widget, as any other trigger asks for one.
     func refreshForWorkflowWatch(widgetID: String)
@@ -41,6 +41,9 @@ final class WorkflowWatchRegistry {
     weak var host: WorkflowWatchRegistryHost?
 
     private var watches: [String: WorkflowWatch] = [:]
+    /// Widgets whose directory changed while their card was not on screen:
+    /// what they show is out of date however recent it is.
+    private var missed: Set<String> = []
     private let makeWatch: WatchFactory
 
     /// - Parameter makeWatch: Nil is a `DirectoryWatcher` on the authorized
@@ -68,13 +71,24 @@ final class WorkflowWatchRegistry {
         watches[widgetID]?.cancel()
         do {
             watches[widgetID] = try makeWatch(directory) { [weak self] in
-                guard let host = self?.host,
-                      host.workflowWatchMayRefresh(widgetID: widgetID)
-                else { return }
+                guard let self, let host = self.host else { return }
+                guard host.workflowWatchMayRefresh(widgetID: widgetID) else {
+                    self.missed.insert(widgetID)
+                    return
+                }
                 host.refreshForWorkflowWatch(widgetID: widgetID)
             }
         } catch {
             NSLog("barshelf: workflow watch unavailable for \(directory.path): \(error)")
+        }
+    }
+
+    /// Refreshes the widgets that are on screen now and missed a change.
+    func refreshMissed() {
+        guard let host else { return }
+        for id in missed.sorted() where host.workflowWatchMayRefresh(widgetID: id) {
+            missed.remove(id)
+            host.refreshForWorkflowWatch(widgetID: id)
         }
     }
 
@@ -84,6 +98,7 @@ final class WorkflowWatchRegistry {
     /// disabled widget never came.
     func cancel(widgetIDs: Set<String>) {
         for id in widgetIDs { watches.removeValue(forKey: id)?.cancel() }
+        missed.subtract(widgetIDs)
     }
 
     /// Stops watching for every widget that is gone.

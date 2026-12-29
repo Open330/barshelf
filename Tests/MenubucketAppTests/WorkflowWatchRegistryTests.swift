@@ -103,6 +103,29 @@ final class WorkflowWatchRegistryTests: XCTestCase {
         XCTAssertEqual(host.refreshed, ["w"])
     }
 
+    /// New downloads that arrive while the popup is closed must show the next
+    /// time it opens, however fresh the last reading is.
+    func testAChangeWhileHiddenRefreshesOnceTheCardIsOnScreen() throws {
+        host.mayRefresh = false
+        registry.watch(try directory("a"), widgetID: "w")
+        made[0].onChange()
+        made[0].onChange()
+        registry.refreshMissed()
+        XCTAssertTrue(host.refreshed.isEmpty, "still hidden")
+
+        host.mayRefresh = true
+        registry.refreshMissed()
+        registry.refreshMissed()
+        XCTAssertEqual(host.refreshed, ["w"])
+
+        host.mayRefresh = false
+        made[0].onChange()
+        registry.cancel(widgetIDs: ["w"])
+        host.mayRefresh = true
+        registry.refreshMissed()
+        XCTAssertEqual(host.refreshed, ["w"], "a stopped widget has nothing to catch up on")
+    }
+
     func testTheWatchIsOnTheDirectoryItWasHanded() throws {
         let handed = try directory("a")
         registry.watch(handed, widgetID: "w")

@@ -307,12 +307,12 @@
         }
       }
     },
-    "%@ is installed but didn't load. Remove it in Settings and add it again from the Gallery.": {
+    "%@ is installed but didn't load. Reinstall it from its page in the Gallery.": {
       "localizations": {
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 위젯이 설치되었지만 열리지 않았습니다. 설정에서 제거한 다음 갤러리에서 다시 추가하세요."
+            "value": "%@ 위젯이 설치되었지만 열리지 않았습니다. 갤러리의 위젯 페이지에서 다시 설치하세요."
           }
         }
       }

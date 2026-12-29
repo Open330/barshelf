@@ -1673,6 +1673,7 @@ final class WidgetRuntime: ObservableObject {
     /// up to a full refresh interval. Only widgets that actually read the flag
     /// and last ran with it off are refreshed.
     private func refreshWidgetsAwaitingVisibility() {
+        workflowWatches.refreshMissed()
         for widget in widgets where visibilityAwareWidgetIDs.contains(widget.id) {
             guard isCardVisible(widget.id), lastRefreshVisibility[widget.id] == false
             else { continue }
@@ -2795,7 +2796,7 @@ extension WidgetRuntime: WorkflowRefresherHost {
 /// What `WorkflowWatchRegistry` asks when a watched directory changes.
 extension WidgetRuntime: WorkflowWatchRegistryHost {
     func workflowWatchMayRefresh(widgetID: String) -> Bool {
-        scheduler.popupIsOpen && visibleWidgetIDs.contains(widgetID)
+        isCardVisible(widgetID)
     }
 
     func refreshForWorkflowWatch(widgetID: String) {

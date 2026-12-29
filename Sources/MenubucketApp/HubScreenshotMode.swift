@@ -200,7 +200,7 @@ enum HubScreenshotMode {
             return !runtime.prefs.needsPlace(id)
                 && runtime.prefs.settings(for: id)["place"] == .string(place.name)
         }
-        step("allow it and read", clicks: "Allow (1 click)") {
+        step("allow it and read", clicks: "none in the signed app: Add and Allow covered it") {
             let before = runtime.snapshots[id]?.updatedAt ?? .distantPast
             runtime.approvePermissions(widgetID: id)
             runtime.refresh(widgetID: id, manual: true)
@@ -221,7 +221,7 @@ enum HubScreenshotMode {
             }
             return fresh
         }
-        print(String(format: "wx: smoke test %@ in %.1f s of app time (runtime calls, not clicks); a person in onboarding: 4 clicks and 1 bit of typing",
+        print(String(format: "wx: smoke test %@ in %.1f s of app time (runtime calls, not clicks); a person in onboarding: 5 clicks and 1 bit of typing",
                      ok ? "passed" : "FAILED", Date().timeIntervalSince(started)))
         return ok
     }

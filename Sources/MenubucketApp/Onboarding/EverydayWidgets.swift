@@ -18,6 +18,12 @@ enum EverydayWidgets {
         var id: String { widget.id }
     }
 
+    /// Why adding one did not work; gone once that widget loads.
+    struct Problem: Equatable {
+        let id: String
+        let text: String
+    }
+
     /// Bundled names in page order, with the size each gets there.
     static let names: [(name: String, size: String?)] = [("next-meeting", nil), ("weather", nil), ("downloads-new", "M")]
 
@@ -39,14 +45,14 @@ enum EverydayWidgets {
 
     /// Installs `items`, allowing exactly what each one listed, and puts
     /// them at the top of the starters' page. Returns what went wrong.
-    static func add(_ items: [Item], to runtime: WidgetRuntime) -> [String] {
-        var problems: [String] = []
+    static func add(_ items: [Item], to runtime: WidgetRuntime) -> [Problem] {
+        var problems: [Problem] = []
         var added: [Item] = []
         for item in items where !WidgetInstallFlow.isInstalled(id: item.id) {
             do {
                 try WidgetInstallFlow.install(candidate: item.candidate)
             } catch {
-                problems.append("\(item.widget.displayName): \(WidgetInstallFlow.userFacingDescription(of: error))")
+                problems.append(Problem(id: item.id, text: "\(item.widget.displayName): \(WidgetInstallFlow.userFacingDescription(of: error))"))
                 continue
             }
             added.append(item)
@@ -58,7 +64,7 @@ enum EverydayWidgets {
         }
         runtime.loadWidgets()
         for item in added where !runtime.widgets.contains(where: { $0.id == item.id }) {
-            problems.append(String(localized: "\(item.widget.displayName) is installed but didn't load. Remove it in Settings and add it again from the Gallery."))
+            problems.append(Problem(id: item.id, text: String(localized: "\(item.widget.displayName) is installed but didn't load. Reinstall it from its page in the Gallery.")))
         }
         return problems
     }
