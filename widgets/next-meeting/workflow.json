@@ -31,7 +31,7 @@
     },
     "menuLabel": {
       "use": "assign",
-      "from": "switch(transforms.state, 'ok', if(sources.data.running, if(transforms.ko, '진행 중', 'Now'), if(lt(sources.data.minutesUntil, 1), if(transforms.ko, '곧 시작', 'Now'), if(lt(sources.data.minutesUntil, 60), if(transforms.ko, concat(string(sources.data.minutesUntil), '분 후'), concat('in ', string(sources.data.minutesUntil), 'm')), if(lt(sources.data.hoursUntil, 24), if(eq(sources.data.minutesPart, 0), if(transforms.ko, concat(string(sources.data.hoursUntil), '시간 후'), concat('in ', string(sources.data.hoursUntil), 'h')), if(transforms.ko, concat(string(sources.data.hoursUntil), '시간 ', string(sources.data.minutesPart), '분 후'), concat('in ', string(sources.data.hoursUntil), 'h ', string(sources.data.minutesPart), 'm'))), if(transforms.ko, concat(string(sources.data.daysUntil), '일 후'), concat('in ', string(sources.data.daysUntil), 'd')))))), 'empty', if(transforms.ko, '일정 없음', 'Clear'), '')"
+      "from": "switch(transforms.state, 'ok', if(sources.data.running, if(transforms.ko, '진행 중', 'now'), if(lt(sources.data.minutesUntil, 1), if(transforms.ko, '곧 시작', 'now'), if(lt(sources.data.minutesUntil, 60), if(transforms.ko, concat(string(sources.data.minutesUntil), '분 후'), concat('in ', string(sources.data.minutesUntil), 'm')), if(lt(sources.data.hoursUntil, 24), if(eq(sources.data.minutesPart, 0), if(transforms.ko, concat(string(sources.data.hoursUntil), '시간 후'), concat('in ', string(sources.data.hoursUntil), 'h')), if(transforms.ko, concat(string(sources.data.hoursUntil), '시간 ', string(sources.data.minutesPart), '분 후'), concat('in ', string(sources.data.hoursUntil), 'h ', string(sources.data.minutesPart), 'm'))), if(transforms.ko, concat(string(sources.data.daysUntil), '일 후'), concat('in ', string(sources.data.daysUntil), 'd')))))), 'empty', if(transforms.ko, '일정 없음', 'No meetings'), '')"
     },
     "range": {
       "use": "assign",
@@ -301,6 +301,7 @@
     }
   },
   "status": {
+    "prefix": "${if(eq(transforms.state, 'ok'), if(transforms.ko, '회의', 'Meeting'), '')}",
     "label": "${transforms.menuLabel}",
     "tooltip": "${transforms.tip}"
   }

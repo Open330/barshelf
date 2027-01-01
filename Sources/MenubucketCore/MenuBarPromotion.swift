@@ -868,7 +868,9 @@ public enum MenuBarPolicy {
         let run = text[start...].prefix(while: \.isASCIIDigit)
         let missing = digits - run.count
         guard missing > 0 else { return text }
-        if numbers == .left {
+        // "in 6m": a gap in the middle of a phrase reads as a typo, so words
+        // before the number send the padding to the end too.
+        if numbers == .left || text[..<start].last == " " && text[..<start].contains(where: \.isLetter) {
             // After the whole reading, so the unit travels with the number
             // and the number starts where the label does.
             return text + String(repeating: figureSpace, count: missing)

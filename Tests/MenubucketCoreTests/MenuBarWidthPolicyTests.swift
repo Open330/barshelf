@@ -21,6 +21,7 @@ final class MenuBarWidthPolicyTests: XCTestCase {
 
     func testLongEnoughNumbersAndTextAreUnchanged() {
         XCTAssertEqual(MenuBarPolicy.reservingDigits("10°", digits: 2), "10°")
+        XCTAssertEqual(MenuBarPolicy.reservingDigits("in 6m", digits: 2), "in 6m" + fs, "no gap inside a phrase")
         XCTAssertEqual(MenuBarPolicy.reservingDigits("100%", digits: 2), "100%")
         XCTAssertEqual(MenuBarPolicy.reservingDigits("—", digits: 2), "—")
         XCTAssertEqual(MenuBarPolicy.reservingDigits("", digits: 2), "")

@@ -58,26 +58,34 @@ enum ActionRouter {
             guard let urlString = action.url ?? action.value,
                   let url = URL(string: urlString)
             else { return }
-            NSWorkspace.shared.open(url)
+            finishOpening(NSWorkspace.shared.open(url), named: title ?? urlString, on: surface)
 
         case "openFile":
             guard let path = action.path ?? action.value else { return }
-            guard runtime?.filePathAllowed(path, widgetID: widgetID) == true else { return }
             let expanded = (path as NSString).expandingTildeInPath
-            NSWorkspace.shared.open(URL(fileURLWithPath: expanded))
+            let name = FileManager.default.displayName(atPath: expanded)
+            guard isOrdinaryFolder(expanded) || runtime?.filePathAllowed(path, widgetID: widgetID) == true else {
+                return sayNotAllowed(name, on: surface)
+            }
+            finishOpening(NSWorkspace.shared.open(URL(fileURLWithPath: expanded)), named: name, on: surface)
 
         case "revealFile":
             guard let path = action.path ?? action.value else { return }
-            guard runtime?.filePathAllowed(path, widgetID: widgetID) == true else { return }
             let expanded = (path as NSString).expandingTildeInPath
-            NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: expanded)])
+            let name = FileManager.default.displayName(atPath: expanded)
+            guard runtime?.filePathAllowed(path, widgetID: widgetID) == true else {
+                return sayNotAllowed(name, on: surface)
+            }
+            let exists = FileManager.default.fileExists(atPath: expanded)
+            if exists { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: expanded)]) }
+            finishOpening(exists, named: name, on: surface)
 
         case "openApp":
             // Launch (or foreground) an app by bundle id ("com.apple.iCal"),
             // display name ("Activity Monitor"), or a full .app path — so a
             // widget can behave like a native one: click → open its companion app.
             guard let value = action.value ?? action.url else { return }
-            openApp(value)
+            openApp(value, title: title, surface: surface)
 
         case "quitApp":
             // Needs permissions.quitApps, then the user's confirmation;
@@ -111,12 +119,51 @@ enum ActionRouter {
     /// Resolves and launches an application from a bundle identifier, a display
     /// name, or a full `.app` path. Bundle identifiers are the most reliable for
     /// system apps (they survive localization and relocation).
-    private static func openApp(_ identifier: String) {
+    private static func openApp(_ identifier: String, title: String?, surface: ToastSurface) {
         guard let url = applicationURL(for: identifier) else {
             NSLog("barshelf: openApp could not resolve '%@'", identifier)
-            return
+            return finishOpening(false, named: title ?? identifier, on: surface)
         }
         NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
+        finishOpening(true, named: title ?? identifier, on: surface)
+    }
+
+    /// A plain folder on this Mac. Opening one shows it in Finder and gives
+    /// the widget nothing to read, so a press is enough: Quick Shelf opens
+    /// the folder you chose without asking to read it. Not a package (an app
+    /// or a document that is a folder inside), which opening would run.
+    nonisolated static func isOrdinaryFolder(_ path: String) -> Bool {
+        let url = URL(fileURLWithPath: path).resolvingSymlinksInPath()
+        guard let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey, .volumeIsLocalKey])
+        else { return false }
+        return values.isDirectory == true && values.isPackage != true && values.volumeIsLocal == true
+    }
+
+    /// What was asked for is opening in front, so a menu bar popup, which
+    /// would float above it, goes. A failure keeps it and says so.
+    private static func finishOpening(_ opened: Bool, named name: String, on surface: ToastSurface) {
+        guard opened else {
+            Task { @MainActor in
+                ToastCenter.shared.show(String(localized: "Couldn't open \(name)",
+                                               comment: "A widget's button or shortcut; an app, file or website"),
+                                        on: surface)
+            }
+            return
+        }
+        if closesPopup(surface) { NotificationCenter.default.post(name: PopoverSurface.dismissAll, object: nil) }
+    }
+
+    /// The Dock panel and the BarShelf window stay where they are.
+    nonisolated static func closesPopup(_ surface: ToastSurface) -> Bool {
+        surface == .popup || surface == .menuBarCard
+    }
+
+    private static func sayNotAllowed(_ name: String, on surface: ToastSurface) {
+        Task { @MainActor in
+            ToastCenter.shared.show(String(localized: "This widget isn't allowed to open \(name)",
+                                           comment: "A file or folder outside the widget's permissions"),
+                                    on: surface)
+        }
     }
 
     /// The app an `openApp` value names: a bundle ID, a path to a bundle

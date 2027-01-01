@@ -2907,16 +2907,6 @@
         }
       }
     },
-    "Battery, Weather and more are in the Gallery. Change this any time in BarShelf ▸ Menu Bar.": {
-      "localizations": {
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "배터리, 날씨 등은 갤러리에 있습니다. 언제든 BarShelf ▸ 메뉴 막대에서 바꿀 수 있습니다."
-          }
-        }
-      }
-    },
     "Behavior": {
       "comment": "Menu bar settings tab",
       "localizations": {
@@ -4713,6 +4703,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "업데이트를 확인할 수 없음"
+          }
+        }
+      }
+    },
+    "Couldn't open %@": {
+      "comment": "A widget's button or shortcut; an app, file or website",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@을(를) 열지 못했습니다"
           }
         }
       }
@@ -16475,6 +16476,16 @@
         }
       }
     },
+    "The Gallery has more to show here, like Battery. Change this any time in BarShelf ▸ Menu Bar.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "배터리처럼 여기에 띄울 만한 것이 갤러리에 더 있습니다. 언제든 BarShelf ▸ 메뉴 막대에서 바꿀 수 있습니다."
+          }
+        }
+      }
+    },
     "The Gallery has more, ready to add: calendars, world clocks, battery, air quality and system sensors. A pack adds a few at once.": {
       "localizations": {
         "ko": {
@@ -17592,6 +17603,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "이 위젯은 더 이상 설치되어 있지 않습니다. 방금 제거되었거나 업데이트되었을 수 있습니다."
+          }
+        }
+      }
+    },
+    "This widget isn't allowed to open %@": {
+      "comment": "A file or folder outside the widget's permissions",
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 위젯은 %@을(를) 열 권한이 없습니다"
           }
         }
       }

@@ -25,7 +25,9 @@ enum EverydayWidgets {
     }
 
     /// Bundled names in page order, with the size each gets there.
-    static let names: [(name: String, size: String?)] = [("next-meeting", nil), ("weather", nil), ("downloads-new", "M")]
+    static let names: [(name: String, size: String?)] = [("next-meeting", nil), ("downloads-new", "M"), ("weather", "S")]
+
+    static let todayID = "dev.barshelf.today"
 
     /// The ones not installed yet, read from this copy of BarShelf.
     static func missing() -> [Item] {
@@ -61,6 +63,13 @@ enum EverydayWidgets {
                 let size = names.first { $0.name == item.widget.directory.lastPathComponent }?.size
                 runtime.prefs.setOverride(group: WidgetRuntime.starterPage, order: item.order, size: size, for: item.id)
             }
+        }
+        // Weather at half width pairs with Today, the first starter, so the
+        // popup shows more cards without scrolling. Today keeps a size that
+        // was chosen for it.
+        if added.contains(where: { $0.widget.directory.lastPathComponent == "weather" }),
+           let today = runtime.prefs.override(for: todayID), today.group == WidgetRuntime.starterPage, today.size == nil {
+            runtime.prefs.setOverride(group: today.group, order: today.order, size: "S", for: todayID)
         }
         runtime.loadWidgets()
         for item in added where !runtime.widgets.contains(where: { $0.id == item.id }) {
