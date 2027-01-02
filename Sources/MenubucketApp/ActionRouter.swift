@@ -58,15 +58,18 @@ enum ActionRouter {
             guard let urlString = action.url ?? action.value,
                   let url = URL(string: urlString)
             else { return }
-            finishOpening(NSWorkspace.shared.open(url), named: title ?? urlString, on: surface)
+            let opened = NSWorkspace.shared.open(url)
+            // A link into BarShelf itself opens nothing in front of the popup.
+            if opened, url.scheme?.lowercased() == "barshelf" { return }
+            finishOpening(opened, named: title ?? urlString, on: surface)
 
         case "openFile":
             guard let path = action.path ?? action.value else { return }
             let expanded = (path as NSString).expandingTildeInPath
-            let name = FileManager.default.displayName(atPath: expanded)
             guard isOrdinaryFolder(expanded) || runtime?.filePathAllowed(path, widgetID: widgetID) == true else {
-                return sayNotAllowed(name, on: surface)
+                return sayNotAllowed(FileManager.default.displayName(atPath: expanded), on: surface)
             }
+            let name = FileManager.default.displayName(atPath: expanded)
             finishOpening(NSWorkspace.shared.open(URL(fileURLWithPath: expanded)), named: name, on: surface)
 
         case "revealFile":

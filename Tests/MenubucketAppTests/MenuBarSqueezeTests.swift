@@ -9,40 +9,68 @@ final class MenuBarSqueezeTests: XCTestCase {
 
     func testGivesUpWidthStepByStepAndRemembersItPerApp() {
         var squeeze = MenuBarSqueeze()
-        squeeze.activated("safari")
-        squeeze.foundHidden(steps: steps)
+        squeeze.activated("safari", now: 0)
+        squeeze.foundHidden(steps: steps, now: 0)
         XCTAssertEqual(squeeze.level, .short)
-        squeeze.foundHidden(steps: steps)
+        squeeze.foundHidden(steps: steps, now: 0)
         XCTAssertEqual(squeeze.level, .icon)
 
-        squeeze.activated("finder")
+        squeeze.activated("finder", now: 0)
         XCTAssertEqual(squeeze.level, .full, "another app's menus leave other room")
-        squeeze.activated("safari")
+        squeeze.activated("safari", now: 0)
         XCTAssertEqual(squeeze.level, .icon, "no second round of hiding")
     }
 
     func testGoesBackToFullWidthWhenTheIconAloneIsHiddenToo() {
         var squeeze = MenuBarSqueeze()
-        squeeze.activated("safari")
-        for _ in 0..<3 { squeeze.foundHidden(steps: steps) }
+        squeeze.activated("safari", now: 0)
+        for _ in 0..<3 { squeeze.foundHidden(steps: steps, now: 0) }
         XCTAssertTrue(squeeze.isHopeless)
         XCTAssertEqual(squeeze.level, .full)
-        squeeze.foundHidden(steps: steps)
+        squeeze.foundHidden(steps: steps, now: 0)
         XCTAssertEqual(squeeze.level, .full, "does not start over")
-        squeeze.roomMayHaveChanged()
+        squeeze.appQuit()
         XCTAssertFalse(squeeze.isHopeless)
     }
 
-    func testRoomChangeKeepsOnlyTheAppInFront() {
+    func testAnAppThatQuitsLeavesTheOneInFrontAlone() {
         var squeeze = MenuBarSqueeze()
         for app in ["finder", "safari"] {
-            squeeze.activated(app)
-            squeeze.foundHidden(steps: steps)
+            squeeze.activated(app, now: 0)
+            squeeze.foundHidden(steps: steps, now: 0)
         }
-        squeeze.roomMayHaveChanged()
+        squeeze.appQuit()
         XCTAssertEqual(squeeze.level, .short)
-        squeeze.activated("finder")
+        squeeze.activated("finder", now: 0)
         XCTAssertEqual(squeeze.level, .full)
+    }
+
+    func testAnotherDisplayOrOtherReadingsStartOverInFrontToo() {
+        var squeeze = MenuBarSqueeze()
+        for app in ["finder", "safari"] {
+            squeeze.activated(app, now: 0)
+            squeeze.foundHidden(steps: steps, now: 0)
+        }
+        squeeze.startOver()
+        XCTAssertEqual(squeeze.level, .full)
+        squeeze.foundHidden(steps: steps, now: 0)
+        XCTAssertEqual(squeeze.level, .short, "still no room: gives up width again")
+    }
+
+    func testAnOldStepGetsAFreshTryWhenItsAppComesBack() {
+        var squeeze = MenuBarSqueeze()
+        squeeze.activated("safari", now: 0)
+        squeeze.foundHidden(steps: steps, now: 100)
+        squeeze.activated("finder", now: 200)
+        squeeze.activated("safari", now: 99 + MenuBarSqueeze.retryAfter)
+        XCTAssertEqual(squeeze.level, .short)
+        squeeze.activated("safari", now: 100 + MenuBarSqueeze.retryAfter)
+        XCTAssertEqual(squeeze.level, .full)
+
+        for _ in 0..<3 { squeeze.foundHidden(steps: steps, now: 5000) }
+        XCTAssertTrue(squeeze.isHopeless)
+        squeeze.activated("safari", now: 5000 + MenuBarSqueeze.retryAfter)
+        XCTAssertFalse(squeeze.isHopeless, "width may be the reason by now")
     }
 
     func testShortKeepsTheFirstReadingWithoutItsLabel() {

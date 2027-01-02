@@ -462,7 +462,11 @@ final class MenuBarController {
         guard let button = mainItem.button else { return }
         let chips = squeeze == .icon ? [] : Self.clusterChips(for: currentEntries)
         guard !chips.isEmpty else {
-            // Nothing promoted, or no room: the plain icon, drawn the usual way.
+            // Nothing promoted, or no room: the plain icon, drawn the usual
+            // way, and no frame of a running animation over it.
+            stopPulse(redraw: false)
+            focusAnimation?.invalidate()
+            clusterFocus = nil
             if appliedChips != [] {
                 appliedChips = []
                 appliedSymbol = nil
@@ -728,7 +732,7 @@ final class MenuBarController {
         // says whether it was the last one.
         focusAnimation = Timer.scheduledTimer(withTimeInterval: 1.0 / 60, repeats: true) { [weak self] timer in
             let finished = MainActor.assumeIsolated { () -> Bool in
-                guard let self, let chips = self.appliedChips, let button = self.mainItem.button else {
+                guard let self, let chips = self.appliedChips, !chips.isEmpty, let button = self.mainItem.button else {
                     return true
                 }
                 let t = min(Date().timeIntervalSince(began) / duration, 1)

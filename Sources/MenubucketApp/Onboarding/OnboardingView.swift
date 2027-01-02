@@ -427,7 +427,7 @@ struct OnboardingView: View {
         everydayProblems = EverydayWidgets.add(chosen, to: runtime)
         everyday = EverydayWidgets.missing()
         approvals += 1
-        askForCalendars(chosen)
+        askForCalendars(chosen.filter { item in !everydayProblems.contains { $0.id == item.id } })
     }
 
     /// macOS's calendar question, here where the button's text announces it.
