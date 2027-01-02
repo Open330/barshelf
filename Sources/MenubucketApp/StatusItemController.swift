@@ -488,18 +488,58 @@ final class StatusItemController: NSObject {
             .autoconnect()
             .sink { [weak self] _ in self?.checkVisibility() }
             .store(in: &cancellables)
-        MenuBarVisibility.shared.$mainHidden
-            .removeDuplicates()
-            .filter { $0 }
+        // The room left for items depends on the menus of the app in front.
+        if let front = NSWorkspace.shared.menuBarOwningApplication { noteMenus(of: front) }
+        NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didActivateApplicationNotification)
             .receive(on: RunLoop.main)
-            .sink { _ in
-                let defaults = UserDefaults.standard
-                guard !defaults.bool(forKey: Self.hiddenIconNoticeKey) else { return }
-                defaults.set(true, forKey: Self.hiddenIconNoticeKey)
-                Task { @MainActor in HubWindowController.shared.show(tab: .menuBar) }
+            .sink { [weak self] note in
+                guard let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication else { return }
+                self?.noteMenus(of: app)
             }
             .store(in: &cancellables)
+        NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
+            .merge(with: NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didTerminateApplicationNotification))
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in self?.squeeze.roomMayHaveChanged() }
+            .store(in: &cancellables)
         scheduleVisibilityCheck()
+    }
+
+    private var squeeze = MenuBarSqueeze()
+
+    /// An app without menus (BarShelf's popup, other menu bar apps) leaves
+    /// the previous app's in the bar.
+    private func noteMenus(of app: NSRunningApplication) {
+        guard app.activationPolicy == .regular else { return }
+        squeeze.activated(app.bundleIdentifier ?? "pid \(app.processIdentifier)")
+        applySqueeze()
+        scheduleVisibilityCheck()
+    }
+
+    private func applySqueeze() {
+        // A narrower item would move the popover hanging from it; the next
+        // check applies it once that is closed.
+        guard !popup.isShown, !cluster.isCardShown else { return }
+        menuBar.setSqueeze(squeeze.level)
+        let squeezed = squeeze.level != .full
+        if MenuBarVisibility.shared.squeezed != squeezed { MenuBarVisibility.shared.squeezed = squeezed }
+    }
+
+    /// Gives up width step by step while the main item is hidden. Says so
+    /// only when that did not help, once ever.
+    private func makeRoomIfHidden() {
+        applySqueeze()
+        guard MenuBarVisibility.shared.mainSeenHidden, !popup.isShown, !cluster.isCardShown else { return }
+        if !squeeze.isHopeless {
+            squeeze.foundHidden(steps: menuBar.squeezeSteps)
+            applySqueeze()
+            if !squeeze.isHopeless { scheduleVisibilityCheck() }
+        }
+        guard squeeze.isHopeless else { return }
+        let defaults = UserDefaults.standard
+        guard !defaults.bool(forKey: Self.hiddenIconNoticeKey) else { return }
+        defaults.set(true, forKey: Self.hiddenIconNoticeKey)
+        Task { @MainActor in HubWindowController.shared.show(tab: .menuBar) }
     }
 
     /// Items settle a moment after they are added or resized.
@@ -514,6 +554,7 @@ final class StatusItemController: NSObject {
         if MenuBarVisibility.shared.update(main: statusItem, widgets: menuBar.separateStatusItems) {
             scheduleVisibilityCheck()
         }
+        makeRoomIfHidden()
     }
 
     private func openPopupIfNeeded() {

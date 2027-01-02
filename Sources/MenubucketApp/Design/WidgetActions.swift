@@ -75,7 +75,7 @@ enum WidgetRemoval {
     }
 
     static var message: String {
-        String(localized: "This deletes the widget and its settings and saved data from this Mac. It can’t be undone, but a widget from the Gallery can be installed again there.")
+        String(localized: "Its settings and saved data on this Mac are deleted too. You can add a widget from the Gallery again at any time; one you made yourself can’t be brought back.")
     }
 }
 

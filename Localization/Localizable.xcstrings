@@ -8585,6 +8585,16 @@
         }
       }
     },
+    "Its settings and saved data on this Mac are deleted too. You can add a widget from the Gallery again at any time; one you made yourself can’t be brought back.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 Mac에 있는 설정과 저장된 데이터도 삭제됩니다. 갤러리 위젯은 언제든 다시 추가할 수 있지만, 직접 만든 위젯은 되살릴 수 없습니다."
+          }
+        }
+      }
+    },
     "JSON": {
       "localizations": {
         "ko": {
@@ -10711,6 +10721,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "보통"
+          }
+        }
+      }
+    },
+    "Not Now": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "나중에"
           }
         }
       }
@@ -16751,6 +16771,16 @@
         }
       }
     },
+    "The menu bar is full with this app in front, so BarShelf shows less there to stay visible. Point at it to see every reading.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "지금 앞에 있는 앱에서는 메뉴 막대가 가득 차서, BarShelf가 가려지지 않도록 표시를 줄였습니다. 포인터를 올리면 모든 값을 볼 수 있습니다."
+          }
+        }
+      }
+    },
     "The menu bar is full. Turn an item off to make room.": {
       "localizations": {
         "ko": {
@@ -17343,6 +17373,7 @@
       }
     },
     "This deletes the widget and its settings and saved data from this Mac. It can’t be undone, but a widget from the Gallery can be installed again there.": {
+      "extractionState": "stale",
       "localizations": {
         "ko": {
           "stringUnit": {
@@ -18361,6 +18392,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "지원하지 않는 키 매핑 보조 키: %@."
+          }
+        }
+      }
+    },
+    "Until then, click « in the menu bar to see the hidden icons.": {
+      "localizations": {
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "그 전에는 메뉴 막대의 «를 눌러 숨은 아이콘을 볼 수 있습니다."
           }
         }
       }

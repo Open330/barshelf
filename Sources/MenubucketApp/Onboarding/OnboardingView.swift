@@ -391,24 +391,16 @@ struct OnboardingView: View {
                     }
                     Divider()
                 }
-                HStack(spacing: Spacing.s) {
+                // The button is the window's main one (`footer`): beside a
+                // filled Continue, one in here was missed and the ticked
+                // widgets were never added.
+                if !chosen.isEmpty {
                     Text(Self.everydayNote(chosen))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: Spacing.xs)
-                    Button(chosen.contains { $0.allows != nil }
-                           ? String(localized: "Add and Allow") : String(localized: "Add")) {
-                        everydayProblems = EverydayWidgets.add(chosen, to: runtime)
-                        everyday = EverydayWidgets.missing()
-                        approvals += 1
-                        askForCalendars(chosen)
-                    }
-                    .buttonStyle(.glass(.secondary))
-                    .controlSize(.small)
-                    .disabled(chosen.isEmpty)
+                        .padding(.vertical, Spacing.xs)
                 }
-                .padding(.vertical, Spacing.xs)
             }
             .padding(.horizontal, Spacing.s)
             .cardSurface()
@@ -423,6 +415,19 @@ struct OnboardingView: View {
         if !everydayProblems.isEmpty {
             StatusBanner(tone: .critical, message: everydayProblems.map(\.text).joined(separator: "\n"))
         }
+    }
+
+    /// The ticked everyday widgets that are still to be added.
+    private var everydayChosen: [EverydayWidgets.Item] {
+        everyday.filter { !everydaySkipped.contains($0.id) }
+    }
+
+    private func addEveryday() {
+        let chosen = everydayChosen
+        everydayProblems = EverydayWidgets.add(chosen, to: runtime)
+        everyday = EverydayWidgets.missing()
+        approvals += 1
+        askForCalendars(chosen)
     }
 
     /// macOS's calendar question, here where the button's text announces it.
@@ -1020,6 +1025,14 @@ struct OnboardingView: View {
             if step == .access {
                 Button { finish(true) } label: { ShortcutLabel("Show BarShelf", key: "↵") }
                     .keyboardShortcut(.defaultAction)
+                    .buttonStyle(.glass(.primary))
+            } else if step == .widgets, !everydayChosen.isEmpty {
+                Button("Not Now") { move(1) }
+                    .buttonStyle(.glass(.plain))
+                // Without ↵: it grants what is listed above, and a stray
+                // Return must never do that.
+                Button(everydayChosen.contains { $0.allows != nil }
+                       ? String(localized: "Add and Allow") : String(localized: "Add")) { addEveryday() }
                     .buttonStyle(.glass(.primary))
             } else {
                 // Skipping the rest of setup still ends on the product: the

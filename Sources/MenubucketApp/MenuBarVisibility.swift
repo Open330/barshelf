@@ -18,6 +18,11 @@ final class MenuBarVisibility: ObservableObject {
     @Published private(set) var mainHidden = false
     /// Widgets shown as their own menu bar item that are hidden.
     @Published private(set) var hiddenWidgetIDs: [String] = []
+    /// The main item draws less than the person chose, to stay visible.
+    @Published var squeezed = false
+    /// The last `update` itself saw the main item hidden. `mainHidden` also
+    /// holds its value while nothing can be told (a full-screen app).
+    private(set) var mainSeenHidden = false
 
     /// What a screen offers status items: its frame, and on a Mac with a
     /// notch, the menu bar areas either side of it (`auxiliaryTopLeftArea`,
@@ -147,6 +152,7 @@ final class MenuBarVisibility: ObservableObject {
     /// Returns whether an item looks newly hidden and needs another reading.
     @discardableResult
     func update(main: NSStatusItem, widgets: [String: NSStatusItem]) -> Bool {
+        mainSeenHidden = false
         guard NSMenu.menuBarVisible() else { return false }
         let screens = Self.currentScreens()
         var occlusionTells = false
@@ -156,12 +162,17 @@ final class MenuBarVisibility: ObservableObject {
         var suspects: [String?: TimeInterval] = [:]
         func hidden(_ item: NSStatusItem, id: String?, before: Bool) -> Bool {
             guard item.isVisible, let window = item.button?.window else { return false }
-            guard occlusionTells else { return !Self.isVisible(itemFrame: window.frame, screens: screens) }
+            guard occlusionTells else {
+                let isHidden = !Self.isVisible(itemFrame: window.frame, screens: screens)
+                if id == nil { mainSeenHidden = isHidden }
+                return isHidden
+            }
             let reading = Self.isHidden(itemFrame: window.frame, drawn: window.occlusionState.contains(.visible),
                                         screens: screens, menuBars: shown.0, covers: shown.1)
             let since = suspectedSince[id]
             let result = Self.conclude(reading, before: before, suspectedFor: since.map { now - $0 })
             if result.suspected { suspects[id] = since ?? now }
+            if id == nil { mainSeenHidden = reading == true && result.hidden }
             return result.hidden
         }
         let main = hidden(main, id: nil, before: mainHidden)
@@ -195,27 +206,44 @@ struct MenuBarHiddenBanner: View {
         return false
     }
 
+    /// macOS 27 keeps the icons it has no room for behind a « button.
+    static var menuBarHasMoreButton: Bool {
+        if #available(macOS 27, *) { return true }
+        return false
+    }
+
     static let menuBarSettingsURL = URL(string: "x-apple.systempreferences:com.apple.ControlCenter-Settings.extension")!
 
     /// What to do about a hidden icon, with the switch mentioned where macOS
     /// has one.
-    static func mainHiddenMessage(menuBarHasSwitches: Bool) -> String {
+    static func mainHiddenMessage(menuBarHasSwitches: Bool, hasMoreButton: Bool = false) -> String {
+        let more = hasMoreButton
+            ? " " + String(localized: "Until then, click « in the menu bar to see the hidden icons.") : ""
         let noRoom = String(localized: "The BarShelf icon is hidden: the menu bar is full, or the icon is behind the camera notch. Hold ⌘ and drag other icons out of the menu bar to make room, or quit apps that put icons there. Opening BarShelf from Finder or Spotlight always brings back this window.")
-        guard menuBarHasSwitches else { return noRoom }
-        return noRoom + " " + String(localized: "If there is room, check that BarShelf is on in System Settings ▸ Menu Bar.")
+        guard menuBarHasSwitches else { return noRoom + more }
+        return noRoom + more + " " + String(localized: "If there is room, check that BarShelf is on in System Settings ▸ Menu Bar.")
     }
 
     var body: some View {
         if visibility.mainHidden {
             StatusBanner(
                 tone: .warning,
-                message: Self.mainHiddenMessage(menuBarHasSwitches: Self.menuBarHasSwitches),
+                message: Self.mainHiddenMessage(
+                    menuBarHasSwitches: Self.menuBarHasSwitches, hasMoreButton: Self.menuBarHasMoreButton
+                ),
                 symbol: "menubar.rectangle"
             ) {
                 if Self.menuBarHasSwitches {
                     Button("Menu Bar Settings…") { NSWorkspace.shared.open(Self.menuBarSettingsURL) }
                 }
             }
+            .padding(padded ? [.horizontal, .top] : [], Spacing.m)
+        } else if visibility.squeezed {
+            StatusBanner(
+                tone: .info,
+                message: String(localized: "The menu bar is full with this app in front, so BarShelf shows less there to stay visible. Point at it to see every reading."),
+                symbol: "menubar.rectangle"
+            ) { EmptyView() }
             .padding(padded ? [.horizontal, .top] : [], Spacing.m)
         }
         let names = visibility.hiddenWidgetIDs.compactMap(widgetName)
