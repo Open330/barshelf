@@ -387,6 +387,46 @@ final class MenuBarController {
         redraw()
     }
 
+    /// How much of the main item is drawn (`MenuBarSqueeze`). Its tooltip and
+    /// VoiceOver label always say everything.
+    private(set) var squeeze: MenuBarSqueeze.Level = .full
+
+    func setSqueeze(_ level: MenuBarSqueeze.Level) {
+        guard squeeze != level else { return }
+        squeeze = level
+        appliedStrip = nil
+        appliedChips = nil
+        redraw()
+    }
+
+    /// The levels that would make the main item narrower than it can be at
+    /// full width; none when it is only the icon already.
+    var squeezeSteps: [MenuBarSqueeze.Level] {
+        if layout == .cluster { return Self.clusterChips(for: currentEntries).isEmpty ? [] : [.icon] }
+        let strip = MenuBarPolicy.partition(currentEntries).strip
+        let full = Self.attributedStrip(strip).string
+        guard !full.isEmpty else { return [] }
+        let short = Self.attributedStrip(Self.squeezed(strip, to: .short)).string
+        return short.count < full.count && !short.isEmpty ? [.short, .icon] : [.icon]
+    }
+
+    /// The entries to draw at `level`.
+    static func squeezed(_ entries: [MenuBarEntry], to level: MenuBarSqueeze.Level) -> [MenuBarEntry] {
+        switch level {
+        case .full: return entries
+        case .icon: return []
+        case .short:
+            // A bare number ("0" files) says nothing without the others
+            // around it, so the next reading that explains itself stays.
+            for var entry in entries {
+                entry.prefix = ""
+                let cell = MenuBarPolicy.stripCell(entry, glyph: textGlyph(for: entry))
+                if cell.contains(where: { !$0.isNumber && !$0.isWhitespace }) { return [entry] }
+            }
+            return []
+        }
+    }
+
     private func redraw() {
         if layout == .cluster {
             applySeparateItems([])
@@ -420,16 +460,20 @@ final class MenuBarController {
 
     private func applyCluster() {
         guard let button = mainItem.button else { return }
-        let chips = Self.clusterChips(for: currentEntries)
+        let chips = squeeze == .icon ? [] : Self.clusterChips(for: currentEntries)
         guard !chips.isEmpty else {
-            // Nothing promoted: the plain icon, drawn the usual way.
+            // Nothing promoted, or no room: the plain icon, drawn the usual
+            // way, and no frame of a running animation over it.
+            stopPulse(redraw: false)
+            focusAnimation?.invalidate()
+            clusterFocus = nil
             if appliedChips != [] {
                 appliedChips = []
                 appliedSymbol = nil
                 appliedStrip = nil
                 onChipsChanged?([])
             }
-            applyStrip([])
+            applyStrip(squeeze == .icon ? currentEntries : [])
             return
         }
         guard appliedChips != chips else { return }
@@ -688,7 +732,7 @@ final class MenuBarController {
         // says whether it was the last one.
         focusAnimation = Timer.scheduledTimer(withTimeInterval: 1.0 / 60, repeats: true) { [weak self] timer in
             let finished = MainActor.assumeIsolated { () -> Bool in
-                guard let self, let chips = self.appliedChips, let button = self.mainItem.button else {
+                guard let self, let chips = self.appliedChips, !chips.isEmpty, let button = self.mainItem.button else {
                     return true
                 }
                 let t = min(Date().timeIntervalSince(began) / duration, 1)
@@ -773,9 +817,16 @@ final class MenuBarController {
         // visible change after the user's precision/value settings apply.
         if let previous, previous.count == entries.count,
            zip(previous, entries).allSatisfy({ Self.drawsIdentically($0, $1) }) { return }
+        let title = Self.attributedStrip(Self.squeezed(entries, to: squeeze))
+        guard squeeze == .full || title.length > 0 else {
+            mainItem.length = Self.iconOnlyLength
+            button.attributedTitle = NSAttributedString(string: "")
+            button.imagePosition = .imageOnly
+            return
+        }
         mainItem.length = NSStatusItem.variableLength
         button.imagePosition = .imageLeading
-        button.attributedTitle = Self.attributedStrip(entries)
+        button.attributedTitle = title
     }
 
     /// Whether an icon override names an SF Symbol or is literal text.

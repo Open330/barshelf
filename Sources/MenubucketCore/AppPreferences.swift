@@ -62,7 +62,7 @@ public struct AppPreferences: Codable, Equatable, Sendable {
     }
 
     public enum PopupHeight: String, Codable, CaseIterable, Sendable {
-        /// 480 pt, the size BarShelf has always opened at.
+        /// 560 pt: a page of everyday cards without scrolling.
         case standard
         /// 640 pt.
         case tall
@@ -72,7 +72,7 @@ public struct AppPreferences: Codable, Equatable, Sendable {
         /// The cap in points; nil for "the screen decides".
         public var points: Double? {
             switch self {
-            case .standard: return 480
+            case .standard: return 560
             case .tall: return 640
             case .fitScreen: return nil
             }

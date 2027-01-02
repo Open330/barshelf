@@ -58,7 +58,7 @@ final class WidgetFailureStateTests: XCTestCase {
             XCTAssertTrue(texts(output.viewTree).contains(word), "\(code): \(texts(output.viewTree))")
             XCTAssertFalse(word != "Thunderstorm" && texts(output.viewTree).contains("Thunderstorm"), "\(code)")
             XCTAssertEqual(output.statusIcon, icon, "\(code)")
-            XCTAssertEqual(output.statusLabel, "3°", "\(code)")
+            XCTAssertEqual(output.statusLabel, "3°C", "\(code)")
         }
         XCTAssertEqual(try weather(0, isDay: 0).statusIcon, "moon.stars.fill")
     }

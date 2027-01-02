@@ -396,7 +396,8 @@ final class Scheduler {
                 }
             }
             timer.fireDate = Self.alignedFireDate(interval: interval)
-            timer.tolerance = interval * 0.1
+            // A minute timer draws clocks and countdowns: late by 6 s shows.
+            timer.tolerance = min(interval * 0.1, interval <= 60 ? 1 : .infinity)
             intervalTimers[interval] = ScopedTimer(timer)
         }
     }

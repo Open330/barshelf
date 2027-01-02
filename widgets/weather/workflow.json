@@ -617,7 +617,7 @@
     }
   },
   "status": {
-    "label": "${if(eq(transforms.temp, null), '', concat(string(transforms.temp), '°'))}",
+    "label": "${if(eq(transforms.temp, null), '', concat(string(transforms.temp), transforms.unit))}",
     "icon": "${if(eq(transforms.temp, null), 'exclamationmark.icloud', transforms.icon)}",
     "tooltip": "${transforms.tip}"
   }

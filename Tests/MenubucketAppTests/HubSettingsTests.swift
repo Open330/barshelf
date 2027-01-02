@@ -58,7 +58,7 @@ final class HubSettingsTests: XCTestCase {
     func testPopupHeightDefaultsToStandard() throws {
         let decoded = try JSONDecoder().decode(AppPreferences.self, from: Data("{}".utf8))
         XCTAssertEqual(decoded.popupHeight, .standard)
-        XCTAssertEqual(AppPreferences.PopupHeight.standard.points, 480)
+        XCTAssertEqual(AppPreferences.PopupHeight.standard.points, 560)
         let unknown = try JSONDecoder().decode(AppPreferences.self, from: Data(#"{"popupHeight":"huge"}"#.utf8))
         XCTAssertEqual(unknown.popupHeight, .standard)
     }

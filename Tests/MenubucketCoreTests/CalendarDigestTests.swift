@@ -275,7 +275,7 @@ final class CalendarDigestTests: XCTestCase {
             return (out.texts[1], out.status)
         }
         XCTAssertEqual(try badge(at(7, 12, 50)).0, "Now · ends 1:20\u{202F}PM")
-        XCTAssertEqual(try badge(at(7, 12, 50)).1, "Now")
+        XCTAssertEqual(try badge(at(7, 12, 50)).1, "now")
         XCTAssertEqual(try badge(at(7, 13, 0)).0, "Now · ends 1:30\u{202F}PM", "starting this minute is under way")
         XCTAssertEqual(try badge(at(7, 13, 20)).0, "In 20 min")
         XCTAssertEqual(try badge(at(7, 13, 20)).1, "in 20m")
@@ -289,7 +289,7 @@ final class CalendarDigestTests: XCTestCase {
 
     func testEmptyAndAccessStates() throws {
         let empty = try render(.object(value([], days: 1)))
-        XCTAssertEqual(empty.status, "Clear")
+        XCTAssertEqual(empty.status, "No meetings")
         XCTAssertEqual(empty.texts, ["No upcoming events", "Your next 1 day is clear.", "Open Calendar"])
         let koEmpty = try render(.object(value([], locale: "ko")), locale: "ko")
         XCTAssertEqual(koEmpty.texts, ["다가오는 일정 없음", "앞으로 7일 동안 일정이 없습니다.", "캘린더 열기"])

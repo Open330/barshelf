@@ -174,5 +174,7 @@ final class MenuBarVisibilityTests: XCTestCase {
         XCTAssertFalse(before.contains("System Settings ▸ Menu Bar"))
         XCTAssertTrue(after.hasPrefix(before))
         XCTAssertTrue(after.contains("System Settings ▸ Menu Bar"))
+        XCTAssertFalse(after.contains("«"))
+        XCTAssertTrue(MenuBarHiddenBanner.mainHiddenMessage(menuBarHasSwitches: true, hasMoreButton: true).contains("«"))
     }
 }

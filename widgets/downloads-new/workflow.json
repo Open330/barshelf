@@ -52,7 +52,7 @@
           "name": "${f.name}",
           "modifiedAt": "${f.modifiedAt}",
           "isNew": "${gt(f.modifiedAt, transforms.checkedAt)}",
-          "age": "${if(lt(sub(now(), f.modifiedAt), 60000), if(transforms.ko, '방금', 'just now'), if(lt(sub(now(), f.modifiedAt), 3600000), concat(string(round(div(sub(now(), f.modifiedAt), 60000))), if(transforms.ko, '분 전', 'm ago')), if(lt(sub(now(), f.modifiedAt), 86400000), concat(string(round(div(sub(now(), f.modifiedAt), 3600000))), if(transforms.ko, '시간 전', 'h ago')), concat(string(round(div(sub(now(), f.modifiedAt), 86400000))), if(transforms.ko, '일 전', 'd ago')))))}"
+          "age": "${if(lt(sub(now(), f.modifiedAt), 86400000), date.clock(f.modifiedAt), concat(string(round(div(sub(now(), f.modifiedAt), 86400000))), if(transforms.ko, '일 전', 'd ago')))}"
         }
       }
     },
@@ -116,7 +116,7 @@
           },
           {
             "type": "text",
-            "text": "${if(transforms.missing, '', concat(transforms.countText, if(transforms.ko, '개', ' files')))}",
+            "text": "${if(transforms.missing, '', concat(transforms.countText, if(transforms.ko, '개', if(eq(transforms.n, 1), ' file', ' files'))))}",
             "role": "caption",
             "foreground": "secondary",
             "monospacedDigit": true

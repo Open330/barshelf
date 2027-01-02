@@ -4,7 +4,7 @@
   "id": "dev.barshelf.next-meeting",
   "name": "Next Meeting",
   "description": "Your next event, a countdown to it and a Join button for its video call. macOS asks you once before BarShelf reads your calendars.",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "icon": "calendar.badge.clock",
   "bucket": {
     "group": "Productivity",

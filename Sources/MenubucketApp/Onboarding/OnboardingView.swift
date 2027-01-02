@@ -391,23 +391,16 @@ struct OnboardingView: View {
                     }
                     Divider()
                 }
-                HStack(spacing: Spacing.s) {
+                // The button is the window's main one (`footer`): beside a
+                // filled Continue, one in here was missed and the ticked
+                // widgets were never added.
+                if !chosen.isEmpty {
                     Text(Self.everydayNote(chosen))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: Spacing.xs)
-                    Button(chosen.contains { $0.allows != nil }
-                           ? String(localized: "Add and Allow") : String(localized: "Add")) {
-                        everydayProblems = EverydayWidgets.add(chosen, to: runtime)
-                        everyday = EverydayWidgets.missing()
-                        approvals += 1
-                    }
-                    .buttonStyle(.glass(.secondary))
-                    .controlSize(.small)
-                    .disabled(chosen.isEmpty)
+                        .padding(.vertical, Spacing.xs)
                 }
-                .padding(.vertical, Spacing.xs)
             }
             .padding(.horizontal, Spacing.s)
             .cardSurface()
@@ -421,6 +414,31 @@ struct OnboardingView: View {
             }
         if !everydayProblems.isEmpty {
             StatusBanner(tone: .critical, message: everydayProblems.map(\.text).joined(separator: "\n"))
+        }
+    }
+
+    /// The ticked everyday widgets that are still to be added.
+    private var everydayChosen: [EverydayWidgets.Item] {
+        everyday.filter { !everydaySkipped.contains($0.id) }
+    }
+
+    private func addEveryday() {
+        let chosen = everydayChosen
+        everydayProblems = EverydayWidgets.add(chosen, to: runtime)
+        everyday = EverydayWidgets.missing()
+        approvals += 1
+        askForCalendars(chosen.filter { item in !everydayProblems.contains { $0.id == item.id } })
+    }
+
+    /// macOS's calendar question, here where the button's text announces it.
+    /// Left to the card's first read, it came up over the popup that had
+    /// just opened and closed it.
+    private func askForCalendars(_ chosen: [EverydayWidgets.Item]) {
+        let readers = chosen.filter { $0.allows != nil && $0.candidate.manifest.permissions?.calendar == true }
+        guard !readers.isEmpty else { return }
+        Task { @MainActor in
+            _ = try? await EventKitSources.calendar(params: .null, locale: "", mayAsk: true)
+            for item in readers { runtime.requestRefresh(widgetID: item.id) }
         }
     }
 
@@ -730,7 +748,7 @@ struct OnboardingView: View {
             let hidden = ordered.count - shown.count
             VStack(spacing: 0) {
                 ForEach(shown) { widget in
-                    switchRow(isOn: Binding(
+                    switchRow(name: widget.displayName, isOn: Binding(
                         // A widget waiting for permission can already be selected.
                         get: { runtime.prefs.menuBarPlacement(for: widget.manifest, widgetID: widget.id).enabled },
                         set: { value in
@@ -766,7 +784,7 @@ struct OnboardingView: View {
             .cardSurface()
             .onAppear { orderMenuBarRows(candidates) }
         }
-        Text("Battery, Weather and more are in the Gallery. Change this any time in BarShelf ▸ Menu Bar.")
+        Text("The Gallery has more to show here, like Battery. Change this any time in BarShelf ▸ Menu Bar.")
             .font(.callout)
             .foregroundStyle(.secondary)
     }
@@ -923,14 +941,22 @@ struct OnboardingView: View {
 
     /// Label on the leading edge, switch on the trailing one — what a Form
     /// row does, outside a Form.
-    private func switchRow<Label: View>(isOn: Binding<Bool>, @ViewBuilder label: () -> Label) -> some View {
+    /// - Parameter name: what the switch is called, for a row whose label
+    ///   also shows a reading: a name that changes cannot be asked for.
+    private func switchRow<Label: View>(name: String? = nil, isOn: Binding<Bool>, @ViewBuilder label: () -> Label) -> some View {
         HStack {
             // Shown here, spoken by the switch.
             label().accessibilityHidden(true)
             Spacer()
-            Toggle(isOn: isOn) { label() }
-                .toggleStyle(.switch)
-                .labelsHidden()
+            Group {
+                if let name {
+                    Toggle(name, isOn: isOn)
+                } else {
+                    Toggle(isOn: isOn) { label() }
+                }
+            }
+            .toggleStyle(.switch)
+            .labelsHidden()
         }
         .padding(.vertical, Spacing.stack)
     }
@@ -999,6 +1025,14 @@ struct OnboardingView: View {
             if step == .access {
                 Button { finish(true) } label: { ShortcutLabel("Show BarShelf", key: "↵") }
                     .keyboardShortcut(.defaultAction)
+                    .buttonStyle(.glass(.primary))
+            } else if step == .widgets, !everydayChosen.isEmpty {
+                Button("Not Now") { move(1) }
+                    .buttonStyle(.glass(.plain))
+                // Without ↵: it grants what is listed above, and a stray
+                // Return must never do that.
+                Button(everydayChosen.contains { $0.allows != nil }
+                       ? String(localized: "Add and Allow") : String(localized: "Add")) { addEveryday() }
                     .buttonStyle(.glass(.primary))
             } else {
                 // Skipping the rest of setup still ends on the product: the

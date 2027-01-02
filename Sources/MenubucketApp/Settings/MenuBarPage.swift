@@ -165,12 +165,17 @@ struct MenuBarPage: View {
                 .padding(.top, Spacing.s)
                 .padding(.bottom, Spacing.xxs)
             } label: {
+                // The whole row opens it, not only the small arrow. VoiceOver
+                // has the arrow, which says whether it is open.
                 VStack(alignment: .leading, spacing: Spacing.hair) {
                     Text("Appearance")
                     Text(appearanceSummary)
                         .font(.callout)
                         .foregroundStyle(.secondary)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+                .onTapGesture { withAnimation { appearanceExpanded.toggle() } }
             }
         }
     }

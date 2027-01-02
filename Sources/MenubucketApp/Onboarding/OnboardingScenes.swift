@@ -149,9 +149,13 @@ struct OnboardingMenuBarScene: View {
     var body: some View {
         let live = store.entries.filter { !$0.isEmpty }
         let samples = OnboardingWidgetSample.menuBar
-        let entries = live.isEmpty ? samples.map(\.entry) : live
+        // Chosen but not read yet: its name and a dash, not another widget's
+        // example.
+        let waiting = store.entries.map { MenuBarEntry(widgetID: $0.widgetID, name: $0.name, prefix: $0.name, label: "—") }
+        let isExample = live.isEmpty && (waiting.isEmpty || layout == .cluster)
+        let entries = !live.isEmpty ? live : isExample ? samples.map(\.entry) : waiting
         HStack(spacing: Spacing.l) {
-            Label(live.isEmpty ? "Example" : "Preview", systemImage: "menubar.rectangle")
+            Label(isExample ? "Example" : "Preview", systemImage: "menubar.rectangle")
                 .font(.callout.weight(.medium))
                 .foregroundStyle(.secondary)
             Spacer(minLength: 0)

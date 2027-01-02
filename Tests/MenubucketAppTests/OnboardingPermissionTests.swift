@@ -142,8 +142,13 @@ final class OnboardingPermissionTests: XCTestCase {
         XCTAssertEqual(runtime.prefs.menuBarPlacements[weather.id]?.enabled, true)
         XCTAssertFalse(runtime.menuBarWidgetIDs.contains(weather.id))
 
+        // The widgets step has ticked widgets left to add: no Continue there,
+        // and passing them by adds nothing.
+        let before = runtime.widgets.map(\.id)
         XCTAssertTrue(pressControl("Back", in: host))
-        XCTAssertTrue(pressControl("Continue", in: host))
+        XCTAssertFalse(pressControl("Continue", in: host))
+        XCTAssertTrue(pressControl("Not Now", in: host))
+        XCTAssertEqual(runtime.widgets.map(\.id), before)
         XCTAssertTrue(pressControl(weather.displayName, in: host))
         XCTAssertEqual(runtime.prefs.menuBarPlacements[weather.id]?.enabled, false)
         XCTAssertEqual(runtime.permissionStore.status(for: weather.manifest), .pending)

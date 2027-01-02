@@ -189,7 +189,15 @@ final class StatusItemController: NSObject {
                     self.widgetPopover?.surface.hide()
                 }
                 self.menuBar.apply(entries)
-                self.scheduleVisibilityCheck()
+                // Every widget put in the bar, whether it shows now or not: a
+                // reading that comes and goes must not start this over.
+                let chosen = self.runtime.ownedMenuBarEntries.map { [$0.widgetID, $0.separate ? "own" : "strip"] }
+                if chosen != self.chosenForBar {
+                    self.chosenForBar = chosen
+                    self.startSqueezeOver()
+                } else {
+                    self.checkVisibilitySoon()
+                }
             }
             .store(in: &cancellables)
         // A chip is drawn in its widget's accent, which is not part of the
@@ -462,6 +470,9 @@ final class StatusItemController: NSObject {
     /// manager on purpose is told once, then left alone.
     private static let hiddenIconNoticeKey = "hiddenMenuBarIconNoticeShown"
     private var visibilityCheck: DispatchWorkItem?
+    private var lastVisibilityCheck: TimeInterval = 0
+    /// The widgets put in the bar, and where, when it last got its full width.
+    private var chosenForBar: [[String]] = []
 
     /// macOS moves items around without notice — another app's icon arriving,
     /// a ⌘-drag, a display change — so the check runs on those events and
@@ -486,20 +497,78 @@ final class StatusItemController: NSObject {
             .store(in: &cancellables)
         Timer.publish(every: 60, tolerance: 10, on: .main, in: .common)
             .autoconnect()
-            .sink { [weak self] _ in self?.checkVisibility() }
-            .store(in: &cancellables)
-        MenuBarVisibility.shared.$mainHidden
-            .removeDuplicates()
-            .filter { $0 }
-            .receive(on: RunLoop.main)
-            .sink { _ in
-                let defaults = UserDefaults.standard
-                guard !defaults.bool(forKey: Self.hiddenIconNoticeKey) else { return }
-                defaults.set(true, forKey: Self.hiddenIconNoticeKey)
-                Task { @MainActor in HubWindowController.shared.show(tab: .menuBar) }
+            .sink { [weak self] _ in
+                // One that waits is for an item that is still settling.
+                guard let self, self.visibilityCheck == nil else { return }
+                self.checkVisibility()
             }
             .store(in: &cancellables)
+        // The room left for items depends on the menus of the app in front.
+        if let front = NSWorkspace.shared.menuBarOwningApplication { noteMenus(of: front) }
+        NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didActivateApplicationNotification)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] note in
+                guard let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication else { return }
+                self?.noteMenus(of: app)
+            }
+            .store(in: &cancellables)
+        NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didTerminateApplicationNotification)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in self?.squeeze.appQuit() }
+            .store(in: &cancellables)
+        NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in self?.startSqueezeOver() }
+            .store(in: &cancellables)
         scheduleVisibilityCheck()
+    }
+
+    private var squeeze = MenuBarSqueeze()
+
+    /// An app without menus (BarShelf's popup, other menu bar apps) leaves
+    /// the previous app's in the bar.
+    private func noteMenus(of app: NSRunningApplication) {
+        guard app.activationPolicy == .regular else { return }
+        squeeze.activated(app.bundleIdentifier ?? "pid \(app.processIdentifier)", now: ProcessInfo.processInfo.systemUptime)
+        applySqueeze()
+        scheduleVisibilityCheck()
+    }
+
+    private func startSqueezeOver() {
+        squeeze.startOver()
+        applySqueeze()
+        scheduleVisibilityCheck()
+    }
+
+    /// Returns whether the item's width changed.
+    @discardableResult
+    private func applySqueeze() -> Bool {
+        // Another width would move the popover hanging from it; the next
+        // check applies it once that is closed.
+        guard !popup.isShown, !cluster.isCardShown else { return false }
+        let changed = menuBar.squeeze != squeeze.level
+        menuBar.setSqueeze(squeeze.level)
+        let squeezed = squeeze.level != .full
+        if MenuBarVisibility.shared.squeezed != squeezed { MenuBarVisibility.shared.squeezed = squeezed }
+        return changed
+    }
+
+    /// Gives up width step by step while the main item is hidden. Says so
+    /// only when that did not help, once ever.
+    private func makeRoomIfHidden() {
+        // Just drawn at another width: what was seen is about the old one.
+        if applySqueeze() { return scheduleVisibilityCheck() }
+        guard MenuBarVisibility.shared.mainSeenHidden, !popup.isShown, !cluster.isCardShown else { return }
+        if !squeeze.isHopeless {
+            squeeze.foundHidden(steps: menuBar.squeezeSteps, now: ProcessInfo.processInfo.systemUptime)
+            applySqueeze()
+            if !squeeze.isHopeless { scheduleVisibilityCheck() }
+        }
+        guard squeeze.isHopeless else { return }
+        let defaults = UserDefaults.standard
+        guard !defaults.bool(forKey: Self.hiddenIconNoticeKey) else { return }
+        defaults.set(true, forKey: Self.hiddenIconNoticeKey)
+        Task { @MainActor in HubWindowController.shared.show(tab: .menuBar) }
     }
 
     /// Items settle a moment after they are added or resized.
@@ -510,10 +579,21 @@ final class StatusItemController: NSObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + 2, execute: work)
     }
 
+    /// After new readings. A widget that reads every two seconds must neither
+    /// keep putting a waiting check off nor ask for one each time.
+    private func checkVisibilitySoon() {
+        guard visibilityCheck == nil, ProcessInfo.processInfo.systemUptime - lastVisibilityCheck >= 10 else { return }
+        scheduleVisibilityCheck()
+    }
+
     private func checkVisibility() {
+        visibilityCheck?.cancel()
+        visibilityCheck = nil
+        lastVisibilityCheck = ProcessInfo.processInfo.systemUptime
         if MenuBarVisibility.shared.update(main: statusItem, widgets: menuBar.separateStatusItems) {
             scheduleVisibilityCheck()
         }
+        makeRoomIfHidden()
     }
 
     private func openPopupIfNeeded() {
@@ -673,12 +753,19 @@ final class StatusItemController: NSObject {
         runtime.chipColor(for: widgetID)
     }
 
+    private var appliedMenuBarLayout: MenuBarLayout?
+
     private func applyMenuBarLayout(_ layout: MenuBarLayout) {
         // First: the new layout can remove the item the card hangs from.
         widgetPopover?.surface.hide()
         menuBar.setLayout(layout)
         cluster.setEnabled(layout == .cluster)
-        scheduleVisibilityCheck()
+        if appliedMenuBarLayout != layout {
+            appliedMenuBarLayout = layout
+            startSqueezeOver()
+        } else {
+            scheduleVisibilityCheck()
+        }
     }
 
     // MARK: - Promoted widget menu

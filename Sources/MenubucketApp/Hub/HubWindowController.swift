@@ -209,7 +209,7 @@ final class HubWindowController: NSObject, NSWindowDelegate {
 
         if let window, let model {
             model.tab = tab
-            window.makeKeyAndOrderFront(nil)
+            bringForward(window, attempts: 4)
             return
         }
 
@@ -230,13 +230,36 @@ final class HubWindowController: NSObject, NSWindowDelegate {
             rootView: HubView(runtime: runtime, appPrefs: .shared, model: model)
         )
         window.center()
-        window.makeKeyAndOrderFront(nil)
-
         self.window = window
         self.model = model
+        bringForward(window, attempts: 4)
     }
 
+    /// macOS can refuse to activate the app while another one is in front,
+    /// which left this window under that app's windows. It is ordered above
+    /// them in any case, and activation is asked for again for about a second.
+    private func bringForward(_ window: NSWindow, attempts: Int) {
+        window.makeKeyAndOrderFront(nil)
+        window.orderFrontRegardless()
+        cameForward = NSApp.isActive && window.isKeyWindow
+        guard attempts > 0 else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self, weak window] in
+            guard let self, let window, window === self.window, window.isVisible,
+                  !self.cameForward, !NSApp.isActive else { return }
+            NSApp.activate()
+            self.bringForward(window, attempts: attempts - 1)
+        }
+    }
+
+    /// It was in front with the keyboard: from then on, an app in front of
+    /// it is the person's own choice.
+    private var cameForward = false
+
     // MARK: - NSWindowDelegate
+
+    func windowDidBecomeKey(_ notification: Notification) {
+        if NSApp.isActive { cameForward = true }
+    }
 
     /// Drops references and restores `.accessory` once the hub is gone —
     /// guarded so a still-open titled window (should not normally exist, since
