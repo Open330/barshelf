@@ -56,4 +56,11 @@ final class MenuBarSqueezeTests: XCTestCase {
         XCTAssertEqual(text(.short), "in 4m")
         XCTAssertEqual(text(.icon), "")
     }
+
+    func testShortPassesOverABareNumber() {
+        let downloads = MenuBarEntry(widgetID: "downloads", name: "Downloads", label: "0")
+        let next = MenuBarEntry(widgetID: "next", name: "Next Meeting", prefix: "Meeting", label: "in 4m")
+        XCTAssertEqual(MenuBarController.squeezed([downloads, next], to: .short).map(\.widgetID), ["next"])
+        XCTAssertTrue(MenuBarController.squeezed([downloads], to: .short).isEmpty)
+    }
 }

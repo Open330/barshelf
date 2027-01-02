@@ -10,7 +10,7 @@ struct MenuBarSqueeze: Equatable {
     enum Level: Int, Comparable {
         /// Everything the person chose.
         case full
-        /// The first reading, without its label.
+        /// The first reading that is more than a bare number, without its label.
         case short
         /// Only the BarShelf icon.
         case icon

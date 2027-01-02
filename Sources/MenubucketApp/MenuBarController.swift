@@ -416,10 +416,14 @@ final class MenuBarController {
         case .full: return entries
         case .icon: return []
         case .short:
-            guard var first = entries.first(where: { !MenuBarPolicy.stripCell($0, glyph: textGlyph(for: $0)).isEmpty })
-            else { return [] }
-            first.prefix = ""
-            return [first]
+            // A bare number ("0" files) says nothing without the others
+            // around it, so the next reading that explains itself stays.
+            for var entry in entries {
+                entry.prefix = ""
+                let cell = MenuBarPolicy.stripCell(entry, glyph: textGlyph(for: entry))
+                if cell.contains(where: { !$0.isNumber && !$0.isWhitespace }) { return [entry] }
+            }
+            return []
         }
     }
 
